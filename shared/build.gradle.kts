@@ -40,6 +40,7 @@ kotlin {
             implementation(project(":core:data"))
             implementation(project(":core:ui"))
             implementation(project(":features:journal"))
+            implementation(project(":features:people"))
 
             implementation(libs.jetbrains.navigation.compose)
             implementation(libs.jetbrains.lifecycle.runtime.compose)

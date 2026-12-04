@@ -24,6 +24,10 @@ import com.lattice.features.journal.checkInScreen
 import com.lattice.features.journal.entryEditorScreen
 import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
+import com.lattice.features.people.PeopleDestination
+import com.lattice.features.people.peopleGraph
+import androidx.navigation.NavOptions
+import androidx.navigation.navOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -49,20 +53,28 @@ fun App(
         }
 
         val backStack by navController.currentBackStackEntryAsState()
-        val onJournalTab = backStack?.destination?.hasRoute(TimelineDestination::class) == true
+        val destination = backStack?.destination
+        val onJournalTab = destination?.hasRoute(TimelineDestination::class) == true
+        val onPeopleTab = destination?.hasRoute(PeopleDestination::class) == true
 
         Scaffold(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                // Journal is the only tab until People and Settings land.
-                if (onJournalTab) {
+                // Settings joins the bar with its own task; sub-pages hide it.
+                if (onJournalTab || onPeopleTab) {
                     NavigationBar {
                         NavigationBarItem(
-                            selected = true,
-                            onClick = {},
+                            selected = onJournalTab,
+                            onClick = { if (!onJournalTab) navController.navigate(TimelineDestination, tabOptions()) },
                             icon = { Text("\uD83D\uDCD3") },
                             label = { Text("Journal") },
+                        )
+                        NavigationBarItem(
+                            selected = onPeopleTab,
+                            onClick = { if (!onPeopleTab) navController.navigate(PeopleDestination, tabOptions()) },
+                            icon = { Text("\uD83D\uDC65") },
+                            label = { Text("People") },
                         )
                     }
                 }
@@ -80,7 +92,17 @@ fun App(
                 )
                 entryEditorScreen(onDone = { navController.popBackStack() })
                 checkInScreen(onDone = { navController.popBackStack() })
+                peopleGraph(
+                    onOpenEntry = { navController.navigate(EntryEditorDestination(it)) },
+                    navController = navController,
+                )
             }
         }
     }
+}
+
+/** Top-level tab switch: the timeline stays at the bottom of the stack and a tab is never stacked twice. */
+private fun tabOptions(): NavOptions = navOptions {
+    launchSingleTop = true
+    popUpTo<TimelineDestination> { inclusive = false }
 }
