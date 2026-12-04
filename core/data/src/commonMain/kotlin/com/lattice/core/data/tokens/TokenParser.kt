@@ -9,7 +9,26 @@ data class ParsedTokens(
     val places: Set<String>,
 )
 
+enum class TokenKind { PERSON, TRACKER, CONTEXT, PLACE }
+
+/** A token's character range in the source text; [endExclusive] includes a consumed `(value)` group. */
+data class TokenSpan(val start: Int, val endExclusive: Int, val kind: TokenKind)
+
 object TokenParser {
+    /** Every token in [text], in order, with its range. [parse] is built on the same scan. */
+    fun scan(text: String): List<TokenSpan> {
+        val spans = mutableListOf<TokenSpan>()
+        scanTokens(text) { sigil, _, _, start, end -> spans += TokenSpan(start, end, kindOf(sigil)) }
+        return spans
+    }
+
+    private fun kindOf(sigil: Char): TokenKind = when (sigil) {
+        '@' -> TokenKind.PERSON
+        '#' -> TokenKind.TRACKER
+        '+' -> TokenKind.CONTEXT
+        else -> TokenKind.PLACE
+    }
+
     fun parse(text: String): ParsedTokens {
         val people = linkedSetOf<String>()
         val trackers = mutableListOf<TrackerToken>()

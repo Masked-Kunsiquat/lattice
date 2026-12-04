@@ -5,14 +5,21 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import com.lattice.core.data.mood.Face
 import com.lattice.features.journal.checkin.CheckInScreen
+import com.lattice.features.journal.entry.EntryEditorScreen
+import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
 
-/** The Journal tab (start destination). */
+/** The Journal start destination: the timeline. */
 @Serializable
-object JournalRoute
+object TimelineDestination
+
+/** The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). */
+@Serializable
+data class EntryEditorDestination(val id: Long? = null)
 
 /** The check-in screen; [face] preselects a mood. */
 @Serializable
@@ -28,10 +35,16 @@ fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions =
 }
 
 /** The default options for opening a check-in: single-top. */
-fun checkInNavOptions(): NavOptions = NavOptions.Builder().setLaunchSingleTop(true).build()
+fun checkInNavOptions(): NavOptions = navOptions { launchSingleTop = true }
 
-fun NavGraphBuilder.journalHomeScreen(onFace: (Face) -> Unit) {
-    composable<JournalRoute> { JournalHomeScreen(onFace = onFace) }
+fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, onOpen: (Long) -> Unit) {
+    composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen) }
+}
+
+fun NavGraphBuilder.entryEditorScreen(onDone: () -> Unit) {
+    composable<EntryEditorDestination> { entry ->
+        EntryEditorScreen(id = entry.toRoute<EntryEditorDestination>().id, onDone = onDone)
+    }
 }
 
 fun NavGraphBuilder.checkInScreen(onDone: () -> Unit) {

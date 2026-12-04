@@ -18,9 +18,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
-import com.lattice.features.journal.JournalRoute
+import com.lattice.features.journal.EntryEditorDestination
+import com.lattice.features.journal.TimelineDestination
 import com.lattice.features.journal.checkInScreen
-import com.lattice.features.journal.journalHomeScreen
+import com.lattice.features.journal.entryEditorScreen
+import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +49,7 @@ fun App(
         }
 
         val backStack by navController.currentBackStackEntryAsState()
-        val onJournalTab = backStack?.destination?.hasRoute(JournalRoute::class) == true
+        val onJournalTab = backStack?.destination?.hasRoute(TimelineDestination::class) == true
 
         Scaffold(
             modifier = modifier,
@@ -68,10 +70,15 @@ fun App(
         ) { padding ->
             NavHost(
                 navController = navController,
-                startDestination = JournalRoute,
+                startDestination = TimelineDestination,
                 modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             ) {
-                journalHomeScreen(onFace = { navController.navigateToCheckIn(it) })
+                timelineScreen(
+                    onFace = { navController.navigateToCheckIn(it) },
+                    onWrite = { navController.navigate(EntryEditorDestination()) },
+                    onOpen = { navController.navigate(EntryEditorDestination(it)) },
+                )
+                entryEditorScreen(onDone = { navController.popBackStack() })
                 checkInScreen(onDone = { navController.popBackStack() })
             }
         }

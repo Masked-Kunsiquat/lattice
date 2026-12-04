@@ -262,9 +262,9 @@ private fun ValueField(tracker: BoardTracker, onValue: (Double?) -> Unit) {
     )
 }
 
-private fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+internal fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
-private fun EnergyStep.label() = when (this) {
+internal fun EnergyStep.label() = when (this) {
     EnergyStep.LOW -> "Low"
     EnergyStep.OK -> "OK"
     EnergyStep.HIGH -> "High"
