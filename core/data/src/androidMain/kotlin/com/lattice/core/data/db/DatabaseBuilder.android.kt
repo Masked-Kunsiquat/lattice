@@ -12,10 +12,12 @@ private object LatticeDatabaseHolder {
 
 /**
  * Closes the current connection and clears the singleton so the next [getDatabase] builds a fresh
- * instance. Used before the import replaces the database file.
+ * instance. Used before the process restart that follows an import (the import itself runs in
+ * place, in one transaction; the restart exists because ViewModel and Koin state is stale), and by
+ * the key-lost "Start fresh" recovery before it moves the database files aside.
  *
  * The Koin-held [LatticeDatabase] and DAOs are stale after a reset (they point at the closed
- * instance), so callers must restart the process or recreate the activity afterwards.
+ * instance), so callers must restart the process afterwards; recreating the activity is not enough.
  */
 fun LatticeDatabase.Companion.closeAndReset() {
     synchronized(LatticeDatabaseHolder) {
@@ -48,4 +50,13 @@ fun LatticeDatabase.Companion.getDatabase(context: Context): LatticeDatabase {
             instance
         }
     }
+}
+
+/**
+ * Opens the singleton's connection now with a cheap `PRAGMA user_version` read, so a lost or wrong
+ * key fails here (at start-up, where MainActivity can show the recovery screen) rather than in a
+ * later query. Throws whatever opening throws, e.g. [DatabaseKeyLostException].
+ */
+fun LatticeDatabase.Companion.checkOpens(context: Context) {
+    getDatabase(context).openHelper.readableDatabase.query("PRAGMA user_version").use { it.moveToFirst() }
 }

@@ -4,10 +4,17 @@
 
     <!-- Everything is local: no INTERNET permission. -->
 
-    <!-- allowBackup is off: the database key is bound to the Keystore, so a cloud restore could not open the database. -->
+    <!--
+      allowBackup is off: the database key is bound to the Keystore, so a restored database could not
+      be opened. Device-to-device transfer (Android 12+) ignores allowBackup, so the extraction rules
+      (and fullBackupContent for API 30 and lower) also exclude every domain. If a database still
+      arrives without its key, MainActivity shows the key-lost recovery screen.
+    -->
     <application
         android:name=".LatticeApp"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lattice">

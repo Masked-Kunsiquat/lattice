@@ -6,7 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.DatabaseKeyLostException
+import com.lattice.core.data.db.DatabaseKeyStore
+import com.lattice.core.data.db.LATTICE_DATABASE_NAME
+import com.lattice.core.data.db.checkOpens
 import com.lattice.core.data.db.closeAndReset
+import com.lattice.core.data.time.AppClock
+import com.lattice.recovery.KeyLostScreen
+import com.lattice.recovery.LostDatabaseRecovery
+import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
 import org.koin.android.ext.android.get
@@ -18,6 +26,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** The action of the "Check in" launcher shortcut (see res/xml/shortcuts.xml). */
 const val ACTION_CHECK_IN = "com.lattice.shortcut.CHECK_IN"
+
+private const val TAG = "MainActivity"
 
 /** Single-activity entry point. Hosts the shared [App] and routes launcher shortcuts into it. */
 class MainActivity : ComponentActivity() {
@@ -35,8 +45,12 @@ class MainActivity : ComponentActivity() {
         documentIo = DocumentIo(this)
         // Only on a fresh start, so rotation doesn't re-navigate.
         if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
-        runDebugBackup(intent)
         enableEdgeToEdge()
+        if (databaseKeyLost()) {
+            setContent { KeyLostScreen(onStartFresh = ::startFresh) }
+            return
+        }
+        runDebugBackup(intent)
         setContent {
             App(
                 pendingShortcut = pendingShortcut,
@@ -50,8 +64,53 @@ class MainActivity : ComponentActivity() {
     // The activity is singleTop: a shortcut tapped while running arrives here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (keyLost) return
         _pendingShortcut.value = intent.toShortcut()
         runDebugBackup(intent)
+    }
+
+    private var keyLost = false
+
+    /**
+     * Opens the database before any UI, so a lost key (the database came over in a device transfer
+     * or restore, its key did not) shows [KeyLostScreen] instead of crashing in the first
+     * `koinViewModel()`. Koin wraps the failure in InstanceCreationException, so the cause chain is
+     * searched. Any other failure is rethrown unchanged.
+     */
+    private fun databaseKeyLost(): Boolean {
+        try {
+            get<LatticeDatabase>() // Koin builds it; reading the key happens here
+            LatticeDatabase.checkOpens(this) // the same singleton: open the connection
+            return false
+        } catch (e: Exception) {
+            var cause: Throwable? = e
+            while (cause != null) {
+                if (cause is DatabaseKeyLostException) {
+                    Log.w(TAG, "database key lost; showing the recovery screen", cause)
+                    keyLost = true
+                    return true
+                }
+                cause = cause.cause
+            }
+            throw e
+        }
+    }
+
+    /** "Start fresh": moves the old database aside (never deletes it), drops the key, restarts. */
+    private fun startFresh(): Boolean {
+        return try {
+            LatticeDatabase.closeAndReset()
+            LostDatabaseRecovery(deleteWrappingKey = DatabaseKeyStore::deleteWrappingKey).startFresh(
+                dbFile = getDatabasePath(LATTICE_DATABASE_NAME),
+                keyFile = DatabaseKeyStore.keyFile(this),
+                nowMillis = get<AppClock>().now().toEpochMilliseconds(),
+            )
+            restartProcess()
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "start fresh failed", e)
+            false
+        }
     }
 
     /** Debug builds only: `adb shell am start -n com.lattice/.MainActivity --ez backup_now true` runs the backup once. */
@@ -62,14 +121,18 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Called once an import has replaced the database. Recreating the activity is NOT enough: Koin
-     * holds the [LatticeDatabase], its DAOs and every repository as process singletons, and after
-     * [closeAndReset] they all point at the closed instance. So, as hangr's restore does, this
-     * closes the database, relaunches the app in a fresh task and kills the process; the next
-     * process builds a new database instance and a new Koin graph.
+     * Called once an import has replaced the data (in place, in one transaction). Recreating the
+     * activity is NOT enough: ViewModels and Koin's process singletons (the [LatticeDatabase], its
+     * DAOs, every repository) hold stale state, and after [closeAndReset] they point at the closed
+     * instance. So this closes the database and restarts the process.
      */
     private fun restartAfterImport() {
         LatticeDatabase.closeAndReset()
+        restartProcess()
+    }
+
+    /** Relaunches the app in a fresh task and kills this process: the next one builds a new database instance and Koin graph. */
+    private fun restartProcess() {
         val relaunch = packageManager.getLaunchIntentForPackage(packageName)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if (relaunch != null) startActivity(relaunch)

@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -23,7 +24,7 @@ class DatabaseKeyStore(
     context: Context,
     private val databaseFile: File = context.applicationContext.getDatabasePath(LATTICE_DATABASE_NAME),
 ) {
-    private val keyFile = File(context.applicationContext.noBackupFilesDir, KEY_FILE_NAME)
+    private val keyFile = keyFile(context)
 
     /**
      * Returns the passphrase, creating and persisting it on first use. A fresh copy each call.
@@ -80,10 +81,18 @@ class DatabaseKeyStore(
         }
     }
 
-    private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-
-    /** Decrypt path: never generates a key. */
-    private fun existingWrappingKey(): SecretKey? = keyStore().getKey(KEY_ALIAS, null) as? SecretKey
+    /**
+     * Decrypt path: never generates a key. A Keystore that refuses to load or hand back the key
+     * (UnrecoverableKeyException, KeyStoreException, ...) means the key is lost, the same as a
+     * missing one; the cause is attached and no key material is in the message.
+     */
+    private fun existingWrappingKey(): SecretKey? = try {
+        androidKeyStore().getKey(KEY_ALIAS, null) as? SecretKey
+    } catch (e: GeneralSecurityException) {
+        throw DatabaseKeyLostException("Keystore key cannot be read", e)
+    } catch (e: IOException) {
+        throw DatabaseKeyLostException("Keystore cannot be loaded", e)
+    }
 
     /** Create path only. */
     private fun createWrappingKey(): SecretKey {
@@ -99,14 +108,27 @@ class DatabaseKeyStore(
         return gen.generateKey()
     }
 
-    private companion object {
-        const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "lattice_db_wrap"
-        const val KEY_FILE_NAME = "db.key"
-        const val TRANSFORMATION = "AES/GCM/NoPadding"
-        const val TAG_BITS = 128
-        const val GCM_IV_BYTES = 12
-        const val PASSPHRASE_BYTES = 32
+    companion object {
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "lattice_db_wrap"
+        private const val KEY_FILE_NAME = "db.key"
+
+        /** `noBackupFilesDir/db.key`, the wrapped passphrase (its `.tmp` sibling is written first). */
+        fun keyFile(context: Context): File = File(context.applicationContext.noBackupFilesDir, KEY_FILE_NAME)
+
+        /**
+         * Deletes the Keystore wrapping key. Only for the key-lost "Start fresh" recovery: once
+         * gone, any existing `db.key` can never be unwrapped again.
+         */
+        fun deleteWrappingKey() {
+            androidKeyStore().deleteEntry(KEY_ALIAS)
+        }
+
+        private fun androidKeyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val TAG_BITS = 128
+        private const val GCM_IV_BYTES = 12
+        private const val PASSPHRASE_BYTES = 32
     }
 }
 

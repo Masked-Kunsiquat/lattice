@@ -103,6 +103,9 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    // The key-lost recovery screen (recovery/KeyLostScreen.kt).
+    implementation(libs.compose.mp.foundation)
+    implementation(libs.compose.mp.material3)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
