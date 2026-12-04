@@ -106,6 +106,7 @@ class EntryEditorViewModelTest {
         vm.addPerson("kim", "Kim again")
         val s = until { it.pendingErrors.isNotEmpty() }
         assertEquals(setOf("kim"), s.pendingNewPeople)
+        assertEquals("Handle @kim is already taken", s.pendingErrors.getValue("kim"))
         assertFalse(s.saved)
     }
 

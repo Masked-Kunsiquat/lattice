@@ -193,6 +193,7 @@ class EntryEditorViewModel(
 
     private fun describe(e: Throwable): String = when (e) {
         is AppError.ValidationError.InvalidInput -> e.message
+        is AppError.ValidationError.HandleTaken -> "Handle @${e.handle} is already taken"
         else -> GENERIC_ADD_ERROR
     }
 }
