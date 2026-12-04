@@ -13,6 +13,9 @@ private object LatticeDatabaseHolder {
 /**
  * Closes the current connection and clears the singleton so the next [getDatabase] builds a fresh
  * instance. Used before the import replaces the database file.
+ *
+ * The Koin-held [LatticeDatabase] and DAOs are stale after a reset (they point at the closed
+ * instance), so callers must restart the process or recreate the activity afterwards.
  */
 fun LatticeDatabase.Companion.closeAndReset() {
     synchronized(LatticeDatabaseHolder) {

@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.security.KeyStore
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -19,16 +20,58 @@ import kotlin.test.assertTrue
 class EncryptedDatabaseTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    @Before
-    fun clean() {
+    private val keyFile get() = File(context.noBackupFilesDir, "db.key")
+
+    private fun resetAll() {
         LatticeDatabase.closeAndReset()
         context.deleteDatabase(LATTICE_DATABASE_NAME)
+        keyFile.delete()
+        File(context.noBackupFilesDir, "db.key.tmp").delete()
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("lattice_db_wrap")
     }
 
+    @Before
+    fun clean() = resetAll()
+
     @After
-    fun tearDown() {
+    fun tearDown() = resetAll()
+
+    private fun createDbThenClose(): File {
+        runBlocking { LatticeDatabase.getDatabase(context).journalDao().insertEntry(sampleEntry()) }
         LatticeDatabase.closeAndReset()
-        context.deleteDatabase(LATTICE_DATABASE_NAME)
+        return context.getDatabasePath(LATTICE_DATABASE_NAME)
+    }
+
+    @Test
+    fun keyFileWithoutKeystoreKeyThrowsKeyLost() {
+        val db = createDbThenClose()
+        val size = db.length()
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("lattice_db_wrap")
+        assertFailsWith<DatabaseKeyLostException> { LatticeDatabase.getDatabase(context) }
+        assertTrue(db.exists())
+        assertEquals(size, db.length())
+        // The decrypt path must not have minted a replacement Keystore key.
+        assertTrue(!KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias("lattice_db_wrap"))
+    }
+
+    @Test
+    fun missingKeyFileWithExistingDbThrowsKeyLost() {
+        val db = createDbThenClose()
+        val size = db.length()
+        assertTrue(keyFile.delete())
+        assertFailsWith<DatabaseKeyLostException> { LatticeDatabase.getDatabase(context) }
+        assertTrue(db.exists())
+        assertEquals(size, db.length())
+        assertTrue(!keyFile.exists(), "must not mint a new key file")
+    }
+
+    @Test
+    fun truncatedKeyFileThrowsKeyLost() {
+        val db = createDbThenClose()
+        val size = db.length()
+        keyFile.writeBytes(keyFile.readBytes().copyOf(5))
+        assertFailsWith<DatabaseKeyLostException> { LatticeDatabase.getDatabase(context) }
+        assertEquals(size, db.length())
     }
 
     private fun sampleEntry() = EntryEntity(
