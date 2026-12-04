@@ -1,10 +1,20 @@
 package com.lattice.core.data.di
 
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
-/** Platform-neutral data-layer definitions. A platform module is loaded alongside it. */
+/**
+ * Platform-neutral data-layer definitions. A platform module is loaded alongside it and binds
+ * `LatticeDatabase` (Android: `androidDataModule`).
+ */
 val commonDataModule = module {
     single<AppClock> { SystemAppClock }
+    singleOf(::JournalRepository)
+    singleOf(::PeopleRepository)
+    singleOf(::TrackerRepository)
 }

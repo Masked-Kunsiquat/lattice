@@ -1,0 +1,65 @@
+package com.lattice.core.data.model
+
+import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.db.entities.PersonEntity
+import com.lattice.core.data.db.entities.PersonHandleEntity
+import com.lattice.core.data.mood.Mood
+import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
+
+/** A new check-in: the mood, the board taps, the explicit "with" people and an optional note. */
+data class CheckInDraft(val mood: Mood, val taps: List<TrackerTap>, val with: List<WithPerson>, val note: String)
+
+/** One tap on a board tracker; [value] is null for toggles. */
+data class TrackerTap(val trackerId: Long, val value: Double?)
+
+/** An explicit "with" tap: the only thing that writes contact. */
+data class WithPerson(val personId: Long, val mode: ContactMode?)
+
+/** A long entry, or an edit of any entry's text (check-ins keep their mood, taps and contacts). */
+data class EntryDraft(val text: String, val mood: Mood?, val occurredAt: Instant)
+
+/** A tracker event as shown on an entry. */
+data class TrackerUse(val trackerId: Long, val tag: String, val emoji: String, val value: Double?, val source: EventSource)
+
+data class PersonRef(val id: Long, val displayName: String)
+
+/** One entry as the timeline shows it. [localDate] is the date stored at write time. */
+data class TimelineItem(
+    val id: Long,
+    val kind: EntryKind,
+    val occurredAt: Instant,
+    val localDate: LocalDate,
+    val mood: Mood?,
+    val text: String,
+    val trackers: List<TrackerUse>,
+    val withPeople: List<PersonRef>,
+    val mentioned: List<PersonRef>,
+)
+
+/**
+ * A row of the people list. [handle] is the primary handle. [lastWith] comes only from
+ * `entry_contacts`. Archived people are included with [archived] set.
+ */
+data class PersonSummary(
+    val id: Long,
+    val displayName: String,
+    val handle: String,
+    val lastWith: LocalDate?,
+    val archived: Boolean = false,
+)
+
+/**
+ * A person's page. [handles] lists the primary handle first, then the old aliases.
+ * [withHistory] are entries with an explicit contact; [mentionedIn] are entries whose text
+ * mentions them. Both are newest first.
+ */
+data class PersonPage(
+    val person: PersonEntity,
+    val handles: List<PersonHandleEntity>,
+    val withHistory: List<TimelineItem>,
+    val mentionedIn: List<TimelineItem>,
+    val lastWith: LocalDate?,
+)

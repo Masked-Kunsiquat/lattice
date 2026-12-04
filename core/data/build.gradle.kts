@@ -62,6 +62,11 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
         }
+        jvmTest.dependencies {
+            // Module.verify() for DataKoinModuleTest.
+            implementation(project.dependencies.platform(libs.koin.bom))
+            implementation(libs.koin.test)
+        }
         androidMain.dependencies {
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.android)

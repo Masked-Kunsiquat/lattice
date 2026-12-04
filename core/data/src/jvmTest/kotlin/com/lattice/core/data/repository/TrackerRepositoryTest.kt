@@ -1,0 +1,80 @@
+package com.lattice.core.data.repository
+
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.TrackerTap
+import com.lattice.core.data.mood.Mood
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class TrackerRepositoryTest {
+
+    private lateinit var f: RepoFixture
+    private val trackers get() = f.trackers
+
+    @BeforeTest
+    fun setUp() {
+        f = RepoFixture()
+    }
+
+    @AfterTest
+    fun tearDown() = f.close()
+
+    // --- Brief tests ---
+
+    @Test fun reorderPersists() = runTest {
+        val ids = trackers.board().first().map { it.id }
+        assertEquals(12, ids.size)
+        trackers.reorder(ids.reversed())
+        assertEquals(ids.reversed(), trackers.board().first().map { it.id })
+    }
+
+    @Test fun archivedTrackerLeavesBoardButKeepsHistory() = runTest {
+        val walkId = f.trackerId("walk")
+        val entryId = ok(f.journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(walkId, null)), emptyList(), "")))
+        trackers.setArchived(walkId, true)
+        assertFalse(trackers.board().first().any { it.id == walkId })
+        assertTrue(trackers.all().first().single { it.id == walkId }.archived)
+        val use = f.journal.timeline().first().single { it.id == entryId }.trackers.single()
+        assertEquals("walk", use.tag); assertEquals("🚶", use.emoji)
+    }
+
+    // --- Additional coverage ---
+
+    @Test fun boardSkipsOffBoardTrackers() = runTest {
+        val walk = trackers.all().first().single { it.tag == "walk" }
+        trackers.upsert(walk.copy(onBoard = false))
+        assertFalse(trackers.board().first().any { it.tag == "walk" })
+        assertTrue(trackers.all().first().any { it.tag == "walk" })
+    }
+
+    @Test fun upsertInsertsNewAndUpdatesExisting() = runTest {
+        trackers.upsert(TrackerEntity(tag = "Tea", label = "Tea", emoji = "🍵", kind = TrackerKind.COUNT, onBoard = true, boardOrder = 50))
+        val tea = trackers.all().first().single { it.tag == "tea" }
+        trackers.upsert(tea.copy(label = "Green tea"))
+        assertEquals("Green tea", trackers.all().first().single { it.tag == "tea" }.label)
+        assertEquals(13, trackers.all().first().size)
+    }
+
+    @Test fun ensureTagsReturnsExistingAndCreatesMissing() = runTest {
+        val walkId = f.trackerId("walk")
+        val map = trackers.ensureTags(listOf("walk", "Sauna", "plunge"), valued = setOf("plunge"))
+        assertEquals(walkId, map["walk"])
+        val all = trackers.all().first()
+        val sauna = all.single { it.tag == "sauna" }
+        val plunge = all.single { it.tag == "plunge" }
+        assertEquals(sauna.id, map["sauna"]); assertEquals(plunge.id, map["plunge"])
+        assertEquals(TrackerKind.TOGGLE, sauna.kind); assertEquals(TrackerKind.VALUE, plunge.kind)
+        assertFalse(sauna.onBoard); assertFalse(plunge.onBoard)
+        // Idempotent.
+        assertEquals(map, trackers.ensureTags(listOf("walk", "sauna", "plunge")))
+        assertEquals(14, trackers.all().first().size)
+    }
+}
