@@ -2,12 +2,19 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     // KMP Android libraries only create lint tasks for main code when this plugin is applied.
     alias(libs.plugins.android.lint)
 }
 
 kotlin {
+    compilerOptions {
+        // Room KSP generates `actual object <Db>Constructor`; expect/actual classes are Beta.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     android {
         namespace = "com.lattice.core.data"
         compileSdk = libs.versions.compileSdk.get().toInt()
@@ -35,8 +42,17 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             // Instant, TimeZone and LocalDate; AppClock's signatures expose its types.
             api(libs.kotlinx.datetime)
+            // Room KMP: entities, DAOs and the database live in commonMain.
+            implementation(libs.room.runtime)
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
+        }
+        jvmMain.dependencies {
+            // Platform builders choose the driver; JVM and iOS use the plain bundled one.
+            implementation(libs.sqlite.bundled)
+        }
+        iosMain.dependencies {
+            implementation(libs.sqlite.bundled)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -55,4 +71,16 @@ tasks.register("test") {
     group = "verification"
     description = "Runs core/data's Android host tests and JVM tests."
     dependsOn("testAndroidHostTest", "jvmTest")
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
+dependencies {
+    // Room KSP for every target; each generates its own `actual object LatticeDatabaseConstructor`.
+    add("kspAndroid", libs.room.compiler)
+    add("kspJvm", libs.room.compiler)
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
 }

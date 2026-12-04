@@ -19,6 +19,10 @@ core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on An
 
 Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. Later tasks add `features/journal`, `features/people` and `features/settings`.
 
+## Room
+
+`LatticeDatabase` (`core/data/.../db`) is file `lattice.db`, version 1; the schema JSON is exported to `core/data/schemas/` and committed. Every schema change needs a migration and a new committed schema version. `configureLatticeDatabase()` sets no driver: each platform builder does (JVM and iOS: `BundledSQLiteDriver`; Android: SQLCipher, added in a later task). Seeding (12 trackers) runs in `onCreate`, `PRAGMA foreign_keys = ON` in `onOpen`. JVM tests in any module use `inMemoryLatticeDatabase()` (`com.lattice.core.data.db.testing`, core/data jvmMain).
+
 ## Verification
 
 Run before each PR:
