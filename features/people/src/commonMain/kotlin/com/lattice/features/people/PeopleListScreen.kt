@@ -1,0 +1,109 @@
+package com.lattice.features.people
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.model.PersonSummary
+import org.koin.compose.viewmodel.koinViewModel
+
+/** The People tab: everyone by last contact, archived people in a collapsed section. */
+@Composable
+fun PeopleListScreen(
+    onOpenPerson: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PeopleListViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val editError by viewModel.editError.collectAsStateWithLifecycle()
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var archivedOpen by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { viewModel.clearEditError(); adding = true },
+                text = { Text("Add person") },
+                icon = { Text("+") },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (state.loaded && state.active.isEmpty() && state.archived.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        "No people yet. Add someone to keep track of when you last saw them.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(state.active, key = { it.id }) { PersonRow(it) { onOpenPerson(it.id) } }
+            if (state.archived.isNotEmpty()) {
+                item(key = "archived-header") {
+                    Text(
+                        (if (archivedOpen) "\u25BE " else "\u25B8 ") + "Archived (${state.archived.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth().clickable { archivedOpen = !archivedOpen }.padding(vertical = 16.dp),
+                    )
+                }
+                if (archivedOpen) {
+                    items(state.archived, key = { it.id }) { PersonRow(it) { onOpenPerson(it.id) } }
+                }
+            }
+        }
+    }
+
+    if (adding) {
+        PersonEditDialog(
+            title = "Add person",
+            initialName = "",
+            initialHandle = "",
+            error = editError,
+            onChange = viewModel::clearEditError,
+            onSave = { name, handle -> viewModel.create(name, handle) { adding = false } },
+            onDismiss = { adding = false },
+        )
+    }
+}
+
+@Composable
+private fun PersonRow(person: PersonSummary, onClick: () -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
+        Text(person.displayName, style = MaterialTheme.typography.titleMedium)
+        Text("@${person.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        Text(
+            person.lastWith?.let { "last with: ${formatDate(it)}" } ?: "no check-ins with them yet",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+    }
+}

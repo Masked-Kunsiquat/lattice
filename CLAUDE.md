@@ -1,0 +1,55 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repository.
+
+## Project
+
+**Lattice** is a local-first Android journal app: mood check-ins, free-text entries, people and trackers. Kotlin Multiplatform with Compose Multiplatform, Room KMP, Koin (no annotations) and Kermit. No accounts, no network. The design is in `docs/superpowers/specs/2026-12-04-lattice-design.md` and the Phase 1 plan is in `docs/superpowers/plans/2026-12-04-lattice-phase-1.md`.
+
+The Gradle root is the repo root. Package root `com.lattice`; applicationId `com.lattice`; no product flavors.
+
+## Modules
+
+```
+app/          Android start-up: LatticeApp (startKoin), MainActivity, di/AppKoinModule (allModules)
+shared/       KMP/CMP root: App()
+core/data/    KMP: AppClock, DataResult, AppError, Koin data module (dataModule = commonDataModule + androidDataModule)
+core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule, MoodFaces
+features/journal/  KMP/CMP: TimelineDestination (start) + TimelineScreen, EntryEditorDestination + editor (token highlighting, mood grid), CheckInDestination + screen, journalModule
+features/people/   KMP/CMP: PeopleDestination + PersonDestination, people list, person page (With and Mentioned tabs), add/edit dialog, peopleModule
+features/settings/ KMP/CMP: SettingsDestination (tab) + TrackerBoardDestination (board editor) + DataDestination (export/import), DocumentActions, settingsModule
+```
+
+Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. The "Check in" launcher shortcut (`res/xml/shortcuts.xml`, action `com.lattice.shortcut.CHECK_IN`) is routed by `MainActivity` into `App(pendingShortcut)`.
+
+## Room
+
+`LatticeDatabase` (`core/data/.../db`) is file `lattice.db`, version 1; the schema JSON is exported to `core/data/schemas/` and committed. Every schema change needs a migration and a new committed schema version. `configureLatticeDatabase()` sets no driver: each platform builder does (JVM and iOS: `BundledSQLiteDriver`; Android: no driver, SQLCipher via Room's `openHelperFactory(SupportOpenHelperFactory(passphrase))` in `getDatabase(context)`). Seeding (12 trackers) runs in `onCreate`, `PRAGMA foreign_keys = ON` in `onOpen`. The Android passphrase is 32 random bytes wrapped by a Keystore AES-GCM key (`lattice_db_wrap`) in `noBackupFilesDir/db.key` (`DatabaseKeyStore`); never log it. Backup and device transfer exclude every domain (`res/xml/data_extraction_rules.xml`, `backup_rules.xml` for API 30 and lower); if a database still arrives without its key, `MainActivity` opens the database before `App()` and shows `recovery/KeyLostScreen`, whose confirmed "Start fresh" (`LostDatabaseRecovery`) renames the database files to `<name>.lost-<millis>` (never deletes them), drops `db.key` and the Keystore alias, and restarts. Instrumented DB tests (`EncryptedDatabaseTest`) run on a device with `./gradlew :core:data:connectedAndroidDeviceTest`. JVM tests in any module use `inMemoryLatticeDatabase()` (`com.lattice.core.data.db.testing`, core/data jvmMain).
+
+## Export and import
+
+`core/data/.../backup`: `BackupRepository.snapshot()` reads every table in one read transaction; `BackupCodec` writes it as `BackupDocument` JSON (`app = "lattice"`, `formatVersion = 1`, values exactly as the DB stores them: epoch-ms instants, ISO `localDate`, lowercase enums, ids preserved). `BackupCodec.decode` throws only `BackupFormatException` and refuses non-JSON, another app, a newer format, missing or unknown fields and broken references. `replaceAll` deletes and re-inserts everything in ONE write transaction with foreign keys on, so a bad file changes nothing. Changing any entity means changing its row DTO and, if the meaning changes, bumping `BACKUP_FORMAT_VERSION`. On Android, the SAF pickers are `app/.../data/DocumentIo.kt`, passed into `App(documents = ...)`; the import runs in place (that one transaction; the database file is not replaced), then `MainActivity.restartAfterImport()` calls `closeAndReset()` and restarts the process, because ViewModel and Koin singleton state is stale (recreating the activity is not enough).
+
+## Automatic backup
+
+`app/.../backup`: `BackupFolderStore` (implements `AutoBackupSettings` from features/settings; DataStore plus the persistable SAF permission), `BackupScheduler` (unique periodic work `lattice-auto-backup`, 24 h, battery not low, `UPDATE`) and `BackupWorker` (Koin `workerOf`; `workManagerFactory()` in `LatticeApp`, `WorkManagerInitializer` removed in the manifest). It writes `lattice-backup-<AppClock.today()>.json` via a `.tmp` name and rename (direct write if the provider cannot rename), then `filesToDelete` keeps the newest 7 by the date in the name and ignores everything else. A lost permission or folder clears the folder, cancels the work and flags it for the Data screen. A periodic job cannot be forced early: in a debug build run `adb shell am start -n com.lattice/.MainActivity --ez backup_now true`.
+
+## Verification
+
+Run before each PR:
+
+```bash
+./gradlew test :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
+```
+
+This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).
+
+## Rules
+
+- **Clock:** read now and today through `AppClock` (`com.lattice.core.data.time`; `SystemAppClock` in production, `FixedAppClock` in tests), never `Clock.System`, `currentSystemDefault()`, `System.currentTimeMillis()`, `Instant.now()`, `LocalDate(Time).now()`, `java.util.Date(`, `Calendar.getInstance` or `SystemClock.`. The only exception is `AppClock.kt`. CI's `clock-reads` job fails on any other direct read.
+- **A mention is never contact.** `@person` in any text writes only `entry_mentions`. Only an explicit "with" tap in a check-in writes `entry_contacts`.
+- **Text is the source of truth.** Mentions, contexts and places are derived from entry text and rebuilt on save.
+- **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`.
+- **Repositories** return `DataResult<T>` and rethrow `CancellationException`.
+- **Destructive actions** go through an `AlertDialog` confirmation.
+- **Copy** never says "causes" or "makes you"; Phase 1 shows no insights.

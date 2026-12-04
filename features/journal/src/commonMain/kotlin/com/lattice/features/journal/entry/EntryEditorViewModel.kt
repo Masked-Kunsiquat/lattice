@@ -1,0 +1,230 @@
+package com.lattice.features.journal.entry
+
+import androidx.lifecycle.ViewModel
+import co.touchlab.kermit.Logger
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.PersonRef
+import com.lattice.core.data.model.TrackerUse
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlin.time.Instant
+
+data class EntryEditorUiState(
+    val loaded: Boolean = false,
+    val notFound: Boolean = false,
+    val isNew: Boolean = true,
+    /** A check-in keeps its mood (it can change but not be cleared) and shows taps and "with" read-only. */
+    val isCheckIn: Boolean = false,
+    val text: String = "",
+    val mood: Mood? = null,
+    val occurredAt: Instant = Instant.fromEpochMilliseconds(0),
+    /** The clock's zone, for showing and editing [occurredAt]. */
+    val zone: TimeZone = TimeZone.UTC,
+    val trackers: List<TrackerUse> = emptyList(),
+    val withPeople: List<PersonRef> = emptyList(),
+    val saving: Boolean = false,
+    /** True once everything is done (saved, and any unknown-handle prompt answered). */
+    val saved: Boolean = false,
+    val deleted: Boolean = false,
+    /** Lowercase handles in the saved text that match no person; the sheet asks about each. */
+    val pendingNewPeople: Set<String> = emptySet(),
+    /** Handles whose create is running; their rows are disabled and the sheet can't be dismissed. */
+    val addingHandles: Set<String> = emptySet(),
+    /** Per-handle create failures, shown on that handle's row. */
+    val pendingErrors: Map<String, String> = emptyMap(),
+    val error: String? = null,
+    /** What was loaded, or last saved: [isDirty] compares against it. Null until loaded. */
+    val baseline: EditorBaseline? = null,
+) {
+    val canSave: Boolean get() = loaded && !saving && !saved && (text.isNotBlank() || mood != null)
+
+    /** True when text, mood or time differs from [baseline], so leaving would lose changes. */
+    val isDirty: Boolean
+        get() = baseline != null && (text != baseline.text || mood != baseline.mood || occurredAt != baseline.occurredAt)
+}
+
+/** The editable fields as last loaded or saved. */
+data class EditorBaseline(val text: String, val mood: Mood?, val occurredAt: Instant)
+
+private val log = Logger.withTag("EntryEditor")
+
+private const val GENERIC_ADD_ERROR = "Couldn't add this person. Please try again."
+
+class EntryEditorViewModel(
+    private val journal: JournalRepository,
+    private val people: PeopleRepository,
+    private val clock: AppClock,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(EntryEditorUiState())
+    val state: StateFlow<EntryEditorUiState> = _state.asStateFlow()
+
+    private var started = false
+    private var entryId: Long? = null
+
+    /** Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless. */
+    fun load(id: Long?) {
+        if (started) return
+        started = true
+        entryId = id
+        if (id == null) {
+            val now = clock.now()
+            _state.update {
+                it.copy(
+                    loaded = true,
+                    isNew = true,
+                    occurredAt = now,
+                    zone = clock.timeZone(),
+                    baseline = EditorBaseline(it.text, it.mood, now),
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            val item = journal.item(id).first()
+            _state.update {
+                if (item == null) {
+                    it.copy(loaded = true, notFound = true, zone = clock.timeZone())
+                } else {
+                    it.copy(
+                        loaded = true,
+                        isNew = false,
+                        isCheckIn = item.kind == EntryKind.CHECKIN,
+                        text = item.text,
+                        mood = item.mood,
+                        occurredAt = item.occurredAt,
+                        zone = clock.timeZone(),
+                        trackers = item.trackers,
+                        withPeople = item.withPeople,
+                        baseline = EditorBaseline(item.text, item.mood, item.occurredAt),
+                    )
+                }
+            }
+        }
+    }
+
+    fun setText(text: String) = _state.update { it.copy(text = text) }
+
+    fun setMood(mood: Mood) = _state.update { it.copy(mood = mood) }
+
+    /** No-op for a check-in: it always has a mood. */
+    fun clearMood() = _state.update { if (it.isCheckIn) it else it.copy(mood = null) }
+
+    fun setOccurredAt(at: Instant) = _state.update { it.copy(occurredAt = at) }
+
+    fun save() {
+        val s = _state.value
+        if (!s.canSave) return
+        _state.update { it.copy(saving = true, error = null) }
+        val draft = EntryDraft(text = s.text.trim(), mood = s.mood, occurredAt = s.occurredAt)
+        viewModelScope.launch {
+            val result = journal.saveEntry(entryId, draft)
+            if (result !is DataResult.Success) {
+                _state.update { it.copy(saving = false, error = "Couldn't save. Please try again.") }
+                return@launch
+            }
+            // From here on, saving again edits this entry rather than adding a second one.
+            entryId = result.data
+            // The entry is saved: a failure here only skips the new-people prompt.
+            val unknown = try {
+                journal.unknownHandles(draft.text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.e(e) { "unknown-handle lookup failed after save" }
+                emptySet()
+            }
+            val savedAs = EditorBaseline(s.text, s.mood, s.occurredAt)
+            _state.update {
+                if (unknown.isEmpty()) it.copy(saving = false, saved = true, baseline = savedAs)
+                else it.copy(saving = false, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs)
+            }
+        }
+    }
+
+    /** Test seam: how a person is created (display name, handle). Defaults to the repository. */
+    internal var createPerson: suspend (displayName: String, handle: String) -> DataResult<Long> =
+        { name, handle -> people.create(name, handle) }
+
+    /** Creates the person (which relinks earlier mentions). A failure stays on that handle's row. */
+    fun addPerson(handle: String, displayName: String) {
+        if (handle !in _state.value.pendingNewPeople) return
+        // Claim the handle atomically so a double tap can't start a second create.
+        val before = _state.getAndUpdate {
+            if (handle in it.addingHandles) it
+            else it.copy(addingHandles = it.addingHandles + handle, pendingErrors = it.pendingErrors - handle)
+        }
+        if (handle in before.addingHandles) return
+        viewModelScope.launch {
+            val failure: String? = try {
+                when (val r = createPerson(displayName, handle)) {
+                    is DataResult.Success -> null
+                    is DataResult.Error -> describe(r.throwable)
+                    DataResult.Loading -> GENERIC_ADD_ERROR
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                GENERIC_ADD_ERROR
+            } finally {
+                // Every path leaves the handle no longer in flight, so the sheet can always be dismissed.
+                _state.update { it.copy(addingHandles = it.addingHandles - handle) }
+            }
+            if (failure == null) resolve(handle)
+            else _state.update { it.copy(pendingErrors = it.pendingErrors + (handle to failure)) }
+        }
+    }
+
+    /** "Not now": leaves the handle as plain text. Ignored while that handle is being added. */
+    fun skipPerson(handle: String) {
+        if (handle in _state.value.addingHandles) return
+        resolve(handle)
+    }
+
+    /** The sheet was dismissed: "Not now" for every remaining handle, unless an add is running. */
+    fun dismissPending() {
+        if (_state.value.addingHandles.isNotEmpty()) return
+        _state.update { it.copy(pendingNewPeople = emptySet(), pendingErrors = emptyMap(), saved = true) }
+    }
+
+    private fun resolve(handle: String) = _state.update {
+        val left = it.pendingNewPeople - handle
+        it.copy(
+            pendingNewPeople = left,
+            addingHandles = it.addingHandles - handle,
+            pendingErrors = it.pendingErrors - handle,
+            saved = left.isEmpty(),
+        )
+    }
+
+    fun delete() {
+        val id = entryId ?: return
+        viewModelScope.launch {
+            when (journal.delete(id)) {
+                is DataResult.Success -> _state.update { it.copy(deleted = true) }
+                else -> _state.update { it.copy(error = "Couldn't delete. Please try again.") }
+            }
+        }
+    }
+
+    private fun describe(e: Throwable): String = when (e) {
+        is AppError.ValidationError.InvalidInput -> e.message
+        is AppError.ValidationError.HandleTaken -> "Handle @${e.handle} is already taken"
+        else -> GENERIC_ADD_ERROR
+    }
+}

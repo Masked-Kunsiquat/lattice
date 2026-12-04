@@ -1,0 +1,90 @@
+package com.lattice.features.settings
+
+import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.time.FixedAppClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.TimeZone
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AutoBackupViewModelTest {
+    private val clock = FixedAppClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
+    private lateinit var db: LatticeDatabase
+    private lateinit var settings: FakeAutoBackupSettings
+    private lateinit var vm: DataViewModel
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        db = inMemoryLatticeDatabase()
+        settings = FakeAutoBackupSettings()
+        vm = DataViewModel(BackupRepository(db, clock), clock, settings)
+    }
+
+    @AfterTest fun tearDown() {
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    @Test fun startsWithNoFolder() {
+        val s = vm.autoBackup.value
+        assertNull(s.folderUri)
+        assertNull(s.lastBackup)
+        assertEquals(false, s.folderLost)
+        assertNull(s.error)
+    }
+
+    @Test fun choosingAFolderStoresIt() {
+        vm.chooseBackupFolder("content://tree/backups")
+        assertEquals(listOf<String?>("content://tree/backups"), settings.setCalls)
+        assertEquals("content://tree/backups", vm.autoBackup.value.folderUri)
+    }
+
+    @Test fun clearingTheFolderStoresNull() {
+        vm.chooseBackupFolder("content://tree/backups")
+        vm.clearBackupFolder()
+        assertEquals(listOf("content://tree/backups", null), settings.setCalls)
+        assertNull(vm.autoBackup.value.folderUri)
+    }
+
+    @Test fun lastBackupIsShownInTheClocksZone() {
+        settings.simulateBackup(Instant.parse("2026-12-05T03:30:00Z"))
+        // 03:30 UTC is 21:30 on Dec 4 in Chicago.
+        assertEquals("2026-12-04 21:30", vm.autoBackup.value.lastBackupText)
+    }
+
+    @Test fun lostFolderShowsTheMessage() {
+        vm.chooseBackupFolder("content://tree/backups")
+        settings.simulateLost()
+        val s = vm.autoBackup.value
+        assertNull(s.folderUri)
+        assertTrue(s.folderLost)
+        assertEquals("Backup folder no longer available \u2014 choose it again", s.lostMessage)
+    }
+
+    @Test fun choosingAgainClearsTheLostMessage() {
+        settings.simulateLost()
+        vm.chooseBackupFolder("content://tree/new")
+        assertEquals(false, vm.autoBackup.value.folderLost)
+        assertNull(vm.autoBackup.value.lostMessage)
+    }
+
+    @Test fun failureToStoreIsReported() {
+        settings.failNextSet = SecurityException("no permission")
+        vm.chooseBackupFolder("content://tree/backups")
+        assertNull(vm.autoBackup.value.folderUri)
+        assertTrue(vm.autoBackup.value.error!!.startsWith("Could not use that folder"))
+        vm.clearBackupFolderError()
+        assertNull(vm.autoBackup.value.error)
+    }
+}

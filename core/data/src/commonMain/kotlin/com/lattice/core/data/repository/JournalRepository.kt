@@ -1,0 +1,206 @@
+package com.lattice.core.data.repository
+
+import com.lattice.core.data.db.ContextKind
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.entities.EntryContactEntity
+import com.lattice.core.data.db.entities.EntryContextEntity
+import com.lattice.core.data.db.entities.EntryEntity
+import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.EntryWithRelations
+import com.lattice.core.data.db.entities.PersonEntity
+import com.lattice.core.data.db.entities.TrackerEventEntity
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.PersonRef
+import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.model.TrackerUse
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.tokens.TokenParser
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+
+/**
+ * Check-ins and entries. Every save runs in one transaction: write the entry row, delete the
+ * text-derived rows (`source = text` tracker events, mentions, contexts), then re-parse the text and
+ * insert them again. Tap events and contacts are written only by [saveCheckIn] and are never
+ * touched by a re-parse. A mention never writes contact.
+ *
+ * `localDate` is computed once at write time from [AppClock.timeZone] and stored; it is never
+ * recomputed on read, and an edit recomputes it only when `occurredAt` changes.
+ */
+class JournalRepository(
+    private val db: LatticeDatabase,
+    private val clock: AppClock,
+) {
+    private val dao = db.journalDao()
+    private val peopleDao = db.peopleDao()
+    private val trackerDao = db.trackerDao()
+
+    /** Saves a new check-in at [AppClock.now] with its taps, contacts and note. Returns its id. */
+    suspend fun saveCheckIn(draft: CheckInDraft): DataResult<Long> = dataCall {
+        db.writeTransaction {
+            val now = clock.now()
+            val nowMs = now.toEpochMilliseconds()
+            val id = dao.insertEntry(
+                EntryEntity(
+                    kind = EntryKind.CHECKIN,
+                    occurredAt = nowMs,
+                    localDate = localDateOf(now, clock.timeZone()).toString(),
+                    valence = draft.mood.valence,
+                    energy = draft.mood.energy,
+                    text = draft.note,
+                    createdAt = nowMs,
+                    updatedAt = nowMs,
+                ),
+            )
+            rebuildTextRows(id, draft.note)
+            if (draft.taps.isNotEmpty()) {
+                dao.insertEvents(
+                    draft.taps.map { TrackerEventEntity(entryId = id, trackerId = it.trackerId, value = it.value, source = EventSource.TAP) },
+                )
+            }
+            if (draft.with.isNotEmpty()) {
+                dao.insertContacts(
+                    draft.with.distinctBy { it.personId }.map { EntryContactEntity(entryId = id, personId = it.personId, mode = it.mode) },
+                )
+            }
+            id
+        }
+    }
+
+    /**
+     * Creates an entry (`id == null`) or rewrites an existing one's text, mood and `occurredAt`.
+     * An existing entry keeps its kind, its tap events and its contacts; a check-in must keep a mood.
+     * Returns the entry's id, or [AppError.DatabaseError.NotFound] if [id] does not exist.
+     */
+    suspend fun saveEntry(id: Long?, draft: EntryDraft): DataResult<Long> = dataCall {
+        db.writeTransaction {
+            val nowMs = clock.now().toEpochMilliseconds()
+            val occurredMs = draft.occurredAt.toEpochMilliseconds()
+            val entryId = if (id == null) {
+                dao.insertEntry(
+                    EntryEntity(
+                        kind = EntryKind.ENTRY,
+                        occurredAt = occurredMs,
+                        localDate = localDateOf(draft.occurredAt, clock.timeZone()).toString(),
+                        valence = draft.mood?.valence,
+                        energy = draft.mood?.energy,
+                        text = draft.text,
+                        createdAt = nowMs,
+                        updatedAt = nowMs,
+                    ),
+                )
+            } else {
+                val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
+                if (existing.kind == EntryKind.CHECKIN && draft.mood == null) {
+                    throw AppError.ValidationError.InvalidInput("A check-in needs a mood")
+                }
+                // Review focus: the stored date never shifts unless the time itself was edited.
+                val localDate = if (occurredMs == existing.occurredAt) {
+                    existing.localDate
+                } else {
+                    localDateOf(draft.occurredAt, clock.timeZone()).toString()
+                }
+                dao.updateEntry(
+                    existing.copy(
+                        occurredAt = occurredMs,
+                        localDate = localDate,
+                        valence = draft.mood?.valence,
+                        energy = draft.mood?.energy,
+                        text = draft.text,
+                        updatedAt = nowMs,
+                    ),
+                )
+                id
+            }
+            rebuildTextRows(entryId, draft.text)
+            entryId
+        }
+    }
+
+    /** Deletes an entry and (by cascade) all its rows. [AppError.DatabaseError.NotFound] if absent. */
+    suspend fun delete(id: Long): DataResult<Unit> = dataCall {
+        if (dao.deleteEntry(id) == 0) throw AppError.DatabaseError.NotFound()
+    }
+
+    /** Every entry, newest first. */
+    fun timeline(): Flow<List<TimelineItem>> = dao.timeline().map { rows -> rows.map(::toTimelineItem) }
+
+    fun item(id: Long): Flow<TimelineItem?> = dao.item(id).map { row -> row?.let(::toTimelineItem) }
+
+    /** The `@handles` in [text] that no person holds (lowercase). */
+    suspend fun unknownHandles(text: String): Set<String> {
+        val handles = TokenParser.parse(text).people
+        if (handles.isEmpty()) return emptySet()
+        val known = peopleDao.getHandles(handles.toList()).mapTo(HashSet()) { it.handle }
+        return handles.filterTo(LinkedHashSet()) { it !in known }
+    }
+
+    /**
+     * Deletes and re-inserts [entryId]'s text-derived rows from [text]. Never touches tap events or
+     * contacts. Call it inside a write transaction.
+     */
+    private suspend fun rebuildTextRows(entryId: Long, text: String) {
+        dao.deleteTextEvents(entryId)
+        dao.deleteMentions(entryId)
+        dao.deleteContexts(entryId)
+        val parsed = TokenParser.parse(text)
+        if (parsed.trackers.isNotEmpty()) {
+            val ids = ensureTrackerTags(
+                trackerDao,
+                parsed.trackers.map { it.tag },
+                parsed.trackers.filter { it.value != null }.mapTo(HashSet()) { it.tag },
+            )
+            dao.insertEvents(
+                parsed.trackers.map {
+                    TrackerEventEntity(entryId = entryId, trackerId = ids.getValue(it.tag), value = it.value, source = EventSource.TEXT)
+                },
+            )
+        }
+        linkMentions(entryId, parsed.people)
+        val contexts = parsed.contexts.map { EntryContextEntity(entryId, ContextKind.CONTEXT, it) } +
+            parsed.places.map { EntryContextEntity(entryId, ContextKind.PLACE, it) }
+        if (contexts.isNotEmpty()) dao.insertContexts(contexts)
+    }
+
+    /**
+     * Inserts a mention row for each of [handles] that resolves to a person; unknown handles are
+     * skipped (they stay in the text). Existing rows are kept. Writes only `entry_mentions`.
+     * Call it inside a write transaction.
+     */
+    internal suspend fun linkMentions(entryId: Long, handles: Set<String>) {
+        if (handles.isEmpty()) return
+        val personIds = peopleDao.getHandles(handles.toList()).map { it.personId }.distinct()
+        if (personIds.isNotEmpty()) dao.insertMentions(personIds.map { EntryMentionEntity(entryId, it) })
+    }
+
+    internal fun toTimelineItem(row: EntryWithRelations): TimelineItem = with(row) {
+        TimelineItem(
+            id = entry.id,
+            kind = entry.kind,
+            occurredAt = Instant.fromEpochMilliseconds(entry.occurredAt),
+            localDate = LocalDate.parse(entry.localDate),
+            mood = entry.valence?.let { Mood(it, entry.energy) },
+            text = entry.text,
+            trackers = events.sortedBy { it.event.id }.map {
+                TrackerUse(it.tracker.id, it.tracker.tag, it.tracker.emoji, it.event.value, it.event.source)
+            },
+            withPeople = withPeople.toRefs(),
+            mentioned = mentioned.toRefs(),
+        )
+    }
+
+    private fun List<PersonEntity>.toRefs(): List<PersonRef> =
+        sortedWith(compareBy({ it.displayName.lowercase() }, { it.id })).map { PersonRef(it.id, it.displayName) }
+
+    private fun localDateOf(instant: Instant, zone: TimeZone): LocalDate = instant.toLocalDateTime(zone).date
+}

@@ -1,0 +1,39 @@
+package com.lattice.core.data.di
+
+import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.inMemoryTestDb
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
+import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import org.koin.test.verify.verify
+import kotlin.test.Test
+import kotlin.test.assertNotNull
+
+class DataKoinModuleTest {
+
+    @OptIn(KoinExperimentalAPI::class)
+    @Test fun commonDataModuleVerifies() {
+        // LatticeDatabase is bound per platform (androidDataModule on Android).
+        commonDataModule.verify(extraTypes = listOf(LatticeDatabase::class))
+    }
+
+    @Test fun repositoriesResolveWithADatabase() {
+        val db = inMemoryTestDb()
+        val app = koinApplication {
+            modules(commonDataModule, module { single<LatticeDatabase> { db } })
+        }
+        try {
+            assertNotNull(app.koin.get<JournalRepository>())
+            assertNotNull(app.koin.get<PeopleRepository>())
+            assertNotNull(app.koin.get<TrackerRepository>())
+            assertNotNull(app.koin.get<BackupRepository>())
+        } finally {
+            app.close()
+            db.close()
+        }
+    }
+}

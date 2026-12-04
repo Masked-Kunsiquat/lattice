@@ -1,0 +1,72 @@
+package com.lattice.features.journal.timeline
+
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.time.FixedAppClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TimelineViewModelTest {
+    private lateinit var db: LatticeDatabase
+    private lateinit var journal: JournalRepository
+    private lateinit var vm: TimelineViewModel
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        db = inMemoryLatticeDatabase()
+        journal = JournalRepository(db, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))
+        vm = TimelineViewModel(journal, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))
+        vm.state.onEach { }.launchIn(scope)
+    }
+
+    @AfterTest fun tearDown() {
+        scope.cancel()
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun add(at: String, mood: Mood?, text: String = "x") {
+        await { journal.saveEntry(null, EntryDraft(text, mood, Instant.parse(at))) }
+    }
+
+    @Test fun groupsByLocalDateNewestFirst() {
+        add("2026-12-03T08:00:00Z", Mood(0.0, null))
+        add("2026-12-04T09:00:00Z", Mood(1.0, null))
+        add("2026-12-03T20:00:00Z", Mood(0.5, null))
+        val s = await { vm.state.first { it.days.sumOf { d -> d.items.size } == 3 } }
+        assertEquals(listOf(LocalDate(2026, 12, 4), LocalDate(2026, 12, 3)), s.days.map { it.date })
+        assertEquals(0.25, s.days[1].averageValence)
+        assertEquals(Face.MEH, Face.nearest(s.days[1].averageValence!!))
+        assertEquals(listOf(20, 8), s.days[1].items.map { it.occurredAt.toString().substring(11, 13).toInt() })
+    }
+
+    @Test fun dayWithoutMoodHasNoAverage() {
+        add("2026-12-04T09:00:00Z", null, "just words")
+        val s = await { vm.state.first { it.days.isNotEmpty() } }
+        assertNull(s.days.single().averageValence)
+    }
+}

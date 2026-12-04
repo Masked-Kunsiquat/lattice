@@ -1,0 +1,178 @@
+package com.lattice.features.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.repository.isTokenName
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the add/edit form holds. [tag] is used only when adding; an edit never renames a tag. */
+data class TrackerDraft(
+    val tag: String,
+    val label: String,
+    val emoji: String,
+    val kind: TrackerKind,
+    val unit: String?,
+    val onBoard: Boolean,
+)
+
+/** Why a tracker change was rejected. */
+sealed interface TrackerError {
+    data object InvalidTag : TrackerError
+    data object TagTaken : TrackerError
+    data object BlankLabel : TrackerError
+    data object Other : TrackerError
+}
+
+/** [active] is every non-archived tracker (on the board or not) in board order. */
+data class TrackerBoardUiState(
+    val active: List<TrackerEntity> = emptyList(),
+    val archived: List<TrackerEntity> = emptyList(),
+    val loaded: Boolean = false,
+)
+
+/** The tracker board editor: add, edit, reorder and archive. */
+class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel() {
+    val state: StateFlow<TrackerBoardUiState> = trackers.all()
+        .map { all ->
+            val (archived, active) = all.partition { it.archived }
+            TrackerBoardUiState(active, archived, loaded = true)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackerBoardUiState())
+
+    private val _error = MutableStateFlow<TrackerError?>(null)
+    val error: StateFlow<TrackerError?> = _error.asStateFlow()
+
+    fun clearError() {
+        _error.value = null
+    }
+
+    /** Adds a tracker at the end of the order; [onDone] runs on success, otherwise [error] says why. */
+    fun add(draft: TrackerDraft, onDone: () -> Unit = {}) {
+        _error.value = when {
+            !isTokenName(draft.tag.trim().removePrefix("#").lowercase()) -> TrackerError.InvalidTag
+            draft.label.isBlank() -> TrackerError.BlankLabel
+            else -> null
+        }
+        if (_error.value != null) return
+        viewModelScope.launch {
+            val last = trackers.all().first().maxOfOrNull { it.boardOrder } ?: -1
+            val result = trackers.upsert(
+                TrackerEntity(
+                    tag = draft.tag.trim().removePrefix("#"),
+                    label = draft.label.trim(),
+                    emoji = draft.emoji.trim(),
+                    kind = draft.kind,
+                    unit = draft.unit.normalizedUnit(draft.kind),
+                    onBoard = draft.onBoard,
+                    boardOrder = last + 1,
+                ),
+            )
+            _error.value = result.trackerErrorOrNull()
+            if (result is DataResult.Success) onDone()
+        }
+    }
+
+    /** Changes label, emoji, kind, unit and on-board; the tag stays, so text tokens keep matching. */
+    fun edit(
+        id: Long,
+        label: String,
+        emoji: String,
+        kind: TrackerKind,
+        unit: String?,
+        onBoard: Boolean,
+        onDone: () -> Unit = {},
+    ) {
+        if (label.isBlank()) {
+            _error.value = TrackerError.BlankLabel
+            return
+        }
+        _error.value = null
+        viewModelScope.launch {
+            val current = trackers.all().first().firstOrNull { it.id == id }
+            if (current == null) {
+                _error.value = TrackerError.Other
+                return@launch
+            }
+            val result = trackers.upsert(
+                current.copy(
+                    label = label.trim(),
+                    emoji = emoji.trim(),
+                    kind = kind,
+                    unit = unit.normalizedUnit(kind),
+                    onBoard = onBoard,
+                ),
+            )
+            _error.value = result.trackerErrorOrNull()
+            if (result is DataResult.Success) onDone()
+        }
+    }
+
+    /**
+     * Saves [ids] as the new order (the drag result). Trackers not in [ids] keep their relative
+     * order after them, so a partial list never leaves two trackers on one position.
+     */
+    fun reorder(ids: List<Long>) {
+        viewModelScope.launch {
+            guarded {
+                val rest = trackers.all().first().map { it.id }.filter { it !in ids }
+                trackers.reorder(ids.distinct() + rest)
+            }
+        }
+    }
+
+    /** Moves an active tracker one place up. */
+    fun moveUp(id: Long) = move(id, -1)
+
+    /** Moves an active tracker one place down. */
+    fun moveDown(id: Long) = move(id, +1)
+
+    private fun move(id: Long, by: Int) {
+        val ids = state.value.active.map { it.id }.toMutableList()
+        val from = ids.indexOf(id)
+        val to = from + by
+        if (from < 0 || to !in ids.indices) return
+        ids[from] = ids[to].also { ids[to] = ids[from] }
+        reorder(ids)
+    }
+
+    /** Archives (or restores) a tracker. Its history keeps resolving; it leaves the board. */
+    fun archive(id: Long, archived: Boolean = true) {
+        viewModelScope.launch { guarded { trackers.setArchived(id, archived) } }
+    }
+
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _error.value = TrackerError.Other
+        }
+    }
+}
+
+/** A unit only means something for counts and values; blank means none. */
+private fun String?.normalizedUnit(kind: TrackerKind): String? =
+    if (kind == TrackerKind.TOGGLE) null else this?.trim()?.takeIf { it.isNotEmpty() }
+
+internal fun DataResult<*>.trackerErrorOrNull(): TrackerError? = when (this) {
+    is DataResult.Success, DataResult.Loading -> null
+    is DataResult.Error -> when (throwable) {
+        is AppError.ValidationError.TagTaken -> TrackerError.TagTaken
+        is AppError.ValidationError.InvalidInput -> TrackerError.InvalidTag
+        else -> TrackerError.Other
+    }
+}

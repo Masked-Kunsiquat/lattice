@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lattice</string>
+    <string name="shortcut_check_in_short">Check in</string>
+    <string name="shortcut_check_in_long">Check in now</string>
+</resources>

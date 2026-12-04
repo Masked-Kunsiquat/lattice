@@ -1,0 +1,158 @@
+package com.lattice.features.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * Export and import. Import replaces everything after an [AlertDialog] confirmation that shows the
+ * file's counts; once it succeeds, a dialog that cannot be dismissed calls [onImportCompleted],
+ * which restarts the app so nothing keeps the old data.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DataScreen(
+    documents: DocumentActions?,
+    onImportCompleted: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: DataViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
+    val enabled = documents != null && !state.busy && !state.imported
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                title = { Text("Data") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+            Text("Export", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Saves all your entries, check-ins, people and trackers to one JSON file.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                "The file is not encrypted. Anyone who opens it can read your journal, so keep it somewhere private.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Button(
+                onClick = { documents?.createDocument(viewModel.exportFileName()) { write -> viewModel.export(write) } },
+                enabled = enabled,
+            ) { Text("Export to file") }
+
+            Text("Import", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                "Replaces everything in Lattice with the contents of a Lattice export file. You'll be asked to confirm first.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(
+                onClick = { documents?.openDocument { read -> viewModel.importFrom(read) } },
+                enabled = enabled,
+            ) { Text("Import from file") }
+
+            Text("Automatic backup folder", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                "Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 " +
+                    "lattice-backup files there. It never touches other files. Backups are not encrypted.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            auto.lostMessage?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+            auto.error?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+            if (auto.folderUri != null) {
+                Text("Folder: ${folderLabel(auto.folderUri!!)}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Last backup: ${auto.lastBackupText ?: "none yet"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            OutlinedButton(
+                onClick = { documents?.pickFolder { uri -> viewModel.chooseBackupFolder(uri) } },
+                enabled = documents != null,
+            ) { Text(if (auto.folderUri == null) "Choose backup folder" else "Change backup folder") }
+            if (auto.folderUri != null) {
+                TextButton(onClick = viewModel::clearBackupFolder) { Text("Turn off automatic backup") }
+            }
+
+            if (documents == null) {
+                Text("Export and import are not available on this device.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            state.message?.let { message ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(message, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = viewModel::clearMessage) { Text("OK") }
+                    }
+                }
+            }
+        }
+    }
+
+    state.pendingImport?.let { preview ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelImport,
+            title = { Text("Replace everything?") },
+            text = {
+                Text(
+                    preview.question + "\n\nEverything in Lattice now is deleted and cannot be recovered. " +
+                        "Export first if you want to keep it.",
+                )
+            },
+            confirmButton = { TextButton(onClick = viewModel::confirmImport) { Text("Replace everything") } },
+            dismissButton = { TextButton(onClick = viewModel::cancelImport) { Text("Cancel") } },
+        )
+    }
+
+    if (state.imported) {
+        AlertDialog(
+            onDismissRequest = { /* must restart: nothing may keep the old data */ },
+            title = { Text("Import complete") },
+            text = { Text("Lattice will restart to load the imported data.") },
+            confirmButton = { TextButton(onClick = onImportCompleted) { Text("Restart") } },
+        )
+    }
+}
+
+/** The last path segment of a tree URI, decoded a little for display (`.../tree/primary%3ADownload%2FX` gives `Download/X`). */
+private fun folderLabel(uri: String): String =
+    uri.substringAfterLast('/').replace("%3A", ":").replace("%2F", "/").substringAfter(':')

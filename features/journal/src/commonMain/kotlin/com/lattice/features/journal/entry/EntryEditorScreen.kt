@@ -1,0 +1,337 @@
+package com.lattice.features.journal.entry
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.lattice.core.data.mood.EnergyStep
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.components.MoodFaces
+import com.lattice.features.journal.checkin.formatValue
+import com.lattice.features.journal.checkin.label
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Instant
+
+/**
+ * Writes a new entry ([id] null) or edits one. [onDone] runs after save or delete and on back;
+ * with unsaved changes, back first asks "Discard changes?".
+ */
+@Composable
+fun EntryEditorScreen(
+    id: Long?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: EntryEditorViewModel = koinViewModel(),
+) {
+    LaunchedEffect(id) { viewModel.load(id) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.saved, state.deleted, state.notFound) {
+        if (state.saved || state.deleted || state.notFound) onDone()
+    }
+    // Back (system or top bar) with unsaved changes asks first; a clean editor just leaves.
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val guardBack = state.isDirty && !state.deleted
+    val requestBack = { if (guardBack) confirmDiscard = true else onDone() }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = guardBack,
+        onBackCompleted = { confirmDiscard = true },
+    )
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("Your changes to this entry haven't been saved.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
+            },
+        )
+    }
+    EntryEditorContent(
+        state = state,
+        onBack = requestBack,
+        onText = viewModel::setText,
+        onMood = viewModel::setMood,
+        onClearMood = viewModel::clearMood,
+        onOccurredAt = viewModel::setOccurredAt,
+        onSave = viewModel::save,
+        onDelete = viewModel::delete,
+        onAddPerson = viewModel::addPerson,
+        onSkipPerson = viewModel::skipPerson,
+        onDismissPending = viewModel::dismissPending,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun EntryEditorContent(
+    state: EntryEditorUiState,
+    onBack: () -> Unit,
+    onText: (String) -> Unit,
+    onMood: (Mood) -> Unit,
+    onClearMood: () -> Unit,
+    onOccurredAt: (Instant) -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+    onAddPerson: (String, String) -> Unit,
+    onSkipPerson: (String) -> Unit,
+    onDismissPending: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    val transformation = rememberTokenTransformation()
+    val local = state.occurredAt.toLocalDateTime(state.zone)
+
+    Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                title = { Text(if (state.isCheckIn) "Edit check-in" else if (state.isNew) "New entry" else "Edit entry") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+                actions = {
+                    if (!state.isNew) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
+                },
+                windowInsets = WindowInsets(0),
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { pickingDate = true }) { Text(formatDate(local.date)) }
+                OutlinedButton(onClick = { pickingTime = true }) { Text(formatTime(local.time.hour, local.time.minute)) }
+            }
+
+            OutlinedTextField(
+                value = state.text,
+                onValueChange = onText,
+                label = { Text(if (state.isCheckIn) "Note" else "Write") },
+                supportingText = { Text("@person  #tracker(value)  +context  ~place") },
+                visualTransformation = transformation,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 6,
+            )
+
+            if (state.isCheckIn) {
+                MoodFaces(selected = state.mood?.let { Face.nearest(it.valence) }, onSelect = {
+                    onMood(Mood(it.valence, state.mood?.energy))
+                })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EnergyStep.entries.forEach { step ->
+                        val selected = state.mood?.energy?.let { EnergyStep.nearest(it) } == step
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                val m = state.mood ?: return@FilterChip
+                                onMood(Mood(m.valence, if (selected) null else step.energy))
+                            },
+                            label = { Text(step.label()) },
+                        )
+                    }
+                }
+                if (state.trackers.isNotEmpty()) {
+                    Text("Tracked", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.trackers.forEach { t ->
+                            AssistChip(onClick = {}, enabled = false, label = {
+                                Text(buildString {
+                                    append(t.emoji).append(' ').append(t.tag)
+                                    t.value?.let { append(' ').append(formatValue(it)) }
+                                })
+                            })
+                        }
+                    }
+                }
+                if (state.withPeople.isNotEmpty()) {
+                    Text("With ${state.withPeople.joinToString { it.displayName }}", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Mood (optional)", style = MaterialTheme.typography.labelLarge)
+                    TextButton(onClick = onClearMood, enabled = state.mood != null) { Text("Clear") }
+                }
+                MoodGrid(mood = state.mood, onChange = onMood)
+                Text("Across: pleasant. Up: energetic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+            Button(onClick = { focus.clearFocus(); keyboard?.hide(); onSave() }, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text("Save")
+            }
+        }
+    }
+
+    if (pickingDate) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = local.date.atUtcMidnightMillis())
+        DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { ms ->
+                        val date = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.UTC).date
+                        onOccurredAt(LocalDateTime(date, local.time).toInstant(state.zone))
+                    }
+                    pickingDate = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancel") } },
+        ) { DatePicker(state = pickerState) }
+    }
+
+    if (pickingTime) {
+        val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { pickingTime = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    onOccurredAt(LocalDateTime(local.date, LocalTime(pickerState.hour, pickerState.minute)).toInstant(state.zone))
+                    pickingTime = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text("Cancel") } },
+            text = { TimePicker(state = pickerState) },
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this entry?") },
+            text = { Text("This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (state.pendingNewPeople.isNotEmpty()) {
+        UnknownHandlesSheet(
+            handles = state.pendingNewPeople.toList(),
+            adding = state.addingHandles,
+            errors = state.pendingErrors,
+            onAdd = onAddPerson,
+            onSkip = onSkipPerson,
+            onDismiss = onDismissPending,
+        )
+    }
+}
+
+/** Asks about each handle that matches nobody yet. The entry is already saved when this shows. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnknownHandlesSheet(
+    handles: List<String>,
+    adding: Set<String>,
+    errors: Map<String, String>,
+    onAdd: (String, String) -> Unit,
+    onSkip: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val names = remember { mutableStateMapOf<String, String>() }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("Add people?", style = MaterialTheme.typography.titleLarge)
+            Text("These names aren't in your people yet.", style = MaterialTheme.typography.bodyMedium)
+            handles.forEach { handle ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = names[handle] ?: handle.replaceFirstChar { it.uppercase() },
+                        onValueChange = { names[handle] = it },
+                        label = { Text("@$handle") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) },
+                            enabled = handle !in adding,
+                        ) {
+                            Text("Add as person")
+                        }
+                        TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text("Not now") }
+                    }
+                    errors[handle]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+}
+
+private fun LocalDate.atUtcMidnightMillis(): Long =
+    LocalDateTime(this, LocalTime(0, 0)).toInstant(TimeZone.UTC).toEpochMilliseconds()

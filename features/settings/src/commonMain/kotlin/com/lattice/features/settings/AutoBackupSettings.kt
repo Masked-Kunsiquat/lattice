@@ -1,0 +1,26 @@
+package com.lattice.features.settings
+
+import kotlinx.coroutines.flow.Flow
+import kotlin.time.Instant
+
+/**
+ * The automatic backup's settings: the folder the daily backup is written to and when it last
+ * succeeded. The Android implementation (`BackupFolderStore` in the app module) persists them in
+ * a small DataStore, takes the persistable URI permission and schedules or cancels the daily job.
+ */
+interface AutoBackupSettings {
+    /** The chosen folder (a tree URI), or null when automatic backup is off. */
+    val folderUri: Flow<String?>
+
+    /** When the last backup was written successfully, or null if none has been. */
+    val lastBackup: Flow<Instant?>
+
+    /**
+     * True when the folder was cleared because it could not be used any more (permission revoked,
+     * folder deleted). Reset by the next [setFolder].
+     */
+    val folderLost: Flow<Boolean>
+
+    /** Turns automatic backup on for [uri], or off for null. Throws if the folder cannot be used. */
+    suspend fun setFolder(uri: String?)
+}
