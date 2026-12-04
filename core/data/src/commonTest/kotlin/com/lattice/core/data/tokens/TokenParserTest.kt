@@ -25,4 +25,20 @@ class TokenParserTest {
     @Test fun bareSigilsIgnored() = assertEquals(ParsedTokens(emptySet(), emptyList(), emptySet(), emptySet()), p("@ # + ~ a + b"))
     @Test fun repeatedTrackerKeepsEachOccurrence() = assertEquals(2, p("#coffee #coffee").trackers.size)
     @Test fun openingBracketOrQuoteMayPrecede() = assertEquals(setOf("sam"), p("(\"@sam\")").people)
+    @Test fun parenWithProseDoesNotSwallowMentions() {
+        val t = p("#headache(again, ask @dr_lee)")
+        assertEquals(listOf(TrackerToken("headache", null)), t.trackers)
+        assertEquals(setOf("dr_lee"), t.people)
+    }
+    @Test fun unclosedParenAcrossNewline() {
+        val t = p("#walk(ish\nwith @sam (aside)")
+        assertEquals(listOf(TrackerToken("walk", null)), t.trackers)
+        assertEquals(setOf("sam"), t.people)
+    }
+    @Test fun thousandsSeparatorDropsValue() = assertEquals(listOf(TrackerToken("spent", null)), p("#spent(1,000)").trackers)
+    @Test fun nonFiniteRejected() {
+        assertEquals(listOf(TrackerToken("x", null)), p("#x(NaN)").trackers)
+        assertEquals(listOf(TrackerToken("x", null)), p("#x(1e5)").trackers)
+    }
+    @Test fun negativeValue() = assertEquals(listOf(TrackerToken("temp", -3.0)), p("#temp(-3)").trackers)
 }

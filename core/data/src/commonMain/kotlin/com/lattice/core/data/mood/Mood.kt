@@ -29,6 +29,6 @@ data class Mood(val valence: Double, val energy: Double?) {
         fun fromGrid(valence: Double, energy: Double?): Mood =
             Mood(normalize(valence), energy?.let { normalize(it) })
 
-        private fun normalize(v: Double): Double = round(v.coerceIn(-1.0, 1.0) * 100.0) / 100.0
+        private fun normalize(v: Double): Double = round(v.coerceIn(-1.0, 1.0) * 100.0) / 100.0 + 0.0
     }
 }
