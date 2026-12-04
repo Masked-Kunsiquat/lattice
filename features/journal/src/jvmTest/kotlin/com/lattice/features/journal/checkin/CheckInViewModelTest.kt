@@ -1,0 +1,198 @@
+package com.lattice.features.journal.checkin
+
+import androidx.room.useReaderConnection
+import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.mood.EnergyStep
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CheckInViewModelTest {
+    private lateinit var db: LatticeDatabase
+    private lateinit var journal: JournalRepository
+    private lateinit var people: PeopleRepository
+    private lateinit var trackers: TrackerRepository
+    private lateinit var vm: CheckInViewModel
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
+        db = inMemoryLatticeDatabase()
+        journal = JournalRepository(db, clock)
+        people = PeopleRepository(db, journal, clock)
+        trackers = TrackerRepository(db)
+        vm = CheckInViewModel(journal, trackers, people)
+        // Keep the WhileSubscribed state flow hot.
+        vm.state.onEach { }.launchIn(scope)
+    }
+
+    @AfterTest fun tearDown() {
+        scope.cancel()
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun loaded(): CheckInUiState = await { vm.state.first { it.board.isNotEmpty() } }
+
+    private fun trackerId(tag: String): Long = await { trackers.all().first().single { it.tag == tag }.id }
+
+    /** The state flow is combined off-thread, so wait for it to reflect the last action. */
+    private fun until(pred: (CheckInUiState) -> Boolean): CheckInUiState = await { vm.state.first(pred) }
+
+    private fun savedState(): CheckInUiState = await { vm.state.first { it.saved || it.error != null } }
+
+    private fun onlyItem() = await { journal.timeline().first().single() }
+
+    @Test fun cannotSaveWithoutFace() {
+        assertFalse(vm.state.value.canSave)
+        vm.selectFace(Face.GOOD)
+        assertTrue(until { it.canSave }.canSave)
+    }
+
+    @Test fun saveWritesMoodOnly() {
+        vm.selectFace(Face.GOOD)
+        vm.save()
+        assertTrue(savedState().saved)
+        val item = onlyItem()
+        assertEquals(Mood(0.5, null), item.mood)
+        assertTrue(item.trackers.isEmpty())
+        assertTrue(item.withPeople.isEmpty())
+    }
+
+    @Test fun countTrackerAccumulates() {
+        loaded()
+        val coffee = trackerId("coffee")
+        repeat(3) { vm.tapTracker(coffee) }
+        assertEquals(3, until { st -> st.board.single { it.id == coffee }.count == 3 }.board.single { it.id == coffee }.count)
+        vm.selectFace(Face.MEH)
+        vm.save()
+        savedState()
+        val event = onlyItem().trackers.single()
+        assertEquals(3.0, event.value)
+        assertEquals("coffee", event.tag)
+    }
+
+    @Test fun countResetClearsTap() {
+        loaded()
+        val coffee = trackerId("coffee")
+        vm.tapTracker(coffee)
+        vm.resetTracker(coffee)
+        vm.selectFace(Face.MEH)
+        vm.save()
+        savedState()
+        assertTrue(onlyItem().trackers.isEmpty())
+    }
+
+    @Test fun toggleTrackerFlipsOnAndOff() {
+        loaded()
+        val toggle = await { trackers.board().first().first { it.kind == com.lattice.core.data.db.TrackerKind.TOGGLE }.id }
+        vm.tapTracker(toggle)
+        until { st -> st.board.single { it.id == toggle }.active }
+        vm.tapTracker(toggle)
+        until { st -> !st.board.single { it.id == toggle }.active }
+    }
+
+    @Test fun valueTrackerStoresValueAndClearingRemovesIt() {
+        loaded()
+        val valued = await { trackers.board().first().first { it.kind == com.lattice.core.data.db.TrackerKind.VALUE }.id }
+        vm.setTrackerValue(valued, 7.5)
+        vm.setTrackerValue(valued, null)
+        vm.setTrackerValue(valued, 6.5)
+        vm.selectFace(Face.GREAT)
+        vm.save()
+        savedState()
+        assertEquals(6.5, onlyItem().trackers.single().value)
+    }
+
+    @Test fun withModeStored() {
+        val sam = await { ok(people.create("Sam", "sam")) }
+        vm.state.value // ensure subscribed
+        await { vm.state.first { st -> st.people.any { it.id == sam } } }
+        vm.toggleWith(sam)
+        vm.setMode(sam, ContactMode.IN_PERSON)
+        vm.selectFace(Face.GOOD)
+        vm.save()
+        savedState()
+        val with = onlyItem().withPeople.single()
+        assertEquals(sam, with.id)
+        val mode = await {
+            db.useReaderConnection { c ->
+                c.usePrepared("SELECT mode FROM entry_contacts") { st -> st.step(); st.getText(0) }
+            }
+        }
+        assertEquals("in_person", mode)
+    }
+
+    @Test fun togglingWithTwiceDeselectsAndNullModeAllowed() {
+        val sam = await { ok(people.create("Sam", "sam")) }
+        await { vm.state.first { st -> st.people.any { it.id == sam } } }
+        vm.toggleWith(sam)
+        vm.setMode(sam, ContactMode.CALL)
+        vm.toggleWith(sam)
+        until { st -> !st.people.single { it.id == sam }.selected }
+        vm.toggleWith(sam)
+        assertNull(until { st -> st.people.single { it.id == sam }.selected }.people.single { it.id == sam }.mode)
+    }
+
+    @Test fun archivedPeopleAreHiddenAndRowCapsAtEight() {
+        val ids = await { (1..10).map { ok(people.create("P$it", "p$it")) } }
+        await { people.setArchived(ids[0], true) }
+        val st = await { vm.state.first { it.allPeople.size == 9 } }
+        assertEquals(8, st.people.size)
+        assertTrue(st.allPeople.none { it.id == ids[0] })
+    }
+
+    @Test fun energyStepMapsToFixedPoint() {
+        vm.selectFace(Face.GOOD)
+        vm.selectEnergy(EnergyStep.LOW)
+        vm.save()
+        savedState()
+        assertEquals(Mood(0.5, -1.0), onlyItem().mood)
+    }
+
+    @Test fun noteIsSaved() {
+        vm.selectFace(Face.GOOD)
+        vm.setNote("long day")
+        vm.save()
+        savedState()
+        assertEquals("long day", onlyItem().text)
+    }
+
+    @Test fun saveWithoutFaceDoesNothing() {
+        vm.save()
+        assertFalse(vm.state.value.saved)
+        assertFalse(vm.state.value.canSave)
+        assertTrue(await { journal.timeline().first() }.isEmpty())
+    }
+
+    private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
+}

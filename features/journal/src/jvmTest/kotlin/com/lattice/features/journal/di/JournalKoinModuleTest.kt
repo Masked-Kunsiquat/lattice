@@ -1,0 +1,17 @@
+package com.lattice.features.journal.di
+
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
+import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.test.verify.verify
+import kotlin.test.Test
+
+class JournalKoinModuleTest {
+    @OptIn(KoinExperimentalAPI::class)
+    @Test fun journalModuleVerifies() {
+        journalModule.verify(
+            extraTypes = listOf(JournalRepository::class, PeopleRepository::class, TrackerRepository::class),
+        )
+    }
+}

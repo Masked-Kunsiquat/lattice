@@ -37,7 +37,14 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":core:data"))
             implementation(project(":core:ui"))
+            implementation(project(":features:journal"))
+
+            implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.lifecycle.runtime.compose)
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.coroutines.core)
 
             implementation(libs.compose.mp.runtime)
             implementation(libs.compose.mp.foundation)

@@ -96,6 +96,7 @@ kotlin {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:ui"))
+    implementation(project(":features:journal"))
     implementation(project(":shared"))
 
     implementation(libs.androidx.core.ktx)

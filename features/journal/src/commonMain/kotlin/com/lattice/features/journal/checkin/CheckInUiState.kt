@@ -1,0 +1,44 @@
+package com.lattice.features.journal.checkin
+
+import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.mood.EnergyStep
+import com.lattice.core.data.mood.Face
+
+/**
+ * One tracker on the board with its current tap state. [count] is meaningful for COUNT,
+ * [value] for VALUE and [active] for TOGGLE (and is true for any kind that has a tap).
+ */
+data class BoardTracker(
+    val id: Long,
+    val emoji: String,
+    val label: String,
+    val kind: TrackerKind,
+    val unit: String?,
+    val active: Boolean,
+    val count: Int,
+    val value: Double?,
+)
+
+/** A person who can be marked "with"; [mode] is only meaningful while [selected]. */
+data class PersonChip(
+    val id: Long,
+    val name: String,
+    val selected: Boolean,
+    val mode: ContactMode?,
+)
+
+data class CheckInUiState(
+    val face: Face? = null,
+    val energy: EnergyStep? = null,
+    val board: List<BoardTracker> = emptyList(),
+    /** The 8 most recent non-archived people, plus any selected person beyond them. */
+    val people: List<PersonChip> = emptyList(),
+    val note: String = "",
+    val canSave: Boolean = false,
+    val saved: Boolean = false,
+    /** Every non-archived person, for the "more" list. */
+    val allPeople: List<PersonChip> = emptyList(),
+    /** A user-facing message when the last save failed; null otherwise. */
+    val error: String? = null,
+)

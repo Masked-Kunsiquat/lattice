@@ -14,10 +14,11 @@ The Gradle root is the repo root. Package root `com.lattice`; applicationId `com
 app/          Android start-up: LatticeApp (startKoin), MainActivity, di/AppKoinModule (allModules)
 shared/       KMP/CMP root: App()
 core/data/    KMP: AppClock, DataResult, AppError, Koin data module (dataModule = commonDataModule + androidDataModule)
-core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule
+core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule, MoodFaces
+features/journal/  KMP/CMP: JournalRoute/JournalHomeScreen, CheckInDestination, CheckInViewModel + screen, journalModule
 ```
 
-Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. Later tasks add `features/journal`, `features/people` and `features/settings`.
+Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. Later tasks add `features/people` and `features/settings`. The "Check in" launcher shortcut (`res/xml/shortcuts.xml`, action `com.lattice.shortcut.CHECK_IN`) is routed by `MainActivity` into `App(pendingShortcut)`.
 
 ## Room
 
@@ -28,7 +29,7 @@ Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm
 Run before each PR:
 
 ```bash
-./gradlew test :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :shared:compileCommonMainKotlinMetadata lint assembleDebug
+./gradlew test :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
 ```
 
 This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).

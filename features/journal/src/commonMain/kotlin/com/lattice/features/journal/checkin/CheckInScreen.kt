@@ -1,0 +1,268 @@
+package com.lattice.features.journal.checkin
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.mood.EnergyStep
+import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.components.MoodFaces
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * The check-in screen. [face] preselects a mood (from the timeline's face row or the shortcut),
+ * so the fastest path is one tap plus Save. [onDone] runs once the check-in is saved.
+ */
+@Composable
+fun CheckInScreen(
+    face: Face?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: CheckInViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Preselect once; a recreated screen keeps whatever the user has chosen since.
+    LaunchedEffect(face) {
+        if (face != null && viewModel.state.value.face == null) viewModel.selectFace(face)
+    }
+    LaunchedEffect(state.saved) {
+        if (state.saved) onDone()
+    }
+
+    CheckInContent(
+        state = state,
+        onFace = viewModel::selectFace,
+        onEnergy = viewModel::selectEnergy,
+        onTapTracker = viewModel::tapTracker,
+        onResetTracker = viewModel::resetTracker,
+        onTrackerValue = viewModel::setTrackerValue,
+        onToggleWith = viewModel::toggleWith,
+        onMode = viewModel::setMode,
+        onNote = viewModel::setNote,
+        onSave = viewModel::save,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CheckInContent(
+    state: CheckInUiState,
+    onFace: (Face) -> Unit,
+    onEnergy: (EnergyStep?) -> Unit,
+    onTapTracker: (Long) -> Unit,
+    onResetTracker: (Long) -> Unit,
+    onTrackerValue: (Long, Double?) -> Unit,
+    onToggleWith: (Long) -> Unit,
+    onMode: (Long, ContactMode?) -> Unit,
+    onNote: (String) -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showAllPeople by rememberSaveable { mutableStateOf(false) }
+    var noteOpen by rememberSaveable { mutableStateOf(false) }
+    var valueTrackerOpen by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("How are you?", style = MaterialTheme.typography.headlineSmall)
+        MoodFaces(selected = state.face, onSelect = onFace)
+
+        Text("Energy", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EnergyStep.entries.forEach { step ->
+                FilterChip(
+                    selected = state.energy == step,
+                    onClick = { onEnergy(if (state.energy == step) null else step) },
+                    label = { Text(step.label()) },
+                )
+            }
+        }
+
+        if (state.board.isNotEmpty()) {
+            Text("Today", style = MaterialTheme.typography.labelLarge)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.board.forEach { t ->
+                    TrackerChip(
+                        tracker = t,
+                        onTap = {
+                            if (t.kind == TrackerKind.VALUE) {
+                                valueTrackerOpen = if (valueTrackerOpen == t.id) null else t.id
+                            } else {
+                                onTapTracker(t.id)
+                            }
+                        },
+                        onLongPress = { onResetTracker(t.id) },
+                    )
+                }
+            }
+            state.board.firstOrNull { it.id == valueTrackerOpen && it.kind == TrackerKind.VALUE }?.let { t ->
+                ValueField(t, onValue = { onTrackerValue(t.id, it) })
+            }
+        }
+
+        if (state.allPeople.isNotEmpty()) {
+            Text("With", style = MaterialTheme.typography.labelLarge)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.people.forEach { p ->
+                    FilterChip(selected = p.selected, onClick = { onToggleWith(p.id) }, label = { Text(p.name) })
+                }
+                if (state.allPeople.size > state.people.size) {
+                    AssistChip(onClick = { showAllPeople = true }, label = { Text("More") })
+                }
+            }
+            state.people.filter { it.selected }.forEach { p ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(p.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+                    ContactMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = p.mode == mode,
+                            onClick = { onMode(p.id, if (p.mode == mode) null else mode) },
+                            label = { Text(mode.label()) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (noteOpen || state.note.isNotEmpty()) {
+            OutlinedTextField(
+                value = state.note,
+                onValueChange = onNote,
+                label = { Text("Note") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+            )
+        } else {
+            TextButton(onClick = { noteOpen = true }) { Text("Add a note") }
+        }
+
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text("Save")
+        }
+    }
+
+    if (showAllPeople) {
+        AlertDialog(
+            onDismissRequest = { showAllPeople = false },
+            confirmButton = { TextButton(onClick = { showAllPeople = false }) { Text("Done") } },
+            title = { Text("Who were you with?") },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(state.allPeople, key = { it.id }) { p ->
+                        FilterChip(selected = p.selected, onClick = { onToggleWith(p.id) }, label = { Text(p.name) })
+                    }
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TrackerChip(tracker: BoardTracker, onTap: () -> Unit, onLongPress: () -> Unit) {
+    val text = buildString {
+        append(tracker.emoji).append(' ').append(tracker.label)
+        when (tracker.kind) {
+            TrackerKind.COUNT -> if (tracker.count > 0) append(" ×").append(tracker.count)
+            TrackerKind.VALUE -> tracker.value?.let { append(' ').append(formatValue(it)); tracker.unit?.let { u -> append(' ').append(u) } }
+            TrackerKind.TOGGLE -> Unit
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (tracker.active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (tracker.active) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline,
+        ),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .combinedClickable(onClick = onTap, onLongClick = onLongPress),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+    }
+}
+
+@Composable
+private fun ValueField(tracker: BoardTracker, onValue: (Double?) -> Unit) {
+    // Local text so partial input ("1.") isn't rewritten by the parsed value.
+    var text by remember(tracker.id) { mutableStateOf(tracker.value?.let(::formatValue).orEmpty()) }
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            onValue(it.trim().toDoubleOrNull())
+        },
+        label = { Text(listOfNotNull(tracker.label, tracker.unit).joinToString(" · ")) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+
+private fun EnergyStep.label() = when (this) {
+    EnergyStep.LOW -> "Low"
+    EnergyStep.OK -> "OK"
+    EnergyStep.HIGH -> "High"
+}
+
+private fun ContactMode.label() = when (this) {
+    ContactMode.IN_PERSON -> "In person"
+    ContactMode.CALL -> "Call"
+    ContactMode.MESSAGES -> "Messages"
+}

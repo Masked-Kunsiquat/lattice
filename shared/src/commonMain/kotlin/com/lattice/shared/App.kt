@@ -1,22 +1,78 @@
 package com.lattice.shared
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.JournalRoute
+import com.lattice.features.journal.checkInScreen
+import com.lattice.features.journal.journalHomeScreen
+import com.lattice.features.journal.navigateToCheckIn
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-/** The shared root. A placeholder until the navigation shell lands. */
+/**
+ * The shared root: theme, a [Scaffold] with the bottom bar (shown on top-level tabs only) and the
+ * [NavHost]. [pendingShortcut] is routed once and then [onShortcutConsumed] clears it.
+ */
 @Composable
-fun App(modifier: Modifier = Modifier) {
+fun App(
+    modifier: Modifier = Modifier,
+    navController: NavHostController = rememberNavController(),
+    pendingShortcut: StateFlow<ShortcutRequest?> = MutableStateFlow(null),
+    onShortcutConsumed: () -> Unit = {},
+) {
     LatticeTheme {
-        Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("Lattice", style = MaterialTheme.typography.headlineLarge)
+        val request by pendingShortcut.collectAsStateWithLifecycle()
+        LaunchedEffect(request) {
+            val r = request ?: return@LaunchedEffect
+            when (r.shortcut) {
+                AppShortcut.CHECK_IN -> navController.navigateToCheckIn()
+            }
+            onShortcutConsumed()
+        }
+
+        val backStack by navController.currentBackStackEntryAsState()
+        val onJournalTab = backStack?.destination?.hasRoute(JournalRoute::class) == true
+
+        Scaffold(
+            modifier = modifier,
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                // Journal is the only tab until People and Settings land.
+                if (onJournalTab) {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = true,
+                            onClick = {},
+                            icon = { Text("\uD83D\uDCD3") },
+                            label = { Text("Journal") },
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = JournalRoute,
+                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            ) {
+                journalHomeScreen(onFace = { navController.navigateToCheckIn(it) })
+                checkInScreen(onDone = { navController.popBackStack() })
             }
         }
     }

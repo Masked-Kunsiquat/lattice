@@ -1,0 +1,77 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kotlin.multiplatform.library)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    // KMP Android libraries only create lint tasks for main code when this plugin is applied.
+    alias(libs.plugins.android.lint)
+}
+
+kotlin {
+    android {
+        namespace = "com.lattice.features.journal"
+        compileSdk = libs.versions.compileSdk.get().toInt()
+        minSdk = libs.versions.minSdk.get().toInt()
+
+        withHostTestBuilder {}
+
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+
+    iosArm64()
+    iosSimulatorArm64()
+
+    sourceSets {
+        commonMain.dependencies {
+            // Navigation (JetBrains; common toRoute)
+            implementation(libs.jetbrains.navigation.compose)
+
+            implementation(project(":core:data"))
+            implementation(project(":core:ui"))
+
+            implementation(libs.compose.mp.runtime)
+            implementation(libs.compose.mp.foundation)
+            implementation(libs.compose.mp.ui)
+            implementation(libs.compose.mp.material3)
+
+            implementation(project.dependencies.platform(libs.koin.bom))
+            implementation(libs.koin.core)
+            implementation(libs.koin.compose.viewmodel)
+
+            implementation(libs.jetbrains.lifecycle.viewmodel)
+            implementation(libs.jetbrains.lifecycle.runtime.compose)
+
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.kotlinx.datetime)
+            implementation(libs.kotlinx.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+        jvmTest.dependencies {
+            implementation(libs.room.runtime)
+            implementation(project.dependencies.platform(libs.koin.bom))
+            implementation(libs.koin.test)
+        }
+    }
+}
+
+// KMP creates no `test` task here, so the root `./gradlew test` would skip features/journal.
+// This lifecycle task runs the Android host tests and the JVM tests.
+tasks.register("test") {
+    group = "verification"
+    description = "Runs features/journal's Android host tests and JVM tests."
+    dependsOn("testAndroidHostTest", "jvmTest")
+}

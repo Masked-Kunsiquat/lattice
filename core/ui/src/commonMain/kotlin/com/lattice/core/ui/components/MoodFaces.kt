@@ -1,0 +1,77 @@
+package com.lattice.core.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lattice.core.data.mood.Face
+
+/** The emoji for a mood [Face]. */
+fun Face.emoji(): String = when (this) {
+    Face.AWFUL -> "\uD83D\uDE23"
+    Face.BAD -> "\uD83D\uDE41"
+    Face.MEH -> "\uD83D\uDE10"
+    Face.GOOD -> "\uD83D\uDE42"
+    Face.GREAT -> "\uD83D\uDE04"
+}
+
+/** The spoken label for a mood [Face]. */
+fun Face.label(): String = when (this) {
+    Face.AWFUL -> "Awful"
+    Face.BAD -> "Bad"
+    Face.MEH -> "Meh"
+    Face.GOOD -> "Good"
+    Face.GREAT -> "Great"
+}
+
+/**
+ * A row of five face buttons, worst to best. Each is a 48dp+ touch target. [selected] is
+ * highlighted; tapping a face calls [onSelect] (the timeline uses it to start a check-in).
+ */
+@Composable
+fun MoodFaces(
+    selected: Face?,
+    onSelect: (Face) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Face.entries.forEach { face ->
+            val isSelected = face == selected
+            Surface(
+                modifier = Modifier
+                    .widthIn(min = 56.dp)
+                    .heightIn(min = 56.dp)
+                    .semantics { contentDescription = face.label() }
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(face) }),
+                shape = CircleShape,
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(text = face.emoji(), fontSize = 30.sp, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
