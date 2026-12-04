@@ -2,6 +2,7 @@ package com.lattice.features.journal
 
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
@@ -17,13 +18,13 @@ object JournalRoute
 @Serializable
 data class CheckInDestination(val face: Face? = null)
 
-/**
- * Opens the check-in. Single-top by default: if a check-in is already on top (double tap, or the
- * shortcut firing while it is open) the open screen is reused and its form kept. A [face] that
- * arrives that way is applied to the open screen (see `CheckInScreen`).
- */
+/** A check-in already on top wins: a second request (shortcut, face tap) is ignored, so the form in progress is kept. */
+fun shouldNavigateToCheckIn(checkInOnTop: Boolean): Boolean = !checkInOnTop
+
+/** Opens the check-in, unless one is already on top (then it does nothing). */
 fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions = checkInNavOptions()) {
-    navigate(CheckInDestination(face), navOptions)
+    val onTop = currentBackStackEntry?.destination?.hasRoute<CheckInDestination>() == true
+    if (shouldNavigateToCheckIn(onTop)) navigate(CheckInDestination(face), navOptions)
 }
 
 /** The default options for opening a check-in: single-top. */

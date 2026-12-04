@@ -59,8 +59,7 @@ fun CheckInScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Apply each new route face once: the initial one, or one that arrives single-top while the
-    // screen is open (the shortcut). Saved, so a recreated screen doesn't undo the user's choice.
+    // Preselect the route's face once. Saved, so a recreated screen doesn't undo the user's choice.
     var appliedFace by rememberSaveable { mutableStateOf<Face?>(null) }
     LaunchedEffect(face) {
         if (face != null && face != appliedFace) {
