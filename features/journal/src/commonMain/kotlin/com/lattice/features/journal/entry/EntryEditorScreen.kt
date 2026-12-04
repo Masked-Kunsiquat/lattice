@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +42,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.mood.EnergyStep
@@ -82,6 +85,7 @@ fun EntryEditorScreen(
         onDelete = viewModel::delete,
         onAddPerson = viewModel::addPerson,
         onSkipPerson = viewModel::skipPerson,
+        onDismissPending = viewModel::dismissPending,
         modifier = modifier,
     )
 }
@@ -99,8 +103,11 @@ internal fun EntryEditorContent(
     onDelete: () -> Unit,
     onAddPerson: (String, String) -> Unit,
     onSkipPerson: (String) -> Unit,
+    onDismissPending: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -189,7 +196,7 @@ internal fun EntryEditorContent(
 
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
-            Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Button(onClick = { focus.clearFocus(); keyboard?.hide(); onSave() }, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text("Save")
             }
         }
@@ -242,9 +249,11 @@ internal fun EntryEditorContent(
     if (state.pendingNewPeople.isNotEmpty()) {
         UnknownHandlesSheet(
             handles = state.pendingNewPeople.toList(),
-            error = state.pendingError,
+            adding = state.addingHandles,
+            errors = state.pendingErrors,
             onAdd = onAddPerson,
             onSkip = onSkipPerson,
+            onDismiss = onDismissPending,
         )
     }
 }
@@ -254,14 +263,19 @@ internal fun EntryEditorContent(
 @Composable
 private fun UnknownHandlesSheet(
     handles: List<String>,
-    error: String?,
+    adding: Set<String>,
+    errors: Map<String, String>,
     onAdd: (String, String) -> Unit,
     onSkip: (String) -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val names = remember { mutableStateMapOf<String, String>() }
-    ModalBottomSheet(onDismissRequest = { handles.forEach(onSkip) }) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Add people?", style = MaterialTheme.typography.titleLarge)
@@ -276,14 +290,17 @@ private fun UnknownHandlesSheet(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) }) {
+                        Button(
+                            onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) },
+                            enabled = handle !in adding,
+                        ) {
                             Text("Add as person")
                         }
-                        TextButton(onClick = { onSkip(handle) }) { Text("Not now") }
+                        TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text("Not now") }
                     }
+                    errors[handle]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
 }

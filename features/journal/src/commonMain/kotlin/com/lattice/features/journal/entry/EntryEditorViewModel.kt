@@ -40,7 +40,10 @@ data class EntryEditorUiState(
     val deleted: Boolean = false,
     /** Lowercase handles in the saved text that match no person; the sheet asks about each. */
     val pendingNewPeople: Set<String> = emptySet(),
-    val pendingError: String? = null,
+    /** Handles whose create is running; their rows are disabled and the sheet can't be dismissed. */
+    val addingHandles: Set<String> = emptySet(),
+    /** Per-handle create failures, shown on that handle's row. */
+    val pendingErrors: Map<String, String> = emptyMap(),
     val error: String? = null,
 ) {
     val canSave: Boolean get() = loaded && !saving && !saved && (text.isNotBlank() || mood != null)
@@ -114,28 +117,55 @@ class EntryEditorViewModel(
             val unknown = journal.unknownHandles(draft.text)
             _state.update {
                 if (unknown.isEmpty()) it.copy(saving = false, saved = true)
-                else it.copy(saving = false, pendingNewPeople = unknown, pendingError = null)
+                else it.copy(saving = false, pendingNewPeople = unknown, pendingErrors = emptyMap())
             }
         }
     }
 
-    /** Creates the person (which relinks earlier mentions). A failure stays in the sheet. */
+    /** Creates the person (which relinks earlier mentions). A failure stays on that handle's row. */
     fun addPerson(handle: String, displayName: String) {
+        if (handle !in _state.value.pendingNewPeople) return
+        // Claim the handle atomically so a double tap can't start a second create.
+        var claimed = false
+        _state.update {
+            if (handle in it.addingHandles) it
+            else { claimed = true; it.copy(addingHandles = it.addingHandles + handle, pendingErrors = it.pendingErrors - handle) }
+        }
+        if (!claimed) return
         viewModelScope.launch {
-            when (val r = people.create(displayName, handle)) {
-                is DataResult.Success -> resolve(handle)
-                is DataResult.Error -> _state.update { it.copy(pendingError = describe(r.throwable)) }
-                else -> Unit
+            val failure: String? = when (val r = people.create(displayName, handle)) {
+                is DataResult.Success -> null
+                is DataResult.Error -> describe(r.throwable)
+                DataResult.Loading -> "Couldn't add this person. Please try again."
+            }
+            if (failure == null) {
+                resolve(handle)
+            } else {
+                _state.update { it.copy(addingHandles = it.addingHandles - handle, pendingErrors = it.pendingErrors + (handle to failure)) }
             }
         }
     }
 
-    /** "Not now": leaves the handle as plain text. */
-    fun skipPerson(handle: String) = resolve(handle)
+    /** "Not now": leaves the handle as plain text. Ignored while that handle is being added. */
+    fun skipPerson(handle: String) {
+        if (handle in _state.value.addingHandles) return
+        resolve(handle)
+    }
+
+    /** The sheet was dismissed: "Not now" for every remaining handle, unless an add is running. */
+    fun dismissPending() {
+        if (_state.value.addingHandles.isNotEmpty()) return
+        _state.update { it.copy(pendingNewPeople = emptySet(), pendingErrors = emptyMap(), saved = true) }
+    }
 
     private fun resolve(handle: String) = _state.update {
         val left = it.pendingNewPeople - handle
-        it.copy(pendingNewPeople = left, pendingError = null, saved = left.isEmpty())
+        it.copy(
+            pendingNewPeople = left,
+            addingHandles = it.addingHandles - handle,
+            pendingErrors = it.pendingErrors - handle,
+            saved = left.isEmpty(),
+        )
     }
 
     fun delete() {

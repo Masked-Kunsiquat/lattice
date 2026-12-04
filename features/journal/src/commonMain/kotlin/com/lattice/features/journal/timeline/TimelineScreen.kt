@@ -45,12 +45,13 @@ fun TimelineScreen(
     viewModel: TimelineViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TimelineContent(state, onFace, onWrite, onOpen, modifier)
+    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, modifier)
 }
 
 @Composable
 internal fun TimelineContent(
     state: TimelineUiState,
+    today: LocalDate,
     onFace: (Face) -> Unit,
     onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
@@ -86,7 +87,7 @@ internal fun TimelineContent(
                 }
             }
             state.days.forEach { day ->
-                item(key = "day-${day.date}") { DayHeader(day, state.today) }
+                item(key = "day-${day.date}") { DayHeader(day, today) }
                 items(day.items, key = { it.id }) { item ->
                     ItemRow(item, state, onClick = { onOpen(item.id) })
                 }
@@ -96,7 +97,7 @@ internal fun TimelineContent(
 }
 
 @Composable
-private fun DayHeader(day: DaySection, today: LocalDate?) {
+private fun DayHeader(day: DaySection, today: LocalDate) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

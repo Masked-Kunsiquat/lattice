@@ -23,13 +23,15 @@ data class DaySection(
 data class TimelineUiState(
     val days: List<DaySection> = emptyList(),
     val loaded: Boolean = false,
-    val today: LocalDate? = null,
     val zone: TimeZone = TimeZone.UTC,
 )
 
-class TimelineViewModel(journal: JournalRepository, clock: AppClock) : ViewModel() {
+class TimelineViewModel(journal: JournalRepository, private val clock: AppClock) : ViewModel() {
+    /** Read at render time, so "Today" follows the clock rather than the last emission. */
+    fun today(): LocalDate = clock.today()
+
     val state: StateFlow<TimelineUiState> = journal.timeline()
-        .map { items -> TimelineUiState(days = groupByDay(items), loaded = true, today = clock.today(), zone = clock.timeZone()) }
+        .map { items -> TimelineUiState(days = groupByDay(items), loaded = true, zone = clock.timeZone()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineUiState())
 }
 

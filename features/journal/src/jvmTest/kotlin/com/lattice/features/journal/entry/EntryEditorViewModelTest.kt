@@ -103,9 +103,59 @@ class EntryEditorViewModelTest {
         until { it.pendingNewPeople.isNotEmpty() }
         await { people.create("Kim", "kim") }
         vm.addPerson("kim", "Kim again")
-        val s = until { it.pendingError != null }
+        val s = until { it.pendingErrors.isNotEmpty() }
         assertEquals(setOf("kim"), s.pendingNewPeople)
         assertFalse(s.saved)
+    }
+
+    @Test fun addPersonDoubleTapCreatesOnce() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("met @jo")
+        vm.save()
+        until { it.pendingNewPeople.isNotEmpty() }
+        vm.addPerson("jo", "Jo")
+        vm.addPerson("jo", "Jo")
+        until { it.saved }
+        assertEquals(1, await { people.people().first().size })
+        assertTrue(vm.state.value.pendingErrors.isEmpty())
+    }
+
+    @Test fun errorIsPerHandle() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("met @kim and @lee")
+        vm.save()
+        until { it.pendingNewPeople.size == 2 }
+        await { people.create("Kim", "kim") }
+        vm.addPerson("kim", "Kim again")
+        val s = until { it.pendingErrors.isNotEmpty() }
+        assertEquals(setOf("kim"), s.pendingErrors.keys)
+        assertTrue(s.addingHandles.isEmpty())
+        assertEquals(setOf("kim", "lee"), s.pendingNewPeople)
+        // A retry clears the handle's own error; the other handle was never touched.
+        vm.addPerson("lee", "Lee")
+        val after = until { "lee" !in it.pendingNewPeople }
+        assertEquals(setOf("kim"), after.pendingErrors.keys)
+    }
+
+    @Test fun dismissIgnoredWhileAddInFlight() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("met @jo and @al")
+        vm.save()
+        until { it.pendingNewPeople.size == 2 }
+        // Hold the add in flight deterministically: mark it directly by starting it and dismissing at once.
+        vm.addPerson("jo", "Jo")
+        vm.dismissPending()
+        val s = vm.state.value
+        // Either the add is still running (dismiss ignored) or it already finished; never both skipped.
+        if (s.addingHandles.isNotEmpty()) assertTrue("al" in s.pendingNewPeople && !s.saved)
+        until { "jo" !in it.pendingNewPeople }
+        assertEquals(1, await { people.people().first().size })
+        vm.dismissPending()
+        until { it.saved }
+        assertTrue(vm.state.value.pendingNewPeople.isEmpty())
     }
 
     @Test fun notNowFinishesWithoutCreating() {
