@@ -45,6 +45,9 @@ abstract class LatticeDatabase : RoomDatabase() {
     abstract fun journalDao(): JournalDao
     abstract fun peopleDao(): PeopleDao
     abstract fun trackerDao(): TrackerDao
+
+    /** Anchor for platform extensions such as Android's `getDatabase(context)`. */
+    companion object
 }
 
 /** Room's generated constructor for [LatticeDatabase]; KSP writes the `actual` for each target. */

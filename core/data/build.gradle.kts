@@ -22,6 +22,10 @@ kotlin {
 
         withHostTestBuilder {}
 
+        withDeviceTestBuilder {}.configure {
+            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        }
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -61,6 +65,15 @@ kotlin {
         androidMain.dependencies {
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.android)
+            // SQLCipher: Room's openHelperFactory path (SupportSQLite compat mode) encrypts the file.
+            implementation(libs.sqlcipher.android)
+            implementation(libs.androidx.sqlite)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.androidx.test.ext.junit)
+            implementation(libs.androidx.test.runner)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(kotlin("test"))
         }
     }
 }

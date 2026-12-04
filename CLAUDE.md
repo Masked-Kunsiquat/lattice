@@ -21,7 +21,7 @@ Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm
 
 ## Room
 
-`LatticeDatabase` (`core/data/.../db`) is file `lattice.db`, version 1; the schema JSON is exported to `core/data/schemas/` and committed. Every schema change needs a migration and a new committed schema version. `configureLatticeDatabase()` sets no driver: each platform builder does (JVM and iOS: `BundledSQLiteDriver`; Android: SQLCipher, added in a later task). Seeding (12 trackers) runs in `onCreate`, `PRAGMA foreign_keys = ON` in `onOpen`. JVM tests in any module use `inMemoryLatticeDatabase()` (`com.lattice.core.data.db.testing`, core/data jvmMain).
+`LatticeDatabase` (`core/data/.../db`) is file `lattice.db`, version 1; the schema JSON is exported to `core/data/schemas/` and committed. Every schema change needs a migration and a new committed schema version. `configureLatticeDatabase()` sets no driver: each platform builder does (JVM and iOS: `BundledSQLiteDriver`; Android: no driver, SQLCipher via Room's `openHelperFactory(SupportOpenHelperFactory(passphrase))` in `getDatabase(context)`). Seeding (12 trackers) runs in `onCreate`, `PRAGMA foreign_keys = ON` in `onOpen`. The Android passphrase is 32 random bytes wrapped by a Keystore AES-GCM key (`lattice_db_wrap`) in `noBackupFilesDir/db.key` (`DatabaseKeyStore`); never log it. Instrumented DB tests (`EncryptedDatabaseTest`) run on a device with `./gradlew :core:data:connectedAndroidDeviceTest`. JVM tests in any module use `inMemoryLatticeDatabase()` (`com.lattice.core.data.db.testing`, core/data jvmMain).
 
 ## Verification
 
