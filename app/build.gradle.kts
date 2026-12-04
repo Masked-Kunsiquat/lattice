@@ -1,0 +1,110 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// Signing credentials, resolved in priority order:
+//   1. Environment variables (set by `op run --env-file=.env.build` locally,
+//      or by GitHub Actions secrets in CI)
+//   2. keystore.properties fallback (gitignored local file)
+// If neither is present the release build type has no signingConfig (unsigned).
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
+}
+
+fun signingProp(envKey: String, propKey: String): String? =
+    System.getenv(envKey)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
+
+val signingStoreFile   = signingProp("KEYSTORE_FILE_PATH", "storeFile")
+val signingStorePass   = signingProp("KEYSTORE_PASSWORD",  "storePassword")
+val signingKeyAlias    = signingProp("KEY_ALIAS",          "keyAlias")
+val signingKeyPass     = signingProp("KEY_PASSWORD",       "keyPassword")
+val canSign            = listOf(signingStoreFile, signingStorePass, signingKeyAlias, signingKeyPass).all { it != null }
+
+android {
+    namespace = "com.lattice"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "com.lattice"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    if (canSign) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingStoreFile!!)
+                storePassword = signingStorePass
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (canSign) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    // Rename release APKs to lattice-<versionName>.apk
+    applicationVariants.configureEach {
+        if (buildType.name == "release") {
+            val version = versionName
+            outputs.configureEach {
+                val apkOutput = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
+                apkOutput?.outputFileName = "lattice-$version.apk"
+            }
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation(project(":core:data"))
+    implementation(project(":core:ui"))
+    implementation(project(":shared"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.koin.bom))
+    implementation(libs.koin.android)
+
+    testImplementation(libs.junit)
+    testImplementation(platform(libs.koin.bom))
+    testImplementation(libs.koin.test.junit4)
+}

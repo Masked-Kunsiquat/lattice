@@ -1,0 +1,40 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repository.
+
+## Project
+
+**Lattice** is a local-first Android journal app: mood check-ins, free-text entries, people and trackers. Kotlin Multiplatform with Compose Multiplatform, Room KMP, Koin (no annotations) and Kermit. No accounts, no network. The design is in `docs/superpowers/specs/2026-12-04-lattice-design.md` and the Phase 1 plan is in `docs/superpowers/plans/2026-12-04-lattice-phase-1.md`.
+
+The Gradle root is the repo root. Package root `com.lattice`; applicationId `com.lattice`; no product flavors.
+
+## Modules
+
+```
+app/          Android start-up: LatticeApp (startKoin), MainActivity, di/AppKoinModule (allModules)
+shared/       KMP/CMP root: App()
+core/data/    KMP: AppClock, DataResult, AppError, Koin data module (dataModule = commonDataModule + androidDataModule)
+core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule
+```
+
+Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. Later tasks add `features/journal`, `features/people` and `features/settings`.
+
+## Verification
+
+Run before each PR:
+
+```bash
+./gradlew test :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :shared:compileCommonMainKotlinMetadata lint assembleDebug
+```
+
+This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).
+
+## Rules
+
+- **Clock:** read now and today through `AppClock` (`com.lattice.core.data.time`; `SystemAppClock` in production, `FixedAppClock` in tests), never `Clock.System`, `currentSystemDefault()` or `System.currentTimeMillis()`. The only exception is `AppClock.kt`. CI's `clock-reads` job fails on any other direct read.
+- **A mention is never contact.** `@person` in any text writes only `entry_mentions`. Only an explicit "with" tap in a check-in writes `entry_contacts`.
+- **Text is the source of truth.** Mentions, contexts and places are derived from entry text and rebuilt on save.
+- **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`.
+- **Repositories** return `DataResult<T>` and rethrow `CancellationException`.
+- **Destructive actions** go through an `AlertDialog` confirmation.
+- **Copy** never says "causes" or "makes you"; Phase 1 shows no insights.
