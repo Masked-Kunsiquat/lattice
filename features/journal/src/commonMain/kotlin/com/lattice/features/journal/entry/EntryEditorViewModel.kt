@@ -1,6 +1,7 @@
 package com.lattice.features.journal.entry
 
 import androidx.lifecycle.ViewModel
+import co.touchlab.kermit.Logger
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Mood
@@ -47,9 +48,20 @@ data class EntryEditorUiState(
     /** Per-handle create failures, shown on that handle's row. */
     val pendingErrors: Map<String, String> = emptyMap(),
     val error: String? = null,
+    /** What was loaded, or last saved: [isDirty] compares against it. Null until loaded. */
+    val baseline: EditorBaseline? = null,
 ) {
     val canSave: Boolean get() = loaded && !saving && !saved && (text.isNotBlank() || mood != null)
+
+    /** True when text, mood or time differs from [baseline], so leaving would lose changes. */
+    val isDirty: Boolean
+        get() = baseline != null && (text != baseline.text || mood != baseline.mood || occurredAt != baseline.occurredAt)
 }
+
+/** The editable fields as last loaded or saved. */
+data class EditorBaseline(val text: String, val mood: Mood?, val occurredAt: Instant)
+
+private val log = Logger.withTag("EntryEditor")
 
 private const val GENERIC_ADD_ERROR = "Couldn't add this person. Please try again."
 
@@ -71,7 +83,16 @@ class EntryEditorViewModel(
         started = true
         entryId = id
         if (id == null) {
-            _state.update { it.copy(loaded = true, isNew = true, occurredAt = clock.now(), zone = clock.timeZone()) }
+            val now = clock.now()
+            _state.update {
+                it.copy(
+                    loaded = true,
+                    isNew = true,
+                    occurredAt = now,
+                    zone = clock.timeZone(),
+                    baseline = EditorBaseline(it.text, it.mood, now),
+                )
+            }
             return
         }
         viewModelScope.launch {
@@ -90,6 +111,7 @@ class EntryEditorViewModel(
                         zone = clock.timeZone(),
                         trackers = item.trackers,
                         withPeople = item.withPeople,
+                        baseline = EditorBaseline(item.text, item.mood, item.occurredAt),
                     )
                 }
             }
@@ -118,10 +140,19 @@ class EntryEditorViewModel(
             }
             // From here on, saving again edits this entry rather than adding a second one.
             entryId = result.data
-            val unknown = journal.unknownHandles(draft.text)
+            // The entry is saved: a failure here only skips the new-people prompt.
+            val unknown = try {
+                journal.unknownHandles(draft.text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.e(e) { "unknown-handle lookup failed after save" }
+                emptySet()
+            }
+            val savedAs = EditorBaseline(s.text, s.mood, s.occurredAt)
             _state.update {
-                if (unknown.isEmpty()) it.copy(saving = false, saved = true)
-                else it.copy(saving = false, pendingNewPeople = unknown, pendingErrors = emptyMap())
+                if (unknown.isEmpty()) it.copy(saving = false, saved = true, baseline = savedAs)
+                else it.copy(saving = false, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs)
             }
         }
     }

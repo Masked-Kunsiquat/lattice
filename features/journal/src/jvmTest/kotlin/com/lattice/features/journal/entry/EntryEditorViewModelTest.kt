@@ -238,4 +238,46 @@ class EntryEditorViewModelTest {
         until { it.deleted }
         assertTrue(await { journal.timeline().first() }.isEmpty())
     }
+
+    @Test fun freshEditorIsNotDirty() {
+        assertFalse(vm.state.value.isDirty)
+        vm.load(null)
+        until { it.loaded }
+        assertFalse(vm.state.value.isDirty)
+    }
+
+    @Test fun typingMakesDirty() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("a")
+        assertTrue(vm.state.value.isDirty)
+        vm.setText("")
+        assertFalse(vm.state.value.isDirty)
+        vm.setMood(Mood(0.5, 0.0))
+        assertTrue(vm.state.value.isDirty)
+        vm.clearMood()
+        vm.setOccurredAt(Instant.parse("2026-12-01T10:00:00Z"))
+        assertTrue(vm.state.value.isDirty)
+    }
+
+    @Test fun editingCheckInNoteMakesDirtyAndRevertingClears() {
+        val id = (await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "original")) } as DataResult.Success).data
+        vm.load(id)
+        until { it.loaded }
+        assertFalse(vm.state.value.isDirty)
+        vm.setText("original, edited")
+        assertTrue(vm.state.value.isDirty)
+        vm.setText("original")
+        assertFalse(vm.state.value.isDirty)
+    }
+
+    @Test fun savedEditorIsNotDirty() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("kept")
+        assertTrue(vm.state.value.isDirty)
+        vm.save()
+        val s = until { it.saved }
+        assertFalse(s.isDirty)
+    }
 }

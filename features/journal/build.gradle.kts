@@ -36,6 +36,8 @@ kotlin {
         commonMain.dependencies {
             // Navigation (JetBrains; common toRoute)
             implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.navigationevent.compose)
+            implementation(libs.kermit)
 
             implementation(project(":core:data"))
             implementation(project(":core:ui"))

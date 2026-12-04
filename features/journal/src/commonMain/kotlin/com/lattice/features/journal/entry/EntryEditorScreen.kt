@@ -46,6 +46,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
@@ -61,7 +64,10 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 
-/** Writes a new entry ([id] null) or edits one. [onDone] runs after save or delete and on back. */
+/**
+ * Writes a new entry ([id] null) or edits one. [onDone] runs after save or delete and on back;
+ * with unsaved changes, back first asks "Discard changes?".
+ */
 @Composable
 fun EntryEditorScreen(
     id: Long?,
@@ -74,9 +80,31 @@ fun EntryEditorScreen(
     LaunchedEffect(state.saved, state.deleted, state.notFound) {
         if (state.saved || state.deleted || state.notFound) onDone()
     }
+    // Back (system or top bar) with unsaved changes asks first; a clean editor just leaves.
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val guardBack = state.isDirty && !state.deleted
+    val requestBack = { if (guardBack) confirmDiscard = true else onDone() }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = guardBack,
+        onBackCompleted = { confirmDiscard = true },
+    )
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("Your changes to this entry haven't been saved.") },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
+            },
+        )
+    }
     EntryEditorContent(
         state = state,
-        onBack = onDone,
+        onBack = requestBack,
         onText = viewModel::setText,
         onMood = viewModel::setMood,
         onClearMood = viewModel::clearMood,
