@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import com.lattice.core.data.repository.isTokenName
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 
@@ -27,19 +29,17 @@ sealed interface EditError {
     data object Other : EditError
 }
 
-private fun isTokenName(s: String) = s.isNotEmpty() && s.all { it.isLetterOrDigit() || it == '_' }
-
-/** The checks the user can fix locally; the repository then only rejects a taken handle. */
+/** A quick pre-check for the fields; the repository stays the authority and reports a taken handle. */
 internal fun validateEdit(name: String, handle: String): EditError? = when {
     name.isBlank() -> EditError.InvalidName
     !isTokenName(handle.trim().removePrefix("@")) -> EditError.InvalidHandle
     else -> null
 }
 
-/** Maps a repository result: the only input it rejects after [validateEdit] is a taken handle. */
+/** Maps a repository result: [AppError.ValidationError.HandleTaken] is a taken handle, anything else is [EditError.Other]. */
 internal fun DataResult<*>.editErrorOrNull(): EditError? = when (this) {
     is DataResult.Success -> null
-    is DataResult.Error -> if (throwable is AppError.ValidationError.InvalidInput) EditError.HandleTaken else EditError.Other
+    is DataResult.Error -> if (throwable is AppError.ValidationError.HandleTaken) EditError.HandleTaken else EditError.Other
     DataResult.Loading -> null
 }
 
@@ -101,8 +101,8 @@ fun PersonEditDialog(
                 error?.let {
                     Text(
                         it.message(),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.error,
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }

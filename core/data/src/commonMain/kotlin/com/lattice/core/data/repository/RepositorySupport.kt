@@ -36,7 +36,7 @@ internal suspend fun <T> dataCall(block: suspend () -> T): DataResult<T> =
  * True when [name] is non-empty and only letters, digits or `_`: the names the token parser can
  * match after a sigil. Handles and tracker tags must pass it.
  */
-internal fun isTokenName(name: String): Boolean =
+fun isTokenName(name: String): Boolean =
     name.isNotEmpty() && name.all { it.isLetterOrDigit() || it == '_' }
 
 /** The emoji a tracker created from text gets until the user picks one. */

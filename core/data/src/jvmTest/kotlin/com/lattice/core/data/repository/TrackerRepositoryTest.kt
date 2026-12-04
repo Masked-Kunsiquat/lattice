@@ -67,12 +67,12 @@ class TrackerRepositoryTest {
         assertEquals(13, trackers.all().first().size)
     }
 
-    @Test fun upsertDuplicateTagIsInvalidInput() = runTest {
-        assertInvalid(trackers.upsert(tea(tag = "walk")))
-        assertInvalid(trackers.upsert(tea(tag = " WALK ")))
+    @Test fun upsertDuplicateTagIsTagTaken() = runTest {
+        assertTaken(trackers.upsert(tea(tag = "walk")))
+        assertTaken(trackers.upsert(tea(tag = " WALK ")))
         // Renaming an existing tracker onto another's tag is also rejected.
         val coffee = trackers.all().first().single { it.tag == "coffee" }
-        assertInvalid(trackers.upsert(coffee.copy(tag = "walk")))
+        assertTaken(trackers.upsert(coffee.copy(tag = "walk")))
         assertEquals(12, trackers.all().first().size)
     }
 
@@ -92,6 +92,10 @@ class TrackerRepositoryTest {
 
     private fun tea(tag: String = "Tea", label: String = "Tea") =
         TrackerEntity(tag = tag, label = label, emoji = "🍵", kind = TrackerKind.COUNT, onBoard = true, boardOrder = 50)
+
+    private fun assertTaken(result: DataResult<*>) {
+        assertIs<AppError.ValidationError.TagTaken>(assertIs<DataResult.Error>(result).throwable)
+    }
 
     private fun assertInvalid(result: DataResult<*>) {
         assertIs<AppError.ValidationError.InvalidInput>(assertIs<DataResult.Error>(result).throwable)

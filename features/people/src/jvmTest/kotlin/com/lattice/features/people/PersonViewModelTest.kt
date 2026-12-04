@@ -97,6 +97,42 @@ class PersonViewModelTest {
         assertNull(vm.editError.value)
     }
 
+    @Test fun renameToOwnCurrentHandleSucceeds() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        var saved = false
+        vm.save("Samuel", "sam") { saved = true }
+        val s = await { vm.state.first { it.page?.person?.displayName == "Samuel" } }
+        assertEquals(listOf("sam"), s.page!!.handles.map { it.handle })
+        assertEquals(true, saved)
+        assertNull(vm.editError.value)
+    }
+
+    @Test fun renameBackToOldAliasSucceeds() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        vm.save("Sam", "samuel") { }
+        await { vm.state.first { it.page?.handles?.firstOrNull()?.handle == "samuel" } }
+        var saved = false
+        vm.save("Sam", "sam") { saved = true }
+        val s = await { vm.state.first { it.page?.handles?.firstOrNull()?.handle == "sam" } }
+        assertEquals(listOf("sam", "samuel"), s.page!!.handles.map { it.handle })
+        assertEquals(true, saved)
+        assertNull(vm.editError.value)
+    }
+
+    @Test fun archiveFromPageMovesToArchivedSection() {
+        val sam = create("Sam", "sam")
+        val list = PeopleListViewModel(people)
+        list.state.onEach { }.launchIn(scope)
+        vm.open(sam)
+        await { vm.state.first { it.page != null } }
+        vm.setArchived(true)
+        val s = await { list.state.first { it.archived.size == 1 } }
+        assertEquals(0, s.active.size)
+        assertEquals("Sam", s.archived.single().displayName)
+    }
+
     @Test fun deleteLeavesNoPage() {
         val sam = create("Sam", "sam")
         vm.open(sam)

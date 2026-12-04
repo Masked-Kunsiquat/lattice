@@ -20,7 +20,7 @@ class TrackerRepository(private val db: LatticeDatabase) {
      * Inserts [t] when its id is 0, else updates it, and returns the row id. The tag is trimmed and
      * lowercased and must be letters, digits or `_` (what the parser can match) and not held by
      * another tracker; the label must not be blank. Those failures are
-     * [AppError.ValidationError.InvalidInput]; an unknown non-zero id is [AppError.DatabaseError.NotFound].
+     * [AppError.ValidationError.InvalidInput] (a duplicate tag is [AppError.ValidationError.TagTaken]); an unknown non-zero id is [AppError.DatabaseError.NotFound].
      */
     suspend fun upsert(t: TrackerEntity): DataResult<Long> = dataCall {
         val tag = t.tag.trim().lowercase()
@@ -32,7 +32,7 @@ class TrackerRepository(private val db: LatticeDatabase) {
         db.writeTransaction {
             val holder = dao.getByTag(tag)
             if (holder != null && holder.id != row.id) {
-                throw AppError.ValidationError.InvalidInput("Tag #$tag is already taken")
+                throw AppError.ValidationError.TagTaken(tag)
             }
             if (row.id == 0L) {
                 dao.insert(row)

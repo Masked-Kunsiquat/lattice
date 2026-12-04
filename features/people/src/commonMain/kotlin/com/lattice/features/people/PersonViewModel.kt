@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,14 +52,33 @@ class PersonViewModel(private val people: PeopleRepository) : ViewModel() {
         }
     }
 
+    private val _message = MutableStateFlow<String?>(null)
+
+    /** A one-line failure for the screen to show, or null. */
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
     fun setArchived(archived: Boolean) {
         val id = personId.value ?: return
-        viewModelScope.launch { people.setArchived(id, archived) }
+        viewModelScope.launch {
+            try {
+                people.setArchived(id, archived)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = if (archived) "Could not archive." else "Could not unarchive."
+            }
+        }
     }
 
     /** Deletes the person; their entries stay. The page flow then emits null and the screen leaves. */
     fun delete() {
         val id = personId.value ?: return
-        viewModelScope.launch { people.delete(id) }
+        viewModelScope.launch {
+            if (people.delete(id) is DataResult.Error) _message.value = "Could not delete."
+        }
     }
 }

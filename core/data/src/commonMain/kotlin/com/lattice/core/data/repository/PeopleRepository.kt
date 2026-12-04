@@ -127,5 +127,5 @@ class PeopleRepository(
         return h
     }
 
-    private fun handleTaken(h: String) = AppError.ValidationError.InvalidInput("Handle @$h is already taken")
+    private fun handleTaken(h: String) = AppError.ValidationError.HandleTaken(h)
 }

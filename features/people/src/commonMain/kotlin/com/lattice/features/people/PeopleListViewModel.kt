@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +42,7 @@ class PeopleListViewModel(private val people: PeopleRepository) : ViewModel() {
         viewModelScope.launch {
             val result = people.create(name, handle)
             _editError.value = result.editErrorOrNull()
-            if (result is com.lattice.core.data.util.DataResult.Success) onCreated(result.data)
+            if (result is DataResult.Success) onCreated(result.data)
         }
     }
 }

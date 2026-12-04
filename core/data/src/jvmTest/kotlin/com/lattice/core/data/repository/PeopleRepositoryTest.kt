@@ -40,6 +40,10 @@ class PeopleRepositoryTest {
         assertIs<AppError.ValidationError.InvalidInput>(assertIs<DataResult.Error>(result).throwable)
     }
 
+    private fun assertTaken(result: DataResult<*>) {
+        assertIs<AppError.ValidationError.HandleTaken>(assertIs<DataResult.Error>(result).throwable)
+    }
+
     // --- Brief tests ---
 
     @Test fun creatingPersonLinksEarlierMentions() = runTest {
@@ -61,8 +65,8 @@ class PeopleRepositoryTest {
     }
 
     @Test fun duplicateHandleRejected() = runTest {
-        assertInvalid(people.create("Other", "sam"))
-        assertInvalid(people.create("Other", "SAM"))
+        assertTaken(people.create("Other", "sam"))
+        assertTaken(people.create("Other", "SAM"))
     }
 
     @Test fun deletePersonKeepsEntryText() = runTest {
@@ -96,9 +100,9 @@ class PeopleRepositoryTest {
     @Test fun renameRejectsHandleHeldByAnotherPersonIncludingAlias() = runTest {
         val joId = ok(people.create("Jo", "jo"))
         ok(people.rename(samId, "Sam", "samk")) // "sam" is now Sam's alias
-        assertInvalid(people.rename(joId, "Jo", "samk"))
-        assertInvalid(people.rename(joId, "Jo", "sam"))
-        assertInvalid(people.create("Other", "sam"))
+        assertTaken(people.rename(joId, "Jo", "samk"))
+        assertTaken(people.rename(joId, "Jo", "sam"))
+        assertTaken(people.create("Other", "sam"))
     }
 
     @Test fun renameBackToOwnAliasMakesItPrimary() = runTest {
