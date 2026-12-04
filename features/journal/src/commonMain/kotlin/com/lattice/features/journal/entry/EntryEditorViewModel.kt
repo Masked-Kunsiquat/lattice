@@ -15,7 +15,9 @@ import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -48,6 +50,8 @@ data class EntryEditorUiState(
 ) {
     val canSave: Boolean get() = loaded && !saving && !saved && (text.isNotBlank() || mood != null)
 }
+
+private const val GENERIC_ADD_ERROR = "Couldn't add this person. Please try again."
 
 class EntryEditorViewModel(
     private val journal: JournalRepository,
@@ -122,27 +126,36 @@ class EntryEditorViewModel(
         }
     }
 
+    /** Test seam: how a person is created (display name, handle). Defaults to the repository. */
+    internal var createPerson: suspend (displayName: String, handle: String) -> DataResult<Long> =
+        { name, handle -> people.create(name, handle) }
+
     /** Creates the person (which relinks earlier mentions). A failure stays on that handle's row. */
     fun addPerson(handle: String, displayName: String) {
         if (handle !in _state.value.pendingNewPeople) return
         // Claim the handle atomically so a double tap can't start a second create.
-        var claimed = false
-        _state.update {
+        val before = _state.getAndUpdate {
             if (handle in it.addingHandles) it
-            else { claimed = true; it.copy(addingHandles = it.addingHandles + handle, pendingErrors = it.pendingErrors - handle) }
+            else it.copy(addingHandles = it.addingHandles + handle, pendingErrors = it.pendingErrors - handle)
         }
-        if (!claimed) return
+        if (handle in before.addingHandles) return
         viewModelScope.launch {
-            val failure: String? = when (val r = people.create(displayName, handle)) {
-                is DataResult.Success -> null
-                is DataResult.Error -> describe(r.throwable)
-                DataResult.Loading -> "Couldn't add this person. Please try again."
+            val failure: String? = try {
+                when (val r = createPerson(displayName, handle)) {
+                    is DataResult.Success -> null
+                    is DataResult.Error -> describe(r.throwable)
+                    DataResult.Loading -> GENERIC_ADD_ERROR
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                GENERIC_ADD_ERROR
+            } finally {
+                // Every path leaves the handle no longer in flight, so the sheet can always be dismissed.
+                _state.update { it.copy(addingHandles = it.addingHandles - handle) }
             }
-            if (failure == null) {
-                resolve(handle)
-            } else {
-                _state.update { it.copy(addingHandles = it.addingHandles - handle, pendingErrors = it.pendingErrors + (handle to failure)) }
-            }
+            if (failure == null) resolve(handle)
+            else _state.update { it.copy(pendingErrors = it.pendingErrors + (handle to failure)) }
         }
     }
 
@@ -180,6 +193,6 @@ class EntryEditorViewModel(
 
     private fun describe(e: Throwable): String = when (e) {
         is AppError.ValidationError.InvalidInput -> e.message
-        else -> "Couldn't add this person. Please try again."
+        else -> GENERIC_ADD_ERROR
     }
 }

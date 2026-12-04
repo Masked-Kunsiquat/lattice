@@ -10,6 +10,7 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -108,15 +109,25 @@ class EntryEditorViewModelTest {
         assertFalse(s.saved)
     }
 
-    @Test fun addPersonDoubleTapCreatesOnce() {
+    private fun openWith(text: String, handles: Int) {
         vm.load(null)
         until { it.loaded }
-        vm.setText("met @jo")
+        vm.setText(text)
         vm.save()
-        until { it.pendingNewPeople.isNotEmpty() }
+        until { it.pendingNewPeople.size == handles }
+    }
+
+    @Test fun addPersonDoubleTapCreatesOnce() {
+        openWith("met @jo", 1)
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        vm.createPerson = { name, handle -> calls++; gate.await(); people.create(name, handle) }
         vm.addPerson("jo", "Jo")
         vm.addPerson("jo", "Jo")
+        assertEquals(setOf("jo"), vm.state.value.addingHandles)
+        gate.complete(Unit)
         until { it.saved }
+        assertEquals(1, calls)
         assertEquals(1, await { people.people().first().size })
         assertTrue(vm.state.value.pendingErrors.isEmpty())
     }
@@ -140,22 +151,32 @@ class EntryEditorViewModelTest {
     }
 
     @Test fun dismissIgnoredWhileAddInFlight() {
-        vm.load(null)
-        until { it.loaded }
-        vm.setText("met @jo and @al")
-        vm.save()
-        until { it.pendingNewPeople.size == 2 }
-        // Hold the add in flight deterministically: mark it directly by starting it and dismissing at once.
+        openWith("met @jo and @al", 2)
+        val gate = CompletableDeferred<Unit>()
+        vm.createPerson = { name, handle -> gate.await(); people.create(name, handle) }
         vm.addPerson("jo", "Jo")
+        assertEquals(setOf("jo"), vm.state.value.addingHandles)
         vm.dismissPending()
-        val s = vm.state.value
-        // Either the add is still running (dismiss ignored) or it already finished; never both skipped.
-        if (s.addingHandles.isNotEmpty()) assertTrue("al" in s.pendingNewPeople && !s.saved)
-        until { "jo" !in it.pendingNewPeople }
-        assertEquals(1, await { people.people().first().size })
+        vm.skipPerson("jo")
+        assertEquals(setOf("jo", "al"), vm.state.value.pendingNewPeople)
+        assertFalse(vm.state.value.saved)
+        gate.complete(Unit)
+        val s = until { "jo" !in it.pendingNewPeople }
+        assertEquals(setOf("al"), s.pendingNewPeople)
+        assertTrue(s.addingHandles.isEmpty())
         vm.dismissPending()
         until { it.saved }
-        assertTrue(vm.state.value.pendingNewPeople.isEmpty())
+    }
+
+    @Test fun addPersonExceptionClearsInFlight() {
+        openWith("met @jo", 1)
+        vm.createPerson = { _, _ -> throw IllegalStateException("boom") }
+        vm.addPerson("jo", "Jo")
+        val s = until { it.pendingErrors.isNotEmpty() }
+        assertTrue(s.addingHandles.isEmpty())
+        assertEquals(setOf("jo"), s.pendingNewPeople)
+        vm.dismissPending()
+        until { it.saved }
     }
 
     @Test fun notNowFinishesWithoutCreating() {
