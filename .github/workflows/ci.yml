@@ -72,7 +72,8 @@ jobs:
       - name: No direct system-clock reads outside AppClock
         run: |
           allowed='core/data/src/commonMain/kotlin/com/lattice/core/data/time/AppClock\.kt'
-          hits=$(grep -rlE 'Clock\.System|currentSystemDefault\(\)|System\.currentTimeMillis\(\)' --include=*.kt \
+          pattern='Clock\.System|currentSystemDefault\(\)|System\.currentTimeMillis\(\)|Instant\.now\(\)|LocalDate\.now\(\)|LocalDateTime\.now\(\)|java\.util\.Date\(|Calendar\.getInstance|SystemClock\.'
+          hits=$(grep -rlE "$pattern" --include=*.kt \
             core features shared app \
             | grep -E '/src/(commonMain|androidMain|jvmMain|iosMain|main)/' \
             | grep -vE "$allowed" || true)
