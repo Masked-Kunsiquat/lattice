@@ -38,4 +38,20 @@ class BackupRetentionTest {
     @Test fun backupNameForDate() {
         assertEquals("lattice-backup-2026-12-04.json", backupFileName(kotlinx.datetime.LocalDate(2026, 12, 4)))
     }
+
+    @Test fun neverDeletesTodaysFile() {
+        val today = "lattice-backup-2026-01-01.json"
+        val future = (10..17).map { "lattice-backup-2026-02-%02d.json".format(it) } // clock went backwards
+        val doomed = filesToDelete(future + today, protect = today)
+        assertTrue(today !in doomed)
+        // 8 future + today = 9 files; 7 are kept (today plus the 6 newest), 2 deleted.
+        assertEquals(2, doomed.size)
+    }
+
+    @Test fun failureOutcomeRetriesBeforeGivingUp() {
+        assertEquals(FailureOutcome.LOST, failureOutcome(permissionPresent = false, attempt = 0, maxAttempts = 3))
+        assertEquals(FailureOutcome.RETRY, failureOutcome(true, 0, 3))
+        assertEquals(FailureOutcome.RETRY, failureOutcome(true, 1, 3))
+        assertEquals(FailureOutcome.LOST, failureOutcome(true, 2, 3))
+    }
 }

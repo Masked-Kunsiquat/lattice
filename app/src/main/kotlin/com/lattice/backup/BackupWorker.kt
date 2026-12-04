@@ -42,10 +42,8 @@ class BackupWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val folder = store.folderUri.first()?.let(Uri::parse) ?: run {
-            // Nothing to do (turned off while queued); make sure it stays off.
-            return Result.success()
-        }
+        // The folder was cleared while this run was queued: nothing to back up.
+        val folder = store.folderUri.first()?.let(Uri::parse) ?: return Result.success()
         if (!store.hasPermission(folder)) return lost()
         return try {
             val bytes = withContext(Dispatchers.Default) { BackupCodec.encode(backup.snapshot()) }
@@ -58,12 +56,21 @@ class BackupWorker(
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            lost()
+            failed(e)
         } catch (e: FileNotFoundException) {
-            lost()
+            failed(e)
         } catch (e: Exception) {
             Log.w(TAG, "backup failed (attempt ${runAttemptCount + 1})", e)
             if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.success()
+        }
+    }
+
+    /** A permission or missing-folder error: retried (default exponential backoff); lost only on the last attempt. */
+    private suspend fun failed(e: Exception): Result {
+        Log.w(TAG, "backup folder error (attempt ${runAttemptCount + 1})", e)
+        return when (failureOutcome(permissionPresent = true, attempt = runAttemptCount, maxAttempts = MAX_ATTEMPTS)) {
+            FailureOutcome.RETRY -> Result.retry()
+            FailureOutcome.LOST -> lost()
         }
     }
 
@@ -81,10 +88,15 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
     private val treeId = DocumentsContract.getTreeDocumentId(tree)
     private val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
 
+    /**
+     * Writes [finalName] (via a .tmp name) and then applies retention. A failure before the file is
+     * in place throws; retention is best-effort and only logged, since the backup itself succeeded.
+     */
     fun writeBackup(finalName: String, bytes: ByteArray) {
         val tmpName = "$finalName.tmp"
+        val existing = list() // the only listing of this run: retention reuses it
         // A leftover .tmp from an earlier failed run.
-        list().filter { it.name == tmpName }.forEach(::delete)
+        existing.filter { it.name == tmpName }.forEach(::delete)
 
         // Not application/json: a provider may append an extension for a known type, which would
         // rename "x.json.tmp" to "x.json.tmp.json".
@@ -93,7 +105,7 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         try {
             write(tmp, bytes)
             // Replace the same day's file: remove it only now that the new one is complete.
-            list().filter { it.name == finalName }.forEach(::delete)
+            existing.filter { it.name == finalName }.forEach(::delete)
             val renamed = try {
                 DocumentsContract.renameDocument(resolver, tmp, finalName)
             } catch (e: UnsupportedOperationException) {
@@ -113,9 +125,15 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
             throw e
         }
 
-        val names = list().map { it.name }
-        val doomed = filesToDelete(names).toSet()
-        list().filter { it.name in doomed }.forEach(::delete)
+        try {
+            // `existing` never holds the new file's final name once replaced; protect it anyway
+            // (a name list that includes it would otherwise let a skewed clock delete today's file).
+            val names = existing.map { it.name }.filter { it != finalName } + finalName
+            val doomed = filesToDelete(names, protect = finalName).toSet()
+            existing.filter { it.name in doomed }.forEach(::delete)
+        } catch (e: Exception) {
+            Log.w(TAG, "retention failed; the backup was written", e)
+        }
     }
 
     private fun write(uri: Uri, bytes: ByteArray) {
