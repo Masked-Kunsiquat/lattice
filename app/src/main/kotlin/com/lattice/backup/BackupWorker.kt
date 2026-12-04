@@ -117,7 +117,14 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
                 // The provider cannot rename: write the final file directly, then drop the .tmp.
                 val target = DocumentsContract.createDocument(resolver, parent, "application/json", finalName)
                     ?: throw IOException("could not create the backup file")
-                write(target, bytes)
+                try {
+                    write(target, bytes)
+                } catch (e: Exception) {
+                    // A partial write would leave half a backup under the real name, which the
+                    // class contract forbids: remove it too (the outer catch drops the .tmp).
+                    runCatching { DocumentsContract.deleteDocument(resolver, target) }
+                    throw e
+                }
                 delete(tmp)
             }
         } catch (e: Exception) {
