@@ -27,8 +27,12 @@ interface TrackerDao {
     @Insert
     suspend fun insert(tracker: TrackerEntity): Long
 
+    /** Returns the number of rows updated. */
     @Update
-    suspend fun update(tracker: TrackerEntity)
+    suspend fun update(tracker: TrackerEntity): Int
+
+    @Query("SELECT * FROM trackers WHERE tag = :tag")
+    suspend fun getByTag(tag: String): TrackerEntity?
 
     @Query("UPDATE trackers SET board_order = :order WHERE id = :id")
     suspend fun setBoardOrder(id: Long, order: Int)

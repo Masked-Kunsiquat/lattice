@@ -5,6 +5,8 @@ import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -12,6 +14,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class TrackerRepositoryTest {
@@ -50,17 +53,48 @@ class TrackerRepositoryTest {
 
     @Test fun boardSkipsOffBoardTrackers() = runTest {
         val walk = trackers.all().first().single { it.tag == "walk" }
-        trackers.upsert(walk.copy(onBoard = false))
+        ok(trackers.upsert(walk.copy(onBoard = false)))
         assertFalse(trackers.board().first().any { it.tag == "walk" })
         assertTrue(trackers.all().first().any { it.tag == "walk" })
     }
 
     @Test fun upsertInsertsNewAndUpdatesExisting() = runTest {
-        trackers.upsert(TrackerEntity(tag = "Tea", label = "Tea", emoji = "🍵", kind = TrackerKind.COUNT, onBoard = true, boardOrder = 50))
+        val id = ok(trackers.upsert(tea()))
         val tea = trackers.all().first().single { it.tag == "tea" }
-        trackers.upsert(tea.copy(label = "Green tea"))
+        assertEquals(tea.id, id)
+        assertEquals(id, ok(trackers.upsert(tea.copy(label = "Green tea"))))
         assertEquals("Green tea", trackers.all().first().single { it.tag == "tea" }.label)
         assertEquals(13, trackers.all().first().size)
+    }
+
+    @Test fun upsertDuplicateTagIsInvalidInput() = runTest {
+        assertInvalid(trackers.upsert(tea(tag = "walk")))
+        assertInvalid(trackers.upsert(tea(tag = " WALK ")))
+        // Renaming an existing tracker onto another's tag is also rejected.
+        val coffee = trackers.all().first().single { it.tag == "coffee" }
+        assertInvalid(trackers.upsert(coffee.copy(tag = "walk")))
+        assertEquals(12, trackers.all().first().size)
+    }
+
+    @Test fun upsertInvalidTagIsInvalidInput() = runTest {
+        assertInvalid(trackers.upsert(tea(tag = "deep work")))
+        assertInvalid(trackers.upsert(tea(tag = "")))
+        assertInvalid(trackers.upsert(tea(tag = "  ")))
+        assertInvalid(trackers.upsert(tea(tag = "deep-work")))
+        assertInvalid(trackers.upsert(tea(label = " ")))
+        assertEquals(12, trackers.all().first().size)
+    }
+
+    @Test fun upsertMissingIdIsNotFound() = runTest {
+        val r = trackers.upsert(tea().copy(id = 999))
+        assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(r).throwable)
+    }
+
+    private fun tea(tag: String = "Tea", label: String = "Tea") =
+        TrackerEntity(tag = tag, label = label, emoji = "🍵", kind = TrackerKind.COUNT, onBoard = true, boardOrder = 50)
+
+    private fun assertInvalid(result: DataResult<*>) {
+        assertIs<AppError.ValidationError.InvalidInput>(assertIs<DataResult.Error>(result).throwable)
     }
 
     @Test fun ensureTagsReturnsExistingAndCreatesMissing() = runTest {

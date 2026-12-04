@@ -40,7 +40,7 @@ class PeopleRepository(
         db.writeTransaction {
             if (dao.getHandle(h) != null) throw handleTaken(h)
             val id = dao.insertPerson(PersonEntity(displayName = name, createdAt = clock.now().toEpochMilliseconds()))
-            dao.putHandle(PersonHandleEntity(handle = h, personId = id, isPrimary = true))
+            dao.insertHandle(PersonHandleEntity(handle = h, personId = id, isPrimary = true))
             relinkMentions(h)
             id
         }
@@ -59,7 +59,9 @@ class PeopleRepository(
             if (holder != null && holder.personId != id) throw handleTaken(h)
             dao.updatePerson(person.copy(displayName = name))
             dao.clearPrimary(id)
-            dao.putHandle(PersonHandleEntity(handle = h, personId = id, isPrimary = true))
+            val row = PersonHandleEntity(handle = h, personId = id, isPrimary = true)
+            // REPLACE only rewrites this person's own alias row; a new handle is a plain insert.
+            if (holder == null) dao.insertHandle(row) else dao.replaceOwnHandle(row)
             relinkMentions(h)
         }
     }
@@ -119,7 +121,7 @@ class PeopleRepository(
     private fun validHandle(handle: String): String {
         val h = handle.trim().removePrefix("@").lowercase()
         if (h.isEmpty()) throw AppError.ValidationError.InvalidInput("Handle is blank")
-        if (!h.all { it.isLetterOrDigit() || it == '_' }) {
+        if (!isTokenName(h)) {
             throw AppError.ValidationError.InvalidInput("Handle may contain only letters, digits and _")
         }
         return h

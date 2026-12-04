@@ -36,8 +36,13 @@ interface PeopleDao {
     @Query("SELECT * FROM person_handles WHERE handle IN (:handles)")
     suspend fun getHandles(handles: List<String>): List<PersonHandleEntity>
 
+    /** Fails (ABORT) if the handle exists. */
+    @Insert
+    suspend fun insertHandle(handle: PersonHandleEntity)
+
+    /** For rename only: rewrites a handle row the same person already holds. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun putHandle(handle: PersonHandleEntity)
+    suspend fun replaceOwnHandle(handle: PersonHandleEntity)
 
     @Query("UPDATE person_handles SET is_primary = 0 WHERE person_id = :personId")
     suspend fun clearPrimary(personId: Long)

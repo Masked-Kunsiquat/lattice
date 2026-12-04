@@ -2,6 +2,8 @@ package com.lattice.core.data.repository
 
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.Flow
 
 /** Trackers. Archiving hides a tracker from the board; its events keep resolving in history. */
@@ -14,10 +16,31 @@ class TrackerRepository(private val db: LatticeDatabase) {
     /** Every tracker, archived and off-board included, by `board_order`. */
     fun all(): Flow<List<TrackerEntity>> = dao.observeAll()
 
-    /** Inserts [t] when its id is 0, else updates it. The tag is stored trimmed and lowercase. */
-    suspend fun upsert(t: TrackerEntity) {
-        val row = t.copy(tag = t.tag.trim().lowercase())
-        if (row.id == 0L) dao.insert(row) else dao.update(row)
+    /**
+     * Inserts [t] when its id is 0, else updates it, and returns the row id. The tag is trimmed and
+     * lowercased and must be letters, digits or `_` (what the parser can match) and not held by
+     * another tracker; the label must not be blank. Those failures are
+     * [AppError.ValidationError.InvalidInput]; an unknown non-zero id is [AppError.DatabaseError.NotFound].
+     */
+    suspend fun upsert(t: TrackerEntity): DataResult<Long> = dataCall {
+        val tag = t.tag.trim().lowercase()
+        if (!isTokenName(tag)) {
+            throw AppError.ValidationError.InvalidInput("Tag may contain only letters, digits and _")
+        }
+        if (t.label.isBlank()) throw AppError.ValidationError.InvalidInput("Label is blank")
+        val row = t.copy(tag = tag)
+        db.writeTransaction {
+            val holder = dao.getByTag(tag)
+            if (holder != null && holder.id != row.id) {
+                throw AppError.ValidationError.InvalidInput("Tag #$tag is already taken")
+            }
+            if (row.id == 0L) {
+                dao.insert(row)
+            } else {
+                if (dao.update(row) == 0) throw AppError.DatabaseError.NotFound()
+                row.id
+            }
+        }
     }
 
     /** Sets `board_order` to each id's index in [ids], atomically. */

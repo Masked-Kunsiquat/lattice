@@ -122,6 +122,26 @@ class PeopleRepositoryTest {
         assertTrue(page.mentionedIn.single().withPeople.isEmpty())
     }
 
+    @Test fun relinkCaseFoldedAscii() = runTest {
+        ok(journal.saveEntry(null, EntryDraft("Saw @JO today", null, NOON)))
+        val joId = ok(people.create("Jo", "jo"))
+        assertEquals(1, people.page(joId).first()!!.mentionedIn.size)
+    }
+
+    @Test fun relinkNonAsciiFallback() = runTest {
+        ok(journal.saveEntry(null, EntryDraft("Coffee with @ZOË", null, NOON)))
+        val zoeId = ok(people.create("Zoë", "zoë"))
+        assertEquals(1, people.page(zoeId).first()!!.mentionedIn.size)
+    }
+
+    @Test fun relinkHandleWithUnderscore() = runTest {
+        ok(journal.saveEntry(null, EntryDraft("@sam_k here", null, NOON)))
+        ok(journal.saveEntry(null, EntryDraft("@samxk elsewhere", null, NOON)))
+        val samKId = ok(people.create("Sam K", "sam_k"))
+        val mentioned = people.page(samKId).first()!!.mentionedIn
+        assertEquals(listOf("@sam_k here"), mentioned.map { it.text })
+    }
+
     @Test fun renameOrDeleteMissingPersonIsNotFound() = runTest {
         assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(people.rename(999, "X", "x")).throwable)
         assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(people.delete(999)).throwable)
