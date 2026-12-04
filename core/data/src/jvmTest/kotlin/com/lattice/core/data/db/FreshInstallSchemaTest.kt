@@ -9,6 +9,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class FreshInstallSchemaTest {
 
@@ -55,7 +56,7 @@ class FreshInstallSchemaTest {
 
     @Test
     fun entryContactForMissingEntryFails() {
-        assertFailsWith<Exception> {
+        val e = assertFailsWith<Exception> {
             runBlocking {
                 db.useWriterConnection { c ->
                     c.execSQL("INSERT INTO people (display_name, created_at, archived) VALUES ('A', 0, 0)")
@@ -63,11 +64,12 @@ class FreshInstallSchemaTest {
                 }
             }
         }
+        assertTrue(e.message.orEmpty().contains("FOREIGN KEY"), e.message)
     }
 
     @Test
     fun deletingReferencedTrackerFails() {
-        assertFailsWith<Exception> {
+        val e = assertFailsWith<Exception> {
             runBlocking {
                 db.useWriterConnection { c ->
                     c.execSQL(
@@ -79,5 +81,6 @@ class FreshInstallSchemaTest {
                 }
             }
         }
+        assertTrue(e.message.orEmpty().contains("FOREIGN KEY"), e.message)
     }
 }
