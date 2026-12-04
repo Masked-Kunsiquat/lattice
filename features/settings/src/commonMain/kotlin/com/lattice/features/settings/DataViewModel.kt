@@ -11,6 +11,11 @@ import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -34,11 +39,67 @@ data class DataUiState(
     val imported: Boolean = false,
 )
 
-/** Export and import of the whole journal. */
+/** Shown when the worker cleared an unusable backup folder. */
+const val BACKUP_FOLDER_LOST_MESSAGE = "Backup folder no longer available \u2014 choose it again"
+
+/** The "Automatic backup folder" section: the folder, the last success, and what went wrong. */
+data class AutoBackupUiState(
+    val folderUri: String? = null,
+    val lastBackup: Instant? = null,
+    /** [lastBackup] as `yyyy-MM-dd HH:mm` in the clock's zone. */
+    val lastBackupText: String? = null,
+    val folderLost: Boolean = false,
+    val error: String? = null,
+) {
+    /** Set only while the folder is off because it was lost, not because the user cleared it. */
+    val lostMessage: String? get() = if (folderLost && folderUri == null) BACKUP_FOLDER_LOST_MESSAGE else null
+}
+
+/** Export and import of the whole journal, and the automatic backup folder. */
 class DataViewModel(
     private val backup: BackupRepository,
     private val clock: AppClock,
+    private val autoBackupSettings: AutoBackupSettings,
 ) : ViewModel() {
+    private val autoBackupError = MutableStateFlow<String?>(null)
+
+    val autoBackup: StateFlow<AutoBackupUiState> = combine(
+        autoBackupSettings.folderUri,
+        autoBackupSettings.lastBackup,
+        autoBackupSettings.folderLost,
+        autoBackupError,
+    ) { folder, last, lost, error ->
+        AutoBackupUiState(folder, last, last?.let(::formatInstant), lost, error)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
+
+    private fun formatInstant(instant: Instant): String {
+        val t = instant.toLocalDateTime(clock.timeZone())
+        return "${t.date} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+    }
+
+    /** Turns automatic backup on for the picked folder [treeUri]. */
+    fun chooseBackupFolder(treeUri: String) = setBackupFolder(treeUri)
+
+    /** Turns automatic backup off. */
+    fun clearBackupFolder() = setBackupFolder(null)
+
+    fun clearBackupFolderError() {
+        autoBackupError.value = null
+    }
+
+    private fun setBackupFolder(uri: String?) {
+        autoBackupError.value = null
+        viewModelScope.launch {
+            try {
+                autoBackupSettings.setFolder(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                autoBackupError.value = "Could not use that folder: ${e.message ?: "unknown error"}."
+            }
+        }
+    }
+
     private val _state = MutableStateFlow(DataUiState())
     val state: StateFlow<DataUiState> = _state.asStateFlow()
 

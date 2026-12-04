@@ -29,6 +29,7 @@ class DocumentIo(activity: ComponentActivity) {
     private val resolver = activity.applicationContext.contentResolver
     private var onCreated: ((Uri) -> Unit)? = null
     private var onOpened: ((Uri) -> Unit)? = null
+    private var onFolder: ((Uri) -> Unit)? = null
 
     private val createLauncher: ActivityResultLauncher<String> =
         activity.registerForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->
@@ -44,6 +45,13 @@ class DocumentIo(activity: ComponentActivity) {
             if (uri != null) callback?.invoke(uri)
         }
 
+    private val folderLauncher: ActivityResultLauncher<Uri?> =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val callback = onFolder
+            onFolder = null
+            if (uri != null) callback?.invoke(uri)
+        }
+
     val actions = DocumentActions(
         createDocument = { suggestedName, onPicked ->
             onCreated = { uri -> onPicked { bytes -> write(uri, bytes) } }
@@ -53,6 +61,11 @@ class DocumentIo(activity: ComponentActivity) {
             onOpened = { uri -> onPicked { read(uri) } }
             // Some providers label JSON as text/plain or octet-stream; the codec decides what is valid.
             openLauncher.launch(arrayOf(JSON_MIME, "text/plain", "application/octet-stream"))
+        },
+        // The persistable permission is taken by BackupFolderStore.setFolder, not here.
+        pickFolder = { onPicked ->
+            onFolder = { uri -> onPicked(uri.toString()) }
+            folderLauncher.launch(null)
         },
     )
 

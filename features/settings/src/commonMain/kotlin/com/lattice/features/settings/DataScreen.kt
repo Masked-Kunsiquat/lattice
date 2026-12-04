@@ -41,6 +41,7 @@ fun DataScreen(
     viewModel: DataViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
     val enabled = documents != null && !state.busy && !state.imported
 
     Scaffold(
@@ -85,6 +86,33 @@ fun DataScreen(
                 enabled = enabled,
             ) { Text("Import from file") }
 
+            Text("Automatic backup folder", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                "Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 " +
+                    "lattice-backup files there. It never touches other files. Backups are not encrypted.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            auto.lostMessage?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+            auto.error?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+            if (auto.folderUri != null) {
+                Text("Folder: ${folderLabel(auto.folderUri!!)}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Last backup: ${auto.lastBackupText ?: "none yet"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            OutlinedButton(
+                onClick = { documents?.pickFolder { uri -> viewModel.chooseBackupFolder(uri) } },
+                enabled = documents != null,
+            ) { Text(if (auto.folderUri == null) "Choose backup folder" else "Change backup folder") }
+            if (auto.folderUri != null) {
+                TextButton(onClick = viewModel::clearBackupFolder) { Text("Turn off automatic backup") }
+            }
+
             if (documents == null) {
                 Text("Export and import are not available on this device.", style = MaterialTheme.typography.bodySmall)
             }
@@ -124,3 +152,7 @@ fun DataScreen(
         )
     }
 }
+
+/** The last path segment of a tree URI, decoded a little for display (`.../tree/primary%3ADownload%2FX` gives `Download/X`). */
+private fun folderLabel(uri: String): String =
+    uri.substringAfterLast('/').replace("%3A", ":").replace("%2F", "/").substringAfter(':')

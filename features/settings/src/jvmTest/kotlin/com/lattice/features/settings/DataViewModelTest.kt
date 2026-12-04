@@ -41,7 +41,7 @@ class DataViewModelTest {
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, clock)
         backup = BackupRepository(db, clock)
-        vm = DataViewModel(backup, clock)
+        vm = DataViewModel(backup, clock, FakeAutoBackupSettings())
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
             journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))

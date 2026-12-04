@@ -7,7 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.closeAndReset
+import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
+import org.koin.android.ext.android.get
 import com.lattice.shared.App
 import com.lattice.shared.AppShortcut
 import com.lattice.shared.ShortcutRequest
@@ -33,6 +35,7 @@ class MainActivity : ComponentActivity() {
         documentIo = DocumentIo(this)
         // Only on a fresh start, so rotation doesn't re-navigate.
         if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
+        runDebugBackup(intent)
         enableEdgeToEdge()
         setContent {
             App(
@@ -48,6 +51,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         _pendingShortcut.value = intent.toShortcut()
+        runDebugBackup(intent)
+    }
+
+    /** Debug builds only: `adb shell am start -n com.lattice/.MainActivity --ez backup_now true` runs the backup once. */
+    private fun runDebugBackup(intent: Intent) {
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("backup_now", false)) {
+            get<BackupScheduler>().runOnceNow()
+        }
     }
 
     /**

@@ -3,6 +3,7 @@ package com.lattice.features.settings.di
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.AppClock
+import com.lattice.features.settings.AutoBackupSettings
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 import kotlin.test.Test
@@ -10,6 +11,6 @@ import kotlin.test.Test
 class SettingsKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun settingsModuleVerifies() {
-        settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, AppClock::class))
+        settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, AppClock::class, AutoBackupSettings::class))
     }
 }

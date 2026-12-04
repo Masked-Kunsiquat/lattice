@@ -1,0 +1,159 @@
+package com.lattice.backup
+
+import android.content.ContentResolver
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.lattice.core.data.backup.BackupCodec
+import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.time.AppClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
+import java.io.IOException
+
+private const val TAG = "BackupWorker"
+private const val MAX_ATTEMPTS = 3
+
+/**
+ * The daily backup. Writes `lattice-backup-<yyyy-MM-dd>.json` (dated by [AppClock.today]) into the
+ * chosen folder, replacing that day's file, then deletes all but the newest 7 backups.
+ *
+ * - The file is written under `<name>.tmp` first and renamed when complete, so a failure never
+ *   leaves half a backup under the real name. A provider that cannot rename gets the bytes written
+ *   straight to the final name instead (the .tmp is removed). `.tmp` files are ignored by retention.
+ * - If the persisted permission is gone, or the folder is missing or refuses us (SecurityException,
+ *   FileNotFoundException), the folder is cleared and the work cancelled; the result is still
+ *   success so WorkManager does not retry. The Data screen then tells the user to choose again.
+ * - Other failures (disk full, provider hiccup) retry a few times, then wait for the next day.
+ * - [BackupFolderStore.recordSuccess] runs only after the write and retention succeeded.
+ */
+class BackupWorker(
+    context: Context,
+    params: WorkerParameters,
+    private val store: BackupFolderStore,
+    private val backup: BackupRepository,
+    private val clock: AppClock,
+) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result {
+        val folder = store.folderUri.first()?.let(Uri::parse) ?: run {
+            // Nothing to do (turned off while queued); make sure it stays off.
+            return Result.success()
+        }
+        if (!store.hasPermission(folder)) return lost()
+        return try {
+            val bytes = withContext(Dispatchers.Default) { BackupCodec.encode(backup.snapshot()) }
+            withContext(Dispatchers.IO) {
+                SafFolder(applicationContext.contentResolver, folder)
+                    .writeBackup(backupFileName(clock.today()), bytes)
+            }
+            store.recordSuccess(clock.now())
+            Result.success()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            lost()
+        } catch (e: FileNotFoundException) {
+            lost()
+        } catch (e: Exception) {
+            Log.w(TAG, "backup failed (attempt ${runAttemptCount + 1})", e)
+            if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.success()
+        }
+    }
+
+    private suspend fun lost(): Result {
+        Log.w(TAG, "backup folder is no longer usable; clearing it")
+        store.markLost()
+        return Result.success()
+    }
+}
+
+/** A chosen folder (a tree URI) driven through [DocumentsContract], without the documentfile library. */
+internal class SafFolder(private val resolver: ContentResolver, private val tree: Uri) {
+    private class Child(val uri: Uri, val name: String)
+
+    private val treeId = DocumentsContract.getTreeDocumentId(tree)
+    private val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
+
+    fun writeBackup(finalName: String, bytes: ByteArray) {
+        val tmpName = "$finalName.tmp"
+        // A leftover .tmp from an earlier failed run.
+        list().filter { it.name == tmpName }.forEach(::delete)
+
+        // Not application/json: a provider may append an extension for a known type, which would
+        // rename "x.json.tmp" to "x.json.tmp.json".
+        val tmp = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", tmpName)
+            ?: throw IOException("could not create the backup file")
+        try {
+            write(tmp, bytes)
+            // Replace the same day's file: remove it only now that the new one is complete.
+            list().filter { it.name == finalName }.forEach(::delete)
+            val renamed = try {
+                DocumentsContract.renameDocument(resolver, tmp, finalName)
+            } catch (e: UnsupportedOperationException) {
+                null
+            } catch (e: IllegalStateException) {
+                null
+            }
+            if (renamed == null) {
+                // The provider cannot rename: write the final file directly, then drop the .tmp.
+                val target = DocumentsContract.createDocument(resolver, parent, "application/json", finalName)
+                    ?: throw IOException("could not create the backup file")
+                write(target, bytes)
+                delete(tmp)
+            }
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(resolver, tmp) }
+            throw e
+        }
+
+        val names = list().map { it.name }
+        val doomed = filesToDelete(names).toSet()
+        list().filter { it.name in doomed }.forEach(::delete)
+    }
+
+    private fun write(uri: Uri, bytes: ByteArray) {
+        val stream = try {
+            resolver.openOutputStream(uri, "wt")
+        } catch (e: IllegalArgumentException) {
+            resolver.openOutputStream(uri, "w")
+        } ?: throw IOException("the backup file could not be opened for writing")
+        stream.use { it.write(bytes); it.flush() }
+    }
+
+    private fun delete(child: Child) = delete(child.uri)
+
+    private fun delete(uri: Uri) {
+        try {
+            DocumentsContract.deleteDocument(resolver, uri)
+        } catch (e: FileNotFoundException) {
+            // Already gone.
+        }
+    }
+
+    private fun list(): List<Child> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
+        val cursor = try {
+            resolver.query(
+                children,
+                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null, null, null,
+            )
+        } catch (e: IllegalArgumentException) {
+            throw FileNotFoundException("the backup folder could not be listed: ${e.message}")
+        } ?: throw FileNotFoundException("the backup folder could not be listed")
+        return cursor.use {
+            buildList {
+                while (it.moveToNext()) {
+                    add(Child(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), it.getString(1) ?: ""))
+                }
+            }
+        }
+    }
+}

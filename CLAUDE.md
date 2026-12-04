@@ -30,6 +30,10 @@ Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm
 
 `core/data/.../backup`: `BackupRepository.snapshot()` reads every table in one read transaction; `BackupCodec` writes it as `BackupDocument` JSON (`app = "lattice"`, `formatVersion = 1`, values exactly as the DB stores them: epoch-ms instants, ISO `localDate`, lowercase enums, ids preserved). `BackupCodec.decode` throws only `BackupFormatException` and refuses non-JSON, another app, a newer format, missing or unknown fields and broken references. `replaceAll` deletes and re-inserts everything in ONE write transaction with foreign keys on, so a bad file changes nothing. Changing any entity means changing its row DTO and, if the meaning changes, bumping `BACKUP_FORMAT_VERSION`. On Android, the SAF pickers are `app/.../data/DocumentIo.kt`, passed into `App(documents = ...)`; after an import `MainActivity.restartAfterImport()` calls `closeAndReset()` and restarts the process (recreating the activity would leave Koin singletons on the closed database).
 
+## Automatic backup
+
+`app/.../backup`: `BackupFolderStore` (implements `AutoBackupSettings` from features/settings; DataStore plus the persistable SAF permission), `BackupScheduler` (unique periodic work `lattice-auto-backup`, 24 h, battery not low, `UPDATE`) and `BackupWorker` (Koin `workerOf`; `workManagerFactory()` in `LatticeApp`, `WorkManagerInitializer` removed in the manifest). It writes `lattice-backup-<AppClock.today()>.json` via a `.tmp` name and rename (direct write if the provider cannot rename), then `filesToDelete` keeps the newest 7 by the date in the name and ignores everything else. A lost permission or folder clears the folder, cancels the work and flags it for the Data screen. A periodic job cannot be forced early: in a debug build run `adb shell am start -n com.lattice/.MainActivity --ez backup_now true`.
+
 ## Verification
 
 Run before each PR:

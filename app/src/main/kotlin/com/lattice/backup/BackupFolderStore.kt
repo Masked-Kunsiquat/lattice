@@ -1,0 +1,85 @@
+package com.lattice.backup
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.lattice.features.settings.AutoBackupSettings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlin.time.Instant
+
+private val Context.autoBackupStore by preferencesDataStore(name = "auto_backup")
+
+private val FOLDER = stringPreferencesKey("folder_uri")
+private val LAST_BACKUP = longPreferencesKey("last_backup_ms")
+private val LOST = booleanPreferencesKey("folder_lost")
+
+/**
+ * [AutoBackupSettings] on Android: the folder, the last success and the "lost" flag live in a small
+ * DataStore. Choosing a folder takes the persistable URI permission and queues the daily job;
+ * clearing it (or [markLost]) releases the permission and cancels the job.
+ */
+class BackupFolderStore(
+    context: Context,
+    private val scheduler: BackupScheduler,
+) : AutoBackupSettings {
+    private val context = context.applicationContext
+    private val data: Flow<Preferences> get() = context.autoBackupStore.data
+
+    override val folderUri: Flow<String?> = data.map { it[FOLDER] }
+    override val lastBackup: Flow<Instant?> = data.map { p -> p[LAST_BACKUP]?.let(Instant::fromEpochMilliseconds) }
+    override val folderLost: Flow<Boolean> = data.map { it[LOST] ?: false }
+
+    override suspend fun setFolder(uri: String?) {
+        val previous = folderUri.first()
+        if (uri == null) {
+            previous?.let(::release)
+            context.autoBackupStore.edit { it.remove(FOLDER); it.remove(LOST) }
+            scheduler.cancel()
+            return
+        }
+        // Throws SecurityException if the picker did not grant a persistable permission; the
+        // caller shows it and nothing is stored.
+        context.contentResolver.takePersistableUriPermission(
+            Uri.parse(uri),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+        if (previous != null && previous != uri) release(previous)
+        context.autoBackupStore.edit { it[FOLDER] = uri; it.remove(LOST) }
+        scheduler.schedule()
+    }
+
+    /** Called by the worker after a successful write. */
+    suspend fun recordSuccess(at: Instant) {
+        context.autoBackupStore.edit { it[LAST_BACKUP] = at.toEpochMilliseconds() }
+    }
+
+    /** Called by the worker when the folder is unusable: clears it, cancels the job and flags it for the Data screen. */
+    suspend fun markLost() {
+        folderUri.first()?.let(::release)
+        context.autoBackupStore.edit { it.remove(FOLDER); it[LOST] = true }
+        scheduler.cancel()
+    }
+
+    /** True while the persisted write permission for [uri] is still held. */
+    fun hasPermission(uri: Uri): Boolean =
+        context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
+
+    private fun release(uri: String) {
+        try {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(uri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
+            // Already gone.
+        }
+    }
+}
