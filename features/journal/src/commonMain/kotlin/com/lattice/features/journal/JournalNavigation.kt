@@ -17,9 +17,17 @@ object JournalRoute
 @Serializable
 data class CheckInDestination(val face: Face? = null)
 
-fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions? = null) {
+/**
+ * Opens the check-in. Single-top by default: if a check-in is already on top (double tap, or the
+ * shortcut firing while it is open) the open screen is reused and its form kept. A [face] that
+ * arrives that way is applied to the open screen (see `CheckInScreen`).
+ */
+fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions = checkInNavOptions()) {
     navigate(CheckInDestination(face), navOptions)
 }
+
+/** The default options for opening a check-in: single-top. */
+fun checkInNavOptions(): NavOptions = NavOptions.Builder().setLaunchSingleTop(true).build()
 
 fun NavGraphBuilder.journalHomeScreen(onFace: (Face) -> Unit) {
     composable<JournalRoute> { JournalHomeScreen(onFace = onFace) }

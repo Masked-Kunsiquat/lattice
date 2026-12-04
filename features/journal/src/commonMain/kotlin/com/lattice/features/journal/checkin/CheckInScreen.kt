@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -57,9 +59,14 @@ fun CheckInScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    // Preselect once; a recreated screen keeps whatever the user has chosen since.
+    // Apply each new route face once: the initial one, or one that arrives single-top while the
+    // screen is open (the shortcut). Saved, so a recreated screen doesn't undo the user's choice.
+    var appliedFace by rememberSaveable { mutableStateOf<Face?>(null) }
     LaunchedEffect(face) {
-        if (face != null && viewModel.state.value.face == null) viewModel.selectFace(face)
+        if (face != null && face != appliedFace) {
+            appliedFace = face
+            viewModel.selectFace(face)
+        }
     }
     LaunchedEffect(state.saved) {
         if (state.saved) onDone()
@@ -102,6 +109,7 @@ internal fun CheckInContent(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -159,11 +167,13 @@ internal fun CheckInContent(
                 }
             }
             state.people.filter { it.selected }.forEach { p ->
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(p.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+                    Text(p.name, style = MaterialTheme.typography.bodyMedium)
                     ContactMode.entries.forEach { mode ->
                         FilterChip(
                             selected = p.mode == mode,

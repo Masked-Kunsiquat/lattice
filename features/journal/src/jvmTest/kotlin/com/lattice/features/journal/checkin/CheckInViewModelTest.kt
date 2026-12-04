@@ -194,5 +194,31 @@ class CheckInViewModelTest {
         assertTrue(await { journal.timeline().first() }.isEmpty())
     }
 
+    @Test fun saveErrorShowsMessageAndAllowsRetry() {
+        vm.selectFace(Face.GOOD)
+        vm.toggleWith(9_999L) // no such person: the contact foreign key fails
+        vm.save()
+        val failed = savedState()
+        assertFalse(failed.saved)
+        assertTrue(failed.error != null)
+        assertTrue(await { journal.timeline().first() }.isEmpty())
+        // Retry after removing the bad person.
+        vm.toggleWith(9_999L)
+        until { it.canSave && it.error != null }
+        vm.save()
+        assertTrue(until { it.saved }.saved)
+        assertNull(vm.state.value.error)
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
+    @Test fun doubleSaveWritesOnce() {
+        vm.selectFace(Face.GOOD)
+        vm.save()
+        vm.save()
+        savedState()
+        vm.save()
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
 }
