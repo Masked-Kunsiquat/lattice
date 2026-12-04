@@ -48,7 +48,8 @@ jobs:
       - name: Compile KMP modules for iOS
         run: |
           set -o pipefail
-          ./gradlew iosCompileCheck --stacktrace --console=plain             -Pkotlin.native.enableKlibsCrossCompilation=true | tee "$RUNNER_TEMP/ios.log"
+          ./gradlew iosCompileCheck --stacktrace --console=plain \
+            -Pkotlin.native.enableKlibsCrossCompilation=true | tee "$RUNNER_TEMP/ios.log"
           if grep -E "Task :.*:compile(Test)?KotlinIos[A-Za-z0-9]* SKIPPED" "$RUNNER_TEMP/ios.log"; then
             echo "::error::iOS compile tasks were skipped (cross-compilation not active)."
             exit 1

@@ -1,9 +1,7 @@
 name: CI
 
 # Unit tests (all modules, incl. core/data's JVM tests), lint, and the debug
-# build, as three parallel jobs. One combined Gradle run hung
-# after its last task on two runs in a row, so each job keeps its Gradle
-# invocation small. The `android` job is the single required check and passes
+# build, as three parallel jobs. The `android` job is the single required check and passes
 # only when all three do. The iOS compile lives in ios-compile.yml; device
 # tests stay manual (see CLAUDE.md).
 on:
@@ -84,8 +82,7 @@ jobs:
             exit 1
           fi
 
-  # The required status check. Kept under its old name so the branch ruleset
-  # doesn't change; fails unless every gradle job and the clock check succeeded.
+  # The single required status check; fails unless every gradle job and the clock check succeeded.
   android:
     needs: [gradle, clock-reads]
     if: always()
