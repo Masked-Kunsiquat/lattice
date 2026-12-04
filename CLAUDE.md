@@ -17,20 +17,25 @@ core/data/    KMP: AppClock, DataResult, AppError, Koin data module (dataModule 
 core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule, MoodFaces
 features/journal/  KMP/CMP: TimelineDestination (start) + TimelineScreen, EntryEditorDestination + editor (token highlighting, mood grid), CheckInDestination + screen, journalModule
 features/people/   KMP/CMP: PeopleDestination + PersonDestination, people list, person page (With and Mentioned tabs), add/edit dialog, peopleModule
+features/settings/ KMP/CMP: SettingsDestination (tab) + TrackerBoardDestination (board editor) + DataDestination (export/import), DocumentActions, settingsModule
 ```
 
-Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. Later tasks add `features/settings`. The "Check in" launcher shortcut (`res/xml/shortcuts.xml`, action `com.lattice.shortcut.CHECK_IN`) is routed by `MainActivity` into `App(pendingShortcut)`.
+Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. The "Check in" launcher shortcut (`res/xml/shortcuts.xml`, action `com.lattice.shortcut.CHECK_IN`) is routed by `MainActivity` into `App(pendingShortcut)`.
 
 ## Room
 
 `LatticeDatabase` (`core/data/.../db`) is file `lattice.db`, version 1; the schema JSON is exported to `core/data/schemas/` and committed. Every schema change needs a migration and a new committed schema version. `configureLatticeDatabase()` sets no driver: each platform builder does (JVM and iOS: `BundledSQLiteDriver`; Android: no driver, SQLCipher via Room's `openHelperFactory(SupportOpenHelperFactory(passphrase))` in `getDatabase(context)`). Seeding (12 trackers) runs in `onCreate`, `PRAGMA foreign_keys = ON` in `onOpen`. The Android passphrase is 32 random bytes wrapped by a Keystore AES-GCM key (`lattice_db_wrap`) in `noBackupFilesDir/db.key` (`DatabaseKeyStore`); never log it. Instrumented DB tests (`EncryptedDatabaseTest`) run on a device with `./gradlew :core:data:connectedAndroidDeviceTest`. JVM tests in any module use `inMemoryLatticeDatabase()` (`com.lattice.core.data.db.testing`, core/data jvmMain).
+
+## Export and import
+
+`core/data/.../backup`: `BackupRepository.snapshot()` reads every table in one read transaction; `BackupCodec` writes it as `BackupDocument` JSON (`app = "lattice"`, `formatVersion = 1`, values exactly as the DB stores them: epoch-ms instants, ISO `localDate`, lowercase enums, ids preserved). `BackupCodec.decode` throws only `BackupFormatException` and refuses non-JSON, another app, a newer format, missing or unknown fields and broken references. `replaceAll` deletes and re-inserts everything in ONE write transaction with foreign keys on, so a bad file changes nothing. Changing any entity means changing its row DTO and, if the meaning changes, bumping `BACKUP_FORMAT_VERSION`. On Android, the SAF pickers are `app/.../data/DocumentIo.kt`, passed into `App(documents = ...)`; after an import `MainActivity.restartAfterImport()` calls `closeAndReset()` and restarts the process (recreating the activity would leave Koin singletons on the closed database).
 
 ## Verification
 
 Run before each PR:
 
 ```bash
-./gradlew test :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
+./gradlew test :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
 ```
 
 This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).

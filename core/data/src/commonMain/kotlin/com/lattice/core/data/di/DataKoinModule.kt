@@ -1,5 +1,6 @@
 package com.lattice.core.data.di
 
+import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
@@ -17,4 +18,5 @@ val commonDataModule = module {
     singleOf(::JournalRepository)
     singleOf(::PeopleRepository)
     singleOf(::TrackerRepository)
+    singleOf(::BackupRepository)
 }

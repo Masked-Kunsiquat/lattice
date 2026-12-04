@@ -1,5 +1,6 @@
 package com.lattice.core.data.di
 
+import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.inMemoryTestDb
 import com.lattice.core.data.repository.JournalRepository
@@ -29,6 +30,7 @@ class DataKoinModuleTest {
             assertNotNull(app.koin.get<JournalRepository>())
             assertNotNull(app.koin.get<PeopleRepository>())
             assertNotNull(app.koin.get<TrackerRepository>())
+            assertNotNull(app.koin.get<BackupRepository>())
         } finally {
             app.close()
             db.close()

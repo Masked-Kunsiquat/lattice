@@ -1,11 +1,39 @@
 package com.lattice.core.data.db
 
-enum class EntryKind { CHECKIN, ENTRY }
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-enum class TrackerKind { TOGGLE, COUNT, VALUE }
+// The serial names are the database values (see Converters), so the export file stores what the
+// database stores.
 
-enum class EventSource { TAP, TEXT }
+@Serializable
+enum class EntryKind {
+    @SerialName("checkin") CHECKIN,
+    @SerialName("entry") ENTRY,
+}
 
-enum class ContactMode { IN_PERSON, CALL, MESSAGES }
+@Serializable
+enum class TrackerKind {
+    @SerialName("toggle") TOGGLE,
+    @SerialName("count") COUNT,
+    @SerialName("value") VALUE,
+}
 
-enum class ContextKind { CONTEXT, PLACE }
+@Serializable
+enum class EventSource {
+    @SerialName("tap") TAP,
+    @SerialName("text") TEXT,
+}
+
+@Serializable
+enum class ContactMode {
+    @SerialName("in_person") IN_PERSON,
+    @SerialName("call") CALL,
+    @SerialName("messages") MESSAGES,
+}
+
+@Serializable
+enum class ContextKind {
+    @SerialName("context") CONTEXT,
+    @SerialName("place") PLACE,
+}

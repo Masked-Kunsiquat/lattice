@@ -7,6 +7,7 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import com.lattice.core.data.db.dao.BackupDao
 import com.lattice.core.data.db.dao.JournalDao
 import com.lattice.core.data.db.dao.PeopleDao
 import com.lattice.core.data.db.dao.TrackerDao
@@ -45,6 +46,7 @@ abstract class LatticeDatabase : RoomDatabase() {
     abstract fun journalDao(): JournalDao
     abstract fun peopleDao(): PeopleDao
     abstract fun trackerDao(): TrackerDao
+    abstract fun backupDao(): BackupDao
 
     /** Anchor for platform extensions such as Android's `getDatabase(context)`. */
     companion object

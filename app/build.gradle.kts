@@ -98,6 +98,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":features:journal"))
     implementation(project(":features:people"))
+    implementation(project(":features:settings"))
     implementation(project(":shared"))
 
     implementation(libs.androidx.core.ktx)

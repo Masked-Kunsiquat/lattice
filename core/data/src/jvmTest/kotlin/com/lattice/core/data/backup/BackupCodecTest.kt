@@ -1,0 +1,224 @@
+package com.lattice.core.data.backup
+
+import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.inMemoryTestDb
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.TrackerTap
+import com.lattice.core.data.model.WithPerson
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.repository.NOON
+import com.lattice.core.data.repository.RepoFixture
+import com.lattice.core.data.repository.ok
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
+
+class BackupCodecTest {
+    private lateinit var f: RepoFixture
+    private val clock get() = f.clock
+    private val db get() = f.db
+    private lateinit var backup: BackupRepository
+
+    @BeforeTest
+    fun setUp() = runTest {
+        f = RepoFixture()
+        backup = BackupRepository(db, clock)
+        seedOneOfEverything(f)
+    }
+
+    @AfterTest
+    fun tearDown() = f.close()
+
+    /**
+     * A check-in with taps, a contact and a note with every token kind; a long entry; a person
+     * with 2 handles (renamed, so one alias); an archived person; an archived tracker; a text-made
+     * tracker.
+     */
+    private suspend fun seedOneOfEverything(f: RepoFixture) {
+        val sam = ok(f.people.create("Sam", "sam"))
+        ok(f.people.rename(sam, "Sam", "sammy"))
+        val alex = ok(f.people.create("Alex", "alex"))
+        f.people.setArchived(alex, true)
+        val walk = f.trackerId("walk")
+        val coffee = f.trackerId("coffee")
+        ok(
+            f.journal.saveCheckIn(
+                CheckInDraft(
+                    Mood(0.5, -1.0),
+                    listOf(TrackerTap(walk, null), TrackerTap(coffee, 2.0)),
+                    listOf(WithPerson(sam, ContactMode.IN_PERSON)),
+                    "lunch with @alex +work ~cafe #sauna(20)",
+                ),
+            ),
+        )
+        ok(f.journal.saveEntry(null, EntryDraft("A long day.\n@sam said \"hi\" é ✓ +rest", null, NOON - 3.hours)))
+        f.trackers.setArchived(f.trackerId("meds"), true)
+    }
+
+    private fun BackupDocument.undated() = copy(exportedAt = Instant.DISTANT_PAST)
+
+    private fun String.bytes() = encodeToByteArray()
+
+    // --- Brief tests ---
+
+    @Test fun roundTripPreservesEverything() = runTest {
+        val doc = backup.snapshot()
+        // Every table has rows, so the round trip covers all of them.
+        assertTrue(doc.entries.size == 2 && doc.trackerEvents.size == 3 && doc.people.size == 2)
+        assertTrue(doc.personHandles.size == 3 && doc.contacts.size == 1 && doc.mentions.size == 2)
+        assertTrue(doc.contexts.size == 3 && doc.trackers.size == 13)
+        val fresh = inMemoryTestDb()
+        try {
+            val result = BackupRepository(fresh, clock).replaceAll(BackupCodec.decode(BackupCodec.encode(doc)))
+            assertIs<DataResult.Success<Unit>>(result)
+            assertEquals(doc.undated(), BackupRepository(fresh, clock).snapshot().undated())
+        } finally {
+            fresh.close()
+        }
+    }
+
+    @Test fun rejectsFutureVersionWithoutTouchingData() = runTest {
+        val before = backup.snapshot()
+        val json = BackupCodec.encode(before).decodeToString()
+        assertTrue("\"formatVersion\":1" in json)
+        val bytes = json.replace("\"formatVersion\":1", "\"formatVersion\":2").bytes()
+        assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
+        assertEquals(before.entries, backup.snapshot().entries)
+    }
+
+    @Test fun rejectsOtherApp() = runTest {
+        val json = BackupCodec.encode(backup.snapshot()).decodeToString()
+        val bytes = json.replace("\"app\":\"lattice\"", "\"app\":\"hangr\"").bytes()
+        val e = assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
+        assertTrue("Lattice" in e.reason)
+    }
+
+    @Test fun importIsAtomic() = runTest {
+        val before = backup.snapshot()
+        val broken = before.copy(
+            trackerEvents = before.trackerEvents + before.trackerEvents.first().copy(id = 999, trackerId = 424242), // FK violation
+        )
+        assertIs<DataResult.Error>(backup.replaceAll(broken))
+        assertEquals(before.undated(), backup.snapshot().undated())
+    }
+
+    // --- Controller and data-safety coverage ---
+
+    @Test fun insertAfterImportGetsFreshId() = runTest {
+        val doc = backup.snapshot()
+        // Import into a brand-new database whose sequences are behind the file's ids.
+        val bumped = doc.copy(
+            entries = doc.entries.map { it.copy(id = it.id + 100) },
+            trackerEvents = doc.trackerEvents.map { it.copy(id = it.id + 100, entryId = it.entryId + 100) },
+            contacts = doc.contacts.map { it.copy(entryId = it.entryId + 100) },
+            mentions = doc.mentions.map { it.copy(entryId = it.entryId + 100) },
+            contexts = doc.contexts.map { it.copy(entryId = it.entryId + 100) },
+        )
+        val fresh = RepoFixture(clock)
+        try {
+            assertIs<DataResult.Success<Unit>>(BackupRepository(fresh.db, clock).replaceAll(bumped))
+            val newEntry = ok(fresh.journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(fresh.trackerId("walk"), null)), emptyList(), "")))
+            assertTrue(newEntry > bumped.entries.maxOf { it.id }, "new entry id $newEntry collides with imported ids")
+            val newPerson = ok(fresh.people.create("Jo", "jo"))
+            assertTrue(newPerson > bumped.people.maxOf { it.id })
+            val newTracker = fresh.trackers.ensureTags(listOf("brandnew")).getValue("brandnew")
+            assertTrue(newTracker > bumped.trackers.maxOf { it.id })
+            val after = BackupRepository(fresh.db, clock).snapshot()
+            assertTrue(after.trackerEvents.maxOf { it.id } > bumped.trackerEvents.maxOf { it.id })
+        } finally {
+            fresh.close()
+        }
+    }
+
+    @Test fun importReplacesEverythingIncludingLaterCheckIns() = runTest {
+        val exported = BackupCodec.encode(backup.snapshot())
+        ok(f.journal.saveCheckIn(CheckInDraft(Mood(-1.0, null), emptyList(), emptyList(), "added after export")))
+        ok(f.people.create("Later", "later"))
+        assertIs<DataResult.Success<Unit>>(backup.replaceAll(BackupCodec.decode(exported)))
+        val after = backup.snapshot()
+        assertEquals(BackupCodec.decode(exported).undated(), after.undated())
+        assertTrue(f.journal.timeline().first().none { it.text == "added after export" })
+    }
+
+    @Test fun importReplacesSeedTrackersWithoutReseeding() = runTest {
+        val doc = backup.snapshot()
+        val only = doc.trackers.filter { it.tag == "walk" || it.tag == "coffee" }
+        val small = doc.copy(
+            trackers = only,
+            trackerEvents = doc.trackerEvents.filter { e -> only.any { it.id == e.trackerId } },
+        )
+        assertIs<DataResult.Success<Unit>>(backup.replaceAll(small))
+        assertEquals(listOf("coffee", "walk"), f.trackers.all().first().map { it.tag }.sorted())
+    }
+
+    @Test fun encodesDatabaseValues() = runTest {
+        val json = BackupCodec.encode(backup.snapshot()).decodeToString()
+        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":1,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
+        assertTrue("\"kind\":\"checkin\"" in json)
+        assertTrue("\"mode\":\"in_person\"" in json)
+        assertTrue("\"localDate\":\"2026-12-04\"" in json)
+        assertTrue("\"energy\":null" in json) // nulls are written, not dropped
+    }
+
+    @Test fun snapshotIsStampedByTheClock() = runTest {
+        assertEquals(NOON, backup.snapshot().exportedAt)
+        assertEquals(EntryKind.CHECKIN, backup.snapshot().entries.first().kind)
+    }
+
+    @Test fun rejectsUnparseableJson() {
+        for (bad in listOf("", "not json", "{", "[]", "null", "\"lattice\"", "{\"app\":\"lattice\"")) {
+            assertFailsWith<BackupFormatException>(bad) { BackupCodec.decode(bad.bytes()) }
+        }
+        assertFailsWith<BackupFormatException> { BackupCodec.decode(byteArrayOf(0xC3.toByte(), 0x28, 0x00)) }
+    }
+
+    @Test fun rejectsMissingRequiredFields() = runTest {
+        val json = BackupCodec.encode(backup.snapshot()).decodeToString()
+        val cases = listOf(
+            json.replace("\"app\":\"lattice\",", ""),
+            json.replace("\"formatVersion\":1,", ""),
+            json.replace(Regex("\"exportedAt\":\\d+,"), ""),
+            json.replace(Regex(",\"contexts\":\\[[^]]*]"), ""),
+            json.replaceFirst(Regex("\"localDate\":\"[^\"]*\","), ""),
+            json.replaceFirst("\"energy\":null,", ""),
+        )
+        for (case in cases) {
+            assertTrue(case != json, "the case did not change the json")
+            assertFailsWith<BackupFormatException>(case.take(120)) { BackupCodec.decode(case.bytes()) }
+        }
+    }
+
+    @Test fun rejectsBadValues() = runTest {
+        val json = BackupCodec.encode(backup.snapshot()).decodeToString()
+        val cases = listOf(
+            json.replace("\"formatVersion\":1", "\"formatVersion\":0"),
+            json.replace("\"formatVersion\":1", "\"formatVersion\":\"1\""),
+            json.replace("\"kind\":\"checkin\"", "\"kind\":\"dream\""),
+            json.replace("{\"app\":\"lattice\",", "{\"app\":\"lattice\",\"extra\":1,"),
+            json.replaceFirst(Regex("\"id\":\\d+"), "\"id\":0"),
+            json.replaceFirst(Regex("\"localDate\":\"[^\"]*\""), "\"localDate\":\"yesterday\""),
+        )
+        for (case in cases) {
+            assertTrue(case != json, "the case did not change the json")
+            assertFailsWith<BackupFormatException>(case.take(120)) { BackupCodec.decode(case.bytes()) }
+        }
+    }
+
+    @Test fun rejectsForeignJsonWithLatticeReason() {
+        val e = assertFailsWith<BackupFormatException> {
+            BackupCodec.decode("{\"formatVersion\":3,\"items\":[]}".bytes())
+        }
+        assertTrue("Lattice" in e.reason, e.reason)
+    }
+}

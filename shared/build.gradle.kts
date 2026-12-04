@@ -41,6 +41,7 @@ kotlin {
             implementation(project(":core:ui"))
             implementation(project(":features:journal"))
             implementation(project(":features:people"))
+            implementation(project(":features:settings"))
 
             implementation(libs.jetbrains.navigation.compose)
             implementation(libs.jetbrains.lifecycle.runtime.compose)

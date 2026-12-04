@@ -1,6 +1,8 @@
 package com.lattice.core.data.repository
 
+import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.TrackerKind
@@ -16,6 +18,13 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 internal suspend fun <R> LatticeDatabase.writeTransaction(block: suspend () -> R): R =
     useWriterConnection { transactor -> transactor.immediateTransaction { block() } }
+
+/**
+ * Runs [block] in one read transaction, so every DAO read inside it sees the same committed
+ * state (a consistent snapshot), even while a writer commits in between.
+ */
+internal suspend fun <R> LatticeDatabase.readTransaction(block: suspend () -> R): R =
+    useReaderConnection { transactor -> transactor.deferredTransaction { block() } }
 
 /**
  * Wraps [block] in a [DataResult]: an [AppError] passes through, any other exception becomes

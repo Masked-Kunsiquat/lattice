@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    // BackupDocument and its row DTOs (export/import).
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     // KMP Android libraries only create lint tasks for main code when this plugin is applied.
     alias(libs.plugins.android.lint)
@@ -48,6 +50,8 @@ kotlin {
             api(libs.kotlinx.datetime)
             // Room KMP: entities, DAOs and the database live in commonMain.
             implementation(libs.room.runtime)
+            // The export/import JSON codec; BackupDocument is public, so callers see its types.
+            api(libs.kotlinx.serialization.json)
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
         }
