@@ -67,11 +67,12 @@ class PersonViewModelTest {
         assertEquals(EditError.HandleTaken, await { vm.editError.first { it != null } })
     }
 
+    // Validation is pure and runs before any repository call, so no person needs to exist: the id
+    // is never looked up and the error is set synchronously.
     @Test fun blankNameIsInvalid() {
-        val alex = create("Alex", "alex")
-        vm.open(alex)
+        vm.open(1L)
         vm.save("  ", "alex") { }
-        assertEquals(EditError.InvalidName, await { vm.editError.first { it != null } })
+        assertEquals(EditError.InvalidName, vm.editError.value)
     }
 
     @Test fun tabsSeparateWithFromMentioned() {
