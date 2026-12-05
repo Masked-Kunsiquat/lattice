@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug copy of src/main/res/xml/shortcuts.xml: targetPackage is the debug application id. Keep the two in step. Short labels must be 10 characters or fewer. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="check_in"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_check_in"
+        android:shortcutShortLabel="@string/shortcut_check_in_short"
+        android:shortcutLongLabel="@string/shortcut_check_in_long">
+        <intent
+            android:action="com.lattice.shortcut.CHECK_IN"
+            android:targetPackage="com.lattice.debug"
+            android:targetClass="com.lattice.MainActivity" />
+    </shortcut>
+</shortcuts>

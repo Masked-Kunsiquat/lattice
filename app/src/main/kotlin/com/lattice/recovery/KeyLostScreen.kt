@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,12 +24,13 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.theme.LatticeTheme
 
 /**
- * Shown instead of the app when the database key is lost (after a device transfer or restore).
- * The single action, "Start fresh", is confirmed first; [onStartFresh] returns false if it failed,
- * in which case the screen stays and says so.
+ * Shown instead of the app when the database cannot be opened with this device's key: the key is
+ * lost (after a device transfer or restore) or does not match. "Try again" ([onTryAgain]) restarts
+ * the app, for a passing Keystore failure. "Start fresh" is confirmed first; [onStartFresh] returns
+ * false if it failed, in which case the screen stays and says so.
  */
 @Composable
-fun KeyLostScreen(onStartFresh: () -> Boolean) {
+fun KeyLostScreen(onTryAgain: () -> Unit, onStartFresh: () -> Boolean) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
     LatticeTheme {
@@ -39,10 +41,14 @@ fun KeyLostScreen(onStartFresh: () -> Boolean) {
             ) {
                 Text("Can't open your journal", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Lattice can't open your journal on this device. The encryption key didn't come " +
-                        "with it (this happens after moving to a new phone or restoring the device). " +
-                        "Your old journal file is kept. You can start fresh and then import a backup " +
-                        "or export file from Settings → Data.",
+                    "Lattice can't open your journal on this device. Its encryption key is missing " +
+                        "or doesn't match. This happens after moving to a new phone or restoring the " +
+                        "device. If you haven't done either, try again first.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "You can also start fresh and then import a backup or export file from " +
+                        "Settings → Data. Your old journal is set aside on this device, not deleted.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 if (failed) {
@@ -52,6 +58,10 @@ fun KeyLostScreen(onStartFresh: () -> Boolean) {
                     )
                 }
                 Button(
+                    onClick = onTryAgain,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text("Try again") }
+                OutlinedButton(
                     onClick = { confirm = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text("Start fresh") }
@@ -63,8 +73,8 @@ fun KeyLostScreen(onStartFresh: () -> Boolean) {
                 title = { Text("Start fresh?") },
                 text = {
                     Text(
-                        "Lattice will open with an empty journal. The old journal file is set aside " +
-                            "on this device, not deleted.",
+                        "Lattice will open with an empty journal. The old journal and its key are set " +
+                            "aside on this device, not deleted.",
                     )
                 },
                 confirmButton = {

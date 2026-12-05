@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Static launcher shortcuts. Short labels must be 10 characters or fewer. -->
+<!-- Static launcher shortcuts. Short labels must be 10 characters or fewer. targetPackage is the release application id; src/debug/res/xml/shortcuts.xml is the debug copy. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="check_in"
