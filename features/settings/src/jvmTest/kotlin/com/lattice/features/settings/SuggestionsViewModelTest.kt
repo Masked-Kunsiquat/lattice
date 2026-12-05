@@ -66,7 +66,7 @@ class SuggestionsViewModelTest {
         val vm = vm()
         vm.setEnabled(true)
         nano.results.tryEmit(NanoInitResult.Failed("no space"))
-        assertEquals("Couldn't set up: no space", vm.state.value.status?.text)
+        assertEquals("Couldn't set up suggestions: no space", vm.state.value.status?.text)
     }
 
     @Test fun disablingStartsNoInit() {

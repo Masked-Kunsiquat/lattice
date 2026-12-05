@@ -21,6 +21,7 @@ sealed class NanoStatus {
     data class Downloading(val pct: Int) : NanoStatus()
     data object Ready : NanoStatus()
     data object NotSupported : NanoStatus()
+    /** [reason] is a plain-English fragment that completes "Couldn't set up suggestions: ...". */
     data class Failed(val reason: String) : NanoStatus()
 
     val text: String
@@ -29,7 +30,7 @@ sealed class NanoStatus {
             is Downloading -> "Downloading $pct%"
             Ready -> "Ready"
             NotSupported -> "Not available on this phone"
-            is Failed -> "Couldn't set up: $reason"
+            is Failed -> "Couldn't set up suggestions: $reason"
         }
 }
 
@@ -84,7 +85,7 @@ class SuggestionsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status.value = NanoStatus.Failed(e.message ?: "unknown error")
+                status.value = NanoStatus.Failed("something went wrong. Try again later")
             }
         }
     }

@@ -4,9 +4,11 @@ package com.lattice.ai
 import co.touchlab.kermit.Logger
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
+import com.lattice.core.ai.OnDeviceAiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -34,7 +36,7 @@ class MlKitNanoInitializer(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             log.w { "initNanoFlow: checkStatus threw ${e::class.simpleName}" }
-            emit(NanoInitResult.Failed("Couldn't reach on-device AI. Try again later."))
+            emit(NanoInitResult.Failed("on-device AI couldn't be reached. Try again later"))
             return@flow
         }
         when (status) {
@@ -75,20 +77,20 @@ class MlKitNanoInitializer(
                             }
                             is DownloadStatus.DownloadFailed -> {
                                 log.w { "initNanoFlow: download failed" }
-                                emit(NanoInitResult.Failed("Nano model download failed"))
+                                emit(NanoInitResult.Failed("the model download failed. Try again later"))
                             }
                         }
                     }
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     log.w { "initNanoFlow: download error ${e::class.simpleName}" }
-                    emit(NanoInitResult.Failed(e.message ?: "Unknown error during Nano download"))
+                    emit(NanoInitResult.Failed(e.toSetUpFragment()))
                 }
             }
 
             else -> {
                 log.w { "initNanoFlow: unknown feature status $status" }
-                emit(NanoInitResult.Failed("Couldn't reach on-device AI. Try again later."))
+                emit(NanoInitResult.Failed("on-device AI couldn't be reached. Try again later"))
             }
         }
     }
@@ -103,6 +105,15 @@ class MlKitNanoInitializer(
     }
 
     private companion object {
+        /** Fixed copy only: never the SDK's exception text. */
+        fun Throwable.toSetUpFragment(): String = when ((this as? GenAiException)?.let { mapGenAiErrorCode(it.errorCode) }) {
+            OnDeviceAiException.Reason.NOT_AVAILABLE -> "on-device AI isn't available on this phone"
+            OnDeviceAiException.Reason.NEEDS_UPDATE -> "a system update (AICore / Play services) is needed"
+            OnDeviceAiException.Reason.BUSY -> "on-device AI is busy. Try again in a moment"
+            OnDeviceAiException.Reason.QUOTA_EXCEEDED -> "today's limit was reached. Try again later"
+            else -> "the model download failed. Try again later"
+        }
+
         val log = Logger.withTag("MlKitNanoInitializer")
     }
 }

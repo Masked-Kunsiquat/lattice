@@ -33,6 +33,6 @@ class SuggestionsContentTest {
     @Test fun statusWordings() {
         assertEquals("Checking\u2026", NanoStatus.Checking.text)
         assertEquals("Ready", NanoStatus.Ready.text)
-        assertEquals("Couldn't set up: x", NanoStatus.Failed("x").text)
+        assertEquals("Couldn't set up suggestions: x", NanoStatus.Failed("x").text)
     }
 }
