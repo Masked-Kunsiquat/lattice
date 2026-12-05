@@ -148,14 +148,26 @@ fun PersonContent(
         }
     }
 
+    // Bumped whenever a dialog opens or closes, so a save that finishes late can tell whether the
+    // dialog that started it is still the one on screen.
+    var dialogToken by remember { mutableIntStateOf(0) }
+
     fun openDialog(d: MemoryDialog) {
         onMessageShown()
+        dialogToken++
         dialog = d
     }
 
     fun closeDialog() {
+        dialogToken++
         dialog = null
         onMessageShown()
+    }
+
+    /** A [closeDialog] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    fun closer(): () -> Unit {
+        val started = dialogToken
+        return { if (dialogToken == started) closeDialog() }
     }
 
     Scaffold(
@@ -251,7 +263,7 @@ fun PersonContent(
             initialCategoryId = d.categoryId,
             initialText = "",
             error = message,
-            onSave = { categoryId, text -> actions.addDetail(categoryId, text) { closeDialog() } },
+            onSave = { categoryId, text -> actions.addDetail(categoryId, text, closer()) },
             onDelete = null,
             onDismiss = ::closeDialog,
         )
@@ -261,7 +273,7 @@ fun PersonContent(
             initialCategoryId = d.detail.categoryId,
             initialText = d.detail.text,
             error = message,
-            onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId) { closeDialog() } },
+            onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
             onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
             onDismiss = ::closeDialog,
         )
@@ -270,7 +282,7 @@ fun PersonContent(
             defaultMonth = today.month.ordinal + 1,
             error = message,
             onSave = { label, month, day, year, yearly, headsUp ->
-                actions.addDate(label, month, day, year, yearly, headsUp) { closeDialog() }
+                actions.addDate(label, month, day, year, yearly, headsUp, closer())
             },
             onDelete = null,
             onDismiss = ::closeDialog,
@@ -280,7 +292,7 @@ fun PersonContent(
             defaultMonth = d.date.month,
             error = message,
             onSave = { label, month, day, year, yearly, headsUp ->
-                actions.editDate(d.date.id, label, month, day, year, yearly, headsUp) { closeDialog() }
+                actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, closer())
             },
             onDelete = { actions.deleteDate(d.date.id); closeDialog() },
             onDismiss = ::closeDialog,
@@ -291,7 +303,7 @@ fun PersonContent(
             today = today,
             givenBefore = actions::givenBefore,
             error = message,
-            onSave = { text, occasion, _, _, _ -> actions.addGift(text, occasion) { closeDialog() } },
+            onSave = { text, occasion, _, _, _ -> actions.addGift(text, occasion, closer()) },
             onDelete = null,
             onDismiss = ::closeDialog,
         )
@@ -302,7 +314,7 @@ fun PersonContent(
             givenBefore = null,
             error = message,
             onSave = { text, occasion, status, bought, given ->
-                actions.editGift(d.gift.id, text, occasion, status, bought, given) { closeDialog() }
+                actions.editGift(d.gift.id, text, occasion, status, bought, given, closer())
             },
             onDelete = { actions.deleteGift(d.gift.id); closeDialog() },
             onDismiss = ::closeDialog,
@@ -311,7 +323,7 @@ fun PersonContent(
             all = state.allLabels,
             initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
             error = message,
-            onSave = { ids -> actions.setLabels(ids) { closeDialog() } },
+            onSave = { ids -> actions.setLabels(ids, closer()) },
             onManage = { closeDialog(); onManageLabels() },
             onDismiss = ::closeDialog,
         )
@@ -322,7 +334,7 @@ fun PersonContent(
                 candidates = state.others.filter { it.id !in linked },
                 editing = null,
                 error = message,
-                onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs) { closeDialog() } },
+                onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs, closer()) },
                 onDismiss = ::closeDialog,
             )
         }
@@ -331,7 +343,7 @@ fun PersonContent(
             candidates = emptyList(),
             editing = d.link,
             error = message,
-            onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs) { closeDialog() } },
+            onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs, closer()) },
             onDismiss = ::closeDialog,
         )
         is MemoryDialog.Unlink -> ConfirmDeleteDialog(
@@ -345,7 +357,7 @@ fun PersonContent(
             personName = name,
             current = state.stayInTouch,
             error = message,
-            onSave = { weeks -> actions.setStayInTouch(weeks) { closeDialog() } },
+            onSave = { weeks -> actions.setStayInTouch(weeks, closer()) },
             onDismiss = ::closeDialog,
         )
     }

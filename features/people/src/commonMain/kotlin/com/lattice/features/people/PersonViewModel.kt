@@ -158,12 +158,35 @@ class PersonViewModel(
         }
     }
 
+    private var addPending = false
+
+    /**
+     * An Add save: ignored while another Add (detail, date or gift) is still being written, so a
+     * double tap cannot insert twice. The flag clears on success and on failure.
+     */
+    private fun performAdd(fallback: String, onDone: () -> Unit, step: suspend () -> DataResult<*>) {
+        if (addPending) return
+        addPending = true
+        viewModelScope.launch {
+            val result = try {
+                step()
+            } finally {
+                addPending = false
+            }
+            if (result is DataResult.Error) {
+                _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: fallback
+            } else {
+                onDone()
+            }
+        }
+    }
+
     private inline fun withPerson(block: (Long) -> Unit) {
         personId.value?.let(block)
     }
 
     override fun addDetail(categoryId: Long, text: String, onDone: () -> Unit) = withPerson { id ->
-        perform("Could not save.", onDone, { memoryRepo.addDetail(id, categoryId, text) })
+        performAdd("Could not save.", onDone) { memoryRepo.addDetail(id, categoryId, text) }
     }
 
     override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) =
@@ -180,7 +203,7 @@ class PersonViewModel(
         headsUpDays: Int?,
         onDone: () -> Unit,
     ) = withPerson { id ->
-        perform("Could not save.", onDone, { memoryRepo.addDate(id, label, month, day, year, repeatsYearly, headsUpDays) })
+        performAdd("Could not save.", onDone) { memoryRepo.addDate(id, label, month, day, year, repeatsYearly, headsUpDays) }
     }
 
     override fun editDate(
@@ -197,7 +220,7 @@ class PersonViewModel(
     override fun deleteDate(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteDate(id) })
 
     override fun addGift(text: String, occasion: String?, onDone: () -> Unit) = withPerson { id ->
-        perform("Could not save.", onDone, { memoryRepo.addGift(id, text, occasion) })
+        performAdd("Could not save.", onDone) { memoryRepo.addGift(id, text, occasion) }
     }
 
     /** Text and occasion, then the status (which stamps dates), then both dates as the dialog shows them. */
@@ -228,13 +251,7 @@ class PersonViewModel(
     /** Up to three given gifts, for the gift dialog's hint. */
     override suspend fun givenBefore(): List<String> {
         val id = personId.value ?: return emptyList()
-        return try {
-            memoryRepo.givenBefore(id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
+        return (memoryRepo.givenBefore(id) as? DataResult.Success)?.data ?: emptyList()
     }
 
     // --- Relationships and stay in touch ---

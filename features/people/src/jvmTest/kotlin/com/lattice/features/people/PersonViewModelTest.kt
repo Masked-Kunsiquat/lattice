@@ -13,6 +13,7 @@ import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -177,14 +178,44 @@ class PersonViewModelTest {
         val sam = create("Sam", "sam")
         vm.open(sam)
         val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
-        var done = false
-        vm.addDetail(likes.id, "  spicy food ") { done = true }
+        val saved = CompletableDeferred<Unit>()
+        vm.addDetail(likes.id, "  spicy food ") { saved.complete(Unit) }
         val s = await { vm.state.first { st -> st.memory!!.categories.any { it.details.isNotEmpty() } } }
         val withDetails = s.memory!!.categories.filter { it.details.isNotEmpty() }
         assertEquals(listOf("Likes"), withDetails.map { it.category.name })
         assertEquals("spicy food", withDetails.single().details.single().text)
-        assertEquals(true, done)
+        await { saved.await() }
         assertNull(vm.message.value)
+    }
+
+    @Test fun repeatedAddWhilePendingInsertsOnce() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
+        val first = CompletableDeferred<Unit>()
+        var secondRan = false
+        vm.addDetail(likes.id, "tea") { first.complete(Unit) }
+        vm.addDetail(likes.id, "tea") { secondRan = true }
+        await { first.await() }
+        // The flag is clear again after success: a later add goes through.
+        val third = CompletableDeferred<Unit>()
+        vm.addDetail(likes.id, "coffee") { third.complete(Unit) }
+        await { third.await() }
+        val texts = await { vm.state.first { st -> st.memory!!.categories.sumOf { it.details.size } >= 2 } }
+            .memory!!.categories.flatMap { it.details }.map { it.text }
+        assertEquals(listOf("tea", "coffee"), texts.sortedBy { if (it == "tea") 0 else 1 })
+        assertEquals(false, secondRan)
+    }
+
+    @Test fun failedAddClearsPending() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.memory != null } }
+        vm.addDate("Birthday", 2, 30, null, true, 3) { }
+        await { vm.message.first { it != null } }
+        val ok = CompletableDeferred<Unit>()
+        vm.addDate("Birthday", 3, 9, null, true, 3) { ok.complete(Unit) }
+        await { ok.await() }
     }
 
     @Test fun invalidDateShowsMessage() {
@@ -221,10 +252,10 @@ class PersonViewModelTest {
         vm.setLabels(setOf(work.id, family.id))
         assertEquals(listOf("Family", "Work"), await { vm.state.first { it.relationships?.labels?.size == 2 } }.relationships!!.labels.map { it.name })
 
-        var linked = false
-        vm.link(jo, "mom", "child") { linked = true }
+        val linked = CompletableDeferred<Unit>()
+        vm.link(jo, "mom", "child") { linked.complete(Unit) }
         val link = await { vm.state.first { it.relationships?.links?.isNotEmpty() == true } }.relationships!!.links.single()
-        assertEquals(true, linked)
+        await { linked.await() }
         assertEquals("mom" to "child", link.otherIs to link.personIs)
 
         vm.editLink(link.linkId, "stepmom", "child")

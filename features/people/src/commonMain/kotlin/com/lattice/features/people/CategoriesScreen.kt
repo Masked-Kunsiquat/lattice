@@ -19,6 +19,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,8 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.page.ConfirmDeleteDialog
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +55,7 @@ interface CategoriesActions {
     fun delete(id: Long)
 
     /** How many details (across everyone) are in the category, for the delete confirmation. */
-    suspend fun detailCount(id: Long): Int
+    suspend fun detailCount(id: Long): DataResult<Int>
 }
 
 class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewModel(), CategoriesActions {
@@ -81,13 +82,7 @@ class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewMode
 
     override fun delete(id: Long) = performStep(_message, "Could not delete.", {}) { memory.deleteCategory(id) }
 
-    override suspend fun detailCount(id: Long): Int = try {
-        memory.detailCount(id)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        0
-    }
+    override suspend fun detailCount(id: Long): DataResult<Int> = memory.detailCount(id)
 }
 
 private sealed interface CategoryDialog {
@@ -133,9 +128,26 @@ fun CategoriesContent(
         }
     }
 
+    // Bumped every time a dialog opens or closes, so a save that finishes late can tell whether
+    // the dialog that started it is still the one on screen.
+    var dialogToken by remember { mutableIntStateOf(0) }
+
+    fun open(next: CategoryDialog) {
+        onMessageShown()
+        dialogToken++
+        dialog = next
+    }
+
     fun close() {
+        dialogToken++
         dialog = null
         onMessageShown()
+    }
+
+    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    fun closer(): () -> Unit {
+        val started = dialogToken
+        return { if (dialogToken == started) close() }
     }
 
     Scaffold(
@@ -165,15 +177,21 @@ fun CategoriesContent(
                     canMoveDown = index < categories.lastIndex,
                     onMove = { delta -> actions.move(category.id, index + delta) },
                     onToggleHidden = { actions.setHidden(category.id, !category.hidden) },
-                    onRename = { onMessageShown(); dialog = CategoryDialog.Rename(category) },
+                    onRename = { open(CategoryDialog.Rename(category)) },
                     onDelete = {
-                        scope.launch { dialog = CategoryDialog.Delete(category, actions.detailCount(category.id)) }
+                        scope.launch {
+                            when (val count = actions.detailCount(category.id)) {
+                                // An unknown count must not read as "no details": say so and stop.
+                                is DataResult.Success -> open(CategoryDialog.Delete(category, count.data))
+                                else -> snackbar.showSnackbar("Could not check what is in \"${category.name}\". Nothing was deleted.")
+                            }
+                        }
                     },
                 )
             }
             item(key = "add") {
                 TextButton(
-                    onClick = { onMessageShown(); dialog = CategoryDialog.Add },
+                    onClick = { open(CategoryDialog.Add) },
                     modifier = Modifier.testTag("categories-add").padding(horizontal = 4.dp),
                 ) { Text("+ Add category") }
             }
@@ -186,14 +204,14 @@ fun CategoriesContent(
             title = "Add category",
             initial = "",
             error = message,
-            onSave = { actions.add(it) { close() } },
+            onSave = { name -> actions.add(name, closer()) },
             onDismiss = ::close,
         )
         is CategoryDialog.Rename -> NameDialog(
             title = "Rename category",
             initial = d.category.name,
             error = message,
-            onSave = { actions.rename(d.category.id, it) { close() } },
+            onSave = { name -> actions.rename(d.category.id, name, closer()) },
             onDismiss = ::close,
         )
         is CategoryDialog.Delete -> ConfirmDeleteDialog(
