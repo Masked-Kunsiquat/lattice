@@ -365,7 +365,12 @@ fun PersonContent(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete $name?") },
-            text = { Text("Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone.") },
+            text = {
+                Text(
+                    "Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. " +
+                        "Their details, dates, gifts and links are deleted too. Archive them instead to keep everything.",
+                )
+            },
             confirmButton = { TextButton(onClick = { confirmDelete = false; actions.delete() }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
