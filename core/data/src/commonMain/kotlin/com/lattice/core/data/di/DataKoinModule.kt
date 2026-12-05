@@ -4,6 +4,7 @@ import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.AppClock
@@ -22,5 +23,6 @@ val commonDataModule = module {
     singleOf(::TrackerRepository)
     singleOf(::PersonMemoryRepository)
     singleOf(::RelationshipRepository)
+    singleOf(::ReminderRepository)
     singleOf(::BackupRepository)
 }

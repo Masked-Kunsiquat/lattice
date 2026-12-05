@@ -29,6 +29,9 @@ interface JournalDao {
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun deleteEntry(id: Long): Int
 
+    @Query("SELECT COUNT(*) FROM entries WHERE local_date = :localDate")
+    suspend fun countOnDate(localDate: String): Int
+
     @Insert
     suspend fun insertEvents(events: List<TrackerEventEntity>)
 

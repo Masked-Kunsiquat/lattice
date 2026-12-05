@@ -1,0 +1,37 @@
+package com.lattice.core.data.reminders
+
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class DigestTextTest {
+    private fun birthday(daysUntil: Int, turns: Int? = null, ideas: List<String> = emptyList()) =
+        DateItem(1, 1, "Sam", "Birthday", LocalDate(2027, 3, 14), daysUntil, turns, ideas)
+
+    private val touch = TouchItem(1, "Sam", 3, LocalDate(2026, 11, 28), LocalDate(2026, 12, 19), "Started a new job")
+
+    @Test fun oneItemLineIsTheTitle() {
+        val n = DigestText.build(listOf(touch))
+        assertEquals("Sam · every 3 weeks · last with Nov 28 · Started a new job", n.title)
+        assertEquals(listOf(n.title), n.lines)
+    }
+
+    @Test fun manyItemsCountInTitle() {
+        val n = DigestText.build(listOf(touch, birthday(0)))
+        assertEquals("2 reminders", n.title)
+        assertEquals(2, n.lines.size)
+        assertEquals("🎂 Sam's birthday today", n.lines[1])
+    }
+
+    @Test fun birthdayLineWithTurnsAndIdeas() {
+        assertEquals(
+            "🎂 Sam's birthday in 3 days · turns 37 · ideas: cookbook",
+            DigestText.build(listOf(birthday(3, 37, listOf("cookbook")))).title,
+        )
+    }
+
+    @Test fun touchWithoutContactOrOpener() {
+        val t = TouchItem(1, "Sam", 1, null, LocalDate(2026, 12, 19), null)
+        assertEquals("Sam · every week", DigestText.build(listOf(t)).title)
+    }
+}
