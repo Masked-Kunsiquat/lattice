@@ -27,7 +27,7 @@ object DigestText {
             }
             buildList {
                 add("$icon${item.personName}'s ${item.label.trim().lowercase()} $whenText")
-                item.turns?.let { add("turns $it") }
+                item.turns?.let { add(if (DateMath.isBirthday(item.label)) "turns $it" else "$it years") }
                 if (item.giftIdeas.isNotEmpty()) add("ideas: ${item.giftIdeas.joinToString(", ")}")
             }.joinToString(" · ")
         }

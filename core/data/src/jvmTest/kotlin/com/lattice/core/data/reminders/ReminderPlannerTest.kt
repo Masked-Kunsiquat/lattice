@@ -79,6 +79,18 @@ class ReminderPlannerTest {
         assertEquals(LocalDate(2027, 3, 15), p.snoozed.single().second)
     }
 
+    @Test fun snoozedDateStaysSnoozedAfterItsWindowCloses() {
+        val d = birthday(12, 5, headsUp = 0)
+        val snoozes = mapOf(dateKey(1) to LocalDate(2026, 12, 12))
+        assertEquals(1, plan(LocalDate(2026, 12, 5), listOf(d), snoozes = snoozes).snoozed.size)
+        val p = plan(LocalDate(2026, 12, 6), listOf(d), snoozes = snoozes)
+        assertEquals(1, p.snoozed.size)
+        assertEquals(LocalDate(2026, 12, 12), p.snoozed.single().second)
+        assertTrue(p.items.isEmpty() && p.notify.isEmpty())
+        // Once the snooze has expired the date is outside its window again.
+        assertTrue(plan(LocalDate(2026, 12, 12), listOf(d), snoozes = snoozes).let { it.items.isEmpty() && it.snoozed.isEmpty() })
+    }
+
     @Test fun snoozeEndingTodayNotifiesTouchOffCadence() {
         val t = touch(LocalDate(2026, 11, 28))
         val today = LocalDate(2026, 12, 22) // day 3 after due

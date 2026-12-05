@@ -82,7 +82,9 @@ fun planToday(
         val headsUp = d.headsUpDays ?: return@mapNotNull null
         val next = DateMath.nextOccurrence(d.month, d.day, d.year, d.repeatsYearly, today) ?: return@mapNotNull null
         val until = today.daysUntil(next)
-        if (until > headsUp) return@mapNotNull null
+        val snoozedUntil = snoozes[dateKey(d.dateId)]
+        val stillSnoozed = snoozedUntil != null && snoozedUntil > today
+        if (until > headsUp && !stillSnoozed) return@mapNotNull null
         val turns = if (d.year != null && d.repeatsYearly) (next.year - d.year).takeIf { it > 0 } else null
         DateItem(
             dateId = d.dateId,
