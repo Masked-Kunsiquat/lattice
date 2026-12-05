@@ -1,6 +1,6 @@
 # Lattice Phase 2: people memory (design)
 
-Status: draft for the owner's review. Parent spec: `docs/superpowers/specs/2026-12-04-lattice-design.md`. Its goals, anti-goals and constraints all still apply. This document covers only Phase 2.
+Status: approved by the owner on 2026-12-04. Parent spec: `docs/superpowers/specs/2026-12-04-lattice-design.md`. Its goals, anti-goals and constraints all still apply. This document covers only Phase 2.
 
 ## Intent
 
@@ -63,7 +63,7 @@ The owner will start entering real data once this phase is stable. Phase 2 is th
   - Verification is JVM unit tests plus headless Compose UI tests on the desktop (`jvm`) target.
   - Instrumented tests run on the owner's phone only when the owner chooses: once, at the end of the phase, as one batched smoke test.
 - **Builds and devices:**
-  - The debug build installs as a separate app: `applicationIdSuffix = ".debug"`, labelled "Lattice (debug)". Testing on the owner's phone never touches the real app's data.
+  - The debug build installs as a separate app: `applicationIdSuffix = ".debug"`, labelled "Lattice debug". Testing on the owner's phone never touches the real app's data.
   - The owner's phone (Galaxy S25 Ultra) has Nano. Nano is only ever exercised on that phone, in the debug app.
 - **Before Phase 2 code:** issues #1, #2 and #3 (key-loss recovery edge cases) are fixed first, on their own branch and PR.
 - **The `.debug` application-id suffix ships in that same PR.**
