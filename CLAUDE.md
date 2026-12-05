@@ -47,11 +47,18 @@ Run before each PR:
 ./gradlew test :core:ai:jvmTest :core:ai:compileCommonMainKotlinMetadata :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
 ```
 
-Then check that the debug APK requests no network permission (no output expected; CI's `build` job runs the same check):
+Then check that the debug APK requests no network permission (no output and exit 0 expected; it fails if the APK or aapt2 is missing; CI's `build` job runs the same check; the subshell keeps `set -e` out of your shell):
 
 ```bash
-AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
-if "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | grep -E 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)'; then exit 1; fi
+(
+  set -euo pipefail
+  APK=app/build/outputs/apk/debug/app-debug.apk
+  test -f "$APK"
+  AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+  PERMS=$("$AAPT2" dump permissions "$APK")
+  grep -q '^package: com.lattice' <<<"$PERMS"
+  if grep -E 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$PERMS"; then exit 1; fi
+)
 ```
 
 This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).
