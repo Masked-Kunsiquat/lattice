@@ -241,6 +241,20 @@ class SuggestionsTest {
         assertEquals(1, details(sam).size)
     }
 
+    @Test fun doubleTapSaveWritesOneDetail() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        vm.saveSuggestion(sam, item, item.text, item.category)
+        vm.saveSuggestion(sam, item, item.text, item.category)
+        vm.until { it.message != null }
+        assertEquals(1, details(sam).size)
+    }
+
     @Test fun editThenSaveWritesEditedText() {
         val sam = create("Sam", "sam")
         val id = entry("@sam loves figs and dates.")

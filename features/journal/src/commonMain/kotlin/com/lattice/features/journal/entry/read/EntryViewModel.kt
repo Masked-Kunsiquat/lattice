@@ -304,7 +304,26 @@ class EntryViewModel(
             _state.update { it.copy(message = "Pick a category.") }
             return
         }
-        save(personId, target, text) { removeRow(personId, suggestion) }
+        // Remove the row before the write starts so a second tap on it cannot save it twice; an
+        // error puts it back so nothing is lost.
+        val group = (_state.value.card as? SuggestionCardState.Ready)?.perPerson
+            ?.firstOrNull { it.person.id == personId && suggestion in it.items } ?: return
+        if (text.trim().isEmpty()) {
+            _state.update { it.copy(message = "Write something to remember.") }
+            return
+        }
+        removeRow(personId, suggestion)
+        save(personId, target, text, onError = { restoreRow(group.person, suggestion) }) {}
+    }
+
+    private fun restoreRow(person: PersonRef, suggestion: GroundedSuggestion) = _state.update { s ->
+        val groups = (s.card as? SuggestionCardState.Ready)?.perPerson.orEmpty()
+        val merged = if (groups.any { it.person.id == person.id }) {
+            groups.map { if (it.person.id == person.id && suggestion !in it.items) it.copy(items = it.items + suggestion) else it }
+        } else {
+            groups + PersonSuggestions(person, listOf(suggestion))
+        }
+        s.copy(card = SuggestionCardState.Ready(merged))
     }
 
     /** Drops one row from the card; nothing is saved. */
@@ -332,7 +351,7 @@ class EntryViewModel(
     /** Saves [text] to [personId]: a detail sourced from this entry, or a gift idea. */
     fun saveTo(personId: Long, target: SaveTarget, text: String) = save(personId, target, text) {}
 
-    private fun save(personId: Long, target: SaveTarget, text: String, onSaved: () -> Unit) {
+    private fun save(personId: Long, target: SaveTarget, text: String, onError: () -> Unit = {}, onSaved: () -> Unit) {
         val entry = _state.value.entry ?: return
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
@@ -349,6 +368,7 @@ class EntryViewModel(
             val message = when (result) {
                 is DataResult.Success -> if (name != null) "Saved to $name · ${target.label}" else "Saved to ${target.label}"
                 is DataResult.Error -> {
+                    onError()
                     log.e(result.throwable) { "save to failed" }
                     (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: "Couldn't save. Please try again."
                 }
