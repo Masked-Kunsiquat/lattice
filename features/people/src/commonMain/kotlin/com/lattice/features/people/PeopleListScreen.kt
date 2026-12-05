@@ -63,7 +63,7 @@ fun PeopleListScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
-        topBar = { if (todayCount > 0) TodayAction(todayCount, onOpenToday) },
+        topBar = { TodayAction(todayCount, onOpenToday) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearEditError(); adding = true },
@@ -123,12 +123,19 @@ fun PeopleListScreen(
     }
 }
 
-/** The "Today" top-bar action; shown only when there is something to do, with a count badge. */
+/**
+ * The "Today" top-bar action. Always shown, so snoozed items stay reachable (and can be unsnoozed)
+ * when nothing is due; the count badge appears only when something is due.
+ */
 @Composable
-private fun TodayAction(count: Int, onClick: () -> Unit) {
+internal fun TodayAction(count: Int, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = onClick, modifier = Modifier.testTag("people-today")) {
-            BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text("Today") }
+            if (count > 0) {
+                BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text("Today") }
+            } else {
+                Text("Today")
+            }
         }
     }
 }
