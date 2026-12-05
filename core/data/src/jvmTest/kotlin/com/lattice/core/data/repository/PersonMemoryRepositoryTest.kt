@@ -84,9 +84,9 @@ class PersonMemoryRepositoryTest {
     @Test fun deletingCustomCategoryDeletesItsDetails() = runTest {
         val id = ok(repo.addCategory("Allergies"))
         ok(repo.addDetail(sam, id, "peanuts"))
-        assertEquals(1, repo.detailCount(id))
+        assertEquals(1, ok(repo.detailCount(id)))
         ok(repo.deleteCategory(id))
-        assertEquals(0, repo.detailCount(id))
+        assertEquals(0, ok(repo.detailCount(id)))
         assertTrue(repo.categories().first().none { it.id == id })
     }
 
@@ -198,12 +198,12 @@ class PersonMemoryRepositoryTest {
             ok(repo.setGiftDate(id, null, LocalDate(2025, 1, 1 + i)))
         }
         ok(repo.addGift(sam, "idea", null))
-        assertEquals(listOf("d", "c", "b"), repo.givenBefore(sam))
+        assertEquals(listOf("d", "c", "b"), ok(repo.givenBefore(sam)))
     }
 
     @Test fun existingTextsAreLowercasedTrimmed() = runTest {
         ok(repo.addDetail(sam, notes, "  Likes TEA "))
         ok(repo.addGift(sam, "Book", null))
-        assertEquals(setOf("likes tea", "book"), repo.existingTexts(sam))
+        assertEquals(setOf("likes tea", "book"), ok(repo.existingTexts(sam)))
     }
 }
