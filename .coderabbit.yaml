@@ -1,0 +1,47 @@
+# CodeRabbit configuration. Lattice's rules are in CLAUDE.md; these instructions point the
+# reviewer at the ones that are easy to break and expensive to get wrong.
+language: en-US
+reviews:
+  profile: chill
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/build/**"
+    - "!.idea/**"
+    - "!.superpowers/**"
+  path_instructions:
+    - path: "**/*.kt"
+      instructions: |
+        Lattice is a local-first, encrypted Android journal (Kotlin Multiplatform, Compose
+        Multiplatform, Room KMP, Koin without annotations, Kermit). Flag any of these:
+        - Reading the clock directly: Clock.System, currentSystemDefault(), System.currentTimeMillis(),
+          Instant.now(), LocalDate(Time).now(), java.util.Date(, Calendar.getInstance, SystemClock.
+          All "now" and "today" reads go through AppClock (core/data .../time); AppClock.kt is the only exception.
+        - Writing entry_contacts from anything except an explicit "with" choice in a check-in.
+          An @mention in text writes only entry_mentions: a mention is never contact.
+        - Treating derived data (mentions, contexts, places) as the source of truth: they are rebuilt
+          from entry text on save.
+        - A repository function that does not return DataResult<T>, or a catch that swallows
+          CancellationException instead of rethrowing it.
+        - A destructive action (delete, replace, start fresh) without an AlertDialog confirmation.
+        - Logging the database passphrase, key bytes or journal text.
+        - Any network access, analytics or INTERNET permission.
+        - Copy that claims causation ("causes", "makes you").
+    - path: "core/data/src/**/db/**"
+      instructions: |
+        Every Room schema change needs a version bump, a migration, and a newly exported schema JSON
+        committed under core/data/schemas/. Committed schema files are never edited.
+        Changing an entity also means changing its backup row DTO (core/data .../backup) and, if the
+        meaning changes, bumping BACKUP_FORMAT_VERSION while still importing older versions.
+    - path: "core/data/schemas/**"
+      instructions: |
+        Exported Room schemas. An existing version's file must never change; only new versions are added.
+    - path: "app/src/main/AndroidManifest.xml"
+      instructions: |
+        There must be no INTERNET permission, and android:allowBackup must stay "false". Backup and
+        device-transfer rules exclude every domain.
+    - path: "app/src/{main,debug}/res/xml/shortcuts.xml"
+      instructions: |
+        targetPackage must equal the build's application id: com.lattice in main, com.lattice.debug in
+        debug. The two copies change together.
