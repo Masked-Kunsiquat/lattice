@@ -2,7 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Everything is local: no INTERNET permission. -->
+    <!--
+      Everything is local: no INTERNET permission. ML Kit GenAI (genai-prompt) pulls in
+      transport-backend-cct, which declares INTERNET and ACCESS_NETWORK_STATE for telemetry; both are
+      removed here. Gemini Nano runs, and downloads its model, in AICore (a system app). CI checks the
+      debug APK's permissions.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Posting reminder notifications (a runtime request on API 33+, asked from Settings > Reminders). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

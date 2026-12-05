@@ -47,6 +47,13 @@ Run before each PR:
 ./gradlew test :core:ai:jvmTest :core:ai:compileCommonMainKotlinMetadata :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
 ```
 
+Then check that the debug APK requests no network permission (no output expected; CI's `build` job runs the same check):
+
+```bash
+AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+if "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | grep -E 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)'; then exit 1; fi
+```
+
 This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).
 
 ## Rules
@@ -54,7 +61,7 @@ This lists only the modules that exist now. Each task that adds a module extends
 - **Clock:** read now and today through `AppClock` (`com.lattice.core.data.time`; `SystemAppClock` in production, `FixedAppClock` in tests), never `Clock.System`, `currentSystemDefault()`, `System.currentTimeMillis()`, `Instant.now()`, `LocalDate(Time).now()`, `java.util.Date(`, `Calendar.getInstance` or `SystemClock.`. The only exception is `AppClock.kt`. CI's `clock-reads` job fails on any other direct read.
 - **A mention is never contact.** `@person` in any text writes only `entry_mentions`. Only an explicit "with" tap in a check-in writes `entry_contacts`.
 - **Text is the source of truth.** Mentions, contexts and places are derived from entry text and rebuilt on save.
-- **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`.
+- **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`. ML Kit GenAI (Gemini Nano in `app/.../ai`) brings INTERNET and ACCESS_NETWORK_STATE in through its transport library; the app manifest removes both with `tools:node="remove"` and CI checks the debug APK.
 - **Repositories** return `DataResult<T>` and rethrow `CancellationException`.
 - **Destructive actions** go through an `AlertDialog` confirmation.
 - **Copy** never says "causes" or "makes you"; Phase 1 shows no insights.

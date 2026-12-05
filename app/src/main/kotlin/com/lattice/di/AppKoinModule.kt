@@ -9,8 +9,10 @@ import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupWorker
 import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.ai.MlKitDetailSuggester
+import com.lattice.ai.MlKitNanoInitializer
+import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.NanoInitializer
-import com.lattice.core.ai.UnavailableNanoInitializer
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.reminders.CheckInReminderWorker
@@ -41,8 +43,9 @@ val appModule = module {
     singleOf(::ReminderScheduler)
     workerOf(::DigestWorker)
     workerOf(::CheckInReminderWorker)
-    // Task 13 replaces this with the real Gemini Nano initializer.
-    single<NanoInitializer> { UnavailableNanoInitializer }
+    // Gemini Nano via ML Kit (AICore). The client is created on first use, not here.
+    single<NanoInitializer> { MlKitNanoInitializer() }
+    single<DetailSuggester> { MlKitDetailSuggester() }
 }
 
 val allModules = listOf(dataModule, uiModule, journalModule, peopleModule, settingsModule, appModule)
