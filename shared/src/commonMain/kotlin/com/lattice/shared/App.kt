@@ -27,10 +27,13 @@ import com.lattice.features.journal.entryScreen
 import com.lattice.features.journal.onEditorSaved
 import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
+import com.lattice.features.people.CategoriesDestination
+import com.lattice.features.people.LabelsDestination
 import com.lattice.features.people.PeopleDestination
 import com.lattice.features.people.PersonDestination
 import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
+import com.lattice.features.settings.NotificationAccess
 import com.lattice.features.settings.SettingsDestination
 import com.lattice.features.settings.settingsGraph
 import androidx.navigation.NavOptions
@@ -54,6 +57,7 @@ fun App(
     onShortcutConsumed: () -> Unit = {},
     documents: DocumentActions? = null,
     onImportCompleted: () -> Unit = {},
+    notifications: NotificationAccess? = null,
 ) {
     LatticeTheme {
         val request by pendingShortcut.collectAsStateWithLifecycle()
@@ -130,6 +134,9 @@ fun App(
                     navController = navController,
                     documents = documents,
                     onImportCompleted = onImportCompleted,
+                    notifications = notifications,
+                    onCategories = { navController.navigate(CategoriesDestination) },
+                    onLabels = { navController.navigate(LabelsDestination) },
                 )
             }
         }

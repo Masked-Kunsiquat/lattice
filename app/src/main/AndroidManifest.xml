@@ -4,6 +4,9 @@
 
     <!-- Everything is local: no INTERNET permission. -->
 
+    <!-- Posting reminder notifications (a runtime request on API 33+, asked from Settings > Reminders). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!--
       allowBackup is off: the database key is bound to the Keystore, so a restored database could not
       be opened. Device-to-device transfer (Android 12+) ignores allowBackup, so the extraction rules

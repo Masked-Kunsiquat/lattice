@@ -98,6 +98,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:ai"))
     implementation(project(":core:data"))
     implementation(project(":core:ui"))
     implementation(project(":features:journal"))
