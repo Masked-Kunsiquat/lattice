@@ -66,14 +66,15 @@ class PersonMemoryRepository(
     /** Every category, hidden included, in order. */
     fun categories(): Flow<List<DetailCategory>> = dao.categories().map { rows -> rows.map { it.toModel() } }
 
-    suspend fun detailCount(categoryId: Long): Int = dao.detailCount(categoryId)
+    suspend fun detailCount(categoryId: Long): DataResult<Int> = dataCall { dao.detailCount(categoryId) }
 
     /** The texts of up to the 3 most recent given gifts, for the hint. */
-    suspend fun givenBefore(personId: Long): List<String> = dao.recentGivenTexts(personId)
+    suspend fun givenBefore(personId: Long): DataResult<List<String>> = dataCall { dao.recentGivenTexts(personId) }
 
     /** Lowercased, trimmed texts of the person's details and gifts, for suggestion de-duplication. */
-    suspend fun existingTexts(personId: Long): Set<String> =
+    suspend fun existingTexts(personId: Long): DataResult<Set<String>> = dataCall {
         (dao.detailTexts(personId) + dao.giftTexts(personId)).mapTo(HashSet()) { it.trim().lowercase() }
+    }
 
     // --- Categories ---
 

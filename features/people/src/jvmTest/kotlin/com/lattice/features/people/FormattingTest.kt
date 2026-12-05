@@ -23,6 +23,7 @@ class FormattingTest {
     }
 
     @Test fun otherDatesCountYears() {
+        assertEquals("Anniversary · Mar 14 (in 1 day) · 1 year", formatDateRow(view("Anniversary", 2026, LocalDate(2027, 3, 14), 1, 1)))
         assertEquals("Anniversary · Mar 14 (in 1 day) · 5 years", formatDateRow(view("Anniversary", 2022, LocalDate(2027, 3, 14), 1, 5)))
     }
 

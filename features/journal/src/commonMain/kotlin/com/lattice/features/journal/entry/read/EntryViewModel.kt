@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.GIFT_IDEA
 import com.lattice.core.ai.GroundedSuggestion
@@ -269,7 +270,7 @@ class EntryViewModel(
                 for (person in persons) {
                     val request = SuggestionRequest(sentences, person.displayName, categories)
                     val raw = suggester.suggest(request)
-                    val kept = ground(request, raw, existing = memory.existingTexts(person.id), max = MAX_PER_PERSON)
+                    val kept = ground(request, raw, existing = memory.existingTexts(person.id).getOrThrow(), max = MAX_PER_PERSON)
                     if (kept.isNotEmpty()) found += PersonSuggestions(person, kept)
                 }
                 if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found)

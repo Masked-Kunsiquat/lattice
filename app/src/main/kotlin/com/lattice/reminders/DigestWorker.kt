@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
+import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.data.reminders.DigestDecision
 import com.lattice.core.data.reminders.decideDigest
 import com.lattice.core.data.repository.ReminderRepository
@@ -57,7 +58,7 @@ class DigestWorker(
         val today = clock.today()
 
         try {
-            reminders.sweepSnoozes()
+            reminders.sweepSnoozes().getOrThrow()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -66,7 +67,7 @@ class DigestWorker(
         }
 
         val plan = try {
-            reminders.planNow()
+            reminders.planNow().getOrThrow()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -75,7 +75,7 @@ class ReminderRepositoryTest {
         // past snooze, written directly
         f.db.reminderDao().upsertSnooze(com.lattice.core.data.db.entities.SnoozeEntity(touchKey(sam), "2026-12-03"))
         f.db.reminderDao().deleteStayInTouch(other)
-        assertEquals(2, repo.sweepSnoozes())
+        assertEquals(2, ok(repo.sweepSnoozes()))
         assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }
 
@@ -100,15 +100,15 @@ class ReminderRepositoryTest {
     }
 
     @Test fun entriesTodayCountsByLocalDate() = runTest {
-        assertEquals(0, repo.entriesToday())
+        assertEquals(0, ok(repo.entriesToday()))
         ok(f.journal.saveEntry(null, EntryDraft("hi", null, NOON)))
-        assertEquals(1, repo.entriesToday())
+        assertEquals(1, ok(repo.entriesToday()))
     }
 
     @Test fun todayPlanHasDueTouchWithOpener() = runTest {
         ok(repo.setStayInTouch(sam, 1))
         val late = ReminderRepository(f.db, com.lattice.core.data.time.FixedAppClock(Instant.parse("2026-12-12T12:00:00Z")))
-        assertEquals(1, late.planNow().items.size)
-        assertEquals(0, repo.planNow().items.size)
+        assertEquals(1, ok(late.planNow()).items.size)
+        assertEquals(0, ok(repo.planNow()).items.size)
     }
 }

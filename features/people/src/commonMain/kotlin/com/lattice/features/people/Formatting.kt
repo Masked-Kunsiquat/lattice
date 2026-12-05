@@ -40,7 +40,7 @@ internal fun formatDateRow(view: PersonDateView): String {
         d.repeatsYearly -> "${formatShortDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
         else -> "${formatDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
     }
-    val age = view.turns?.takeIf { d.repeatsYearly }?.let { if (birthday) "turns $it" else "$it years" }
+    val age = view.turns?.takeIf { d.repeatsYearly }?.let { if (birthday) "turns $it" else if (it == 1) "1 year" else "$it years" }
     return prefix + listOfNotNull(d.label, whenText, age).joinToString(" · ")
 }
 

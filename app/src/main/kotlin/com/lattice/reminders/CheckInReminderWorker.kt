@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
+import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.data.reminders.DigestDecision
 import com.lattice.core.data.reminders.decideCheckInReminder
 import com.lattice.core.data.repository.ReminderRepository
@@ -49,7 +50,7 @@ class CheckInReminderWorker(
         val today = clock.today()
 
         val entries = try {
-            reminders.entriesToday()
+            reminders.entriesToday().getOrThrow()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

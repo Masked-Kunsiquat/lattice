@@ -54,7 +54,7 @@ class ReminderRepository(
         )
     }
 
-    suspend fun planNow(): TodayPlan = today().first()
+    suspend fun planNow(): DataResult<TodayPlan> = dataCall { today().first() }
 
     fun stayInTouch(personId: Long): Flow<StayInTouchView?> = dao.touchRow(personId).map { row ->
         row?.let {
@@ -97,16 +97,18 @@ class ReminderRepository(
     }
 
     /** Deletes snoozes that ended before today or whose item is gone. Returns how many. */
-    suspend fun sweepSnoozes(): Int = db.writeTransaction {
-        val today = clock.today()
-        var deleted = 0
-        for (s in dao.snoozesNow()) {
-            if (LocalDate.parse(s.until) < today || !itemExists(s.itemKey)) deleted += dao.deleteSnooze(s.itemKey)
+    suspend fun sweepSnoozes(): DataResult<Int> = dataCall {
+        db.writeTransaction {
+            val today = clock.today()
+            var deleted = 0
+            for (s in dao.snoozesNow()) {
+                if (LocalDate.parse(s.until) < today || !itemExists(s.itemKey)) deleted += dao.deleteSnooze(s.itemKey)
+            }
+            deleted
         }
-        deleted
     }
 
-    suspend fun entriesToday(): Int = journalDao.countOnDate(clock.today().toString())
+    suspend fun entriesToday(): DataResult<Int> = dataCall { journalDao.countOnDate(clock.today().toString()) }
 
     private suspend fun itemExists(key: String): Boolean {
         val id = key.substringAfter(':', "").toLongOrNull() ?: return false

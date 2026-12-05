@@ -20,14 +20,15 @@ object DigestText {
     fun line(item: TodayItem): String = when (item) {
         is DateItem -> {
             val icon = if (DateMath.isBirthday(item.label)) "🎂 " else ""
-            val whenText = when (item.daysUntil) {
-                0 -> "today"
-                1 -> "in 1 day"
+            val whenText = when {
+                item.daysUntil < 0 -> "on ${shortDate(item.on)}"
+                item.daysUntil == 0 -> "today"
+                item.daysUntil == 1 -> "in 1 day"
                 else -> "in ${item.daysUntil} days"
             }
             buildList {
                 add("$icon${item.personName}'s ${item.label.trim().lowercase()} $whenText")
-                item.turns?.let { add("turns $it") }
+                item.turns?.let { add(if (DateMath.isBirthday(item.label)) "turns $it" else if (it == 1) "1 year" else "$it years") }
                 if (item.giftIdeas.isNotEmpty()) add("ideas: ${item.giftIdeas.joinToString(", ")}")
             }.joinToString(" · ")
         }
