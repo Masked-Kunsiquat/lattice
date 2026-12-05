@@ -63,3 +63,23 @@ data class PersonMemory(
     val openGifts: List<Gift>,
     val giftHistory: List<Gift>,
 )
+
+data class RelationshipLabel(
+    val id: Long,
+    val name: String,
+    val builtinKey: String?,
+    val sortOrder: Int,
+)
+
+/** [otherIs] is what the other person is to this person. */
+data class PersonLinkView(
+    val linkId: Long,
+    val otherId: Long,
+    val otherName: String,
+    val otherIs: String,
+)
+
+data class Relationships(
+    val labels: List<RelationshipLabel>,
+    val links: List<PersonLinkView>,
+)
