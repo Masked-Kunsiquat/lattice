@@ -4,13 +4,22 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.DetailCategoryEntity
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.GiftEntity
+import com.lattice.core.data.db.entities.PersonDateEntity
+import com.lattice.core.data.db.entities.PersonDetailEntity
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
+import com.lattice.core.data.db.entities.PersonLabelEntity
+import com.lattice.core.data.db.entities.PersonLinkEntity
+import com.lattice.core.data.db.entities.RelationshipLabelEntity
+import com.lattice.core.data.db.entities.StayInTouchEntity
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.db.entities.TrackerEventEntity
 import kotlinx.serialization.KSerializer
@@ -27,7 +36,7 @@ import kotlin.time.Instant
 const val BACKUP_APP = "lattice"
 
 /** The newest [BackupDocument.formatVersion] this build reads and the one it writes. */
-const val BACKUP_FORMAT_VERSION = 1
+const val BACKUP_FORMAT_VERSION = 2
 
 /**
  * The whole database as one JSON document (the export file, `lattice-export-<yyyy-MM-dd>.json`).
@@ -58,6 +67,15 @@ data class BackupDocument(
     val contacts: List<ContactRow>,
     val mentions: List<MentionRow>,
     val contexts: List<ContextRow>,
+    // Format 2 (people memory). Snoozes are not exported: they refer to ids and expire anyway.
+    val detailCategories: List<DetailCategoryRow>,
+    val details: List<PersonDetailRow>,
+    val dates: List<PersonDateRow>,
+    val gifts: List<GiftRow>,
+    val relationshipLabels: List<RelationshipLabelRow>,
+    val personLabels: List<PersonLabelRow>,
+    val personLinks: List<PersonLinkRow>,
+    val stayInTouch: List<StayInTouchRow>,
 )
 
 /** `entries`. Times are epoch ms; [localDate] is ISO `yyyy-MM-dd`. */
@@ -138,6 +156,90 @@ data class ContextRow(
     val value: String,
 )
 
+/** `detail_categories`. */
+@Serializable
+data class DetailCategoryRow(
+    val id: Long,
+    val name: String,
+    val builtinKey: String?,
+    val sortOrder: Int,
+    val hidden: Boolean,
+)
+
+/** `person_details`. Times are epoch ms. */
+@Serializable
+data class PersonDetailRow(
+    val id: Long,
+    val personId: Long,
+    val categoryId: Long,
+    val text: String,
+    val sourceEntryId: Long?,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+/** `person_dates`. */
+@Serializable
+data class PersonDateRow(
+    val id: Long,
+    val personId: Long,
+    val label: String,
+    val month: Int,
+    val day: Int,
+    val year: Int?,
+    val repeatsYearly: Boolean,
+    val headsUpDays: Int?,
+    val createdAt: Long,
+)
+
+/** `gifts`. [boughtOn] and [givenOn] are ISO `yyyy-MM-dd`. */
+@Serializable
+data class GiftRow(
+    val id: Long,
+    val personId: Long,
+    val text: String,
+    val occasion: String?,
+    val status: GiftStatus,
+    val boughtOn: String?,
+    val givenOn: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+/** `relationship_labels`. */
+@Serializable
+data class RelationshipLabelRow(
+    val id: Long,
+    val name: String,
+    val builtinKey: String?,
+    val sortOrder: Int,
+)
+
+/** `person_labels`. */
+@Serializable
+data class PersonLabelRow(
+    val personId: Long,
+    val labelId: Long,
+)
+
+/** `person_links`. */
+@Serializable
+data class PersonLinkRow(
+    val id: Long,
+    val personA: Long,
+    val personB: Long,
+    val labelAToB: String,
+    val labelBToA: String,
+)
+
+/** `stay_in_touch`. [enabledAt] is epoch ms. */
+@Serializable
+data class StayInTouchRow(
+    val personId: Long,
+    val everyWeeks: Int,
+    val enabledAt: Long,
+)
+
 /** [Instant] as epoch milliseconds, the way the database stores time. */
 internal object InstantEpochMillisSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor =
@@ -173,3 +275,27 @@ internal fun MentionRow.toEntity() = EntryMentionEntity(entryId, personId)
 
 internal fun EntryContextEntity.toRow() = ContextRow(entryId, kind, value)
 internal fun ContextRow.toEntity() = EntryContextEntity(entryId, kind, value)
+
+internal fun DetailCategoryEntity.toRow() = DetailCategoryRow(id, name, builtinKey, sortOrder, hidden)
+internal fun DetailCategoryRow.toEntity() = DetailCategoryEntity(id, name, builtinKey, sortOrder, hidden)
+
+internal fun PersonDetailEntity.toRow() = PersonDetailRow(id, personId, categoryId, text, sourceEntryId, createdAt, updatedAt)
+internal fun PersonDetailRow.toEntity() = PersonDetailEntity(id, personId, categoryId, text, sourceEntryId, createdAt, updatedAt)
+
+internal fun PersonDateEntity.toRow() = PersonDateRow(id, personId, label, month, day, year, repeatsYearly, headsUpDays, createdAt)
+internal fun PersonDateRow.toEntity() = PersonDateEntity(id, personId, label, month, day, year, repeatsYearly, headsUpDays, createdAt)
+
+internal fun GiftEntity.toRow() = GiftRow(id, personId, text, occasion, status, boughtOn, givenOn, createdAt, updatedAt)
+internal fun GiftRow.toEntity() = GiftEntity(id, personId, text, occasion, status, boughtOn, givenOn, createdAt, updatedAt)
+
+internal fun RelationshipLabelEntity.toRow() = RelationshipLabelRow(id, name, builtinKey, sortOrder)
+internal fun RelationshipLabelRow.toEntity() = RelationshipLabelEntity(id, name, builtinKey, sortOrder)
+
+internal fun PersonLabelEntity.toRow() = PersonLabelRow(personId, labelId)
+internal fun PersonLabelRow.toEntity() = PersonLabelEntity(personId, labelId)
+
+internal fun PersonLinkEntity.toRow() = PersonLinkRow(id, personA, personB, labelAToB, labelBToA)
+internal fun PersonLinkRow.toEntity() = PersonLinkEntity(id, personA, personB, labelAToB, labelBToA)
+
+internal fun StayInTouchEntity.toRow() = StayInTouchRow(personId, everyWeeks, enabledAt)
+internal fun StayInTouchRow.toEntity() = StayInTouchEntity(personId, everyWeeks, enabledAt)

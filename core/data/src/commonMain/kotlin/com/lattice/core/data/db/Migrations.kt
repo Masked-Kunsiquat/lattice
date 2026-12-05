@@ -38,14 +38,20 @@ private val V2_STATEMENTS = listOf(
     "CREATE TABLE IF NOT EXISTS `snoozes` (`item_key` TEXT NOT NULL, `until` TEXT NOT NULL, PRIMARY KEY(`item_key`))",
 )
 
+/** The built-in fact categories as (builtin_key, default name), in sort order. */
+internal val BUILTIN_CATEGORIES = listOf("notes" to "Notes", "likes" to "Likes", "dislikes" to "Dislikes")
+
+/** The built-in relationship labels as (builtin_key, default name), in sort order. */
+internal val BUILTIN_LABELS = listOf("family" to "Family", "friend" to "Friend", "work" to "Work")
+
 /** The built-in fact categories and relationship labels; fresh installs and upgrades seed alike. */
 internal fun seedPeopleMemory(connection: SQLiteConnection) {
-    listOf("notes" to "Notes", "likes" to "Likes", "dislikes" to "Dislikes").forEachIndexed { index, (key, name) ->
+    BUILTIN_CATEGORIES.forEachIndexed { index, (key, name) ->
         connection.execSQL(
             "INSERT INTO detail_categories (name, builtin_key, sort_order, hidden) VALUES ('$name', '$key', $index, 0)",
         )
     }
-    listOf("family" to "Family", "friend" to "Friend", "work" to "Work").forEachIndexed { index, (key, name) ->
+    BUILTIN_LABELS.forEachIndexed { index, (key, name) ->
         connection.execSQL(
             "INSERT INTO relationship_labels (name, builtin_key, sort_order) VALUES ('$name', '$key', $index)",
         )

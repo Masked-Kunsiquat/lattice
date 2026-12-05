@@ -91,8 +91,8 @@ class BackupCodecTest {
     @Test fun rejectsFutureVersionWithoutTouchingData() = runTest {
         val before = backup.snapshot()
         val json = BackupCodec.encode(before).decodeToString()
-        assertTrue("\"formatVersion\":1" in json)
-        val bytes = json.replace("\"formatVersion\":1", "\"formatVersion\":2").bytes()
+        assertTrue("\"formatVersion\":2" in json)
+        val bytes = json.replace("\"formatVersion\":2", "\"formatVersion\":3").bytes()
         assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
         assertEquals(before.entries, backup.snapshot().entries)
     }
@@ -164,7 +164,7 @@ class BackupCodecTest {
 
     @Test fun encodesDatabaseValues() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
-        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":1,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
+        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":2,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
         assertTrue("\"kind\":\"checkin\"" in json)
         assertTrue("\"mode\":\"in_person\"" in json)
         assertTrue("\"localDate\":\"2026-12-04\"" in json)
@@ -187,7 +187,7 @@ class BackupCodecTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val cases = listOf(
             json.replace("\"app\":\"lattice\",", ""),
-            json.replace("\"formatVersion\":1,", ""),
+            json.replace("\"formatVersion\":2,", ""),
             json.replace(Regex("\"exportedAt\":\\d+,"), ""),
             json.replace(Regex(",\"contexts\":\\[[^]]*]"), ""),
             json.replaceFirst(Regex("\"localDate\":\"[^\"]*\","), ""),
@@ -202,8 +202,8 @@ class BackupCodecTest {
     @Test fun rejectsBadValues() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val cases = listOf(
-            json.replace("\"formatVersion\":1", "\"formatVersion\":0"),
-            json.replace("\"formatVersion\":1", "\"formatVersion\":\"1\""),
+            json.replace("\"formatVersion\":2", "\"formatVersion\":0"),
+            json.replace("\"formatVersion\":2", "\"formatVersion\":\"1\""),
             json.replace("\"kind\":\"checkin\"", "\"kind\":\"dream\""),
             json.replace("{\"app\":\"lattice\",", "{\"app\":\"lattice\",\"extra\":1,"),
             json.replaceFirst(Regex("\"id\":\\d+"), "\"id\":0"),

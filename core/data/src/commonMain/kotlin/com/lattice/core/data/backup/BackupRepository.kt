@@ -1,6 +1,10 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.db.BUILTIN_CATEGORIES
+import com.lattice.core.data.db.BUILTIN_LABELS
 import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.entities.DetailCategoryEntity
+import com.lattice.core.data.db.entities.RelationshipLabelEntity
 import com.lattice.core.data.repository.dataCall
 import com.lattice.core.data.repository.readTransaction
 import com.lattice.core.data.repository.writeTransaction
@@ -26,6 +30,14 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             contacts = dao.contacts().map { it.toRow() },
             mentions = dao.mentions().map { it.toRow() },
             contexts = dao.contexts().map { it.toRow() },
+            detailCategories = dao.detailCategories().map { it.toRow() },
+            details = dao.details().map { it.toRow() },
+            dates = dao.dates().map { it.toRow() },
+            gifts = dao.gifts().map { it.toRow() },
+            relationshipLabels = dao.relationshipLabels().map { it.toRow() },
+            personLabels = dao.personLabels().map { it.toRow() },
+            personLinks = dao.personLinks().map { it.toRow() },
+            stayInTouch = dao.stayInTouch().map { it.toRow() },
         )
     }
 
@@ -42,6 +54,13 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
      */
     suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = dataCall {
         db.writeTransaction {
+            dao.deleteSnoozes() // keyed by ids that are about to be replaced; not exported
+            dao.deleteStayInTouch()
+            dao.deletePersonLinks()
+            dao.deletePersonLabels()
+            dao.deleteGifts()
+            dao.deleteDates()
+            dao.deleteDetails()
             dao.deleteContexts()
             dao.deleteMentions()
             dao.deleteContacts()
@@ -49,6 +68,8 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.deleteTrackerEvents()
             dao.deletePeople()
             dao.deleteTrackers()
+            dao.deleteRelationshipLabels()
+            dao.deleteDetailCategories()
             dao.deleteEntries()
 
             dao.insertEntries(doc.entries.map { it.toEntity() })
@@ -59,6 +80,30 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.insertContacts(doc.contacts.map { it.toEntity() })
             dao.insertMentions(doc.mentions.map { it.toEntity() })
             dao.insertContexts(doc.contexts.map { it.toEntity() })
+            dao.insertDetailCategories(doc.detailCategories.map { it.toEntity() })
+            dao.insertRelationshipLabels(doc.relationshipLabels.map { it.toEntity() })
+            dao.insertDetails(doc.details.map { it.toEntity() })
+            dao.insertDates(doc.dates.map { it.toEntity() })
+            dao.insertGifts(doc.gifts.map { it.toEntity() })
+            dao.insertPersonLabels(doc.personLabels.map { it.toEntity() })
+            dao.insertPersonLinks(doc.personLinks.map { it.toEntity() })
+            dao.insertStayInTouch(doc.stayInTouch.map { it.toEntity() })
+            restoreMissingBuiltIns()
         }
+    }
+
+    /** A file may lack a built-in (a v1 file, or one edited by hand): put it back after the others. */
+    private suspend fun restoreMissingBuiltIns() {
+        val haveCategories = dao.categoryBuiltinKeys().toSet()
+        var order = dao.nextCategorySortOrder()
+        val missingCategories = BUILTIN_CATEGORIES.filter { it.first !in haveCategories }
+            .map { (key, name) -> DetailCategoryEntity(name = name, builtinKey = key, sortOrder = order++) }
+        if (missingCategories.isNotEmpty()) dao.insertDetailCategories(missingCategories)
+
+        val haveLabels = dao.labelBuiltinKeys().toSet()
+        var labelOrder = dao.nextLabelSortOrder()
+        val missingLabels = BUILTIN_LABELS.filter { it.first !in haveLabels }
+            .map { (key, name) -> RelationshipLabelEntity(name = name, builtinKey = key, sortOrder = labelOrder++) }
+        if (missingLabels.isNotEmpty()) dao.insertRelationshipLabels(missingLabels)
     }
 }
