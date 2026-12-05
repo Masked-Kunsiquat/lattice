@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The debug build is a separate app (com.lattice.debug); tell it apart on the launcher. -->
+    <string name="app_name">Lattice debug</string>
+</resources>

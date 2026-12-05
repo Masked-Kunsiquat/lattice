@@ -50,6 +50,10 @@ android {
     }
 
     buildTypes {
+        // A separate app beside the real one, so a debug install never touches the owner's journal.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

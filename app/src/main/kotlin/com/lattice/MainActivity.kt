@@ -108,7 +108,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Debug builds only: `adb shell am start -n com.lattice/.MainActivity --ez backup_now true` runs the backup once. */
+    /** Debug builds only: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once. */
     private fun runDebugBackup(intent: Intent) {
         if (BuildConfig.DEBUG && intent.getBooleanExtra("backup_now", false)) {
             get<BackupScheduler>().runOnceNow()
