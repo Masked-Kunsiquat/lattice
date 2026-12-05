@@ -83,7 +83,10 @@ object BackupCodec {
     /** A format 1 file predates the people-memory tables: it must not carry them, and gets them empty. */
     private fun upgradeV1(obj: JsonObject): JsonObject {
         if (V2_KEYS.any { it in obj }) damaged("a format 1 file contains people-memory tables")
-        return JsonObject(obj + V2_KEYS.associateWith { JsonArray(emptyList()) })
+        return JsonObject(
+            obj + V2_KEYS.associateWith { JsonArray(emptyList()) } +
+                ("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION)),
+        )
     }
 
     private const val NOT_LATTICE = "This file isn't a Lattice export."
@@ -183,6 +186,7 @@ object BackupCodec {
         }
         for (r in doc.personLabels) ref(r.personId in personIds && r.labelId in labelIds, "a person label points at a missing row")
         for (r in doc.personLinks) {
+            ref(r.personA <= r.personB, "link ${r.id} is not in canonical order (personA must be lower than personB)")
             ref(r.personA != r.personB, "link ${r.id} joins a person to themselves")
             ref(r.personA in personIds && r.personB in personIds, "link ${r.id} points at a missing person")
         }

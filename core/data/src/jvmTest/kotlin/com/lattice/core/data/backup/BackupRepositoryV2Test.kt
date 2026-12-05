@@ -90,6 +90,13 @@ class BackupRepositoryV2Test {
         assertEquals(listOf(0, 1, 2), after.detailCategories.map { it.sortOrder })
     }
 
+    @Test fun upgradedV1DocumentReEncodesAndDecodes() = runTest {
+        val doc = BackupCodec.decode(v1Json.bytes())
+        assertEquals(2, doc.formatVersion)
+        val again = BackupCodec.decode(BackupCodec.encode(doc))
+        assertEquals(doc, again)
+    }
+
     @Test fun v1FileContainingANewTableIsRejected() {
         val bad = v1Json.replace("\"contexts\":[]", "\"contexts\":[],\"details\":[]")
         assertFailsWith<BackupFormatException> { BackupCodec.decode(bad.bytes()) }
@@ -121,6 +128,7 @@ class BackupRepositoryV2Test {
             "missing person" to good.copy(details = listOf(d.copy(personId = 99))),
             "missing source entry" to good.copy(details = listOf(d.copy(sourceEntryId = 99))),
             "self link" to good.copy(personLinks = listOf(PersonLinkRow(1, 1, 1, "a", "b"))),
+            "reversed link" to good.copy(personLinks = listOf(PersonLinkRow(1, 2, 1, "a", "b"))),
             "duplicate builtin key" to good.copy(detailCategories = good.detailCategories + good.detailCategories.first().copy(id = 77)),
             "month 13" to good.copy(dates = listOf(good.dates.single().copy(month = 13))),
             "day 32" to good.copy(dates = listOf(good.dates.single().copy(day = 32))),
