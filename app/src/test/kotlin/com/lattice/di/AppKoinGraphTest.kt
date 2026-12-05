@@ -5,6 +5,14 @@ import com.lattice.core.data.time.SystemAppClock
 import android.content.Context
 import androidx.work.WorkerParameters
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import com.lattice.core.data.settings.ReminderSettings
+import com.lattice.core.data.settings.SuggestionSettings
+import com.lattice.reminders.CheckInReminderWorker
+import com.lattice.reminders.DigestWorker
+import com.lattice.reminders.ReminderScheduler
+import com.lattice.reminders.ReminderStore
+import org.koin.core.annotation.KoinInternalApi
 import org.junit.Test
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -27,6 +35,23 @@ class AppKoinGraphTest {
         val app = koinApplication { modules(allModules) }
         try {
             assertSame(SystemAppClock, app.koin.get<AppClock>())
+        } finally {
+            app.close()
+        }
+    }
+
+    /** The reminder definitions are declared (verify() above checks their dependencies resolve). */
+    @OptIn(KoinInternalApi::class)
+    @Test fun reminderDefinitionsAreDeclared() {
+        val app = koinApplication { modules(allModules) }
+        try {
+            val defs = app.koin.instanceRegistry.instances.values.map { it.beanDefinition }
+            val store = defs.first { it.primaryType == ReminderStore::class }
+            assertTrue(ReminderSettings::class in store.secondaryTypes)
+            assertTrue(SuggestionSettings::class in store.secondaryTypes)
+            assertTrue(defs.any { it.primaryType == ReminderScheduler::class })
+            assertTrue(defs.any { it.primaryType == DigestWorker::class })
+            assertTrue(defs.any { it.primaryType == CheckInReminderWorker::class })
         } finally {
             app.close()
         }

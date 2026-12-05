@@ -1,9 +1,13 @@
 package com.lattice
 
 import android.app.Application
+import android.util.Log
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.di.allModules
+import com.lattice.reminders.ReminderNotifications
+import com.lattice.reminders.ReminderScheduler
+import androidx.work.ExistingWorkPolicy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,6 +25,7 @@ import org.koin.core.context.startKoin
 class LatticeApp : Application() {
     private val folderStore: BackupFolderStore by inject()
     private val scheduler: BackupScheduler by inject()
+    private val reminderScheduler: ReminderScheduler by inject()
 
     override fun onCreate() {
         super.onCreate()
@@ -29,9 +34,17 @@ class LatticeApp : Application() {
             workManagerFactory()
             modules(allModules)
         }
+        ReminderNotifications.ensureChannels(this)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // If a backup folder is set, make sure the daily job is queued (a no-op when it already is).
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        scope.launch {
             if (folderStore.folderUri.first() != null) scheduler.schedule()
+        }
+        // Make sure each enabled reminder is queued. KEEP: this process may have started just to
+        // run a reminder worker, and REPLACE would cancel it. Changes reschedule on their own.
+        scope.launch {
+            runCatching { reminderScheduler.reschedule(ExistingWorkPolicy.KEEP) }
+                .onFailure { Log.w("LatticeApp", "reminder schedule failed", it) }
         }
     }
 }

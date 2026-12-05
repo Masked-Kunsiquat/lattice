@@ -13,21 +13,34 @@ import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.ai.UnavailableNanoInitializer
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
+import com.lattice.reminders.CheckInReminderWorker
+import com.lattice.reminders.DigestWorker
+import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.withOptions
 import org.koin.androidx.workmanager.dsl.workerOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.bind
 import org.koin.dsl.module
 
 /**
- * App-level definitions. The SAF launchers are not here: they belong to the activity (see
- * DocumentIo) and reach the UI through App's parameters.
+ * App-level definitions. The SAF launchers and the notification permission launcher are not here:
+ * they belong to the activity (see DocumentIo, AndroidNotificationAccess) and reach the UI through
+ * App's parameters.
  */
 val appModule = module {
     singleOf(::BackupScheduler)
     singleOf(::BackupFolderStore) { bind<AutoBackupSettings>() }
     workerOf(::BackupWorker)
-    singleOf(::ReminderStore) { bind<ReminderSettings>(); bind<SuggestionSettings>() }
+    // The scheduler is injected lazily: it needs the store, and the store's setters reschedule.
+    single { ReminderStore(androidContext(), inject<ReminderScheduler>()) } withOptions {
+        bind<ReminderSettings>()
+        bind<SuggestionSettings>()
+    }
+    singleOf(::ReminderScheduler)
+    workerOf(::DigestWorker)
+    workerOf(::CheckInReminderWorker)
     // Task 13 replaces this with the real Gemini Nano initializer.
     single<NanoInitializer> { UnavailableNanoInitializer }
 }

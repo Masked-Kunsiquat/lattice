@@ -31,6 +31,7 @@ import com.lattice.features.people.CategoriesDestination
 import com.lattice.features.people.LabelsDestination
 import com.lattice.features.people.PeopleDestination
 import com.lattice.features.people.PersonDestination
+import com.lattice.features.people.TodayDestination
 import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
 import com.lattice.features.settings.NotificationAccess
@@ -65,6 +66,7 @@ fun App(
             val r = request ?: return@LaunchedEffect
             when (r.shortcut) {
                 AppShortcut.CHECK_IN -> navController.navigateToCheckIn()
+                AppShortcut.TODAY -> navController.navigate(TodayDestination) { launchSingleTop = true }
             }
             onShortcutConsumed()
         }

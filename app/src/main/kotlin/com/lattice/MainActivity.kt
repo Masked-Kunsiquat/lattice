@@ -18,6 +18,10 @@ import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
 import com.lattice.reminders.AndroidNotificationAccess
+import com.lattice.reminders.ReminderScheduler
+import com.lattice.reminders.ReminderStore
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import com.lattice.shared.App
 import com.lattice.shared.AppShortcut
@@ -27,6 +31,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** The action of the "Check in" launcher shortcut (see res/xml/shortcuts.xml). */
 const val ACTION_CHECK_IN = "com.lattice.shortcut.CHECK_IN"
+
+/** The digest notification's tap: opens the people Today list. */
+const val ACTION_OPEN_TODAY = "com.lattice.action.OPEN_TODAY"
 
 private const val TAG = "MainActivity"
 
@@ -53,7 +60,7 @@ class MainActivity : ComponentActivity() {
             setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
             return
         }
-        runDebugBackup(intent)
+        runDebugHooks(intent)
         setContent {
             App(
                 pendingShortcut = pendingShortcut,
@@ -70,7 +77,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (keyLost) return
         _pendingShortcut.value = intent.toShortcut()
-        runDebugBackup(intent)
+        runDebugHooks(intent)
     }
 
     private var keyLost = false
@@ -112,10 +119,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Debug builds only: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once. */
-    private fun runDebugBackup(intent: Intent) {
-        if (BuildConfig.DEBUG && intent.getBooleanExtra("backup_now", false)) {
+    /**
+     * Debug builds only:
+     * - `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once.
+     * - `... --ez digest_now true` forgets today's digest and runs the digest worker now (it still
+     *   needs the digest on, notifications allowed and something to say).
+     */
+    private fun runDebugHooks(intent: Intent) {
+        if (!BuildConfig.DEBUG) return
+        if (intent.getBooleanExtra("backup_now", false)) {
             get<BackupScheduler>().runOnceNow()
+        }
+        if (intent.getBooleanExtra("digest_now", false)) {
+            val store = get<ReminderStore>()
+            val scheduler = get<ReminderScheduler>()
+            lifecycleScope.launch {
+                store.clearLastDigestOn()
+                scheduler.runDigestNow()
+            }
         }
     }
 
@@ -138,6 +159,9 @@ class MainActivity : ComponentActivity() {
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 
-    private fun Intent.toShortcut(): ShortcutRequest? =
-        if (action == ACTION_CHECK_IN) ShortcutRequest(AppShortcut.CHECK_IN) else null
+    private fun Intent.toShortcut(): ShortcutRequest? = when (action) {
+        ACTION_CHECK_IN -> ShortcutRequest(AppShortcut.CHECK_IN)
+        ACTION_OPEN_TODAY -> ShortcutRequest(AppShortcut.TODAY)
+        else -> null
+    }
 }
