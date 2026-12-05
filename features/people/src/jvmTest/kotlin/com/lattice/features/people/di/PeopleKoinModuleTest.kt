@@ -1,6 +1,10 @@
 package com.lattice.features.people.di
 
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.repository.ReminderRepository
+import com.lattice.core.data.time.AppClock
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 import kotlin.test.Test
@@ -8,6 +12,12 @@ import kotlin.test.Test
 class PeopleKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun peopleModuleVerifies() {
-        peopleModule.verify(extraTypes = listOf(PeopleRepository::class))
+        peopleModule.verify(extraTypes = listOf(
+                PeopleRepository::class,
+                PersonMemoryRepository::class,
+                RelationshipRepository::class,
+                ReminderRepository::class,
+                AppClock::class,
+            ),)
     }
 }

@@ -23,6 +23,7 @@ fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavC
         PersonScreen(
             id = entry.toRoute<PersonDestination>().id,
             onOpenEntry = onOpenEntry,
+            onOpenPerson = { navController.navigate(PersonDestination(it)) },
             onBack = { navController.popBackStack() },
         )
     }

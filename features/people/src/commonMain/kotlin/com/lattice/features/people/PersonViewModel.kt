@@ -2,46 +2,94 @@ package com.lattice.features.people
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.model.PersonMemory
 import com.lattice.core.data.model.PersonPage
+import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.repository.ReminderRepository
+import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.features.people.page.PersonActions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
-/** [page] is null before [loaded], and again once the person is deleted. */
-data class PersonUiState(val page: PersonPage? = null, val loaded: Boolean = false)
+/**
+ * [page] is null before [loaded], and again once the person is deleted. [memory],
+ * [relationships] and [stayInTouch] come from their own repositories; [stayInTouch] is null
+ * when it is off.
+ */
+data class PersonUiState(
+    val page: PersonPage? = null,
+    val memory: PersonMemory? = null,
+    val relationships: Relationships? = null,
+    val stayInTouch: StayInTouchView? = null,
+    val loaded: Boolean = false,
+)
 
-class PersonViewModel(private val people: PeopleRepository) : ViewModel() {
+class PersonViewModel(
+    private val people: PeopleRepository,
+    private val memoryRepo: PersonMemoryRepository,
+    private val relationshipRepo: RelationshipRepository,
+    private val reminders: ReminderRepository,
+    private val clock: AppClock,
+) : ViewModel(), PersonActions {
     private val personId = MutableStateFlow<Long?>(null)
+    private val _today = MutableStateFlow(clock.today())
+
+    /** The day "in N days", ages and new gift dates are counted from; see [refreshDay]. */
+    val today: StateFlow<LocalDate> = _today.asStateFlow()
 
     /** Points the ViewModel at a person; the screen calls it with its route id. */
     fun open(id: Long) {
         personId.value = id
     }
 
+    /**
+     * Re-reads today. The repository flows don't tick at midnight, so the screen calls this on
+     * resume; a new day re-collects the page and recomputes "in N days" and "due".
+     */
+    fun refreshDay() {
+        _today.value = clock.today()
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<PersonUiState> = personId.filterNotNull()
-        .flatMapLatest { id -> people.page(id).map { PersonUiState(it, loaded = true) } }
+    val state: StateFlow<PersonUiState> = combine(personId.filterNotNull(), _today) { id, _ -> id }
+        .flatMapLatest { id ->
+            combine(
+                people.page(id),
+                memoryRepo.memory(id),
+                relationshipRepo.relationships(id),
+                reminders.stayInTouch(id),
+            ) { page, memory, relationships, touch ->
+                PersonUiState(page, memory, relationships, touch, loaded = true)
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonUiState())
 
     private val _editError = MutableStateFlow<EditError?>(null)
     val editError: StateFlow<EditError?> = _editError.asStateFlow()
 
-    fun clearEditError() {
+    override fun clearEditError() {
         _editError.value = null
     }
 
     /** Renames the person and makes [handle] primary; [onSaved] runs on success, otherwise [editError] says why not. */
-    fun save(name: String, handle: String, onSaved: () -> Unit) {
+    override fun save(name: String, handle: String, onSaved: () -> Unit) {
         val id = personId.value ?: return
         _editError.value = validateEdit(name, handle)
         if (_editError.value != null) return
@@ -61,7 +109,7 @@ class PersonViewModel(private val people: PeopleRepository) : ViewModel() {
         _message.value = null
     }
 
-    fun setArchived(archived: Boolean) {
+    override fun setArchived(archived: Boolean) {
         val id = personId.value ?: return
         viewModelScope.launch {
             try {
@@ -75,10 +123,108 @@ class PersonViewModel(private val people: PeopleRepository) : ViewModel() {
     }
 
     /** Deletes the person; their entries stay. The page flow then emits null and the screen leaves. */
-    fun delete() {
+    override fun delete() {
         val id = personId.value ?: return
         viewModelScope.launch {
             if (people.delete(id) is DataResult.Error) _message.value = "Could not delete."
+        }
+    }
+
+    // --- Memory ---
+
+    /**
+     * Runs [steps] in order and stops at the first failure, which becomes [message]: a validation
+     * error's own words, else [fallback]. [onDone] runs only when every step succeeded.
+     */
+    private fun perform(fallback: String, onDone: () -> Unit = {}, vararg steps: suspend () -> DataResult<*>) {
+        viewModelScope.launch {
+            for (step in steps) {
+                val result = step()
+                if (result is DataResult.Error) {
+                    _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: fallback
+                    return@launch
+                }
+            }
+            onDone()
+        }
+    }
+
+    private inline fun withPerson(block: (Long) -> Unit) {
+        personId.value?.let(block)
+    }
+
+    override fun addDetail(categoryId: Long, text: String, onDone: () -> Unit) = withPerson { id ->
+        perform("Could not save.", onDone, { memoryRepo.addDetail(id, categoryId, text) })
+    }
+
+    override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) =
+        perform("Could not save.", onDone, { memoryRepo.editDetail(id, text, categoryId) })
+
+    override fun deleteDetail(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteDetail(id) })
+
+    override fun addDate(
+        label: String,
+        month: Int,
+        day: Int,
+        year: Int?,
+        repeatsYearly: Boolean,
+        headsUpDays: Int?,
+        onDone: () -> Unit,
+    ) = withPerson { id ->
+        perform("Could not save.", onDone, { memoryRepo.addDate(id, label, month, day, year, repeatsYearly, headsUpDays) })
+    }
+
+    override fun editDate(
+        id: Long,
+        label: String,
+        month: Int,
+        day: Int,
+        year: Int?,
+        repeatsYearly: Boolean,
+        headsUpDays: Int?,
+        onDone: () -> Unit,
+    ) = perform("Could not save.", onDone, { memoryRepo.editDate(id, label, month, day, year, repeatsYearly, headsUpDays) })
+
+    override fun deleteDate(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteDate(id) })
+
+    override fun addGift(text: String, occasion: String?, onDone: () -> Unit) = withPerson { id ->
+        perform("Could not save.", onDone, { memoryRepo.addGift(id, text, occasion) })
+    }
+
+    /** Text and occasion, then the status (which stamps dates), then both dates as the dialog shows them. */
+    override fun editGift(
+        id: Long,
+        text: String,
+        occasion: String?,
+        status: GiftStatus,
+        boughtOn: LocalDate?,
+        givenOn: LocalDate?,
+        onDone: () -> Unit,
+    ) = perform(
+        "Could not save.",
+        onDone,
+        { memoryRepo.editGift(id, text, occasion) },
+        { memoryRepo.setGiftStatus(id, status) },
+        { memoryRepo.setGiftDate(id, boughtOn, givenOn) },
+    )
+
+    override fun setGiftStatus(id: Long, status: GiftStatus) =
+        perform("Could not save.", {}, { memoryRepo.setGiftStatus(id, status) })
+
+    override fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?) =
+        perform("Could not save.", {}, { memoryRepo.setGiftDate(id, boughtOn, givenOn) })
+
+    override fun deleteGift(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteGift(id) })
+
+    /** Up to three given gifts, for the gift dialog's hint. */
+    override suspend fun givenBefore(): List<String> {
+        val id = personId.value ?: return emptyList()
+        return try {
+            memoryRepo.givenBefore(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 }

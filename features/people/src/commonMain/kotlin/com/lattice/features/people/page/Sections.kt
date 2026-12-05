@@ -1,0 +1,261 @@
+package com.lattice.features.people.page
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.model.CategoryDetails
+import com.lattice.core.data.model.Detail
+import com.lattice.core.data.model.Gift
+import com.lattice.core.data.model.PersonDate
+import com.lattice.core.data.model.PersonDateView
+import com.lattice.core.data.model.PersonLinkView
+import com.lattice.core.data.model.PersonPage
+import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.ui.components.emoji
+import com.lattice.features.people.formatDate
+import com.lattice.features.people.formatDateRow
+import com.lattice.features.people.formatGiftRow
+import com.lattice.features.people.formatShortDate
+import com.lattice.features.people.formatStayInTouch
+
+// Each section's first row (its header, or its lone "+ Add …" row when empty) carries the tag
+// "section-…", so tests can check the order of sections.
+
+internal fun LazyListScope.datesSection(
+    dates: List<PersonDateView>,
+    onAdd: () -> Unit,
+    onEdit: (PersonDate) -> Unit,
+) {
+    if (dates.isEmpty()) {
+        item(key = "dates-add") { AddRow("+ Add a date", "section-dates", onAdd) }
+        return
+    }
+    item(key = "dates-header") { SectionHeader("Dates", "section-dates", "add-dates", onAdd) }
+    items(dates, key = { "date-${it.date.id}" }) { view ->
+        Text(
+            formatDateRow(view),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.fillMaxWidth().testTag("date-${view.date.id}")
+                .clickable { onEdit(view.date) }.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+internal fun LazyListScope.categorySection(
+    group: CategoryDetails,
+    onAdd: () -> Unit,
+    onEdit: (Detail) -> Unit,
+    onOpenEntry: (Long) -> Unit,
+) {
+    val id = group.category.id
+    if (group.details.isEmpty()) {
+        item(key = "category-$id-add") { AddRow("+ Add to ${group.category.name}", "section-category-$id", onAdd) }
+        return
+    }
+    item(key = "category-$id-header") { SectionHeader(group.category.name, "section-category-$id", "add-category-$id", onAdd) }
+    items(group.details, key = { "detail-${it.id}" }) { detail -> DetailRow(detail, { onEdit(detail) }, onOpenEntry) }
+}
+
+@Composable
+private fun DetailRow(detail: Detail, onEdit: () -> Unit, onOpenEntry: (Long) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag("detail-${detail.id}").clickable(onClick = onEdit)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(detail.text, style = MaterialTheme.typography.bodyLarge)
+        val entryId = detail.sourceEntryId
+        if (entryId != null) {
+            val date = detail.sourceDate?.let { " · ${formatShortDate(it)}" }.orEmpty()
+            Text(
+                "from your entry$date ›",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("detail-source-${detail.id}").clickable { onOpenEntry(entryId) }
+                    .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+            )
+        }
+    }
+}
+
+internal fun LazyListScope.giftsSection(
+    open: List<Gift>,
+    history: List<Gift>,
+    onAdd: () -> Unit,
+    onEdit: (Gift) -> Unit,
+    onStep: (Long, GiftStatus) -> Unit,
+) {
+    if (open.isEmpty() && history.isEmpty()) {
+        item(key = "gifts-add") { AddRow("+ Add a gift idea", "section-gifts", onAdd) }
+        return
+    }
+    item(key = "gifts-header") { SectionHeader("Gifts", "section-gifts", "add-gifts", onAdd) }
+    items(open + history, key = { "gift-${it.id}" }) { gift -> GiftRow(gift, { onEdit(gift) }, onStep) }
+}
+
+@Composable
+private fun GiftRow(gift: Gift, onEdit: () -> Unit, onStep: (Long, GiftStatus) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            formatGiftRow(gift),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (gift.status == GiftStatus.GIVEN) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).testTag("gift-${gift.id}").clickable(onClick = onEdit)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        val next = when (gift.status) {
+            GiftStatus.IDEA -> GiftStatus.BOUGHT
+            GiftStatus.BOUGHT -> GiftStatus.GIVEN
+            GiftStatus.GIVEN -> null
+        }
+        if (next != null) {
+            TextButton(onClick = { onStep(gift.id, next) }, modifier = Modifier.testTag("gift-step-${gift.id}")) {
+                Text(if (next == GiftStatus.BOUGHT) "Mark bought" else "Mark given")
+            }
+        }
+    }
+}
+
+/** Read-only here; adding labels and links arrives with the relationship dialogs. */
+internal fun LazyListScope.relationshipsSection(links: List<PersonLinkView>, onOpenPerson: (Long) -> Unit) {
+    item(key = "relationships-header") {
+        Text(
+            "Relationships",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth().testTag("section-relationships").padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+    if (links.isEmpty()) {
+        item(key = "relationships-empty") {
+            Text(
+                "No links yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+    }
+    items(links, key = { "link-${it.linkId}" }) { link ->
+        Text(
+            "${link.otherName} (${link.otherIs}) ›",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.fillMaxWidth().testTag("link-${link.linkId}").clickable { onOpenPerson(link.otherId) }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** Read-only here; its dialog arrives with the stay-in-touch setting. */
+internal fun LazyListScope.stayInTouchSection(view: StayInTouchView?) {
+    item(key = "stay-in-touch") {
+        Text(
+            formatStayInTouch(view),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().testTag("section-stay-in-touch").padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, tag: String, addTag: String, onAdd: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().testTag(tag).padding(start = 16.dp, end = 8.dp, top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        TextButton(onClick = onAdd, modifier = Modifier.testTag(addTag)) { Text("+ Add") }
+    }
+}
+
+@Composable
+private fun AddRow(text: String, tag: String, onAdd: () -> Unit) {
+    TextButton(onClick = onAdd, modifier = Modifier.testTag(tag).padding(horizontal = 4.dp)) { Text(text) }
+}
+
+/** Name, handles, last with, archived, and the person's links ("Jo (mom) ›"). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun Header(page: PersonPage, links: List<PersonLinkView>, onOpenPerson: (Long) -> Unit) {
+    val primary = page.handles.firstOrNull()
+    val aliases = page.handles.filter { !it.isPrimary }
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(page.person.displayName, style = MaterialTheme.typography.headlineSmall)
+        primary?.let { Text("@${it.handle}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+        if (aliases.isNotEmpty()) {
+            Text(
+                "also " + aliases.joinToString(", ") { "@${it.handle}" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (links.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                links.forEach { link ->
+                    Text(
+                        "${link.otherName} (${link.otherIs}) ›",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { onOpenPerson(link.otherId) },
+                    )
+                }
+            }
+        }
+        Text(
+            page.lastWith?.let { "Last with: ${formatDate(it)}" } ?: "No check-ins with them yet",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (page.person.archived) {
+            Text("Archived", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+internal fun TimelineRow(item: TimelineItem, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(formatDate(item.localDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item.mood?.let { Text(Face.nearest(it.valence).emoji()) }
+        }
+        if (item.text.isNotBlank()) Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Every delete on the page goes through this. */
+@Composable
+internal fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-delete")) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text("Cancel") } },
+    )
+}

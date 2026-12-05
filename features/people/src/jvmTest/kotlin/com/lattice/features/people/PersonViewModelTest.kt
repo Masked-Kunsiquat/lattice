@@ -8,6 +8,9 @@ import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +38,9 @@ class PersonViewModelTest {
     private lateinit var db: LatticeDatabase
     private lateinit var journal: JournalRepository
     private lateinit var people: PeopleRepository
+    private lateinit var memory: PersonMemoryRepository
+    private lateinit var relationships: RelationshipRepository
+    private lateinit var reminders: ReminderRepository
     private lateinit var vm: PersonViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
@@ -44,7 +50,10 @@ class PersonViewModelTest {
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, clock)
         people = PeopleRepository(db, journal, clock)
-        vm = PersonViewModel(people)
+        memory = PersonMemoryRepository(db, clock)
+        relationships = RelationshipRepository(db)
+        reminders = ReminderRepository(db, clock)
+        vm = PersonViewModel(people, memory, relationships, reminders, clock)
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -140,5 +149,59 @@ class PersonViewModelTest {
         await { vm.state.first { it.page != null } }
         vm.delete()
         await { vm.state.first { it.loaded && it.page == null } }
+    }
+
+    // --- Memory (Task 6) ---
+
+    @Test fun stateCombinesPageMemoryRelationshipsAndTouch() {
+        val sam = create("Sam", "sam")
+        val jo = create("Jo", "jo")
+        await { memory.addDate(sam, "Birthday", 3, 14, 1990, true, 3) }
+        await { relationships.link(sam, jo, "mom", "child") }
+        await { reminders.setStayInTouch(sam, 3) }
+        vm.open(sam)
+        val s = await {
+            vm.state.first { it.memory?.dates?.isNotEmpty() == true && it.relationships?.links?.isNotEmpty() == true && it.stayInTouch != null }
+        }
+        assertEquals(true, s.loaded)
+        assertEquals("Sam", s.page?.person?.displayName)
+        val date = s.memory!!.dates.single()
+        assertEquals(LocalDate(2027, 3, 14), date.next)
+        assertEquals(37, date.turns)
+        assertEquals(listOf("Notes", "Likes", "Dislikes"), s.memory.categories.map { it.category.name })
+        assertEquals("mom", s.relationships!!.links.single().otherIs)
+        assertEquals(3, s.stayInTouch!!.everyWeeks)
+    }
+
+    @Test fun addDetailAppearsInItsCategory() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
+        var done = false
+        vm.addDetail(likes.id, "  spicy food ") { done = true }
+        val s = await { vm.state.first { st -> st.memory!!.categories.any { it.details.isNotEmpty() } } }
+        val withDetails = s.memory!!.categories.filter { it.details.isNotEmpty() }
+        assertEquals(listOf("Likes"), withDetails.map { it.category.name })
+        assertEquals("spicy food", withDetails.single().details.single().text)
+        assertEquals(true, done)
+        assertNull(vm.message.value)
+    }
+
+    @Test fun invalidDateShowsMessage() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.memory != null } }
+        var done = false
+        vm.addDate("Birthday", 2, 30, null, true, 3) { done = true }
+        assertEquals("That day doesn't exist in that month.", await { vm.message.first { it != null } })
+        assertEquals(false, done)
+    }
+
+    @Test fun givenBeforeListsGivenGifts() {
+        val sam = create("Sam", "sam")
+        val gift = (await { memory.addGift(sam, "Board game", "Christmas") } as DataResult.Success).data
+        await { memory.setGiftStatus(gift, com.lattice.core.data.db.GiftStatus.GIVEN) }
+        vm.open(sam)
+        assertEquals(listOf("Board game"), await { vm.givenBefore() })
     }
 }
