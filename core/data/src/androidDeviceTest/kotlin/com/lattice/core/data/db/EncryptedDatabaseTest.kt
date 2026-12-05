@@ -109,4 +109,48 @@ class EncryptedDatabaseTest {
         }
         assertTrue(e.message.orEmpty().contains("FOREIGN KEY", ignoreCase = true), e.message)
     }
+
+    /** Writes a version 1 database encrypted with the app's real key, as the previous build left it. */
+    private fun createEncryptedV1() {
+        System.loadLibrary("sqlcipher")
+        val file = context.getDatabasePath(LATTICE_DATABASE_NAME).also { it.parentFile?.mkdirs() }
+        val v1 = net.zetetic.database.sqlcipher.SQLiteDatabase.openOrCreateDatabase(
+            file.path, DatabaseKeyStore(context).passphrase(), null, null, null,
+        )
+        v1.use { db ->
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, " +
+                    "`occurred_at` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `valence` REAL, `energy` REAL, " +
+                    "`text` TEXT NOT NULL DEFAULT '', `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO entries (id, kind, occurred_at, local_date, text, created_at, updated_at) " +
+                    "VALUES (7, 'entry', 1, '2026-01-01', 'from v1', 1, 1)",
+            )
+            db.version = 1
+        }
+    }
+
+    @Test
+    fun migratesEncryptedV1ToV2() = runBlocking {
+        createEncryptedV1()
+
+        val db = LatticeDatabase.getDatabase(context)
+        val entry = db.journalDao().getEntry(7)
+        assertNotNull(entry)
+        assertEquals("from v1", entry.text)
+
+        val categories = db.useReaderConnection { c ->
+            c.usePrepared("SELECT builtin_key FROM detail_categories ORDER BY sort_order") { s ->
+                buildList { while (s.step()) add(s.getText(0)) }
+            }
+        }
+        assertEquals(listOf("notes", "likes", "dislikes"), categories)
+        val labels = db.useReaderConnection { c ->
+            c.usePrepared("SELECT builtin_key FROM relationship_labels ORDER BY sort_order") { s ->
+                buildList { while (s.step()) add(s.getText(0)) }
+            }
+        }
+        assertEquals(listOf("family", "friend", "work"), labels)
+    }
 }
