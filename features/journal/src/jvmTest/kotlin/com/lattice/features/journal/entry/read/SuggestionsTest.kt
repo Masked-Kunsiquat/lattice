@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -315,7 +316,7 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         assertIs<SuggestionCardState.Loading>(vm.state.value.card)
-        assertEquals(1, suggester.requests.size)
+        await { while (suggester.requests.isEmpty()) delay(10) }
         await { vm.viewModelScope.coroutineContext.job.cancelAndJoin() }
         assertTrue(await { cancelled.await() })
     }
@@ -330,5 +331,54 @@ class SuggestionsTest {
         vm.ready()
         vm.dismissCard()
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+    }
+
+    private fun edit(id: Long, text: String) =
+        ok(await { journal.saveEntry(id, EntryDraft(text, null, Instant.parse("2026-12-04T09:00:00Z"))) })
+
+    @Test fun editSaveThenAskAgainReadsTheEditedText() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val vm = newVm()
+        vm.openReady(id)
+        // The editor has saved; the read view is asked again before (or after) its flow re-emits.
+        edit(id, "@sam plays chess. @sam wins.")
+        vm.requestSuggest()
+        vm.until { it.card != SuggestionCardState.Loading && suggester.requests.isNotEmpty() }
+        assertEquals(listOf("@sam plays chess.", "@sam wins."), suggester.requests.single().sentences)
+    }
+
+    @Test fun resultForAnEntryThatChangedMeanwhileIsDropped() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val cards = mutableListOf<SuggestionCardState>()
+        suggester.answer = {
+            // The entry is edited while the model runs.
+            journal.saveEntry(id, EntryDraft("@sam plays chess.", null, Instant.parse("2026-12-04T09:00:00Z")))
+            listOf(RawSuggestion(0, "loves figs", "Likes"))
+        }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.state.onEach { cards += it.card }.launchIn(scope)
+        vm.findDetails()
+        vm.until { it.entry?.text == "@sam plays chess." && it.card == SuggestionCardState.Hidden }
+        await { delay(200) }
+        assertEquals(1, suggester.requests.size)
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+        assertTrue(cards.none { it is SuggestionCardState.Ready })
+        assertTrue(details(sam).isEmpty())
+    }
+
+    @Test fun changedEntryHidesAReadyCard() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        vm.ready()
+        edit(id, "@sam plays chess.")
+        vm.until { it.entry?.text == "@sam plays chess." && it.card == SuggestionCardState.Hidden }
+        assertEquals(1, suggester.requests.size) // hidden, not re-run
     }
 }

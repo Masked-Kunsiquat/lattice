@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -106,6 +107,11 @@ internal const val ROUTE_SUGGEST_HANDLED = "route_suggest_handled"
 
 private val log = Logger.withTag("EntryRead")
 
+/** What a Find details run depends on: the text and who is with or mentioned. */
+private data class EntryKey(val text: String, val with: List<Long>, val mentioned: List<Long>)
+
+private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }, mentioned.map { it.id })
+
 /** At most this many suggestions are kept per person. */
 private const val MAX_PER_PERSON = 3
 
@@ -125,6 +131,10 @@ class EntryViewModel(
 
     private var started = false
     private var findJob: Job? = null
+    private var entryId: Long? = null
+
+    /** What the current card (or search) was built from; null when there is none. */
+    private var runKey: EntryKey? = null
 
     /**
      * Opens entry [id]. Only the first call counts, so recomposition is harmless. The route's
@@ -133,6 +143,7 @@ class EntryViewModel(
     fun open(id: Long, suggest: Boolean) {
         if (started) return
         started = true
+        entryId = id
         val routeSuggest = suggest && savedState.get<Boolean>(ROUTE_SUGGEST_HANDLED) != true
         _state.update { it.copy(suggest = routeSuggest, zone = clock.timeZone()) }
         viewModelScope.launch {
@@ -162,9 +173,24 @@ class EntryViewModel(
                         )
                     }
                 }
+                if (item != null) dropCardIfEntryChanged(item)
                 evaluateSuggest()
             }
         }
+    }
+
+    /**
+     * The card (or the search in progress) belongs to the text and people it read. If the entry
+     * now differs, it is cancelled and hidden, not re-run: an edit save asks again on its own,
+     * and any other change is not a request for suggestions.
+     */
+    private fun dropCardIfEntryChanged(item: TimelineItem) {
+        val key = runKey ?: return
+        if (_state.value.card == SuggestionCardState.Hidden || item.key() == key) return
+        findJob?.cancel()
+        findJob = null
+        runKey = null
+        _state.update { it.copy(card = SuggestionCardState.Hidden) }
     }
 
     private suspend fun watchNano() {
@@ -219,13 +245,25 @@ class EntryViewModel(
      * has. Nothing is saved here. Leaving the screen cancels it.
      */
     fun findDetails() {
-        val entry = _state.value.entry ?: return
-        val sentences = splitSentences(entry.text).take(MAX_SENTENCES)
-        val persons = (entry.withPeople + entry.mentioned).distinctBy { it.id }.take(MAX_PEOPLE)
+        val id = entryId ?: return
+        if (_state.value.entry == null) return
         val categories = _state.value.suggestionCategories
         findJob?.cancel()
+        runKey = null
         _state.update { it.copy(card = SuggestionCardState.Loading) }
         findJob = viewModelScope.launch {
+            // Read the row afresh rather than trusting the state: after an edit save, the
+            // observed flow may not have re-emitted the edited row yet. The save has committed
+            // before the read view is asked again, so this read sees it.
+            val entry = journal.item(id).first()
+            if (entry == null) {
+                _state.update { it.copy(card = SuggestionCardState.Hidden) }
+                return@launch
+            }
+            val key = entry.key()
+            runKey = key
+            val sentences = splitSentences(entry.text).take(MAX_SENTENCES)
+            val persons = (entry.withPeople + entry.mentioned).distinctBy { it.id }.take(MAX_PEOPLE)
             val card = try {
                 val found = mutableListOf<PersonSuggestions>()
                 for (person in persons) {
@@ -243,7 +281,11 @@ class EntryViewModel(
                 log.w { "find details failed: ${reason ?: e::class.simpleName}" }
                 SuggestionCardState.Failed((reason ?: OnDeviceAiException.Reason.FAILED).userMessage)
             }
-            _state.update { it.copy(card = card) }
+            // The entry changed while the model ran: these suggestions describe text that is gone.
+            val stale = journal.item(id).first()?.key() != key
+            if (stale) log.d { "find details result dropped: entry changed" }
+            runKey = if (stale) null else key
+            _state.update { it.copy(card = if (stale) SuggestionCardState.Hidden else card) }
         }
     }
 
@@ -272,6 +314,7 @@ class EntryViewModel(
     fun dismissCard() {
         findJob?.cancel()
         findJob = null
+        runKey = null
         _state.update { it.copy(card = SuggestionCardState.Hidden) }
     }
 
