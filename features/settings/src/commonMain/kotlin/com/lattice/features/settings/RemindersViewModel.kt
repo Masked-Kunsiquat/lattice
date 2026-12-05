@@ -25,6 +25,8 @@ data class RemindersUiState(
     val checkInMinute: Int = 1260,
     /** A reminder is on but the system blocks Lattice's notifications. */
     val notificationsOff: Boolean = false,
+    /** One-shot: the screen should ask for notification access, then call [RemindersViewModel.requestHandled]. */
+    val requestPermission: Boolean = false,
     val loaded: Boolean = false,
 )
 
@@ -35,15 +37,16 @@ interface RemindersActions {
     fun resume()
     fun setCheckInEnabled(enabled: Boolean)
     fun setCheckInMinute(minute: Int)
-    fun openSystemSettings()
 }
 
 class RemindersViewModel(
     private val settings: ReminderSettings,
     private val clock: AppClock,
-    private val notifications: NotificationAccess,
 ) : ViewModel(), RemindersActions {
-    private val granted = MutableStateFlow(notifications.isGranted())
+    // Null until the screen first reports the system state. The ViewModel holds no platform object:
+    // the screen owns the NotificationAccess (it is tied to the Activity) and reports back.
+    private val granted = MutableStateFlow<Boolean?>(null)
+    private val requestPermission = MutableStateFlow(false)
 
     val state: StateFlow<RemindersUiState> = combine(
         settings.digestEnabled,
@@ -53,23 +56,32 @@ class RemindersViewModel(
         settings.checkInMinute,
     ) { digest, digestAt, paused, checkIn, checkInAt ->
         Five(digest, digestAt, paused, checkIn, checkInAt)
-    }.combine(granted) { f, ok ->
+    }.combine(granted) { f, ok -> Pair(f, ok) }.combine(requestPermission) { (f, ok), ask ->
         RemindersUiState(
             digestEnabled = f.digest,
             digestMinute = f.digestAt,
             pausedUntil = f.paused?.takeIf { clock.today() < it },
             checkInEnabled = f.checkIn,
             checkInMinute = f.checkInAt,
-            notificationsOff = (f.digest || f.checkIn) && !ok,
+            notificationsOff = (f.digest || f.checkIn) && ok == false,
+            requestPermission = ask,
             loaded = true,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, RemindersUiState())
 
     private data class Five(val digest: Boolean, val digestAt: Int, val paused: LocalDate?, val checkIn: Boolean, val checkInAt: Int)
 
-    /** Re-reads the system permission (the user may have changed it in system settings). */
-    fun refreshAccess() {
-        granted.value = notifications.isGranted()
+    /** The system state, read by the screen (on resume, or after a request). */
+    fun refreshAccess(granted: Boolean) {
+        this.granted.value = granted
+    }
+
+    /** The answer to a permission request the screen made. */
+    fun onAccessResult(granted: Boolean) = refreshAccess(granted)
+
+    /** The screen has seen [RemindersUiState.requestPermission]. */
+    fun requestHandled() {
+        requestPermission.value = false
     }
 
     override fun setDigestEnabled(enabled: Boolean) {
@@ -98,14 +110,8 @@ class RemindersViewModel(
         viewModelScope.launch { settings.pauseDigest(null) }
     }
 
-    override fun openSystemSettings() = notifications.openSystemSettings()
-
     // The setting stays on either way; a refusal only shows the "Notifications are off" row.
     private fun askForAccess() {
-        if (notifications.isGranted()) {
-            granted.value = true
-            return
-        }
-        notifications.request { ok -> granted.update { ok } }
+        if (granted.value != true) requestPermission.value = true
     }
 }

@@ -22,7 +22,10 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -56,14 +58,22 @@ fun RemindersScreen(
     modifier: Modifier = Modifier,
 ) {
     val access = notifications ?: AlwaysGrantedNotifications
-    val viewModel: RemindersViewModel = koinViewModel(key = "reminders") { parametersOf(access) }
+    val viewModel: RemindersViewModel = koinViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The access object belongs to the current Activity, so it stays here and never enters the ViewModel.
+    val currentAccess by rememberUpdatedState(access)
     // Back from system settings: the permission may have changed.
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        viewModel.refreshAccess()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshAccess(currentAccess.isGranted())
         onPauseOrDispose { }
     }
-    RemindersContent(state, viewModel, onBack, modifier)
+    LaunchedEffect(state.requestPermission) {
+        if (state.requestPermission) {
+            viewModel.requestHandled()
+            currentAccess.request { viewModel.onAccessResult(it) }
+        }
+    }
+    RemindersContent(state, viewModel, onBack, modifier, onOpenSettings = { currentAccess.openSystemSettings() })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,6 +83,7 @@ fun RemindersContent(
     actions: RemindersActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -96,7 +107,7 @@ fun RemindersContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text("Notifications are off for Lattice", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = actions::openSystemSettings) { Text("Open settings") }
+                    TextButton(onClick = onOpenSettings) { Text("Open settings") }
                 }
                 HorizontalDivider()
             }

@@ -18,7 +18,6 @@ private class RecordingReminders : RemindersActions {
     override fun resume() { calls += "resume" }
     override fun setCheckInEnabled(enabled: Boolean) { calls += "checkin=$enabled" }
     override fun setCheckInMinute(minute: Int) { calls += "checkinAt=$minute" }
-    override fun openSystemSettings() { calls += "open" }
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -41,7 +40,7 @@ class RemindersContentTest {
 
     @Test fun offRowOpensSettings() = runComposeUiTest {
         val actions = RecordingReminders()
-        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true), actions, {}) } }
+        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true), actions, {}, onOpenSettings = { actions.calls += "open" }) } }
         onNodeWithText("Notifications are off for Lattice").assertExists()
         onNodeWithText("Open settings").performClick()
         assertEquals(listOf("open"), actions.calls)

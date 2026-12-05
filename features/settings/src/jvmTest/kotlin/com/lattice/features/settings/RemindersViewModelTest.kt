@@ -21,18 +21,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-class FakeNotificationAccess(var granted: Boolean, var answer: Boolean = false) : NotificationAccess {
-    var requests = 0
-    var openedSettings = 0
-    override fun isGranted() = granted
-    override fun request(onResult: (Boolean) -> Unit) {
-        requests++
-        granted = answer
-        onResult(answer)
-    }
-    override fun openSystemSettings() { openedSettings++ }
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class RemindersViewModelTest {
     private val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"), TimeZone.UTC)
@@ -47,62 +35,62 @@ class RemindersViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun vm(access: NotificationAccess) = vms.track(RemindersViewModel(settings, clock, access)).also {
+    private fun vm(granted: Boolean? = true) = vms.track(RemindersViewModel(settings, clock)).also {
         it.state.onEach { }.launchIn(scope)
+        if (granted != null) it.refreshAccess(granted)
     }
 
     @Test fun pauseOneWeekSetsTodayPlus7() {
-        val vm = vm(FakeNotificationAccess(true))
+        val vm = vm()
         vm.pauseDays(7)
         assertEquals(LocalDate(2026, 12, 11), vm.state.value.pausedUntil)
     }
 
     @Test fun pauseOneDaySetsTomorrow() {
-        val vm = vm(FakeNotificationAccess(true))
+        val vm = vm()
         vm.pauseDays(1)
         assertEquals(LocalDate(2026, 12, 5), vm.state.value.pausedUntil)
     }
 
     @Test fun resumeClearsPause() {
-        val vm = vm(FakeNotificationAccess(true))
+        val vm = vm()
         vm.pauseDays(7)
         vm.resume()
         assertNull(vm.state.value.pausedUntil)
     }
 
     @Test fun enablingDigestRequestsPermissionWhenMissing() {
-        val access = FakeNotificationAccess(granted = false, answer = true)
-        val vm = vm(access)
+        val vm = vm(granted = false)
         vm.setDigestEnabled(true)
-        assertEquals(1, access.requests)
+        assertTrue(vm.state.value.requestPermission)
         assertTrue(vm.state.value.digestEnabled)
+        vm.requestHandled()
+        vm.onAccessResult(true)
+        assertFalse(vm.state.value.requestPermission)
         assertFalse(vm.state.value.notificationsOff)
     }
 
     @Test fun enablingWhenGrantedDoesNotRequest() {
-        val access = FakeNotificationAccess(granted = true)
-        val vm = vm(access)
+        val vm = vm(granted = true)
         vm.setCheckInEnabled(true)
-        assertEquals(0, access.requests)
+        assertFalse(vm.state.value.requestPermission)
         assertTrue(vm.state.value.checkInEnabled)
     }
 
     @Test fun deniedPermissionShowsOpenSettingsRow() {
-        val access = FakeNotificationAccess(granted = false, answer = false)
-        val vm = vm(access)
+        val vm = vm(granted = false)
         assertFalse(vm.state.value.notificationsOff)
         vm.setDigestEnabled(true)
+        vm.requestHandled()
+        vm.onAccessResult(false)
         assertTrue(vm.state.value.digestEnabled, "the setting stays on")
         assertTrue(vm.state.value.notificationsOff)
-        vm.openSystemSettings()
-        assertEquals(1, access.openedSettings)
-        access.granted = true
-        vm.refreshAccess()
+        vm.refreshAccess(true)
         assertFalse(vm.state.value.notificationsOff)
     }
 
     @Test fun minutesAreClamped() {
-        val vm = vm(FakeNotificationAccess(true))
+        val vm = vm()
         vm.setDigestMinute(5000)
         vm.setCheckInMinute(-3)
         assertEquals(1439, vm.state.value.digestMinute)
@@ -110,9 +98,9 @@ class RemindersViewModelTest {
     }
 
     @Test fun expiredPauseIsNotShown() {
-        val vm = vm(FakeNotificationAccess(true))
+        val vm = vm()
         vm.pauseDays(1)
-        val later = RemindersViewModel(settings, FixedAppClock(Instant.parse("2026-12-05T12:00:00Z"), TimeZone.UTC), FakeNotificationAccess(true))
+        val later = RemindersViewModel(settings, FixedAppClock(Instant.parse("2026-12-05T12:00:00Z"), TimeZone.UTC))
         vms.track(later)
         later.state.onEach { }.launchIn(scope)
         assertNull(later.state.value.pausedUntil)
