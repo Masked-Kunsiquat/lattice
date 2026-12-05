@@ -16,8 +16,11 @@ import kotlin.test.assertTrue
 
 private class RecordingLabels : LabelsActions {
     val calls = mutableListOf<String>()
-    override fun add(name: String, onDone: () -> Unit) { calls += "add($name)"; onDone() }
-    override fun rename(id: Long, name: String, onDone: () -> Unit) { calls += "rename($id,$name)"; onDone() }
+    var parkSaves = false
+    val parked = mutableListOf<() -> Unit>()
+    private fun finish(onDone: () -> Unit) { if (parkSaves) parked += onDone else onDone() }
+    override fun add(name: String, onDone: () -> Unit) { calls += "add($name)"; finish(onDone) }
+    override fun rename(id: Long, name: String, onDone: () -> Unit) { calls += "rename($id,$name)"; finish(onDone) }
     override fun delete(id: Long) { calls += "delete($id)" }
 }
 
@@ -52,6 +55,22 @@ class LabelsContentTest {
         onNodeWithTag("confirm-delete").performClick()
         waitForIdle()
         assertEquals(listOf("delete(4)"), actions.calls)
+    }
+
+    @Test fun lateSaveDoesNotCloseANewerDialog() = runComposeUiTest {
+        val actions = RecordingLabels().also { it.parkSaves = true }
+        show(actions)
+        onNodeWithTag("labels-add").performClick()
+        onNodeWithTag("name-field").performTextReplacement("Cousin")
+        onNodeWithTag("name-save").performClick()
+        waitForIdle()
+        assertEquals(1, actions.parked.size)
+        onNodeWithText("Cancel").performClick()
+        onNodeWithTag("label-rename-1").performClick()
+        onNodeWithTag("name-field").performTextReplacement("Kin")
+        actions.parked.single()()
+        waitForIdle()
+        onNodeWithTag("name-field").assertTextContains("Kin")
     }
 
     @Test fun addAndRename() = runComposeUiTest {

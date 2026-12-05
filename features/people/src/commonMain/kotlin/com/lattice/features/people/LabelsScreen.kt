@@ -19,6 +19,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,14 +106,26 @@ fun LabelsContent(
         }
     }
 
+    // Bumped whenever a dialog opens or closes, so a save that finishes late can tell whether the
+    // dialog that started it is still the one on screen.
+    var dialogToken by remember { mutableIntStateOf(0) }
+
     fun open(d: LabelDialog) {
         onMessageShown()
+        dialogToken++
         dialog = d
     }
 
     fun close() {
+        dialogToken++
         dialog = null
         onMessageShown()
+    }
+
+    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    fun closer(): () -> Unit {
+        val started = dialogToken
+        return { if (dialogToken == started) close() }
     }
 
     Scaffold(
@@ -153,12 +166,12 @@ fun LabelsContent(
 
     when (val d = dialog) {
         null -> Unit
-        LabelDialog.Add -> NameDialog("Add label", "", message, onSave = { actions.add(it) { close() } }, onDismiss = ::close)
+        LabelDialog.Add -> NameDialog("Add label", "", message, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
         is LabelDialog.Rename -> NameDialog(
             "Rename label",
             d.label.name,
             message,
-            onSave = { actions.rename(d.label.id, it) { close() } },
+            onSave = { name -> actions.rename(d.label.id, name, closer()) },
             onDismiss = ::close,
         )
         is LabelDialog.Delete -> ConfirmDeleteDialog(
