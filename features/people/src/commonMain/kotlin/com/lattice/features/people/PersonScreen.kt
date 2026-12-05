@@ -20,6 +20,8 @@ fun PersonScreen(
     onOpenEntry: (Long) -> Unit,
     onOpenPerson: (Long) -> Unit,
     onBack: () -> Unit,
+    onManageLabels: () -> Unit,
+    onManageCategories: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PersonViewModel = koinViewModel(key = "person-$id"),
 ) {
@@ -45,5 +47,7 @@ fun PersonScreen(
         onOpenPerson = onOpenPerson,
         onBack = onBack,
         modifier = modifier,
+        onManageLabels = onManageLabels,
+        onManageCategories = onManageCategories,
     )
 }

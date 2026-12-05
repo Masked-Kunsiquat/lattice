@@ -16,7 +16,6 @@ import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -43,6 +42,7 @@ class PersonViewModelTest {
     private lateinit var reminders: ReminderRepository
     private lateinit var vm: PersonViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val viewModels = TestViewModels()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -53,12 +53,12 @@ class PersonViewModelTest {
         memory = PersonMemoryRepository(db, clock)
         relationships = RelationshipRepository(db)
         reminders = ReminderRepository(db, clock)
-        vm = PersonViewModel(people, memory, relationships, reminders, clock)
+        vm = viewModels.track(PersonViewModel(people, memory, relationships, reminders, clock))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        viewModels.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -133,7 +133,7 @@ class PersonViewModelTest {
 
     @Test fun archiveFromPageMovesToArchivedSection() {
         val sam = create("Sam", "sam")
-        val list = PeopleListViewModel(people)
+        val list = viewModels.track(PeopleListViewModel(people, relationships))
         list.state.onEach { }.launchIn(scope)
         vm.open(sam)
         await { vm.state.first { it.page != null } }
@@ -203,5 +203,48 @@ class PersonViewModelTest {
         await { memory.setGiftStatus(gift, com.lattice.core.data.db.GiftStatus.GIVEN) }
         vm.open(sam)
         assertEquals(listOf("Board game"), await { vm.givenBefore() })
+    }
+
+    // --- Relationships and stay in touch (Task 7) ---
+
+    @Test fun relationshipActionsWriteAndShow() {
+        val sam = create("Sam", "sam")
+        val jo = create("Jo", "jo")
+        create("Alex", "alex")
+        vm.open(sam)
+        val first = await { vm.state.first { it.loaded && it.allLabels.isNotEmpty() && it.others.size == 2 } }
+        // Others are everyone but this person, for the link picker.
+        assertEquals(listOf("Alex", "Jo"), first.others.map { it.displayName }.sorted())
+        val family = first.allLabels.first { it.name == "Family" }
+        val work = first.allLabels.first { it.name == "Work" }
+
+        vm.setLabels(setOf(work.id, family.id))
+        assertEquals(listOf("Family", "Work"), await { vm.state.first { it.relationships?.labels?.size == 2 } }.relationships!!.labels.map { it.name })
+
+        var linked = false
+        vm.link(jo, "mom", "child") { linked = true }
+        val link = await { vm.state.first { it.relationships?.links?.isNotEmpty() == true } }.relationships!!.links.single()
+        assertEquals(true, linked)
+        assertEquals("mom" to "child", link.otherIs to link.personIs)
+
+        vm.editLink(link.linkId, "stepmom", "child")
+        await { vm.state.first { it.relationships?.links?.singleOrNull()?.otherIs == "stepmom" } }
+        vm.unlink(link.linkId)
+        await { vm.state.first { it.relationships?.links?.isEmpty() == true } }
+
+        vm.setStayInTouch(4)
+        assertEquals(4, await { vm.state.first { it.stayInTouch != null } }.stayInTouch!!.everyWeeks)
+        vm.setStayInTouch(null)
+        await { vm.state.first { it.stayInTouch == null } }
+    }
+
+    @Test fun selfLinkShowsMessage() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.loaded } }
+        var done = false
+        vm.link(sam, "friend", "friend") { done = true }
+        assertEquals("A person cannot be linked to themselves.", await { vm.message.first { it != null } })
+        assertEquals(false, done)
     }
 }

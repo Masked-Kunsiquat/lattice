@@ -28,6 +28,7 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.model.PersonPage
+import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.StayInTouchView
@@ -139,8 +140,19 @@ private fun GiftRow(gift: Gift, onEdit: () -> Unit, onStep: (Long, GiftStatus) -
     }
 }
 
-/** Read-only here; adding labels and links arrives with the relationship dialogs. */
-internal fun LazyListScope.relationshipsSection(links: List<PersonLinkView>, onOpenPerson: (Long) -> Unit) {
+/**
+ * The person's labels, their links ("Jo (mom) ›", which opens Jo, with Edit and Unlink), then
+ * "+ Add label" and "+ Add link".
+ */
+internal fun LazyListScope.relationshipsSection(
+    labels: List<RelationshipLabel>,
+    links: List<PersonLinkView>,
+    onAddLabel: () -> Unit,
+    onAddLink: () -> Unit,
+    onEditLink: (PersonLinkView) -> Unit,
+    onUnlink: (PersonLinkView) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+) {
     item(key = "relationships-header") {
         Text(
             "Relationships",
@@ -148,34 +160,56 @@ internal fun LazyListScope.relationshipsSection(links: List<PersonLinkView>, onO
             modifier = Modifier.fillMaxWidth().testTag("section-relationships").padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
-    if (links.isEmpty()) {
-        item(key = "relationships-empty") {
+    if (labels.isNotEmpty()) {
+        item(key = "relationships-labels") {
             Text(
-                "No links yet.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                labels.joinToString(" · ") { it.name },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.fillMaxWidth().testTag("relationship-labels").padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
     }
     items(links, key = { "link-${it.linkId}" }) { link ->
+        Row(modifier = Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                linkText(link),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f).testTag("link-${link.linkId}").clickable { onOpenPerson(link.otherId) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            TextButton(onClick = { onEditLink(link) }, modifier = Modifier.testTag("link-edit-${link.linkId}")) { Text("Edit") }
+            TextButton(onClick = { onUnlink(link) }, modifier = Modifier.testTag("link-unlink-${link.linkId}")) { Text("Unlink") }
+        }
+    }
+    item(key = "relationships-add") {
+        Row(modifier = Modifier.padding(horizontal = 4.dp)) {
+            TextButton(onClick = onAddLabel, modifier = Modifier.testTag("add-label")) { Text("+ Add label") }
+            TextButton(onClick = onAddLink, modifier = Modifier.testTag("add-link")) { Text("+ Add link") }
+        }
+    }
+}
+
+/** "Jo (mom) ›". */
+internal fun linkText(link: PersonLinkView) = "${link.otherName} (${link.otherIs}) ›"
+
+/** The stay-in-touch line; tapping it opens its dialog. */
+internal fun LazyListScope.stayInTouchSection(view: StayInTouchView?, onEdit: () -> Unit) {
+    item(key = "stay-in-touch") {
         Text(
-            "${link.otherName} (${link.otherIs}) ›",
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.fillMaxWidth().testTag("link-${link.linkId}").clickable { onOpenPerson(link.otherId) }
+            formatStayInTouch(view),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().testTag("section-stay-in-touch").clickable(onClick = onEdit)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
 }
 
-/** Read-only here; its dialog arrives with the stay-in-touch setting. */
-internal fun LazyListScope.stayInTouchSection(view: StayInTouchView?) {
-    item(key = "stay-in-touch") {
-        Text(
-            formatStayInTouch(view),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.fillMaxWidth().testTag("section-stay-in-touch").padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+/** After the categories: opens the categories screen. */
+internal fun LazyListScope.manageCategoriesRow(onManage: () -> Unit) {
+    item(key = "manage-categories") {
+        TextButton(onClick = onManage, modifier = Modifier.testTag("manage-categories").padding(horizontal = 4.dp)) {
+            Text("Manage categories")
+        }
     }
 }
 
@@ -195,10 +229,15 @@ private fun AddRow(text: String, tag: String, onAdd: () -> Unit) {
     TextButton(onClick = onAdd, modifier = Modifier.testTag(tag).padding(horizontal = 4.dp)) { Text(text) }
 }
 
-/** Name, handles, last with, archived, and the person's links ("Jo (mom) ›"). */
+/** Name, handles, the person's labels and links ("Jo (mom) ›"), last with, archived. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Header(page: PersonPage, links: List<PersonLinkView>, onOpenPerson: (Long) -> Unit) {
+internal fun Header(
+    page: PersonPage,
+    labels: List<RelationshipLabel>,
+    links: List<PersonLinkView>,
+    onOpenPerson: (Long) -> Unit,
+) {
     val primary = page.handles.firstOrNull()
     val aliases = page.handles.filter { !it.isPrimary }
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -211,14 +250,21 @@ internal fun Header(page: PersonPage, links: List<PersonLinkView>, onOpenPerson:
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (labels.isNotEmpty()) {
+            Text(
+                labels.joinToString(" · ") { it.name },
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("header-labels"),
+            )
+        }
         if (links.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 links.forEach { link ->
                     Text(
-                        "${link.otherName} (${link.otherIs}) ›",
+                        linkText(link),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { onOpenPerson(link.otherId) },
+                        modifier = Modifier.testTag("header-link-${link.linkId}").clickable { onOpenPerson(link.otherId) },
                     )
                 }
             }
@@ -248,14 +294,20 @@ internal fun TimelineRow(item: TimelineItem, onClick: () -> Unit) {
     }
 }
 
-/** Every delete on the page goes through this. */
+/** Every delete on the page (and on the categories and labels screens) goes through this. */
 @Composable
-internal fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun ConfirmDeleteDialog(
+    title: String,
+    text: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    confirmText: String = "Delete",
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-delete")) { Text("Delete") } },
+        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-delete")) { Text(confirmText) } },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text("Cancel") } },
     )
 }

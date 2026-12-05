@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.PersonMemory
 import com.lattice.core.data.model.PersonPage
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
@@ -31,13 +33,16 @@ import kotlinx.datetime.LocalDate
 /**
  * [page] is null before [loaded], and again once the person is deleted. [memory],
  * [relationships] and [stayInTouch] come from their own repositories; [stayInTouch] is null
- * when it is off.
+ * when it is off. [allLabels] (every label) and [others] (everyone else) feed the label and link
+ * pickers.
  */
 data class PersonUiState(
     val page: PersonPage? = null,
     val memory: PersonMemory? = null,
     val relationships: Relationships? = null,
     val stayInTouch: StayInTouchView? = null,
+    val allLabels: List<RelationshipLabel> = emptyList(),
+    val others: List<PersonSummary> = emptyList(),
     val loaded: Boolean = false,
 )
 
@@ -70,13 +75,17 @@ class PersonViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<PersonUiState> = combine(personId.filterNotNull(), _today) { id, _ -> id }
         .flatMapLatest { id ->
+            val pickers = combine(relationshipRepo.labels(), people.people()) { labels, everyone ->
+                labels to everyone.filter { it.id != id }
+            }
             combine(
                 people.page(id),
                 memoryRepo.memory(id),
                 relationshipRepo.relationships(id),
                 reminders.stayInTouch(id),
-            ) { page, memory, relationships, touch ->
-                PersonUiState(page, memory, relationships, touch, loaded = true)
+                pickers,
+            ) { page, memory, relationships, touch, (labels, others) ->
+                PersonUiState(page, memory, relationships, touch, labels, others, loaded = true)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonUiState())
@@ -226,5 +235,26 @@ class PersonViewModel(
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    // --- Relationships and stay in touch ---
+
+    override fun setLabels(labelIds: Set<Long>, onDone: () -> Unit) = withPerson { id ->
+        perform("Could not save.", onDone, { relationshipRepo.setPersonLabels(id, labelIds) })
+    }
+
+    override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) = withPerson { id ->
+        perform("Could not save.", onDone, { relationshipRepo.link(id, otherId, otherIs, personIsToOther) })
+    }
+
+    override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) = withPerson { id ->
+        perform("Could not save.", onDone, { relationshipRepo.editLink(linkId, id, otherIs, personIsToOther) })
+    }
+
+    override fun unlink(linkId: Long) = perform("Could not delete.", {}, { relationshipRepo.unlink(linkId) })
+
+    /** Null turns it off ("Stop for Sam"). */
+    override fun setStayInTouch(weeks: Int?, onDone: () -> Unit) = withPerson { id ->
+        perform("Could not save.", onDone, { reminders.setStayInTouch(id, weeks) })
     }
 }

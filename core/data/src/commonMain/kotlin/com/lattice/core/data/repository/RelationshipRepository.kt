@@ -30,12 +30,16 @@ val LINK_SUGGESTIONS = listOf(
 class RelationshipRepository(private val db: LatticeDatabase) {
     private val dao = db.relationshipDao()
 
+    /** Every label in order, for pickers. */
     fun labels(): Flow<List<RelationshipLabel>> = dao.labels().map { rows -> rows.map { it.toModel() } }
 
-    /** The person's links (by other person's name) with every label, for the picker. */
+    /** The labels the person holds (in label order) and their links (by the other person's name). */
     fun relationships(personId: Long): Flow<Relationships> =
-        combine(labels(), dao.links(personId)) { labels, links ->
-            Relationships(labels, links.map { PersonLinkView(it.linkId, it.otherId, it.otherName, it.otherIs) })
+        combine(dao.personLabels(personId), dao.links(personId)) { labels, links ->
+            Relationships(
+                labels = labels.map { it.toModel() },
+                links = links.map { PersonLinkView(it.linkId, it.otherId, it.otherName, it.otherIs, it.personIs) },
+            )
         }
 
     // --- Labels ---

@@ -14,6 +14,14 @@ object PeopleDestination
 @Serializable
 data class PersonDestination(val id: Long)
 
+/** Manage the detail categories (add, rename, hide, reorder, delete). */
+@Serializable
+object CategoriesDestination
+
+/** Manage the relationship labels (add, rename, delete). */
+@Serializable
+object LabelsDestination
+
 /** [onOpenEntry] opens the entry editor; it is passed in so this module does not depend on the journal. */
 fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavController) {
     composable<PeopleDestination> {
@@ -25,6 +33,10 @@ fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavC
             onOpenEntry = onOpenEntry,
             onOpenPerson = { navController.navigate(PersonDestination(it)) },
             onBack = { navController.popBackStack() },
+            onManageLabels = { navController.navigate(LabelsDestination) },
+            onManageCategories = { navController.navigate(CategoriesDestination) },
         )
     }
+    composable<CategoriesDestination> { CategoriesScreen(onBack = { navController.popBackStack() }) }
+    composable<LabelsDestination> { LabelsScreen(onBack = { navController.popBackStack() }) }
 }

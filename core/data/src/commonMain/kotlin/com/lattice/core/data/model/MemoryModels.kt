@@ -71,14 +71,16 @@ data class RelationshipLabel(
     val sortOrder: Int,
 )
 
-/** [otherIs] is what the other person is to this person. */
+/** [otherIs] is what the other person is to this person; [personIs] is what this person is to them. */
 data class PersonLinkView(
     val linkId: Long,
     val otherId: Long,
     val otherName: String,
     val otherIs: String,
+    val personIs: String,
 )
 
+/** [labels] are the person's own labels, in label order; every label comes from `labels()`. */
 data class Relationships(
     val labels: List<RelationshipLabel>,
     val links: List<PersonLinkView>,

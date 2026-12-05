@@ -38,8 +38,8 @@ class RelationshipRepositoryTest {
         ok(repo.link(sam, jo, otherIs = "mom", personIsToOther = "child"))
         val onSam = repo.relationships(sam).first().links.single()
         val onJo = repo.relationships(jo).first().links.single()
-        assertEquals(PersonLinkView(onSam.linkId, jo, "Jo", "mom"), onSam)
-        assertEquals(PersonLinkView(onJo.linkId, sam, "Sam", "child"), onJo)
+        assertEquals(PersonLinkView(onSam.linkId, jo, "Jo", "mom", personIs = "child"), onSam)
+        assertEquals(PersonLinkView(onJo.linkId, sam, "Sam", "child", personIs = "mom"), onJo)
     }
 
     @Test
@@ -109,5 +109,20 @@ class RelationshipRepositoryTest {
         assertEquals(2, f.people.people().first().size)
         ok(repo.setPersonLabels(jo, emptySet()))
         assertTrue(f.people.people(friend.id).first().isEmpty())
+    }
+
+    @Test
+    fun relationshipsLabelsAreOnlyThePersonsOwn() = runTest {
+        val all = repo.labels().first()
+        assertEquals(3, all.size)
+        val family = all.first { it.builtinKey == "family" }
+        val work = all.first { it.builtinKey == "work" }
+        val neighbour = ok(repo.addLabel("Neighbour"))
+        // Assigned out of order: the person's labels still come back in sort order.
+        ok(repo.setPersonLabels(sam, setOf(neighbour, work.id, family.id)))
+        assertEquals(listOf("Family", "Work", "Neighbour"), repo.relationships(sam).first().labels.map { it.name })
+        assertTrue(repo.relationships(jo).first().labels.isEmpty())
+        // labels() is still every label, for pickers.
+        assertEquals(4, repo.labels().first().size)
     }
 }

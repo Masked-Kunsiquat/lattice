@@ -33,6 +33,7 @@ import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDate
+import com.lattice.core.data.model.PersonLinkView
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
@@ -78,6 +79,17 @@ interface PersonActions {
 
     /** Up to three gifts already given to this person, for the add-gift hint. */
     suspend fun givenBefore(): List<String>
+
+    /** Replaces the person's labels with exactly [labelIds]. */
+    fun setLabels(labelIds: Set<Long>, onDone: () -> Unit = {})
+
+    /** Links [otherId]: [otherIs] is what they are to this person, [personIsToOther] the reverse. */
+    fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit = {})
+    fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit = {})
+    fun unlink(linkId: Long)
+
+    /** Every [weeks] weeks (1–52), or null for off. */
+    fun setStayInTouch(weeks: Int?, onDone: () -> Unit = {})
 }
 
 /** The open memory dialog, if any. */
@@ -88,13 +100,19 @@ private sealed interface MemoryDialog {
     data class EditDate(val date: PersonDate) : MemoryDialog
     data object AddGift : MemoryDialog
     data class EditGift(val gift: Gift) : MemoryDialog
+    data object Labels : MemoryDialog
+    data object AddLink : MemoryDialog
+    data class EditLink(val link: PersonLinkView) : MemoryDialog
+    data class Unlink(val link: PersonLinkView) : MemoryDialog
+    data object StayInTouch : MemoryDialog
 }
 
 /**
  * The stateless person page: header, Dates, the visible categories, Gifts, Relationships, Stay in
  * touch, then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
  * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
- * gift dialog as the repository would.
+ * gift dialog as the repository would. [onManageLabels] and [onManageCategories] open the labels
+ * and categories screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,9 +127,12 @@ fun PersonContent(
     onOpenPerson: (Long) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onManageLabels: () -> Unit = {},
+    onManageCategories: () -> Unit = {},
 ) {
     val page = state.page
     val memory = state.memory
+    val relationships = state.relationships
     val snackbar = remember { SnackbarHostState() }
 
     var menuOpen by rememberSaveable { mutableStateOf(false) }
@@ -169,7 +190,7 @@ fun PersonContent(
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                item(key = "header") { Header(page, state.relationships?.links.orEmpty(), onOpenPerson) }
+                item(key = "header") { Header(page, relationships?.labels.orEmpty(), relationships?.links.orEmpty(), onOpenPerson) }
                 if (memory != null) {
                     datesSection(memory.dates, onAdd = { openDialog(MemoryDialog.AddDate) }, onEdit = { openDialog(MemoryDialog.EditDate(it)) })
                     memory.categories.forEach { group ->
@@ -180,6 +201,7 @@ fun PersonContent(
                             onOpenEntry = onOpenEntry,
                         )
                     }
+                    manageCategoriesRow(onManageCategories)
                     giftsSection(
                         memory.openGifts,
                         memory.giftHistory,
@@ -188,8 +210,16 @@ fun PersonContent(
                         onStep = actions::setGiftStatus,
                     )
                 }
-                relationshipsSection(state.relationships?.links.orEmpty(), onOpenPerson)
-                stayInTouchSection(state.stayInTouch)
+                relationshipsSection(
+                    labels = relationships?.labels.orEmpty(),
+                    links = relationships?.links.orEmpty(),
+                    onAddLabel = { openDialog(MemoryDialog.Labels) },
+                    onAddLink = { openDialog(MemoryDialog.AddLink) },
+                    onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
+                    onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
+                    onOpenPerson = onOpenPerson,
+                )
+                stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
                 item(key = "tabs") {
                     TabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
                         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("With (${page.withHistory.size})") })
@@ -275,6 +305,47 @@ fun PersonContent(
                 actions.editGift(d.gift.id, text, occasion, status, bought, given) { closeDialog() }
             },
             onDelete = { actions.deleteGift(d.gift.id); closeDialog() },
+            onDismiss = ::closeDialog,
+        )
+        MemoryDialog.Labels -> LabelsDialog(
+            all = state.allLabels,
+            initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
+            error = message,
+            onSave = { ids -> actions.setLabels(ids) { closeDialog() } },
+            onManage = { closeDialog(); onManageLabels() },
+            onDismiss = ::closeDialog,
+        )
+        MemoryDialog.AddLink -> {
+            val linked = relationships?.links.orEmpty().mapTo(HashSet()) { it.otherId }
+            LinkDialog(
+                personName = name,
+                candidates = state.others.filter { it.id !in linked },
+                editing = null,
+                error = message,
+                onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs) { closeDialog() } },
+                onDismiss = ::closeDialog,
+            )
+        }
+        is MemoryDialog.EditLink -> LinkDialog(
+            personName = name,
+            candidates = emptyList(),
+            editing = d.link,
+            error = message,
+            onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs) { closeDialog() } },
+            onDismiss = ::closeDialog,
+        )
+        is MemoryDialog.Unlink -> ConfirmDeleteDialog(
+            title = "Unlink ${d.link.otherName}?",
+            text = "The link between $name and ${d.link.otherName} is removed from both pages. Both people stay.",
+            onConfirm = { actions.unlink(d.link.linkId); closeDialog() },
+            onDismiss = ::closeDialog,
+            confirmText = "Unlink",
+        )
+        MemoryDialog.StayInTouch -> StayInTouchDialog(
+            personName = name,
+            current = state.stayInTouch,
+            error = message,
+            onSave = { weeks -> actions.setStayInTouch(weeks) { closeDialog() } },
             onDismiss = ::closeDialog,
         )
     }

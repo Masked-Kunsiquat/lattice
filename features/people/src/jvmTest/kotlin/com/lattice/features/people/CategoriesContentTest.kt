@@ -1,0 +1,103 @@
+package com.lattice.features.people
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.model.DetailCategory
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private val NOTES = DetailCategory(1, "Notes", "notes", 0, false)
+private val LIKES = DetailCategory(2, "Likes", "likes", 1, false)
+private val HOBBIES = DetailCategory(4, "Hobbies", null, 2, false)
+private val PETS = DetailCategory(5, "Pets", null, 3, true)
+
+private class RecordingCategories(private val counts: Map<Long, Int> = emptyMap()) : CategoriesActions {
+    val calls = mutableListOf<String>()
+    override fun add(name: String, onDone: () -> Unit) { calls += "add($name)"; onDone() }
+    override fun rename(id: Long, name: String, onDone: () -> Unit) { calls += "rename($id,$name)"; onDone() }
+    override fun setHidden(id: Long, hidden: Boolean) { calls += "setHidden($id,$hidden)" }
+    override fun move(id: Long, toIndex: Int) { calls += "move($id,$toIndex)" }
+    override fun delete(id: Long) { calls += "delete($id)" }
+    override suspend fun detailCount(id: Long): Int = counts[id] ?: 0
+}
+
+@OptIn(ExperimentalTestApi::class)
+class CategoriesContentTest {
+    private fun ComposeUiTest.show(actions: CategoriesActions, categories: List<DetailCategory> = listOf(NOTES, LIKES, HOBBIES, PETS)) {
+        setContent {
+            LatticeTheme {
+                CategoriesContent(categories = categories, actions = actions, message = null, onMessageShown = {}, onBack = {})
+            }
+        }
+    }
+
+    @Test fun categoriesBuiltInHasNoDelete() = runComposeUiTest {
+        show(RecordingCategories())
+        onNodeWithTag("category-delete-1").assertDoesNotExist()
+        onNodeWithTag("category-delete-2").assertDoesNotExist()
+        onNodeWithTag("category-delete-4").assertExists()
+        onNodeWithTag("category-delete-5").assertExists()
+        // Built-ins can still be hidden and renamed.
+        onNodeWithTag("category-hide-1").assertExists()
+        onNodeWithTag("category-rename-1").assertExists()
+    }
+
+    @Test fun deletingCategoryWithDetailsConfirmsWithCount() = runComposeUiTest {
+        val actions = RecordingCategories(counts = mapOf(4L to 2))
+        show(actions)
+        onNodeWithTag("category-delete-4").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Delete \"Hobbies\" and its 2 details?")).fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("confirm-cancel").performClick()
+        waitForIdle()
+        assertTrue(actions.calls.isEmpty(), "calls ${actions.calls}")
+
+        onNodeWithTag("category-delete-4").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Delete \"Hobbies\" and its 2 details?")).fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("confirm-delete").performClick()
+        waitForIdle()
+        assertEquals(listOf("delete(4)"), actions.calls)
+    }
+
+    @Test fun deletingEmptyCategoryStillAsks() = runComposeUiTest {
+        val actions = RecordingCategories()
+        show(actions)
+        onNodeWithTag("category-delete-5").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Delete \"Pets\"?")).fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("confirm-delete").performClick()
+        waitForIdle()
+        assertEquals(listOf("delete(5)"), actions.calls)
+    }
+
+    @Test fun hideMoveRenameAdd() = runComposeUiTest {
+        val actions = RecordingCategories()
+        show(actions)
+        onNodeWithText("Pets (hidden)").assertExists()
+        onNodeWithTag("category-hide-5").assertTextContains("Show").performClick()
+        onNodeWithTag("category-hide-4").assertTextContains("Hide").performClick()
+        // The first cannot go up and the last cannot go down.
+        onNodeWithTag("category-up-1").assertDoesNotExist()
+        onNodeWithTag("category-down-5").assertDoesNotExist()
+        onNodeWithTag("category-up-4").performClick()
+        onNodeWithTag("category-down-4").performClick()
+        onNodeWithTag("category-rename-4").performClick()
+        onNodeWithTag("name-field").assertTextContains("Hobbies").performTextReplacement("Interests")
+        onNodeWithTag("name-save").performClick()
+        onNodeWithTag("categories-add").performClick()
+        onNodeWithTag("name-field").performTextReplacement("Food")
+        onNodeWithTag("name-save").performClick()
+        waitForIdle()
+        assertEquals(
+            listOf("setHidden(5,false)", "setHidden(4,true)", "move(4,1)", "move(4,3)", "rename(4,Interests)", "add(Food)"),
+            actions.calls,
+        )
+    }
+}

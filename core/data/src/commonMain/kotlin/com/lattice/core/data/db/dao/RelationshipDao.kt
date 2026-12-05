@@ -9,12 +9,16 @@ import com.lattice.core.data.db.entities.PersonLinkEntity
 import com.lattice.core.data.db.entities.RelationshipLabelEntity
 import kotlinx.coroutines.flow.Flow
 
-/** One link as seen from a viewer: the other person and what they are to the viewer. */
+/**
+ * One link as seen from a viewer: the other person, what they are to the viewer ([otherIs]) and
+ * what the viewer is to them ([personIs]).
+ */
 data class LinkRow(
     val linkId: Long,
     val otherId: Long,
     val otherName: String,
     val otherIs: String,
+    val personIs: String,
 )
 
 @Dao
@@ -41,6 +45,13 @@ interface RelationshipDao {
     @Query("DELETE FROM relationship_labels WHERE id = :id")
     suspend fun deleteLabel(id: Long)
 
+    /** The labels [personId] holds, in label order. */
+    @Query(
+        "SELECT r.* FROM relationship_labels r JOIN person_labels pl ON pl.label_id = r.id " +
+            "WHERE pl.person_id = :personId ORDER BY r.sort_order, r.id",
+    )
+    fun personLabels(personId: Long): Flow<List<RelationshipLabelEntity>>
+
     @Query("DELETE FROM person_labels WHERE person_id = :personId")
     suspend fun clearPersonLabels(personId: Long)
 
@@ -57,7 +68,8 @@ interface RelationshipDao {
         "SELECT l.id AS linkId, " +
             "CASE WHEN l.person_a = :personId THEN l.person_b ELSE l.person_a END AS otherId, " +
             "p.display_name AS otherName, " +
-            "CASE WHEN l.person_a = :personId THEN l.label_a_to_b ELSE l.label_b_to_a END AS otherIs " +
+            "CASE WHEN l.person_a = :personId THEN l.label_a_to_b ELSE l.label_b_to_a END AS otherIs, " +
+            "CASE WHEN l.person_a = :personId THEN l.label_b_to_a ELSE l.label_a_to_b END AS personIs " +
             "FROM person_links l JOIN people p " +
             "ON p.id = (CASE WHEN l.person_a = :personId THEN l.person_b ELSE l.person_a END) " +
             "WHERE l.person_a = :personId OR l.person_b = :personId " +

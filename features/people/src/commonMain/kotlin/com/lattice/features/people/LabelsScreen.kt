@@ -1,0 +1,171 @@
+package com.lattice.features.people
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.model.RelationshipLabel
+import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.features.people.page.ConfirmDeleteDialog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import org.koin.compose.viewmodel.koinViewModel
+
+/** What the labels screen can do. [LabelsViewModel] implements it; tests pass a fake. */
+interface LabelsActions {
+    fun add(name: String, onDone: () -> Unit = {})
+    fun rename(id: Long, name: String, onDone: () -> Unit = {})
+
+    /** Only for a custom label; it is removed from everyone who has it. */
+    fun delete(id: Long)
+}
+
+class LabelsViewModel(private val relationships: RelationshipRepository) : ViewModel(), LabelsActions {
+    val labels: StateFlow<List<RelationshipLabel>> = relationships.labels()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    override fun add(name: String, onDone: () -> Unit) = performStep(_message, "Could not save.", onDone) { relationships.addLabel(name) }
+
+    override fun rename(id: Long, name: String, onDone: () -> Unit) =
+        performStep(_message, "Could not save.", onDone) { relationships.renameLabel(id, name) }
+
+    override fun delete(id: Long) = performStep(_message, "Could not delete.", {}) { relationships.deleteLabel(id) }
+}
+
+private sealed interface LabelDialog {
+    data object Add : LabelDialog
+    data class Rename(val label: RelationshipLabel) : LabelDialog
+    data class Delete(val label: RelationshipLabel) : LabelDialog
+}
+
+@Composable
+fun LabelsScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: LabelsViewModel = koinViewModel(),
+) {
+    val labels by viewModel.labels.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    LabelsContent(labels, viewModel, message, viewModel::clearMessage, onBack, modifier)
+}
+
+/** The relationship labels: rename any, delete custom ones (asks first), add more. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LabelsContent(
+    labels: List<RelationshipLabel>,
+    actions: LabelsActions,
+    message: String?,
+    onMessageShown: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    var dialog by remember { mutableStateOf<LabelDialog?>(null) }
+
+    LaunchedEffect(message, dialog == null) {
+        if (message != null && dialog == null) {
+            snackbar.showSnackbar(message)
+            onMessageShown()
+        }
+    }
+
+    fun open(d: LabelDialog) {
+        onMessageShown()
+        dialog = d
+    }
+
+    fun close() {
+        dialog = null
+        onMessageShown()
+    }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Labels") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            )
+        },
+    ) { padding ->
+        LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
+            items(labels, key = { it.id }) { label ->
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).testTag("label-${label.id}"))
+                        TextButton(onClick = { open(LabelDialog.Rename(label)) }, modifier = Modifier.testTag("label-rename-${label.id}")) {
+                            Text("Rename")
+                        }
+                        if (label.builtinKey == null) {
+                            TextButton(onClick = { open(LabelDialog.Delete(label)) }, modifier = Modifier.testTag("label-delete-${label.id}")) {
+                                Text("Delete")
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+            item(key = "add") {
+                TextButton(onClick = { open(LabelDialog.Add) }, modifier = Modifier.testTag("labels-add").padding(horizontal = 4.dp)) {
+                    Text("+ Add label")
+                }
+            }
+        }
+    }
+
+    when (val d = dialog) {
+        null -> Unit
+        LabelDialog.Add -> NameDialog("Add label", "", message, onSave = { actions.add(it) { close() } }, onDismiss = ::close)
+        is LabelDialog.Rename -> NameDialog(
+            "Rename label",
+            d.label.name,
+            message,
+            onSave = { actions.rename(d.label.id, it) { close() } },
+            onDismiss = ::close,
+        )
+        is LabelDialog.Delete -> ConfirmDeleteDialog(
+            title = "Delete \"${d.label.name}\"?",
+            text = "It is removed from everyone who has it. Their pages and entries stay.",
+            onConfirm = { actions.delete(d.label.id); close() },
+            onDismiss = ::close,
+        )
+    }
+}

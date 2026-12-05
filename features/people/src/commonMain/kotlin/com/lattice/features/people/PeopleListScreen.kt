@@ -3,6 +3,8 @@ package com.lattice.features.people
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -21,12 +24,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.RelationshipLabel
 import org.koin.compose.viewmodel.koinViewModel
 
-/** The People tab: everyone by last contact, archived people in a collapsed section. */
+/**
+ * The People tab: everyone by last contact, archived people in a collapsed section, and label
+ * chips (All plus each label) that narrow the list.
+ */
 @Composable
 fun PeopleListScreen(
     onOpenPerson: (Long) -> Unit,
@@ -55,10 +63,17 @@ fun PeopleListScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (state.labels.isNotEmpty()) {
+                item(key = "filters") { LabelFilters(state.labels, state.labelFilter, viewModel::setLabelFilter) }
+            }
             if (state.loaded && state.active.isEmpty() && state.archived.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        "No people yet. Add someone to keep track of when you last saw them.",
+                        if (state.labelFilter != null) {
+                            "No one has this label yet."
+                        } else {
+                            "No people yet. Add someone to keep track of when you last saw them."
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -91,6 +106,27 @@ fun PeopleListScreen(
             onSave = { name, handle -> viewModel.create(name, handle) { adding = false } },
             onDismiss = { adding = false },
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabelFilters(labels: List<RelationshipLabel>, selected: Long?, onSelect: (Long?) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text("All") },
+            modifier = Modifier.testTag("filter-all"),
+        )
+        labels.forEach { label ->
+            FilterChip(
+                selected = selected == label.id,
+                onClick = { onSelect(label.id) },
+                label = { Text(label.name) },
+                modifier = Modifier.testTag("filter-${label.id}"),
+            )
+        }
     }
 }
 

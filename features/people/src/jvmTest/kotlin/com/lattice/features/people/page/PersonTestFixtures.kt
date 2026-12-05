@@ -1,0 +1,146 @@
+package com.lattice.features.people.page
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.unit.dp
+import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.db.entities.PersonEntity
+import com.lattice.core.data.db.entities.PersonHandleEntity
+import com.lattice.core.data.model.CategoryDetails
+import com.lattice.core.data.model.Detail
+import com.lattice.core.data.model.DetailCategory
+import com.lattice.core.data.model.Gift
+import com.lattice.core.data.model.PersonDate
+import com.lattice.core.data.model.PersonDateView
+import com.lattice.core.data.model.PersonLinkView
+import com.lattice.core.data.model.PersonMemory
+import com.lattice.core.data.model.PersonPage
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.RelationshipLabel
+import com.lattice.core.data.model.Relationships
+import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.people.PersonUiState
+import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
+
+// Shared by the person-page UI tests: a hand-built state and a recording PersonActions.
+
+internal val TODAY = LocalDate(2026, 12, 4)
+internal val T0 = Instant.parse("2026-12-04T12:00:00Z")
+internal val NOTES = DetailCategory(1, "Notes", "notes", 0, false)
+internal val LIKES = DetailCategory(2, "Likes", "likes", 1, false)
+internal val FAMILY = RelationshipLabel(1, "Family", "family", 0)
+internal val FRIEND = RelationshipLabel(2, "Friend", "friend", 1)
+internal val WORK = RelationshipLabel(3, "Work", "work", 2)
+
+internal fun detail(id: Long, categoryId: Long, text: String, sourceEntryId: Long? = null, sourceDate: LocalDate? = null) =
+    Detail(id, 1, categoryId, text, sourceEntryId, sourceDate, T0, T0)
+
+internal fun gift(id: Long, text: String, status: GiftStatus, occasion: String? = null) =
+    Gift(id, 1, text, occasion, status, null, null)
+
+internal fun summary(id: Long, name: String) = PersonSummary(id, name, name.lowercase(), null, false)
+
+internal fun state(
+    dates: List<PersonDateView> = emptyList(),
+    categories: List<CategoryDetails> = listOf(CategoryDetails(NOTES, emptyList()), CategoryDetails(LIKES, emptyList())),
+    openGifts: List<Gift> = emptyList(),
+    giftHistory: List<Gift> = emptyList(),
+    labels: List<RelationshipLabel> = emptyList(),
+    links: List<PersonLinkView> = emptyList(),
+    stayInTouch: StayInTouchView? = null,
+    allLabels: List<RelationshipLabel> = listOf(FAMILY, FRIEND, WORK),
+    others: List<PersonSummary> = emptyList(),
+) = PersonUiState(
+    page = PersonPage(
+        person = PersonEntity(id = 1, displayName = "Sam", createdAt = T0.toEpochMilliseconds()),
+        handles = listOf(PersonHandleEntity(personId = 1, handle = "sam", isPrimary = true)),
+        withHistory = emptyList(),
+        mentionedIn = emptyList(),
+        lastWith = null,
+    ),
+    memory = PersonMemory(dates, categories, openGifts, giftHistory),
+    relationships = Relationships(labels, links),
+    stayInTouch = stayInTouch,
+    allLabels = allLabels,
+    others = others,
+    loaded = true,
+)
+
+internal val BIRTHDAY = PersonDateView(PersonDate(1, 1, "Birthday", 3, 14, 1990, true, 3), LocalDate(2027, 3, 14), 100, 37)
+
+/** Records every call; [givenBefore] answers with [given]. Relationship and touch actions succeed. */
+internal class RecordingActions(private val given: List<String> = emptyList()) : PersonActions {
+    val calls = mutableListOf<String>()
+    override fun save(name: String, handle: String, onSaved: () -> Unit) { calls += "save($name,$handle)" }
+    override fun clearEditError() {}
+    override fun setArchived(archived: Boolean) { calls += "setArchived($archived)" }
+    override fun delete() { calls += "delete" }
+    override fun addDetail(categoryId: Long, text: String, onDone: () -> Unit) { calls += "addDetail($categoryId,$text)" }
+    override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { calls += "editDetail($id,$text,$categoryId)" }
+    override fun deleteDetail(id: Long) { calls += "deleteDetail($id)" }
+    override fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit) {
+        calls += "addDate($label,$month,$day,$year,$repeatsYearly,$headsUpDays)"
+    }
+    override fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit) {
+        calls += "editDate($id)"
+    }
+    override fun deleteDate(id: Long) { calls += "deleteDate($id)" }
+    override fun addGift(text: String, occasion: String?, onDone: () -> Unit) { calls += "addGift($text,$occasion)" }
+    override fun editGift(id: Long, text: String, occasion: String?, status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?, onDone: () -> Unit) {
+        calls += "editGift($id)"
+    }
+    override fun setGiftStatus(id: Long, status: GiftStatus) { calls += "setGiftStatus($id,$status)" }
+    override fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?) { calls += "setGiftDate($id)" }
+    override fun deleteGift(id: Long) { calls += "deleteGift($id)" }
+    override suspend fun givenBefore(): List<String> = given
+    override fun setLabels(labelIds: Set<Long>, onDone: () -> Unit) { calls += "setLabels(${labelIds.sorted()})"; onDone() }
+    override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) {
+        calls += "link($otherId,$otherIs,$personIsToOther)"; onDone()
+    }
+    override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) {
+        calls += "editLink($linkId,$otherIs,$personIsToOther)"; onDone()
+    }
+    override fun unlink(linkId: Long) { calls += "unlink($linkId)" }
+    override fun setStayInTouch(weeks: Int?, onDone: () -> Unit) { calls += "setStayInTouch($weeks)"; onDone() }
+}
+
+/**
+ * Shows [PersonContent]. [tall] lays the page out 2400dp high so the lazy list composes every
+ * section; nodes below the 768px test window can then be measured but not clicked.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.showPerson(
+    state: PersonUiState,
+    actions: PersonActions = RecordingActions(),
+    openedEntries: MutableList<Long> = mutableListOf(),
+    openedPeople: MutableList<Long> = mutableListOf(),
+    managed: MutableList<String> = mutableListOf(),
+    tall: Boolean = false,
+) {
+    setContent {
+        LatticeTheme {
+            Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
+                PersonContent(
+                    state = state,
+                    actions = actions,
+                    today = TODAY,
+                    editError = null,
+                    message = null,
+                    onMessageShown = {},
+                    onOpenEntry = { openedEntries += it },
+                    onOpenPerson = { openedPeople += it },
+                    onBack = {},
+                    onManageLabels = { managed += "labels" },
+                    onManageCategories = { managed += "categories" },
+                )
+            }
+        }
+    }
+}
