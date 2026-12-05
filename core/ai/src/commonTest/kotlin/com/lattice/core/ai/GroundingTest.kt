@@ -25,7 +25,12 @@ class GroundingTest {
 
     @Test fun nullTextUsesWholeSentence() {
         val out = ground(request, listOf(RawSuggestion(1, null, "likes")), emptySet())
-        assertEquals(listOf(GroundedSuggestion(1, "We had lunch.", "likes")), out)
+        assertEquals(listOf(GroundedSuggestion(1, "We had lunch.", "Likes")), out)
+    }
+
+    @Test fun returnsTheRequestsCategorySpelling() {
+        val out = ground(request, listOf(RawSuggestion(0, "hiking", "GIFT IDEA")), emptySet())
+        assertEquals(listOf(GroundedSuggestion(0, "hiking", GIFT_IDEA)), out)
     }
 
     @Test fun shortenedTextKept() {

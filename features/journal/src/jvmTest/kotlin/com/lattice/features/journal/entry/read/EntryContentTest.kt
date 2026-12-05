@@ -2,6 +2,10 @@ package com.lattice.features.journal.entry.read
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -92,8 +96,27 @@ class EntryContentTest {
         onNodeWithTag("person-mentioned-8").performClick()
         waitForIdle()
         assertEquals(listOf(8L), r.people)
-        // Find details is there but off until a suggester is available.
+        // Suggestions are off (the default): no Find details.
+        onNodeWithText("Find details").assertDoesNotExist()
+    }
+
+    @Test fun findDetailsShownWhenOnAndEnabledOnlyWhenNanoReady() = runComposeUiTest {
+        var s by mutableStateOf(state.copy(suggestionsEnabled = true, nano = NanoReadiness.CHECKING))
+        var taps = 0
+        setContent {
+            LatticeTheme {
+                EntryContent(
+                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _ -> },
+                    onFindDetails = { taps++ }, onMessageShown = {},
+                )
+            }
+        }
         onNodeWithText("Find details").assertIsNotEnabled()
+        s = s.copy(nano = NanoReadiness.READY)
+        waitForIdle()
+        onNodeWithText("Find details").assertIsEnabled().performClick()
+        waitForIdle()
+        assertEquals(1, taps)
     }
 
     @Test fun editButtonOpensEditor() = runComposeUiTest {

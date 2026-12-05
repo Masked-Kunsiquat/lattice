@@ -33,9 +33,11 @@ data class EntryDestination(val id: Long, val suggest: Boolean = false)
 
 /**
  * The `savedStateHandle` key the editor sets (true) on the read view below it after an edit is
- * saved, so that read view runs Find details once.
+ * saved, so that read view runs Find details once. It differs from the route's `suggest` argument
+ * on purpose: an entry's `savedStateHandle` starts with the route arguments, so sharing the name
+ * would make every `EntryDestination(id, suggest = true)` look like an edit was saved too.
  */
-const val SUGGEST_KEY = "suggest"
+const val SUGGEST_KEY = "suggest_again"
 
 /**
  * Routes a saved editor: a new entry replaces the editor with its read view (suggest on); an edit

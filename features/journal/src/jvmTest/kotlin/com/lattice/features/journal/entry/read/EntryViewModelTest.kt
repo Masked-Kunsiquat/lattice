@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry.read
 
+import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Mood
@@ -47,7 +48,9 @@ class EntryViewModelTest {
         journal = JournalRepository(db, clock)
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
-        vm = viewModels.track(EntryViewModel(journal, people, memory, clock))
+        vm = viewModels.track(
+            EntryViewModel(journal, people, memory, clock, ScriptedSuggester(), FakeSuggestionSettings(false), ReadyNano, SavedStateHandle()),
+        )
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -93,16 +96,6 @@ class EntryViewModelTest {
         val s = until { it.loaded && it.people.size == 3 && it.categories.isNotEmpty() }
         assertEquals(listOf(sam, zoe), s.people.take(2).map { it.id })
         assertEquals(listOf("Notes", "Likes"), s.categories.map { it.name })
-    }
-
-    @Test fun suggestFlagIsStoredAndCanBeRequestedAgain() {
-        val id = entry("Hello.")
-        vm.open(id, suggest = true)
-        assertTrue(until { it.loaded }.suggest)
-        vm.suggestHandled()
-        assertFalse(vm.state.value.suggest)
-        vm.requestSuggest()
-        assertTrue(vm.state.value.suggest)
     }
 
     @Test fun missingEntryIsNotFound() {

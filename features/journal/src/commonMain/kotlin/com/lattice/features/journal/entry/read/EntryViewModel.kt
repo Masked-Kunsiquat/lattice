@@ -1,23 +1,39 @@
 package com.lattice.features.journal.entry.read
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.GIFT_IDEA
+import com.lattice.core.ai.GroundedSuggestion
+import com.lattice.core.ai.MAX_PEOPLE
+import com.lattice.core.ai.MAX_SENTENCES
+import com.lattice.core.ai.NanoInitResult
+import com.lattice.core.ai.NanoInitializer
+import com.lattice.core.ai.OnDeviceAiException
+import com.lattice.core.ai.SuggestionRequest
+import com.lattice.core.ai.ground
 import com.lattice.core.ai.splitSentences
 import com.lattice.core.data.model.DetailCategory
+import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -35,6 +51,20 @@ sealed interface SaveTarget {
     }
 }
 
+/** One person's grounded suggestions on the card. */
+data class PersonSuggestions(val person: PersonRef, val items: List<GroundedSuggestion>)
+
+/** The Find details card under the people rows. */
+sealed interface SuggestionCardState {
+    data object Hidden : SuggestionCardState
+    data object Loading : SuggestionCardState
+    data class Ready(val perPerson: List<PersonSuggestions>) : SuggestionCardState
+    data class Failed(val message: String) : SuggestionCardState
+}
+
+/** Where the on-device model stands for this screen. */
+enum class NanoReadiness { UNKNOWN, CHECKING, READY, UNAVAILABLE }
+
 data class EntryUiState(
     val loaded: Boolean = false,
     /** The entry is gone (deleted, or never existed); the screen leaves. */
@@ -49,31 +79,70 @@ data class EntryUiState(
     val categories: List<DetailCategory> = emptyList(),
     /** Run Find details once (route flag, or an edit was just saved). Cleared by [EntryViewModel.suggestHandled]. */
     val suggest: Boolean = false,
-    /** Find details needs an on-device suggester; none is wired yet, so it shows disabled. */
-    val canFindDetails: Boolean = false,
+    /** Suggestions are on in Settings: "Find details" is shown. Null until the setting is read. */
+    val suggestionsEnabled: Boolean? = null,
+    val nano: NanoReadiness = NanoReadiness.UNKNOWN,
+    val card: SuggestionCardState = SuggestionCardState.Hidden,
     /** A one-shot snackbar message. */
     val message: String? = null,
-)
+) {
+    /** "Find details" is shown only while suggestions are on. */
+    val showFindDetails: Boolean get() = suggestionsEnabled == true
+
+    /** …and it is enabled only once Nano reports ready, for a loaded entry, while no search runs. */
+    val canFindDetails: Boolean
+        get() = showFindDetails && nano == NanoReadiness.READY && entry != null && card != SuggestionCardState.Loading
+
+    /** The card's category choices: the visible categories, then "Gift idea". */
+    val suggestionCategories: List<String> get() = categories.map { it.name } + GIFT_IDEA
+}
+
+/**
+ * The key in the ViewModel's own [SavedStateHandle] recording that the route's `suggest` flag was
+ * acted on, so a ViewModel rebuilt for the same back-stack entry (process death, restored back
+ * stack) does not run Find details again.
+ */
+internal const val ROUTE_SUGGEST_HANDLED = "route_suggest_handled"
 
 private val log = Logger.withTag("EntryRead")
+
+/** At most this many suggestions are kept per person. */
+private const val MAX_PER_PERSON = 3
 
 class EntryViewModel(
     private val journal: JournalRepository,
     private val people: PeopleRepository,
     private val memory: PersonMemoryRepository,
     private val clock: AppClock,
+    private val suggester: DetailSuggester,
+    private val suggestionSettings: SuggestionSettings,
+    private val nano: NanoInitializer,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EntryUiState())
     val state: StateFlow<EntryUiState> = _state.asStateFlow()
 
     private var started = false
+    private var findJob: Job? = null
 
-    /** Opens entry [id]. Only the first call counts, so recomposition is harmless. */
+    /**
+     * Opens entry [id]. Only the first call counts, so recomposition is harmless. The route's
+     * [suggest] counts once per back-stack entry: a rebuilt ViewModel finds it already handled.
+     */
     fun open(id: Long, suggest: Boolean) {
         if (started) return
         started = true
-        _state.update { it.copy(suggest = suggest, zone = clock.timeZone()) }
+        val routeSuggest = suggest && savedState.get<Boolean>(ROUTE_SUGGEST_HANDLED) != true
+        _state.update { it.copy(suggest = routeSuggest, zone = clock.timeZone()) }
+        viewModelScope.launch {
+            // Nano is checked (and prepared) only while suggestions are on.
+            suggestionSettings.enabled.distinctUntilChanged().collectLatest { on ->
+                _state.update { it.copy(suggestionsEnabled = on, nano = if (on) NanoReadiness.CHECKING else NanoReadiness.UNKNOWN) }
+                evaluateSuggest()
+                if (on) watchNano()
+            }
+        }
         viewModelScope.launch {
             // Follows the entry, so an edit or a delete made in the editor shows on return.
             combine(journal.item(id), people.people(), memory.categories()) { item, everyone, categories ->
@@ -93,19 +162,134 @@ class EntryViewModel(
                         )
                     }
                 }
+                evaluateSuggest()
             }
         }
     }
 
-    /** Asks for Find details again (after an edit was saved). */
-    fun requestSuggest() = _state.update { it.copy(suggest = true) }
+    private suspend fun watchNano() {
+        try {
+            nano.initNanoFlow().collect { result ->
+                val readiness = when (result) {
+                    is NanoInitResult.Success -> NanoReadiness.READY
+                    is NanoInitResult.Downloading -> NanoReadiness.CHECKING
+                    is NanoInitResult.Failed, NanoInitResult.NotSupported -> NanoReadiness.UNAVAILABLE
+                }
+                _state.update { it.copy(nano = readiness) }
+                evaluateSuggest()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.w { "nano init failed: ${e::class.simpleName}" }
+            _state.update { it.copy(nano = NanoReadiness.UNAVAILABLE) }
+            evaluateSuggest()
+        }
+    }
 
-    fun suggestHandled() = _state.update { it.copy(suggest = false) }
+    /**
+     * Acts on a pending suggest flag once everything needed to decide is known: runs Find details
+     * when suggestions are on and Nano is ready; otherwise drops the flag (no card, no retry).
+     */
+    private fun evaluateSuggest() {
+        val s = _state.value
+        if (!s.suggest || !s.loaded || s.entry == null) return
+        val enabled = s.suggestionsEnabled ?: return
+        if (enabled && (s.nano == NanoReadiness.UNKNOWN || s.nano == NanoReadiness.CHECKING)) return
+        suggestHandled()
+        if (enabled && s.nano == NanoReadiness.READY) findDetails()
+    }
+
+    /** Asks for Find details again (after an edit was saved). */
+    fun requestSuggest() {
+        _state.update { it.copy(suggest = true) }
+        evaluateSuggest()
+    }
+
+    /** The suggest flag was acted on: clear it here and in the saved state, so it never runs twice. */
+    fun suggestHandled() {
+        savedState[ROUTE_SUGGEST_HANDLED] = true
+        _state.update { it.copy(suggest = false) }
+    }
+
+    /**
+     * Asks the on-device model for details about the entry's people ("with" first, then
+     * mentioned; at most [MAX_PEOPLE]), one person at a time, over the first [MAX_SENTENCES]
+     * sentences. Every answer is grounded in those same sentences, minus what the person already
+     * has. Nothing is saved here. Leaving the screen cancels it.
+     */
+    fun findDetails() {
+        val entry = _state.value.entry ?: return
+        val sentences = splitSentences(entry.text).take(MAX_SENTENCES)
+        val persons = (entry.withPeople + entry.mentioned).distinctBy { it.id }.take(MAX_PEOPLE)
+        val categories = _state.value.suggestionCategories
+        findJob?.cancel()
+        _state.update { it.copy(card = SuggestionCardState.Loading) }
+        findJob = viewModelScope.launch {
+            val card = try {
+                val found = mutableListOf<PersonSuggestions>()
+                for (person in persons) {
+                    val request = SuggestionRequest(sentences, person.displayName, categories)
+                    val raw = suggester.suggest(request)
+                    val kept = ground(request, raw, existing = memory.existingTexts(person.id), max = MAX_PER_PERSON)
+                    if (kept.isNotEmpty()) found += PersonSuggestions(person, kept)
+                }
+                if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Never log the entry, the prompt or the answers: only what kind of failure it was.
+                val reason = (e as? OnDeviceAiException)?.reason
+                log.w { "find details failed: ${reason ?: e::class.simpleName}" }
+                SuggestionCardState.Failed((reason ?: OnDeviceAiException.Reason.FAILED).userMessage)
+            }
+            _state.update { it.copy(card = card) }
+        }
+    }
+
+    /**
+     * Saves [suggestion] for [personId] as [text] in [category] (a category name, or "Gift idea"),
+     * then removes its row. The detail's source is this entry.
+     */
+    fun saveSuggestion(personId: Long, suggestion: GroundedSuggestion, text: String, category: String) {
+        val target = if (category.equals(GIFT_IDEA, ignoreCase = true)) {
+            SaveTarget.GiftIdea
+        } else {
+            _state.value.categories.firstOrNull { it.name.equals(category, ignoreCase = true) }
+                ?.let { SaveTarget.Category(it.id, it.name) }
+        }
+        if (target == null) {
+            _state.update { it.copy(message = "Pick a category.") }
+            return
+        }
+        save(personId, target, text) { removeRow(personId, suggestion) }
+    }
+
+    /** Drops one row from the card; nothing is saved. */
+    fun dismissSuggestion(personId: Long, suggestion: GroundedSuggestion) = removeRow(personId, suggestion)
+
+    /** Closes the card (and stops a search still running). */
+    fun dismissCard() {
+        findJob?.cancel()
+        findJob = null
+        _state.update { it.copy(card = SuggestionCardState.Hidden) }
+    }
+
+    private fun removeRow(personId: Long, suggestion: GroundedSuggestion) = _state.update { s ->
+        val card = s.card as? SuggestionCardState.Ready ?: return@update s
+        val left = card.perPerson.mapNotNull { p ->
+            if (p.person.id != personId) p
+            else p.copy(items = p.items - suggestion).takeIf { it.items.isNotEmpty() }
+        }
+        s.copy(card = if (left.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(left))
+    }
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
     /** Saves [text] to [personId]: a detail sourced from this entry, or a gift idea. */
-    fun saveTo(personId: Long, target: SaveTarget, text: String) {
+    fun saveTo(personId: Long, target: SaveTarget, text: String) = save(personId, target, text) {}
+
+    private fun save(personId: Long, target: SaveTarget, text: String, onSaved: () -> Unit) {
         val entry = _state.value.entry ?: return
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
@@ -118,6 +302,7 @@ class EntryViewModel(
                 is SaveTarget.Category -> memory.addDetail(personId, target.id, trimmed, sourceEntryId = entry.id)
                 SaveTarget.GiftIdea -> memory.addGift(personId, trimmed, occasion = null)
             }
+            if (result is DataResult.Success) onSaved()
             val message = when (result) {
                 is DataResult.Success -> if (name != null) "Saved to $name · ${target.label}" else "Saved to ${target.label}"
                 is DataResult.Error -> {

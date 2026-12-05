@@ -65,4 +65,11 @@ class NavOptionsTest {
         nav.popBackStack()
         assertFalse(nav.currentBackStackEntry!!.savedStateHandle.get<Boolean>(SUGGEST_KEY) == true)
     }
+
+    @Test fun routeSuggestIsNotMistakenForAnEditSave() = withNav { nav ->
+        // An entry's savedStateHandle starts with its route arguments, so the editor's key must
+        // not be the route's `suggest`, or a new entry's route flag would also count as an edit save.
+        nav.navigate(EntryDestination(5, suggest = true))
+        assertFalse(nav.currentBackStackEntry!!.savedStateHandle.get<Boolean>(SUGGEST_KEY) == true)
+    }
 }

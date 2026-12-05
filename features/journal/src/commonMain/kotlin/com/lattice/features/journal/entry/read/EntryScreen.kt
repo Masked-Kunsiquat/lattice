@@ -83,9 +83,16 @@ fun EntryScreen(
         onEdit = onEdit,
         onOpenPerson = onOpenPerson,
         onSaveTo = viewModel::saveTo,
-        // Find details arrives with the on-device suggester (Task 14); until then it is disabled.
-        onFindDetails = {},
+        onFindDetails = viewModel::findDetails,
         onMessageShown = viewModel::messageShown,
+        cardActions = remember(viewModel) {
+            SuggestionCardActions(
+                onSave = viewModel::saveSuggestion,
+                onDismiss = viewModel::dismissSuggestion,
+                onDismissCard = viewModel::dismissCard,
+                onTryAgain = viewModel::findDetails,
+            )
+        },
         modifier = modifier,
     )
 }
@@ -105,6 +112,7 @@ internal fun EntryContent(
     onFindDetails: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
+    cardActions: SuggestionCardActions = SuggestionCardActions({ _, _, _, _ -> }, { _, _ -> }, {}, {}),
 ) {
     var selected by rememberSaveable(state.entry?.text) { mutableStateOf<Int?>(null) }
     var saving by rememberSaveable { mutableStateOf<String?>(null) }
@@ -126,7 +134,13 @@ internal fun EntryContent(
                 title = { Text(if (state.entry?.kind == EntryKind.CHECKIN) "Check-in" else "Entry") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
                 actions = {
-                    TextButton(onClick = onFindDetails, enabled = state.canFindDetails && state.entry != null) { Text("Find details") }
+                    if (state.showFindDetails) {
+                        TextButton(
+                            onClick = onFindDetails,
+                            enabled = state.canFindDetails,
+                            modifier = Modifier.testTag("find-details"),
+                        ) { Text("Find details") }
+                    }
                     TextButton(
                         onClick = onEdit,
                         enabled = state.entry != null,
@@ -175,6 +189,7 @@ internal fun EntryContent(
             }
             PeopleRow("With", "with", entry.withPeople, onOpenPerson)
             PeopleRow("Mentioned", "mentioned", entry.mentioned, onOpenPerson)
+            SuggestionCard(state.card, state.suggestionCategories, cardActions)
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 state.sentences.forEachIndexed { i, sentence ->
