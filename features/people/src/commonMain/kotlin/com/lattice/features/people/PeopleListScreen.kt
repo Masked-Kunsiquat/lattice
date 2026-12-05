@@ -6,18 +6,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,9 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
+import com.lattice.features.people.today.TodayViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -38,9 +44,16 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun PeopleListScreen(
     onOpenPerson: (Long) -> Unit,
+    onOpenToday: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PeopleListViewModel = koinViewModel(),
+    todayViewModel: TodayViewModel = koinViewModel(),
 ) {
+    LifecycleResumeEffect(todayViewModel) {
+        todayViewModel.refreshDay()
+        onPauseOrDispose { }
+    }
+    val todayCount = todayViewModel.state.collectAsStateWithLifecycle().value?.items?.size ?: 0
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editError by viewModel.editError.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -50,6 +63,7 @@ fun PeopleListScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
+        topBar = { if (todayCount > 0) TodayAction(todayCount, onOpenToday) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearEditError(); adding = true },
@@ -106,6 +120,16 @@ fun PeopleListScreen(
             onSave = { name, handle -> viewModel.create(name, handle) { adding = false } },
             onDismiss = { adding = false },
         )
+    }
+}
+
+/** The "Today" top-bar action; shown only when there is something to do, with a count badge. */
+@Composable
+private fun TodayAction(count: Int, onClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onClick, modifier = Modifier.testTag("people-today")) {
+            BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text("Today") }
+        }
     }
 }
 

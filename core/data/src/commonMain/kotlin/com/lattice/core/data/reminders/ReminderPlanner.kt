@@ -11,11 +11,12 @@ fun touchKey(personId: Long) = "touch:$personId"
 
 sealed class TodayItem {
     abstract val key: String
+    abstract val personId: Long
 }
 
 data class DateItem(
     val dateId: Long,
-    val personId: Long,
+    override val personId: Long,
     val personName: String,
     val label: String,
     val on: LocalDate,
@@ -27,7 +28,7 @@ data class DateItem(
 }
 
 data class TouchItem(
-    val personId: Long,
+    override val personId: Long,
     val personName: String,
     val everyWeeks: Int,
     val lastWith: LocalDate?,

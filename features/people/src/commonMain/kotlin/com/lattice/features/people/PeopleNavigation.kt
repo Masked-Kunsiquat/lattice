@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.lattice.features.people.today.TodayScreen
 import kotlinx.serialization.Serializable
 
 /** The People tab. */
@@ -22,10 +23,17 @@ object CategoriesDestination
 @Serializable
 object LabelsDestination
 
+/** Today's reminders (dates and stay in touch) with snoozes. */
+@Serializable
+object TodayDestination
+
 /** [onOpenEntry] opens the entry editor; it is passed in so this module does not depend on the journal. */
 fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavController) {
     composable<PeopleDestination> {
-        PeopleListScreen(onOpenPerson = { navController.navigate(PersonDestination(it)) })
+        PeopleListScreen(
+            onOpenPerson = { navController.navigate(PersonDestination(it)) },
+            onOpenToday = { navController.navigate(TodayDestination) },
+        )
     }
     composable<PersonDestination> { entry ->
         PersonScreen(
@@ -35,6 +43,12 @@ fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavC
             onBack = { navController.popBackStack() },
             onManageLabels = { navController.navigate(LabelsDestination) },
             onManageCategories = { navController.navigate(CategoriesDestination) },
+        )
+    }
+    composable<TodayDestination> {
+        TodayScreen(
+            onOpenPerson = { navController.navigate(PersonDestination(it)) },
+            onBack = { navController.popBackStack() },
         )
     }
     composable<CategoriesDestination> { CategoriesScreen(onBack = { navController.popBackStack() }) }

@@ -16,7 +16,8 @@ object DigestText {
         return DigestNotification(title, lines)
     }
 
-    private fun line(item: TodayItem): String = when (item) {
+    /** One reminder as a single line; the digest and the Today list share it. */
+    fun line(item: TodayItem): String = when (item) {
         is DateItem -> {
             val icon = if (DateMath.isBirthday(item.label)) "🎂 " else ""
             val whenText = when (item.daysUntil) {
