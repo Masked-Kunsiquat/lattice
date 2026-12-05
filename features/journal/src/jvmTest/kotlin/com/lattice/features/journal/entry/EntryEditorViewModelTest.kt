@@ -280,4 +280,24 @@ class EntryEditorViewModelTest {
         val s = until { it.saved }
         assertFalse(s.isDirty)
     }
+
+    @Test fun saveReportsTheIdAndWhetherItWasNew() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("first")
+        vm.save()
+        val s = until { it.saved }
+        val id = await { journal.timeline().first().single() }.id
+        assertEquals(id, s.savedId)
+        assertTrue(s.isNew)
+
+        val edit = EntryEditorViewModel(journal, people, FixedAppClock(now))
+        edit.load(id)
+        await { edit.state.first { it.loaded } }
+        edit.setText("second")
+        edit.save()
+        val e = await { edit.state.first { it.saved } }
+        assertEquals(id, e.savedId)
+        assertFalse(e.isNew)
+    }
 }

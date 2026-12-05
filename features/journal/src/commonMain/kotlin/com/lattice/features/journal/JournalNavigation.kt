@@ -1,5 +1,7 @@
 package com.lattice.features.journal
 
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -10,6 +12,7 @@ import androidx.navigation.toRoute
 import com.lattice.core.data.mood.Face
 import com.lattice.features.journal.checkin.CheckInScreen
 import com.lattice.features.journal.entry.EntryEditorScreen
+import com.lattice.features.journal.entry.read.EntryScreen
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
 
@@ -20,6 +23,34 @@ object TimelineDestination
 /** The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). */
 @Serializable
 data class EntryEditorDestination(val id: Long? = null)
+
+/**
+ * The read view of one entry. [suggest] asks it to run Find details once on open (set after a new
+ * entry is saved, or by a notification).
+ */
+@Serializable
+data class EntryDestination(val id: Long, val suggest: Boolean = false)
+
+/**
+ * The `savedStateHandle` key the editor sets (true) on the read view below it after an edit is
+ * saved, so that read view runs Find details once.
+ */
+const val SUGGEST_KEY = "suggest"
+
+/**
+ * Routes a saved editor: a new entry replaces the editor with its read view (suggest on); an edit
+ * returns to the read view it came from and flags it with [SUGGEST_KEY].
+ */
+fun NavController.onEditorSaved(id: Long, wasNew: Boolean) {
+    if (wasNew) {
+        navigate(EntryDestination(id, suggest = true)) {
+            popUpTo<EntryEditorDestination> { inclusive = true }
+        }
+    } else {
+        previousBackStackEntry?.savedStateHandle?.set(SUGGEST_KEY, true)
+        popBackStack()
+    }
+}
 
 /** The check-in screen; [face] preselects a mood. */
 @Serializable
@@ -41,9 +72,28 @@ fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, 
     composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen) }
 }
 
-fun NavGraphBuilder.entryEditorScreen(onDone: () -> Unit) {
+/** [onSaved] gets the entry id and whether it was new; [onDone] runs after delete, or back without saving. */
+fun NavGraphBuilder.entryEditorScreen(onSaved: (id: Long, wasNew: Boolean) -> Unit, onDone: () -> Unit) {
     composable<EntryEditorDestination> { entry ->
-        EntryEditorScreen(id = entry.toRoute<EntryEditorDestination>().id, onDone = onDone)
+        EntryEditorScreen(id = entry.toRoute<EntryEditorDestination>().id, onSaved = onSaved, onDone = onDone)
+    }
+}
+
+/** The read view; [onEdit] opens the editor for the entry, [onOpenPerson] a person's page. */
+fun NavGraphBuilder.entryScreen(onEdit: (Long) -> Unit, onOpenPerson: (Long) -> Unit, onBack: () -> Unit) {
+    composable<EntryDestination> { entry ->
+        val route = entry.toRoute<EntryDestination>()
+        // Set by the editor after an edit is saved: run Find details once, then clear it.
+        val suggestAgain by entry.savedStateHandle.getStateFlow(SUGGEST_KEY, false).collectAsStateWithLifecycle()
+        EntryScreen(
+            id = route.id,
+            suggest = route.suggest,
+            suggestAgain = suggestAgain,
+            onSuggestAgainHandled = { entry.savedStateHandle[SUGGEST_KEY] = false },
+            onEdit = { onEdit(route.id) },
+            onOpenPerson = onOpenPerson,
+            onBack = onBack,
+        )
     }
 }
 
