@@ -1,6 +1,7 @@
 package com.lattice.core.data.backup
 
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.reminders.DateMath
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -168,7 +169,9 @@ object BackupCodec {
         }
         for (r in doc.dates) {
             ref(r.personId in personIds, "date ${r.id} points at a missing person")
-            ref(r.month in 1..12 && r.day in 1..31, "date ${r.id} has a month or day out of range")
+            DateMath.dateProblem(r.month, r.day, r.year, r.repeatsYearly, r.headsUpDays)?.let {
+                damaged("date ${r.id} is invalid: $it")
+            }
         }
         for (r in doc.gifts) {
             ref(r.personId in personIds, "gift ${r.id} points at a missing person")
@@ -185,6 +188,9 @@ object BackupCodec {
         }
         if (doc.personLinks.map { it.personA to it.personB }.toSet().size != doc.personLinks.size) damaged("a link is repeated")
         if (doc.stayInTouch.map { it.personId }.toSet().size != doc.stayInTouch.size) damaged("a stay-in-touch row is repeated")
-        for (r in doc.stayInTouch) ref(r.personId in personIds, "a stay-in-touch row points at a missing person")
+        for (r in doc.stayInTouch) {
+            ref(r.personId in personIds, "a stay-in-touch row points at a missing person")
+            ref(r.everyWeeks in 1..52, "a stay-in-touch row has an interval outside 1..52 weeks")
+        }
     }
 }

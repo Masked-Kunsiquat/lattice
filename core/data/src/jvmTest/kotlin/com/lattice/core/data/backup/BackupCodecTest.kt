@@ -215,6 +215,41 @@ class BackupCodecTest {
         }
     }
 
+    private suspend fun encodeWithDate(date: PersonDateRow): ByteArray {
+        val doc = backup.snapshot()
+        return BackupCodec.encode(doc.copy(dates = listOf(date.copy(personId = doc.people.first().id))))
+    }
+
+    private val goodDate = PersonDateRow(1, 0, "Birthday", 3, 14, 1990, true, 3, 0)
+
+    @Test fun acceptsValidDate() = runTest {
+        assertEquals(1, BackupCodec.decode(encodeWithDate(goodDate)).dates.size)
+    }
+
+    @Test fun rejectsFeb30() = runTest {
+        val e = assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(encodeWithDate(goodDate.copy(month = 2, day = 30)))
+        }
+        assertTrue("date 1 is invalid" in e.reason, e.reason)
+    }
+
+    @Test fun rejectsOnceDateWithoutYear() = runTest {
+        assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(encodeWithDate(goodDate.copy(year = null, repeatsYearly = false)))
+        }
+    }
+
+    @Test fun rejectsEveryWeeksZero() = runTest {
+        val doc = backup.snapshot()
+        val personId = doc.people.first().id
+        for (weeks in listOf(0, 53)) {
+            val bytes = BackupCodec.encode(doc.copy(stayInTouch = listOf(StayInTouchRow(personId, weeks, 0))))
+            assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
+        }
+        val ok = BackupCodec.encode(doc.copy(stayInTouch = listOf(StayInTouchRow(personId, 52, 0))))
+        assertEquals(1, BackupCodec.decode(ok).stayInTouch.size)
+    }
+
     @Test fun rejectsForeignJsonWithLatticeReason() {
         val e = assertFailsWith<BackupFormatException> {
             BackupCodec.decode("{\"formatVersion\":3,\"items\":[]}".bytes())
