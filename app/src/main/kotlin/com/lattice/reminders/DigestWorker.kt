@@ -24,7 +24,7 @@ internal const val REMINDER_MAX_ATTEMPTS = 3
  * with [decideDigest] and posts on Send.
  *
  * At most once a day: every run that reaches a decision, Send or any Skip (PAUSED included),
- * records `lastDigestOn = today`. Without that, [com.lattice.core.data.reminders.DigestRules.nextRun]
+ * records `lastDigestOn = today` before it posts (so a cancelled or killed run cannot alert twice). Without that, [com.lattice.core.data.reminders.DigestRules.nextRun]
  * would return zero again and the work would spin. Then it queues the next run.
  */
 class DigestWorker(
@@ -36,7 +36,23 @@ class DigestWorker(
     private val clock: AppClock,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = try {
+        run()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Never end the daily chain on an unexpected failure (a DataStore or enqueue error).
+        Log.w(TAG, "digest run failed: ${e::class.simpleName}")
+        val today = clock.today()
+        // Record first so the next run is not due immediately; if that fails too, do not queue
+        // (it would spin); LatticeApp.onCreate queues again on the next start.
+        if (runCatching { settings.recordDigestOn(today) }.isSuccess) {
+            runCatching { scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE) }
+        }
+        Result.success()
+    }
+
+    private suspend fun run(): Result {
         if (!settings.digestEnabled.first()) return Result.success()
         val today = clock.today()
 
@@ -67,6 +83,9 @@ class DigestWorker(
             notifyCount = plan.notify.size,
             permitted = ReminderNotifications.canPost(applicationContext),
         )
+        // Record before posting: if this run is cancelled or the process dies in between, the
+        // replacement run sees today as done. One missed alert beats two.
+        settings.recordDigestOn(today)
         if (decision == DigestDecision.Send && !ReminderNotifications.postDigest(applicationContext, plan.notify)) {
             Log.w(TAG, "digest not posted: notifications are off")
         }

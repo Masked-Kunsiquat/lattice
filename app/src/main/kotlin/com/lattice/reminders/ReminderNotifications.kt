@@ -71,6 +71,9 @@ object ReminderNotifications {
             .setContentIntent(openActivity(context, ACTION_OPEN_TODAY, REQUEST_OPEN_TODAY))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            // Names, details and gift ideas stay off the lock screen: it shows a generic version.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicDigest(context, notify.size))
         // Android shows at most three actions: per-item buttons only fit a single item.
         val single = notify.singleOrNull()
         if (single != null) {
@@ -81,6 +84,15 @@ object ReminderNotifications {
         }
         return post(context, DIGEST_NOTIFICATION_ID, builder)
     }
+
+    /** The lock-screen version of the digest: no names or details, only a count. */
+    private fun publicDigest(context: Context, count: Int): android.app.Notification =
+        NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Lattice")
+            .setContentText(if (count == 1) "1 reminder" else "$count reminders")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .build()
 
     /** Posts the check-in reminder. Returns false when posting is not permitted. */
     fun postCheckIn(context: Context): Boolean {

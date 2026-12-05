@@ -18,8 +18,8 @@ private const val TAG = "CheckInReminderWorker"
 /**
  * The daily check-in reminder (unique work [ReminderScheduler.CHECK_IN_WORK]). The same shape as
  * [DigestWorker]: stops if off; otherwise counts today's entries, decides with
- * [decideCheckInReminder], posts on Send, records `lastCheckInReminderOn = today` on every decided
- * run (any Skip included) and queues the next run. Tapping it opens the check-in.
+ * [decideCheckInReminder], records `lastCheckInReminderOn = today` on every decided
+ * run (any Skip included) before posting on Send, and queues the next run. Tapping it opens the check-in.
  */
 class CheckInReminderWorker(
     context: Context,
@@ -30,7 +30,21 @@ class CheckInReminderWorker(
     private val clock: AppClock,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result = try {
+        run()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Never end the daily chain on an unexpected failure (a DataStore or enqueue error).
+        Log.w(TAG, "check-in reminder run failed: ${e::class.simpleName}")
+        val today = clock.today()
+        if (runCatching { settings.recordCheckInReminderOn(today) }.isSuccess) {
+            runCatching { scheduler.rescheduleCheckIn(ExistingWorkPolicy.APPEND_OR_REPLACE) }
+        }
+        Result.success()
+    }
+
+    private suspend fun run(): Result {
         if (!settings.checkInEnabled.first()) return Result.success()
         val today = clock.today()
 
@@ -50,6 +64,8 @@ class CheckInReminderWorker(
             entriesToday = entries,
             permitted = ReminderNotifications.canPost(applicationContext),
         )
+        // Record before posting so a cancelled or killed run cannot alert twice.
+        settings.recordCheckInReminderOn(today)
         if (decision == DigestDecision.Send && !ReminderNotifications.postCheckIn(applicationContext)) {
             Log.w(TAG, "check-in reminder not posted: notifications are off")
         }
