@@ -117,11 +117,24 @@ class DatabaseKeyStore(
         fun keyFile(context: Context): File = File(context.applicationContext.noBackupFilesDir, KEY_FILE_NAME)
 
         /**
-         * Deletes the Keystore wrapping key. Only for the key-lost "Start fresh" recovery: once
-         * gone, any existing `db.key` can never be unwrapped again.
+         * For the key-lost "Start fresh" recovery only. Keeps the Keystore wrapping key if it
+         * still works, so an old `db.key` set aside by the recovery can still be unwrapped (the
+         * failure may have been transient); the next start wraps its new passphrase with it.
+         * Deletes it only if it cannot be read or cannot encrypt, since the next start could not
+         * create a key file with it either. Once deleted, any old `db.key` is unrecoverable.
          */
-        fun deleteWrappingKey() {
-            androidKeyStore().deleteEntry(KEY_ALIAS)
+        fun dropWrappingKeyIfUnusable() {
+            val usable = try {
+                val keyStore = androidKeyStore()
+                val key = keyStore.getKey(KEY_ALIAS, null) as? SecretKey ?: return
+                Cipher.getInstance(TRANSFORMATION).init(Cipher.ENCRYPT_MODE, key)
+                true
+            } catch (e: GeneralSecurityException) {
+                false
+            } catch (e: IOException) {
+                false
+            }
+            if (!usable) androidKeyStore().deleteEntry(KEY_ALIAS)
         }
 
         private fun androidKeyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }

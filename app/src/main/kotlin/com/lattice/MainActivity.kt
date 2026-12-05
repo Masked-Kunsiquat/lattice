@@ -6,7 +6,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lattice.core.data.db.LatticeDatabase
-import com.lattice.core.data.db.DatabaseKeyLostException
 import com.lattice.core.data.db.DatabaseKeyStore
 import com.lattice.core.data.db.LATTICE_DATABASE_NAME
 import com.lattice.core.data.db.checkOpens
@@ -14,6 +13,7 @@ import com.lattice.core.data.db.closeAndReset
 import com.lattice.core.data.time.AppClock
 import com.lattice.recovery.KeyLostScreen
 import com.lattice.recovery.LostDatabaseRecovery
+import com.lattice.recovery.isUnopenableDatabase
 import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
@@ -46,8 +46,8 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh start, so rotation doesn't re-navigate.
         if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
         enableEdgeToEdge()
-        if (databaseKeyLost()) {
-            setContent { KeyLostScreen(onStartFresh = ::startFresh) }
+        if (databaseUnopenable()) {
+            setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
             return
         }
         runDebugBackup(intent)
@@ -73,34 +73,29 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens the database before any UI, so a lost key (the database came over in a device transfer
-     * or restore, its key did not) shows [KeyLostScreen] instead of crashing in the first
-     * `koinViewModel()`. Koin wraps the failure in InstanceCreationException, so the cause chain is
-     * searched. Any other failure is rethrown unchanged.
+     * or restore, its key did not) or a key that does not match the database shows [KeyLostScreen]
+     * instead of crashing in the first `koinViewModel()`, on every start. Koin wraps the failure in
+     * InstanceCreationException; [isUnopenableDatabase] searches the cause chain. Any other failure
+     * is rethrown unchanged.
      */
-    private fun databaseKeyLost(): Boolean {
+    private fun databaseUnopenable(): Boolean {
         try {
             get<LatticeDatabase>() // Koin builds it; reading the key happens here
             LatticeDatabase.checkOpens(this) // the same singleton: open the connection
             return false
         } catch (e: Exception) {
-            var cause: Throwable? = e
-            while (cause != null) {
-                if (cause is DatabaseKeyLostException) {
-                    Log.w(TAG, "database key lost; showing the recovery screen", cause)
-                    keyLost = true
-                    return true
-                }
-                cause = cause.cause
-            }
-            throw e
+            if (!e.isUnopenableDatabase()) throw e
+            Log.w(TAG, "database cannot be opened with this device's key; showing the recovery screen", e)
+            keyLost = true
+            return true
         }
     }
 
-    /** "Start fresh": moves the old database aside (never deletes it), drops the key, restarts. */
+    /** "Start fresh": moves the old database and key files aside (never deletes them), restarts. */
     private fun startFresh(): Boolean {
         return try {
             LatticeDatabase.closeAndReset()
-            LostDatabaseRecovery(deleteWrappingKey = DatabaseKeyStore::deleteWrappingKey).startFresh(
+            LostDatabaseRecovery(dropUnusableWrappingKey = DatabaseKeyStore::dropWrappingKeyIfUnusable).startFresh(
                 dbFile = getDatabasePath(LATTICE_DATABASE_NAME),
                 keyFile = DatabaseKeyStore.keyFile(this),
                 nowMillis = get<AppClock>().now().toEpochMilliseconds(),

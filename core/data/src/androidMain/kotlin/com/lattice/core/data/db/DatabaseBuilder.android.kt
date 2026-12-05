@@ -55,7 +55,8 @@ fun LatticeDatabase.Companion.getDatabase(context: Context): LatticeDatabase {
 /**
  * Opens the singleton's connection now with a cheap `PRAGMA user_version` read, so a lost or wrong
  * key fails here (at start-up, where MainActivity can show the recovery screen) rather than in a
- * later query. Throws whatever opening throws, e.g. [DatabaseKeyLostException].
+ * later query. Throws whatever opening throws: [DatabaseKeyLostException] for a lost key, or
+ * SQLCipher's SQLiteException "file is not a database" for a key that does not match.
  */
 fun LatticeDatabase.Companion.checkOpens(context: Context) {
     getDatabase(context).openHelper.readableDatabase.query("PRAGMA user_version").use { it.moveToFirst() }
