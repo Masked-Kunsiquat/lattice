@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
@@ -48,6 +50,7 @@ import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.entry.highlightTokens
 import com.lattice.features.journal.entry.rememberTokenColors
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -76,7 +79,14 @@ fun EntryScreen(
         }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.notFound) { if (state.notFound) onBack() }
+    // Leave only while this destination is on screen: a read view under another screen (the entry
+    // was deleted from a person's history) pops itself once it is resumed again, not before.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(state.notFound, lifecycle) {
+        if (!state.notFound) return@LaunchedEffect
+        lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+        onBack()
+    }
     EntryContent(
         state = state,
         onBack = onBack,
@@ -108,7 +118,7 @@ internal fun EntryContent(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenPerson: (Long) -> Unit,
-    onSaveTo: (personId: Long, target: SaveTarget, text: String) -> Unit,
+    onSaveTo: (personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit) -> Unit,
     onFindDetails: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
@@ -119,8 +129,9 @@ internal fun EntryContent(
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
-        onMessageShown()
+        // Acknowledge only once shown: clearing first would change this key and cancel the snackbar.
         snackbar.showSnackbar(m)
+        onMessageShown()
     }
     val scheme = MaterialTheme.colorScheme
     val colors = rememberTokenColors()
@@ -189,7 +200,7 @@ internal fun EntryContent(
             }
             PeopleRow("With", "with", entry.withPeople, onOpenPerson)
             PeopleRow("Mentioned", "mentioned", entry.mentioned, onOpenPerson)
-            SuggestionCard(state.card, state.suggestionCategories, cardActions)
+            SuggestionCard(state.card, state.saveTargets, cardActions)
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 state.sentences.forEachIndexed { i, sentence ->
@@ -221,10 +232,15 @@ internal fun EntryContent(
             sentence = sentence,
             people = state.people,
             categories = state.categories,
-            onSave = { person, target, text ->
-                onSaveTo(person, target, text)
-                saving = null
-                selected = null
+            // The sheet (and its draft) stays until the save succeeds; a failure only shows the message.
+            onSave = { person, target, text, done ->
+                onSaveTo(person, target, text) { saved ->
+                    done(saved)
+                    if (saved) {
+                        saving = null
+                        selected = null
+                    }
+                }
             },
             onDismiss = { saving = null },
         )

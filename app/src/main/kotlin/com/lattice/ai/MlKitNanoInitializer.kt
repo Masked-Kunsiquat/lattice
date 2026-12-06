@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.flow
  * Sequence:
  *   1. `checkStatus()`; a thrown check ⇒ [NanoInitResult.Failed] (transient, not proof the device lacks Nano)
  *   2. UNAVAILABLE ⇒ [NanoInitResult.NotSupported]
- *   3. AVAILABLE ⇒ [NanoInitResult.Success]
+ *   3. AVAILABLE ⇒ [NanoInitResult.Success] once the token limit is read (a failed read ⇒ Failed)
  *   4. DOWNLOADABLE / DOWNLOADING ⇒ [NanoInitResult.Downloading] (0..99) …, then Success or Failed
  *
  * The model download runs in AICore (a system app), so Lattice needs no network permission.
@@ -47,7 +47,7 @@ class MlKitNanoInitializer(
 
             FeatureStatus.AVAILABLE -> {
                 log.d { "initNanoFlow: Nano already available" }
-                emit(NanoInitResult.Success(tokenLimit = readTokenLimit()))
+                emit(ready())
             }
 
             FeatureStatus.DOWNLOADABLE,
@@ -73,7 +73,7 @@ class MlKitNanoInitializer(
                             }
                             is DownloadStatus.DownloadCompleted -> {
                                 log.d { "initNanoFlow: download complete" }
-                                emit(NanoInitResult.Success(tokenLimit = readTokenLimit()))
+                                emit(ready())
                             }
                             is DownloadStatus.DownloadFailed -> {
                                 log.w { "initNanoFlow: download failed" }
@@ -95,13 +95,16 @@ class MlKitNanoInitializer(
         }
     }
 
-    /** Real token limit, or 0 ("unknown") if ML Kit can't report it. */
-    private suspend fun readTokenLimit(): Int = try {
-        model().getTokenLimit()
+    /**
+     * [NanoInitResult.Success] with the real token limit, or [NanoInitResult.Failed] if ML Kit
+     * cannot report it (Success promises the limit was fetched).
+     */
+    private suspend fun ready(): NanoInitResult = try {
+        NanoInitResult.Success(tokenLimit = model().getTokenLimit())
     } catch (e: Exception) {
         if (e is CancellationException) throw e
         log.w { "getTokenLimit failed: ${e::class.simpleName}" }
-        0
+        NanoInitResult.Failed("on-device AI couldn't be reached. Try again later")
     }
 
     private companion object {

@@ -50,7 +50,7 @@ class MlKitDetailSuggester(
             }
             val typed = generateStructured(model, contentRequest)
             typed?.toRawSuggestions(request.categories)
-                ?: DetailPrompt.parsePlain(generatePlain(model, contentRequest)).map {
+                ?: DetailPrompt.parsePlain(generatePlain(model, contentRequest), request.categories).map {
                     it.copy(category = canonicalCategory(it.category, request.categories))
                 }
         } catch (e: Exception) {

@@ -40,7 +40,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 
-/** Where "Save to…" puts the text: a detail category, or the person's gift ideas. */
+/**
+ * Where "Save to…" puts the text: a detail category, or the person's gift ideas. A distinct value,
+ * never a name: a user category may itself be called "Gift idea".
+ */
 sealed interface SaveTarget {
     val label: String
 
@@ -60,7 +63,14 @@ data class PersonSuggestions(val person: PersonRef, val items: List<GroundedSugg
 sealed interface SuggestionCardState {
     data object Hidden : SuggestionCardState
     data object Loading : SuggestionCardState
-    data class Ready(val perPerson: List<PersonSuggestions>) : SuggestionCardState
+    /**
+     * [chosen] keeps the target a row had when its save failed and the row was put back (by person
+     * id and row), so the row comes back as the user left it.
+     */
+    data class Ready(
+        val perPerson: List<PersonSuggestions>,
+        val chosen: Map<Pair<Long, GroundedSuggestion>, SaveTarget> = emptyMap(),
+    ) : SuggestionCardState
     data class Failed(val message: String) : SuggestionCardState
 }
 
@@ -95,9 +105,24 @@ data class EntryUiState(
     val canFindDetails: Boolean
         get() = showFindDetails && nano == NanoReadiness.READY && entry != null && card != SuggestionCardState.Loading
 
-    /** The card's category choices: the visible categories, then "Gift idea". */
+    /** The category names the model may pick from: the visible categories, then "Gift idea". */
     val suggestionCategories: List<String> get() = categories.map { it.name } + GIFT_IDEA
+
+    /** The card's save choices: the visible categories, then the gift-idea target. */
+    val saveTargets: List<SaveTarget>
+        get() = categories.map { SaveTarget.Category(it.id, it.name) } + SaveTarget.GiftIdea
 }
+
+/**
+ * The target a suggestion starts with: the model's [category] name. "Gift idea" is the gift
+ * target (that is what the prompt offers it as); null if the name matches nothing.
+ */
+internal fun defaultTarget(category: String, targets: List<SaveTarget>): SaveTarget? =
+    if (category.equals(GIFT_IDEA, ignoreCase = true)) {
+        SaveTarget.GiftIdea
+    } else {
+        targets.firstOrNull { it is SaveTarget.Category && it.name.equals(category, ignoreCase = true) }
+    }
 
 /**
  * The key in the ViewModel's own [SavedStateHandle] recording that the route's `suggest` flag was
@@ -136,6 +161,17 @@ class EntryViewModel(
 
     /** What the current card (or search) was built from; null when there is none. */
     private var runKey: EntryKey? = null
+
+    /**
+     * Bumped whenever the card is replaced or closed (a new search, a dismiss, an entry change).
+     * A failed save puts its row back only into the card it came from.
+     */
+    private var cardGeneration = 0
+
+    private fun setCard(card: SuggestionCardState) {
+        cardGeneration++
+        _state.update { it.copy(card = card) }
+    }
 
     /**
      * Opens entry [id]. Only the first call counts, so recomposition is harmless. The route's
@@ -191,7 +227,7 @@ class EntryViewModel(
         findJob?.cancel()
         findJob = null
         runKey = null
-        _state.update { it.copy(card = SuggestionCardState.Hidden) }
+        setCard(SuggestionCardState.Hidden)
     }
 
     private suspend fun watchNano() {
@@ -251,14 +287,14 @@ class EntryViewModel(
         val categories = _state.value.suggestionCategories
         findJob?.cancel()
         runKey = null
-        _state.update { it.copy(card = SuggestionCardState.Loading) }
+        setCard(SuggestionCardState.Loading)
         findJob = viewModelScope.launch {
             // Read the row afresh rather than trusting the state: after an edit save, the
             // observed flow may not have re-emitted the edited row yet. The save has committed
             // before the read view is asked again, so this read sees it.
             val entry = journal.item(id).first()
             if (entry == null) {
-                _state.update { it.copy(card = SuggestionCardState.Hidden) }
+                setCard(SuggestionCardState.Hidden)
                 return@launch
             }
             val key = entry.key()
@@ -286,22 +322,23 @@ class EntryViewModel(
             val stale = journal.item(id).first()?.key() != key
             if (stale) log.d { "find details result dropped: entry changed" }
             runKey = if (stale) null else key
-            _state.update { it.copy(card = if (stale) SuggestionCardState.Hidden else card) }
+            setCard(if (stale) SuggestionCardState.Hidden else card)
         }
     }
 
     /**
-     * Saves [suggestion] for [personId] as [text] in [category] (a category name, or "Gift idea"),
-     * then removes its row. The detail's source is this entry.
+     * Saves [suggestion] for [personId] as [text] to [target], then removes its row. The detail's
+     * source is this entry. If the write fails, the row comes back with the submitted text and
+     * target, but only into the same card: if the card was closed or replaced meanwhile, only
+     * the message shows.
      */
-    fun saveSuggestion(personId: Long, suggestion: GroundedSuggestion, text: String, category: String) {
-        val target = if (category.equals(GIFT_IDEA, ignoreCase = true)) {
-            SaveTarget.GiftIdea
-        } else {
-            _state.value.categories.firstOrNull { it.name.equals(category, ignoreCase = true) }
+    fun saveSuggestion(personId: Long, suggestion: GroundedSuggestion, text: String, target: SaveTarget) {
+        val valid = when (target) {
+            SaveTarget.GiftIdea -> target
+            is SaveTarget.Category -> _state.value.categories.firstOrNull { it.id == target.id }
                 ?.let { SaveTarget.Category(it.id, it.name) }
         }
-        if (target == null) {
+        if (valid == null) {
             _state.update { it.copy(message = "Pick a category.") }
             return
         }
@@ -314,17 +351,23 @@ class EntryViewModel(
             return
         }
         removeRow(personId, suggestion)
-        save(personId, target, text, onError = { restoreRow(group.person, suggestion) }) {}
+        val generation = cardGeneration
+        val draft = suggestion.copy(text = text)
+        save(personId, valid, text) { saved ->
+            if (!saved && generation == cardGeneration) restoreRow(group.person, draft, valid)
+        }
     }
 
-    private fun restoreRow(person: PersonRef, suggestion: GroundedSuggestion) = _state.update { s ->
-        val groups = (s.card as? SuggestionCardState.Ready)?.perPerson.orEmpty()
+    private fun restoreRow(person: PersonRef, row: GroundedSuggestion, target: SaveTarget) = _state.update { s ->
+        val ready = s.card as? SuggestionCardState.Ready
+        val groups = ready?.perPerson.orEmpty()
         val merged = if (groups.any { it.person.id == person.id }) {
-            groups.map { if (it.person.id == person.id && suggestion !in it.items) it.copy(items = it.items + suggestion) else it }
+            groups.map { if (it.person.id == person.id && row !in it.items) it.copy(items = it.items + row) else it }
         } else {
-            groups + PersonSuggestions(person, listOf(suggestion))
+            groups + PersonSuggestions(person, listOf(row))
         }
-        s.copy(card = SuggestionCardState.Ready(merged))
+        val chosen = ready?.chosen.orEmpty() + ((person.id to row) to target)
+        s.copy(card = SuggestionCardState.Ready(merged, chosen))
     }
 
     /** Drops one row from the card; nothing is saved. */
@@ -335,7 +378,7 @@ class EntryViewModel(
         findJob?.cancel()
         findJob = null
         runKey = null
-        _state.update { it.copy(card = SuggestionCardState.Hidden) }
+        setCard(SuggestionCardState.Hidden)
     }
 
     private fun removeRow(personId: Long, suggestion: GroundedSuggestion) = _state.update { s ->
@@ -344,20 +387,25 @@ class EntryViewModel(
             if (p.person.id != personId) p
             else p.copy(items = p.items - suggestion).takeIf { it.items.isNotEmpty() }
         }
-        s.copy(card = if (left.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(left))
+        val chosen = card.chosen - (personId to suggestion)
+        s.copy(card = if (left.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(left, chosen))
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
-    /** Saves [text] to [personId]: a detail sourced from this entry, or a gift idea. */
-    fun saveTo(personId: Long, target: SaveTarget, text: String) = save(personId, target, text) {}
+    /**
+     * Saves [text] to [personId]: a detail sourced from this entry, or a gift idea. [onResult] says
+     * whether it was saved (the sheet stays open, with its draft, until it was).
+     */
+    fun saveTo(personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit = {}) =
+        save(personId, target, text, onResult)
 
-    private fun save(personId: Long, target: SaveTarget, text: String, onError: () -> Unit = {}, onSaved: () -> Unit) {
-        val entry = _state.value.entry ?: return
+    private fun save(personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit) {
+        val entry = _state.value.entry ?: return onResult(false)
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
             _state.update { it.copy(message = "Write something to remember.") }
-            return
+            return onResult(false)
         }
         val name = _state.value.people.firstOrNull { it.id == personId }?.displayName
         viewModelScope.launch {
@@ -365,16 +413,15 @@ class EntryViewModel(
                 is SaveTarget.Category -> memory.addDetail(personId, target.id, trimmed, sourceEntryId = entry.id)
                 SaveTarget.GiftIdea -> memory.addGift(personId, trimmed, occasion = null)
             }
-            if (result is DataResult.Success) onSaved()
             val message = when (result) {
                 is DataResult.Success -> if (name != null) "Saved to $name · ${target.label}" else "Saved to ${target.label}"
                 is DataResult.Error -> {
-                    onError()
-                    log.e(result.throwable) { "save to failed" }
+                    log.e { "save to failed: ${result.throwable::class.simpleName}" }
                     (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: "Couldn't save. Please try again."
                 }
                 DataResult.Loading -> null
             }
+            onResult(result is DataResult.Success)
             _state.update { it.copy(message = message) }
         }
     }

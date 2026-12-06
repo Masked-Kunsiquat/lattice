@@ -62,6 +62,8 @@ class EntryContentTest {
         val saves = mutableListOf<Triple<Long, SaveTarget, String>>()
     }
 
+    private var saveSucceeds = true
+
     private fun ComposeUiTest.show(s: EntryUiState = state): Recorded {
         val r = Recorded()
         setContent {
@@ -71,7 +73,7 @@ class EntryContentTest {
                     onBack = {},
                     onEdit = { r.edits += Unit },
                     onOpenPerson = { r.people += it },
-                    onSaveTo = { person, target, text -> r.saves += Triple(person, target, text) },
+                    onSaveTo = { person, target, text, done -> r.saves += Triple(person, target, text); done(saveSucceeds) },
                     onFindDetails = {},
                     onMessageShown = {},
                 )
@@ -106,7 +108,7 @@ class EntryContentTest {
         setContent {
             LatticeTheme {
                 EntryContent(
-                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _ -> },
+                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _ -> },
                     onFindDetails = { taps++ }, onMessageShown = {},
                 )
             }
@@ -164,5 +166,28 @@ class EntryContentTest {
         openSaveTo(0)
         onNodeWithTag("save-person-7").performClick()
         onNodeWithTag("save-to-confirm").assertIsNotEnabled()
+    }
+
+    @Test fun aFailedSaveKeepsTheSheetAndItsDraft() = runComposeUiTest {
+        saveSucceeds = false
+        val r = show()
+        openSaveTo(1)
+        onNodeWithTag("save-to-text").performTextReplacement("New job Monday")
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitForIdle()
+        assertEquals(1, r.saves.size)
+        onNodeWithTag("save-to-text").assertTextContains("New job Monday")
+        onNodeWithTag("save-to-confirm").assertIsEnabled()
+    }
+
+    @Test fun aSuccessfulSaveClosesTheSheet() = runComposeUiTest {
+        show()
+        openSaveTo(1)
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("save-to-text")).fetchSemanticsNodes().isEmpty() }
     }
 }

@@ -34,20 +34,20 @@ import com.lattice.core.ai.GroundedSuggestion
 
 /** What the card's buttons do; the read view passes the ViewModel's functions. */
 internal class SuggestionCardActions(
-    val onSave: (personId: Long, suggestion: GroundedSuggestion, text: String, category: String) -> Unit,
+    val onSave: (personId: Long, suggestion: GroundedSuggestion, text: String, target: SaveTarget) -> Unit,
     val onDismiss: (personId: Long, suggestion: GroundedSuggestion) -> Unit,
     val onDismissCard: () -> Unit,
     val onTryAgain: () -> Unit,
 )
 
 /**
- * The Find details card. Nothing on it is saved until Save is tapped. [categories] are the
- * category names a row can switch to ("Gift idea" last).
+ * The Find details card. Nothing on it is saved until Save is tapped. [targets] are what a row
+ * can switch to (the categories, then the gift-idea target).
  */
 @Composable
 internal fun SuggestionCard(
     state: SuggestionCardState,
-    categories: List<String>,
+    targets: List<SaveTarget>,
     actions: SuggestionCardActions,
     modifier: Modifier = Modifier,
 ) {
@@ -76,7 +76,7 @@ internal fun SuggestionCard(
                         Text("Details for ${group.person.displayName}?", style = MaterialTheme.typography.labelLarge)
                         group.items.forEach { item ->
                             key(item.sentenceIndex, item.text) {
-                                SuggestionRow(group.person.id, item, categories, actions)
+                                SuggestionRow(group.person.id, item, state.chosen[group.person.id to item], targets, actions)
                             }
                         }
                     }
@@ -88,8 +88,14 @@ internal fun SuggestionCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SuggestionRow(personId: Long, item: GroundedSuggestion, categories: List<String>, actions: SuggestionCardActions) {
-    var category by remember(item) { mutableStateOf(item.category) }
+private fun SuggestionRow(
+    personId: Long,
+    item: GroundedSuggestion,
+    chosen: SaveTarget?,
+    targets: List<SaveTarget>,
+    actions: SuggestionCardActions,
+) {
+    var target by remember(item) { mutableStateOf(chosen ?: defaultTarget(item.category, targets)) }
     var editing by remember(item) { mutableStateOf(false) }
     var text by remember(item) { mutableStateOf(item.text) }
     var choosing by remember(item) { mutableStateOf(false) }
@@ -112,18 +118,18 @@ private fun SuggestionRow(personId: Long, item: GroundedSuggestion, categories: 
             Box {
                 AssistChip(
                     onClick = { choosing = true },
-                    label = { Text(category) },
+                    label = { Text(target?.label ?: item.category) },
                     modifier = Modifier.testTag("$tag-category"),
                 )
                 DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                    categories.forEach { c ->
-                        DropdownMenuItem(text = { Text(c) }, onClick = { category = c; choosing = false })
+                    targets.forEach { t ->
+                        DropdownMenuItem(text = { Text(t.label) }, onClick = { target = t; choosing = false })
                     }
                 }
             }
             TextButton(
-                onClick = { actions.onSave(personId, item, text, category) },
-                enabled = text.isNotBlank(),
+                onClick = { target?.let { actions.onSave(personId, item, text, it) } },
+                enabled = text.isNotBlank() && target != null,
                 modifier = Modifier.testTag("$tag-save"),
             ) { Text("Save") }
             if (!editing) {

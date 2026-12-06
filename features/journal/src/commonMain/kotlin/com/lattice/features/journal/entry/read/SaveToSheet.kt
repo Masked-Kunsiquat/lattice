@@ -21,6 +21,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,7 +45,8 @@ internal fun SaveToSheet(
     sentence: String,
     people: List<PersonSummary>,
     categories: List<DetailCategory>,
-    onSave: (personId: Long, target: SaveTarget, text: String) -> Unit,
+    /** [done] reports whether it was saved; Save stays disabled until then, so it cannot save twice. */
+    onSave: (personId: Long, target: SaveTarget, text: String, done: (saved: Boolean) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var text by rememberSaveable(sentence) { mutableStateOf(sentence) }
@@ -56,6 +58,7 @@ internal fun SaveToSheet(
         else -> categories.firstOrNull { it.id == key }?.let { SaveTarget.Category(it.id, it.name) }
     }
     val person = personId?.takeIf { id -> people.any { it.id == id } }
+    var pending by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -112,8 +115,13 @@ internal fun SaveToSheet(
             }
 
             Button(
-                onClick = { if (person != null && target != null) onSave(person, target, text.trim()) },
-                enabled = person != null && target != null && text.isNotBlank(),
+                onClick = {
+                    if (person != null && target != null) {
+                        pending = true
+                        onSave(person, target, text.trim()) { pending = false }
+                    }
+                },
+                enabled = person != null && target != null && text.isNotBlank() && !pending,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("save-to-confirm"),
             ) { Text("Save") }
         }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +31,10 @@ class SuggestionCardTest {
         ),
     )
 
+    private val notes = SaveTarget.Category(1, "Notes")
+    private val likes = SaveTarget.Category(2, "Likes")
+    private val targets = listOf(notes, likes, SaveTarget.GiftIdea)
+
     private class Recorded {
         val saves = mutableListOf<List<Any>>()
         val dismissed = mutableListOf<Pair<Long, GroundedSuggestion>>()
@@ -40,14 +45,14 @@ class SuggestionCardTest {
     private fun ComposeUiTest.show(state: SuggestionCardState): Recorded {
         val r = Recorded()
         val actions = SuggestionCardActions(
-            onSave = { p, s, t, c -> r.saves += listOf(p, s, t, c) },
+            onSave = { p, s, t, target -> r.saves += listOf(p, s, t, target) },
             onDismiss = { p, s -> r.dismissed += p to s },
             onDismissCard = { r.cardDismissed++ },
             onTryAgain = { r.retries++ },
         )
         setContent {
             LatticeTheme {
-                Box { SuggestionCard(state, listOf("Notes", "Likes", GIFT_IDEA), actions) }
+                Box { SuggestionCard(state, targets, actions) }
             }
         }
         return r
@@ -64,7 +69,7 @@ class SuggestionCardTest {
         // Save as suggested.
         onNodeWithTag("${tag(7, figs)}-save").performClick()
         waitForIdle()
-        assertEquals(listOf<Any>(7L, figs, "loves figs", "Likes"), r.saves.last())
+        assertEquals(listOf<Any>(7L, figs, "loves figs", likes), r.saves.last())
 
         // Edit inline, then Save.
         onNodeWithTag("${tag(7, chess)}-edit").performClick()
@@ -72,7 +77,7 @@ class SuggestionCardTest {
         onNodeWithTag("${tag(7, chess)}-field").performTextReplacement("chess")
         onNodeWithTag("${tag(7, chess)}-save").performClick()
         waitForIdle()
-        assertEquals(listOf<Any>(7L, chess, "chess", "Likes"), r.saves.last())
+        assertEquals(listOf<Any>(7L, chess, "chess", likes), r.saves.last())
 
         // Change the category to Gift idea, then Save.
         onNodeWithTag("${tag(8, scarf)}-category").performClick()
@@ -81,7 +86,7 @@ class SuggestionCardTest {
         waitForIdle()
         onNodeWithTag("${tag(8, scarf)}-save").performClick()
         waitForIdle()
-        assertEquals(listOf<Any>(8L, scarf, "a red scarf", GIFT_IDEA), r.saves.last())
+        assertEquals(listOf<Any>(8L, scarf, "a red scarf", SaveTarget.GiftIdea), r.saves.last())
 
         // × on a row, and × on the card.
         onNodeWithTag("${tag(8, scarf)}-dismiss").performClick()
@@ -109,5 +114,34 @@ class SuggestionCardTest {
         state = SuggestionCardState.Loading
         waitForIdle()
         onNodeWithText("Finding details…").assertExists()
+    }
+
+    @Test fun aUserCategoryNamedGiftIdeaSavesAsThatCategory() = runComposeUiTest {
+        val giftCategory = SaveTarget.Category(5, GIFT_IDEA)
+        val r = Recorded()
+        val actions = SuggestionCardActions({ p, s, t, target -> r.saves += listOf(p, s, t, target) }, { _, _ -> }, {}, {})
+        val row = GroundedSuggestion(0, "a red scarf", "Notes")
+        val state = SuggestionCardState.Ready(listOf(PersonSuggestions(PersonRef(7, "Sam"), listOf(row))))
+        setContent { LatticeTheme { Box { SuggestionCard(state, listOf(notes, giftCategory, SaveTarget.GiftIdea), actions) } } }
+        onNodeWithTag("${tag(7, row)}-category").performClick()
+        waitForIdle()
+        // The menu lists both "Gift idea" choices: the first is the user's category.
+        onAllNodesWithText(GIFT_IDEA)[0].performClick()
+        waitForIdle()
+        onNodeWithTag("${tag(7, row)}-save").performClick()
+        waitForIdle()
+        assertEquals(listOf<Any>(7L, row, "a red scarf", giftCategory), r.saves.last())
+    }
+
+    @Test fun aRestoredRowKeepsItsChosenTarget() = runComposeUiTest {
+        val row = GroundedSuggestion(0, "figs", "Likes")
+        val state = SuggestionCardState.Ready(
+            listOf(PersonSuggestions(PersonRef(7, "Sam"), listOf(row))),
+            chosen = mapOf((7L to row) to SaveTarget.GiftIdea),
+        )
+        val r = show(state)
+        onNodeWithTag("${tag(7, row)}-save").performClick()
+        waitForIdle()
+        assertEquals(listOf<Any>(7L, row, "figs", SaveTarget.GiftIdea), r.saves.last())
     }
 }

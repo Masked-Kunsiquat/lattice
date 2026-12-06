@@ -8,6 +8,8 @@ import com.lattice.core.ai.MAX_PEOPLE
 import com.lattice.core.ai.MAX_SENTENCES
 import com.lattice.core.ai.OnDeviceAiException
 import com.lattice.core.ai.RawSuggestion
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Mood
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -88,6 +91,16 @@ class SuggestionsTest {
     private fun EntryViewModel.openReady(id: Long, suggest: Boolean = false): EntryUiState {
         open(id, suggest)
         return until { it.loaded && it.categories.isNotEmpty() && it.suggestionsEnabled != null && it.nano != NanoReadiness.CHECKING }
+    }
+
+    /** The card's target for a category name, as the row would start with it. */
+    private fun EntryViewModel.target(name: String): SaveTarget = assertNotNull(defaultTarget(name, state.value.saveTargets))
+
+    /** Makes every insert into [table] fail, as a full disk or a broken database would. */
+    private fun failInserts(table: String) = await {
+        db.useWriterConnection { c ->
+            c.execSQL("CREATE TRIGGER fail_$table BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'no'); END")
+        }
     }
 
     private fun <T> ok(result: DataResult<T>): T = (result as DataResult.Success).data
@@ -226,7 +239,7 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val first = vm.ready().perPerson.single().items.first()
-        vm.saveSuggestion(sam, first, first.text, first.category)
+        vm.saveSuggestion(sam, first, first.text, vm.target(first.category))
         assertEquals("Saved to Sam · Likes", vm.until { it.message != null }.message)
         val saved = details(sam).single()
         assertEquals("loves figs", saved.text)
@@ -249,8 +262,8 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val item = vm.ready().perPerson.single().items.single()
-        vm.saveSuggestion(sam, item, item.text, item.category)
-        vm.saveSuggestion(sam, item, item.text, item.category)
+        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
         vm.until { it.message != null }
         assertEquals(1, details(sam).size)
     }
@@ -263,7 +276,7 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val item = vm.ready().perPerson.single().items.single()
-        vm.saveSuggestion(sam, item, "  Figs  ", item.category)
+        vm.saveSuggestion(sam, item, "  Figs  ", vm.target(item.category))
         vm.until { it.message != null }
         assertEquals(listOf("Figs"), details(sam).map { it.text })
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
@@ -277,10 +290,66 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val item = vm.ready().perPerson.single().items.single()
-        vm.saveSuggestion(sam, item, item.text, GIFT_IDEA)
+        vm.saveSuggestion(sam, item, item.text, SaveTarget.GiftIdea)
         assertEquals("Saved to Sam · Gift idea", vm.until { it.message != null }.message)
         assertEquals(listOf("a red scarf"), await { memory.memory(sam).first() }.openGifts.map { it.text })
         assertTrue(details(sam).isEmpty())
+    }
+
+    @Test fun aUserCategoryNamedGiftIdeaSavesADetail() {
+        val sam = create("Sam", "sam")
+        val giftCategory = ok(await { memory.addCategory(GIFT_IDEA) })
+        val id = entry("@sam wants a red scarf.")
+        suggester.answer = { listOf(RawSuggestion(0, "a red scarf", "Notes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        vm.saveSuggestion(sam, item, item.text, SaveTarget.Category(giftCategory, GIFT_IDEA))
+        vm.until { it.message != null }
+        assertEquals(listOf(giftCategory), details(sam).map { it.categoryId })
+        assertTrue(await { memory.memory(sam).first() }.openGifts.isEmpty())
+    }
+
+    @Test fun aFailedSavePutsTheRowBackWithTheSubmittedEdits() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs and dates.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs and dates", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        failInserts("gifts")
+        vm.saveSuggestion(sam, item, "figs", SaveTarget.GiftIdea)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        val card = vm.ready()
+        val restored = card.perPerson.single().items.single()
+        assertEquals(GroundedSuggestion(0, "figs", "Likes"), restored)
+        assertEquals(SaveTarget.GiftIdea, card.chosen[sam to restored])
+    }
+
+    @Test fun aFailedSaveDoesNotBringBackADismissedCard() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs. @sam plays chess.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes"), RawSuggestion(1, "plays chess", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.first()
+        failInserts("person_details")
+        // Hold the writer so the save waits; dismiss the card meanwhile; then let the save fail.
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            db.useWriterConnection { held.complete(Unit); release.await() }
+        }
+        await { held.await() }
+        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+        vm.dismissCard()
+        release.complete(Unit)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+        await { holder.join() }
     }
 
     @Test fun failureShowsReasonAndKeepsEntry() {
