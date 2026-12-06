@@ -1,5 +1,6 @@
 package com.lattice.features.people
 
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Mood
@@ -20,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -194,8 +196,18 @@ class PersonViewModelTest {
         val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
         val first = CompletableDeferred<Unit>()
         var secondRan = false
+        // Hold the writer so the first add is still pending when the second tap arrives;
+        // otherwise a fast first write can finish before the second call and the test races.
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            db.useWriterConnection { held.complete(Unit); release.await() }
+        }
+        await { held.await() }
         vm.addDetail(likes.id, "tea") { first.complete(Unit) }
         vm.addDetail(likes.id, "tea") { secondRan = true }
+        release.complete(Unit)
+        await { holder.join() }
         await { first.await() }
         // The flag is clear again after success: a later add goes through.
         val third = CompletableDeferred<Unit>()
