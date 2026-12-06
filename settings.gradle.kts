@@ -20,6 +20,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Lattice"
 include(":app")
+include(":core:ai")
 include(":core:data")
 include(":core:ui")
 include(":features:journal")

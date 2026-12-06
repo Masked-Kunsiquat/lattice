@@ -1,0 +1,113 @@
+package com.lattice.features.journal.entry.read
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.ai.GIFT_IDEA
+import com.lattice.core.ai.GroundedSuggestion
+import com.lattice.core.data.model.PersonRef
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class SuggestionCardTest {
+    private val figs = GroundedSuggestion(0, "loves figs", "Likes")
+    private val chess = GroundedSuggestion(1, "plays chess", "Likes")
+    private val scarf = GroundedSuggestion(2, "a red scarf", "Notes")
+    private val ready = SuggestionCardState.Ready(
+        listOf(
+            PersonSuggestions(PersonRef(7, "Sam"), listOf(figs, chess)),
+            PersonSuggestions(PersonRef(8, "Zoe"), listOf(scarf)),
+        ),
+    )
+
+    private class Recorded {
+        val saves = mutableListOf<List<Any>>()
+        val dismissed = mutableListOf<Pair<Long, GroundedSuggestion>>()
+        var cardDismissed = 0
+        var retries = 0
+    }
+
+    private fun ComposeUiTest.show(state: SuggestionCardState): Recorded {
+        val r = Recorded()
+        val actions = SuggestionCardActions(
+            onSave = { p, s, t, c -> r.saves += listOf(p, s, t, c) },
+            onDismiss = { p, s -> r.dismissed += p to s },
+            onDismissCard = { r.cardDismissed++ },
+            onTryAgain = { r.retries++ },
+        )
+        setContent {
+            LatticeTheme {
+                Box { SuggestionCard(state, listOf("Notes", "Likes", GIFT_IDEA), actions) }
+            }
+        }
+        return r
+    }
+
+    private fun tag(person: Long, s: GroundedSuggestion) = "suggestion-$person-${s.sentenceIndex}-${s.text}"
+
+    @Test fun cardRowsSaveEditDismiss() = runComposeUiTest {
+        val r = show(ready)
+        onNodeWithText("Details for Sam?").assertExists()
+        onNodeWithText("Details for Zoe?").assertExists()
+        onNodeWithText("loves figs").assertExists()
+
+        // Save as suggested.
+        onNodeWithTag("${tag(7, figs)}-save").performClick()
+        waitForIdle()
+        assertEquals(listOf<Any>(7L, figs, "loves figs", "Likes"), r.saves.last())
+
+        // Edit inline, then Save.
+        onNodeWithTag("${tag(7, chess)}-edit").performClick()
+        waitForIdle()
+        onNodeWithTag("${tag(7, chess)}-field").performTextReplacement("chess")
+        onNodeWithTag("${tag(7, chess)}-save").performClick()
+        waitForIdle()
+        assertEquals(listOf<Any>(7L, chess, "chess", "Likes"), r.saves.last())
+
+        // Change the category to Gift idea, then Save.
+        onNodeWithTag("${tag(8, scarf)}-category").performClick()
+        waitForIdle()
+        onNodeWithText(GIFT_IDEA).performClick()
+        waitForIdle()
+        onNodeWithTag("${tag(8, scarf)}-save").performClick()
+        waitForIdle()
+        assertEquals(listOf<Any>(8L, scarf, "a red scarf", GIFT_IDEA), r.saves.last())
+
+        // × on a row, and × on the card.
+        onNodeWithTag("${tag(8, scarf)}-dismiss").performClick()
+        waitForIdle()
+        assertEquals(listOf(8L to scarf), r.dismissed)
+        onNodeWithTag("suggestion-card-dismiss").performClick()
+        waitForIdle()
+        assertEquals(1, r.cardDismissed)
+    }
+
+    @Test fun failedCardShowsTryAgain() = runComposeUiTest {
+        val message = "This entry is too long for suggestions."
+        val r = show(SuggestionCardState.Failed(message))
+        onNodeWithText(message).assertExists()
+        onNodeWithText("Try again").performClick()
+        waitForIdle()
+        assertEquals(1, r.retries)
+    }
+
+    @Test fun hiddenShowsNothingAndLoadingShowsProgress() = runComposeUiTest {
+        var state by mutableStateOf<SuggestionCardState>(SuggestionCardState.Hidden)
+        val actions = SuggestionCardActions({ _, _, _, _ -> }, { _, _ -> }, {}, {})
+        setContent { LatticeTheme { SuggestionCard(state, emptyList(), actions) } }
+        onNodeWithTag("suggestion-card").assertDoesNotExist()
+        state = SuggestionCardState.Loading
+        waitForIdle()
+        onNodeWithText("Finding details…").assertExists()
+    }
+}

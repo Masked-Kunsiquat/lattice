@@ -1,0 +1,168 @@
+package com.lattice.features.journal.entry.read
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.model.DetailCategory
+import com.lattice.core.data.model.PersonRef
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+
+@OptIn(ExperimentalTestApi::class)
+class EntryContentTest {
+    private val notes = DetailCategory(1, "Notes", "notes", 0, false)
+    private val likes = DetailCategory(2, "Likes", "likes", 1, false)
+    private val sam = PersonSummary(7, "Sam", "sam", null)
+    private val zoe = PersonSummary(8, "Zoe", "zoe", null)
+    private val alex = PersonSummary(9, "Alex", "alex", null)
+
+    private val state = EntryUiState(
+        loaded = true,
+        entry = TimelineItem(
+            id = 42,
+            kind = EntryKind.ENTRY,
+            occurredAt = Instant.parse("2026-12-04T09:05:00Z"),
+            localDate = LocalDate(2026, 12, 4),
+            mood = Mood(0.8, null),
+            text = "Lunch with @zoe. She starts a new job Monday!",
+            trackers = emptyList(),
+            withPeople = listOf(PersonRef(7, "Sam")),
+            mentioned = listOf(PersonRef(8, "Zoe")),
+        ),
+        sentences = listOf("Lunch with @zoe.", "She starts a new job Monday!"),
+        zone = TimeZone.UTC,
+        people = listOf(sam, zoe, alex),
+        categories = listOf(notes, likes),
+    )
+
+    private class Recorded {
+        val edits = mutableListOf<Unit>()
+        val people = mutableListOf<Long>()
+        val saves = mutableListOf<Triple<Long, SaveTarget, String>>()
+    }
+
+    private fun ComposeUiTest.show(s: EntryUiState = state): Recorded {
+        val r = Recorded()
+        setContent {
+            LatticeTheme {
+                EntryContent(
+                    state = s,
+                    onBack = {},
+                    onEdit = { r.edits += Unit },
+                    onOpenPerson = { r.people += it },
+                    onSaveTo = { person, target, text -> r.saves += Triple(person, target, text) },
+                    onFindDetails = {},
+                    onMessageShown = {},
+                )
+            }
+        }
+        return r
+    }
+
+    private fun ComposeUiTest.openSaveTo(sentence: Int) {
+        onNodeWithTag("sentence-$sentence").performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("Save to…").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("save-to-text")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun readViewShowsSentencesAndPeople() = runComposeUiTest {
+        val r = show()
+        onNodeWithText("Lunch with @zoe.").assertExists()
+        onNodeWithText("She starts a new job Monday!").assertExists()
+        onNodeWithText("Fri 4 Dec 2026 · 09:05", substring = true).assertExists()
+        onNodeWithTag("person-with-7").assertExists()
+        onNodeWithTag("person-mentioned-8").performClick()
+        waitForIdle()
+        assertEquals(listOf(8L), r.people)
+        // Suggestions are off (the default): no Find details.
+        onNodeWithText("Find details").assertDoesNotExist()
+    }
+
+    @Test fun findDetailsShownWhenOnAndEnabledOnlyWhenNanoReady() = runComposeUiTest {
+        var s by mutableStateOf(state.copy(suggestionsEnabled = true, nano = NanoReadiness.CHECKING))
+        var taps = 0
+        setContent {
+            LatticeTheme {
+                EntryContent(
+                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _ -> },
+                    onFindDetails = { taps++ }, onMessageShown = {},
+                )
+            }
+        }
+        onNodeWithText("Find details").assertIsNotEnabled()
+        s = s.copy(nano = NanoReadiness.READY)
+        waitForIdle()
+        onNodeWithText("Find details").assertIsEnabled().performClick()
+        waitForIdle()
+        assertEquals(1, taps)
+    }
+
+    @Test fun editButtonOpensEditor() = runComposeUiTest {
+        val r = show()
+        onNodeWithTag("edit").performClick()
+        waitForIdle()
+        assertEquals(1, r.edits.size)
+    }
+
+    @Test fun longPressSentenceOffersSaveTo() = runComposeUiTest {
+        show()
+        onNodeWithText("Save to…").assertDoesNotExist()
+        onNodeWithTag("sentence-1").performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText("Save to…").assertExists()
+        onNodeWithText("Save to…").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("save-to-text")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("save-to-text").assertTextContains("She starts a new job Monday!")
+        onNodeWithText("Gift idea").assertExists()
+    }
+
+    @Test fun saveToSendsPersonCategoryAndSentence() = runComposeUiTest {
+        val r = show()
+        openSaveTo(1)
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitForIdle()
+        assertEquals(listOf(Triple(8L, SaveTarget.Category(1, "Notes") as SaveTarget, "She starts a new job Monday!")), r.saves)
+    }
+
+    @Test fun editedTextIsSaved() = runComposeUiTest {
+        val r = show()
+        openSaveTo(1)
+        onNodeWithTag("save-to-text").performTextReplacement("New job Monday")
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-gift").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitForIdle()
+        assertEquals(listOf(Triple(8L, SaveTarget.GiftIdea as SaveTarget, "New job Monday")), r.saves)
+    }
+
+    @Test fun saveNeedsACategory() = runComposeUiTest {
+        show()
+        openSaveTo(0)
+        onNodeWithTag("save-person-7").performClick()
+        onNodeWithTag("save-to-confirm").assertIsNotEnabled()
+    }
+}

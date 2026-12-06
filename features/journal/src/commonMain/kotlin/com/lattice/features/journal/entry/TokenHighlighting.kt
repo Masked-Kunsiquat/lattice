@@ -27,11 +27,12 @@ internal fun highlightTokens(text: String, colors: (TokenKind) -> Color): Annota
         }
     }
 
+/** The theme colour for each token kind, shared by the editor and the read view. */
 @Composable
-internal fun rememberTokenTransformation(): VisualTransformation {
+internal fun rememberTokenColors(): (TokenKind) -> Color {
     val scheme = MaterialTheme.colorScheme
     return remember(scheme) {
-        val colors = { kind: TokenKind ->
+        { kind: TokenKind ->
             when (kind) {
                 TokenKind.PERSON -> scheme.primary
                 TokenKind.TRACKER -> scheme.tertiary
@@ -39,6 +40,13 @@ internal fun rememberTokenTransformation(): VisualTransformation {
                 TokenKind.PLACE -> scheme.error
             }
         }
+    }
+}
+
+@Composable
+internal fun rememberTokenTransformation(): VisualTransformation {
+    val colors = rememberTokenColors()
+    return remember(colors) {
         VisualTransformation { TransformedText(highlightTokens(it.text, colors), OffsetMapping.Identity) }
     }
 }

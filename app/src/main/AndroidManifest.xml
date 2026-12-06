@@ -2,7 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Everything is local: no INTERNET permission. -->
+    <!--
+      Everything is local: no INTERNET permission. ML Kit GenAI (genai-prompt) pulls in
+      transport-backend-cct, which declares INTERNET and ACCESS_NETWORK_STATE for telemetry; both are
+      removed here. Gemini Nano runs, and downloads its model, in AICore (a system app). CI checks the
+      debug APK's permissions.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
+    <!-- Posting reminder notifications (a runtime request on API 33+, asked from Settings > Reminders). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- WorkManager's manifest already adds this; declared here because TimeChangeReceiver needs it. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
       allowBackup is off: the database key is bound to the Keystore, so a restored database could not
@@ -32,6 +44,22 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Reminders: requeue on a clock, zone or boot change (system broadcasts, so exported). -->
+        <receiver
+            android:name=".reminders.TimeChangeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The digest's snooze actions: explicit broadcasts from our own PendingIntents only. -->
+        <receiver
+            android:name=".reminders.SnoozeReceiver"
+            android:exported="false" />
 
         <!-- WorkManager is initialised by LatticeApp (workManagerFactory()), so Koin can build workers. -->
         <provider

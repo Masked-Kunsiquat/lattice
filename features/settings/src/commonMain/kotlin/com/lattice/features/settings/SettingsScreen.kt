@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,11 +19,19 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(
     onTrackerBoard: () -> Unit,
     onData: () -> Unit,
+    onReminders: () -> Unit,
+    onSuggestions: () -> Unit,
+    onCategories: () -> Unit,
+    onLabels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
         SettingsRow("Tracker board", "Add, edit, reorder and archive trackers", onTrackerBoard)
+        SettingsRow("Reminders", "Daily digest and check-in reminder", onReminders)
+        SettingsRow("Suggestions", "Detail suggestions from entries, on this phone", onSuggestions)
+        SettingsRow("People: Categories", "Detail categories on a person's page", onCategories)
+        SettingsRow("People: Labels", "Relationship labels", onLabels)
         SettingsRow("Data", "Export or import everything", onData)
     }
 }

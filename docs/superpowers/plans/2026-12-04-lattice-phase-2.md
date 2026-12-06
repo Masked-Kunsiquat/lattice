@@ -702,10 +702,17 @@ app/  ai/ (ML Kit), reminders/ (DataStore, schedulers, workers, receivers, notif
   - Inference and the model download run in AICore, a system app, so the app itself needs no network.
   - With the permission removed, ML Kit's telemetry cannot leave the device.
   - The phone smoke test confirms that Nano still works.
-- **CI:** add a step to the `build` matrix job after `assembleDebug`. It fails if the debug APK requests either permission:
+- **CI:** add a step to the `build` matrix job after `assembleDebug`. It fails if the debug APK requests either permission, and also if the check cannot run (missing APK or aapt2, or output that is not this app's). The step uses `shell: bash`; the subshell keeps `set -e` out of an interactive shell when run locally:
   ```bash
-  AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
-  if "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk | grep -E 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)'; then exit 1; fi
+  (
+    set -euo pipefail
+    APK=app/build/outputs/apk/debug/app-debug.apk
+    test -f "$APK"
+    AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+    PERMS=$("$AAPT2" dump permissions "$APK")
+    grep -q '^package: com.lattice' <<<"$PERMS"
+    if grep -E 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$PERMS"; then exit 1; fi
+  )
   ```
   The same check goes into CLAUDE.md's Verification section.
 - **Koin:** `single<NanoInitializer> { MlKitNanoInitializer(...) }` and `single<DetailSuggester> { MlKitDetailSuggester(...) }` in `appModule`.
@@ -715,7 +722,7 @@ app/  ai/ (ML Kit), reminders/ (DataStore, schedulers, workers, receivers, notif
 - [ ] **Step 3: Verify.**
   - Run `./gradlew --max-workers=2 :app:testDebugUnitTest lint assembleDebug`.
   - Then run the aapt2 command above locally. Expected: no output, and exit 0.
-  - Also run `"$AAPT2" dump badging app/build/outputs/apk/debug/app-debug.apk | grep uses-permission`. Expected: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, WorkManager's `WAKE_LOCK` and `FOREGROUND_SERVICE`, and the AICore `BIND_SERVICE` permission; no `INTERNET` and no `ACCESS_NETWORK_STATE`.
+  - Also run (with `AAPT2` set as above) `"$AAPT2" dump badging app/build/outputs/apk/debug/app-debug.apk | grep uses-permission`. Expected: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, WorkManager's `WAKE_LOCK` and `FOREGROUND_SERVICE`, and the AICore `BIND_SERVICE` permission; no `INTERNET` and no `ACCESS_NETWORK_STATE`.
 - [ ] **Step 4: Commit**: `feat(app): Gemini Nano detail suggestions via ML Kit, network permissions stripped`
 
 ---

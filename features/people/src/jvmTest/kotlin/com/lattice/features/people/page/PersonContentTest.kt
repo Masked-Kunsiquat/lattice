@@ -95,6 +95,14 @@ class PersonContentTest {
         assertEquals(listOf("setGiftStatus(1,BOUGHT)", "setGiftStatus(2,GIVEN)"), actions.calls)
     }
 
+    @Test fun deletePersonDialogSaysWhatIsLost() = runComposeUiTest {
+        show(state())
+        onNodeWithText("⋮").performClick()
+        onNodeWithText("Delete").performClick()
+        onNodeWithText("Their details, dates, gifts and links are deleted too.", substring = true).assertExists()
+        onNodeWithText("Their entries are kept.", substring = true).assertExists()
+    }
+
     @Test fun deleteDetailAsksFirst() = runComposeUiTest {
         val actions = RecordingActions()
         show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)

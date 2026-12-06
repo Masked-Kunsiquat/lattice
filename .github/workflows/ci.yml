@@ -53,6 +53,21 @@ jobs:
       - name: ./gradlew ${{ matrix.tasks }}
         run: ./gradlew ${{ matrix.tasks }} --stacktrace
 
+      # Local only: ML Kit's transport library declares INTERNET and ACCESS_NETWORK_STATE, and the
+      # app manifest removes both. Fail if either reaches the debug APK, and fail if the check
+      # itself cannot run (no APK, no aapt2, or output that is not this app's).
+      - name: No network permissions in the debug APK
+        if: matrix.name == 'build'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          PERMS=$("$AAPT2" dump permissions "$APK")
+          grep -q '^package: com.lattice' <<<"$PERMS"
+          if grep -E 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)' <<<"$PERMS"; then exit 1; fi
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

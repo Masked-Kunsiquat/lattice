@@ -27,7 +27,7 @@ object LabelsDestination
 @Serializable
 object TodayDestination
 
-/** [onOpenEntry] opens the entry editor; it is passed in so this module does not depend on the journal. */
+/** [onOpenEntry] opens the entry read view; it is passed in so this module does not depend on the journal. */
 fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavController) {
     composable<PeopleDestination> {
         PeopleListScreen(

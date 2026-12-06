@@ -65,12 +65,14 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 
 /**
- * Writes a new entry ([id] null) or edits one. [onDone] runs after save or delete and on back;
- * with unsaved changes, back first asks "Discard changes?".
+ * Writes a new entry ([id] null) or edits one. [onSaved] runs after a save with the entry's id and
+ * whether it was new; [onDone] runs after delete and on back. With unsaved changes, back first asks
+ * "Discard changes?".
  */
 @Composable
 fun EntryEditorScreen(
     id: Long?,
+    onSaved: (id: Long, wasNew: Boolean) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: EntryEditorViewModel = koinViewModel(),
@@ -78,7 +80,11 @@ fun EntryEditorScreen(
     LaunchedEffect(id) { viewModel.load(id) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.saved, state.deleted, state.notFound) {
-        if (state.saved || state.deleted || state.notFound) onDone()
+        val savedId = state.savedId
+        when {
+            state.deleted || state.notFound -> onDone()
+            state.saved && savedId != null -> onSaved(savedId, state.isNew)
+        }
     }
     // Back (system or top bar) with unsaved changes asks first; a clean editor just leaves.
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }

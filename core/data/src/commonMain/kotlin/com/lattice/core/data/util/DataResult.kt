@@ -44,3 +44,14 @@ inline fun <T, R> DataResult<T>.fold(
     is DataResult.Success -> onSuccess(data)
     is DataResult.Error -> onError(throwable)
 }
+
+/**
+ * The value of a [DataResult.Success], for callers whose own error handling is exception-based
+ * (WorkManager workers, the suggestion run). An [DataResult.Error] rethrows its cause; [DataResult.Loading]
+ * is not a one-shot result and throws [IllegalStateException].
+ */
+fun <T> DataResult<T>.getOrThrow(): T = when (this) {
+    is DataResult.Success -> data
+    is DataResult.Error -> throw throwable
+    is DataResult.Loading -> throw IllegalStateException("A one-shot DataResult cannot be Loading")
+}
