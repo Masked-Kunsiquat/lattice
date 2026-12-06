@@ -3,6 +3,7 @@ package com.lattice.features.journal.entry.read
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.db.testing.withWriterHeld
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -13,11 +14,8 @@ import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
-import androidx.room.useWriterConnection
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -153,21 +151,15 @@ class EntryViewModelTest {
         vm.open(id, suggest = false)
         until { it.loaded && it.people.size == 2 }
         // Hold the writer so the first save waits (a reopened sheet submits meanwhile).
-        val held = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val holder = CoroutineScope(Dispatchers.IO).launch {
-            db.useWriterConnection { held.complete(Unit); release.await() }
-        }
-        await { held.await() }
         val results = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
-        vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A red scarf") { results += it }
-        assertTrue(SaveRequest.Sentence(sam, sentence) in vm.state.value.savesInFlight)
-        vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A red scarf") { results += it }
-        assertEquals(listOf(false), results) // refused at once
-        // Another person is another request.
-        vm.saveTo(sentence, zoe, SaveTarget.GiftIdea, "A red scarf") { results += it }
-        release.complete(Unit)
-        await { holder.join() }
+        db.withWriterHeld {
+            vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A red scarf") { results += it }
+            assertTrue(SaveRequest.Sentence(sam, sentence) in vm.state.value.savesInFlight)
+            vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A red scarf") { results += it }
+            assertEquals(listOf(false), results) // refused at once
+            // Another person is another request.
+            vm.saveTo(sentence, zoe, SaveTarget.GiftIdea, "A red scarf") { results += it }
+        }
         until { it.savesInFlight.isEmpty() }
         await { while (results.size < 3) delay(10) }
         assertEquals(listOf(false, true, true), results.toList())

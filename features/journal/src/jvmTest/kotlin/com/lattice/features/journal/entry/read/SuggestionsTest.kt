@@ -15,6 +15,7 @@ import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.getDatabaseBuilder
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.db.testing.withWriterHeld
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -39,7 +40,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -94,9 +94,12 @@ class SuggestionsTest {
         journal: JournalRepository = this.journal,
         people: PeopleRepository = this.people,
         memory: PersonMemoryRepository = this.memory,
+        resumed: Boolean = true,
     ): EntryViewModel {
         val vm = viewModels.track(EntryViewModel(journal, people, memory, clock, suggester, settings, nano, saved))
         vm.state.onEach { }.launchIn(scope)
+        // As the read destination does on its first ON_RESUME.
+        if (resumed) vm.resumeSuggestions()
         return vm
     }
 
@@ -358,18 +361,12 @@ class SuggestionsTest {
         val item = vm.ready().perPerson.single().items.first()
         failInserts("person_details")
         // Hold the writer so the save waits; dismiss the card meanwhile; then let the save fail.
-        val held = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val holder = CoroutineScope(Dispatchers.IO).launch {
-            db.useWriterConnection { held.complete(Unit); release.await() }
+        db.withWriterHeld {
+            vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+            vm.dismissCard()
         }
-        await { held.await() }
-        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
-        vm.dismissCard()
-        release.complete(Unit)
         assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
-        await { holder.join() }
     }
 
     @Test fun failureShowsReasonAndKeepsEntry() {
@@ -561,8 +558,45 @@ class SuggestionsTest {
         // Paused: Find details is refused too. Back on screen, it runs.
         vm.findDetails()
         assertEquals(0, suggester.requests.size)
+        // Back on screen, the dropped request stays dropped; Find details runs.
         vm.resumeSuggestions()
+        await { delay(100) }
+        assertEquals(0, suggester.requests.size)
         vm.findDetails()
+        vm.ready()
+        assertEquals(1, suggester.requests.size)
+    }
+
+    @Test fun theRouteRequestWaitsForTheFirstResume() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        // Composed but not resumed yet (the destination is still STARTED).
+        val vm = newVm(resumed = false)
+        val s = vm.openReady(id, suggest = true)
+        assertEquals(NanoReadiness.READY, s.nano)
+        await { delay(100) }
+        assertEquals(0, suggester.requests.size)
+        assertTrue(vm.state.value.suggest)
+        vm.resumeSuggestions()
+        vm.ready()
+        assertEquals(1, suggester.requests.size)
+        assertFalse(vm.state.value.suggest)
+    }
+
+    @Test fun anEditSaveWhilePausedRunsOnResume() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        // The editor is on top; the edit is saved and the read view asked again before it resumes.
+        vm.stopSuggestions()
+        vm.requestSuggest()
+        await { delay(100) }
+        assertEquals(0, suggester.requests.size)
+        assertTrue(vm.state.value.suggest)
+        vm.resumeSuggestions()
         vm.ready()
         assertEquals(1, suggester.requests.size)
     }
@@ -614,20 +648,14 @@ class SuggestionsTest {
         val item = vm.ready().perPerson.single().items.single()
         await { first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") } }
 
-        val held = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val holder = CoroutineScope(Dispatchers.IO).launch {
-            first.useWriterConnection { held.complete(Unit); release.await() }
+        first.withWriterHeld {
+            vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+            assertEquals(SuggestionCardState.Hidden, vm.state.value.card) // the last row is out while it saves
+            ok(await { secondJournal.saveEntry(id, EntryDraft("@sam plays chess.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+            vm.until { it.entry?.text == "@sam plays chess." }
         }
-        await { held.await() }
-        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
-        assertEquals(SuggestionCardState.Hidden, vm.state.value.card) // the last row is out while it saves
-        ok(await { secondJournal.saveEntry(id, EntryDraft("@sam plays chess.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
-        vm.until { it.entry?.text == "@sam plays chess." }
-        release.complete(Unit)
         assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
-        await { holder.join() }
     }
 
     @Test fun anUnreadableSettingCountsAsOff() {
@@ -639,6 +667,7 @@ class SuggestionsTest {
         }
         val vm = viewModels.track(EntryViewModel(journal, people, memory, clock, suggester, unreadable, ReadyNano, SavedStateHandle()))
         vm.state.onEach { }.launchIn(scope)
+        vm.resumeSuggestions()
         val s = vm.openReady(id, suggest = true)
         assertEquals(false, s.suggestionsEnabled)
         assertFalse(s.showFindDetails)

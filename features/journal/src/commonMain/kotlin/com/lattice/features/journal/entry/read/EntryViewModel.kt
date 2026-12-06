@@ -99,7 +99,7 @@ data class EntryUiState(
     val people: List<PersonSummary> = emptyList(),
     /** Visible detail categories, in their order. "Gift idea" is added by the sheet. */
     val categories: List<DetailCategory> = emptyList(),
-    /** Run Find details once (route flag, or an edit was just saved). Cleared by [EntryViewModel.suggestHandled]. */
+    /** Run Find details once (route flag, or an edit was just saved), once the read view is resumed. Cleared by [EntryViewModel.suggestHandled]. */
     val suggest: Boolean = false,
     /** Suggestions are on in Settings: "Find details" is shown. Null until the setting is read. */
     val suggestionsEnabled: Boolean? = null,
@@ -272,12 +272,14 @@ class EntryViewModel(
     }
 
     /**
-     * Acts on a pending suggest flag once everything needed to decide is known: runs Find details
-     * when suggestions are on and Nano is ready; otherwise drops the flag (no card, no retry).
+     * Acts on a pending suggest flag once everything needed to decide is known and the read view
+     * is on screen: runs Find details when suggestions are on and Nano is ready; otherwise drops
+     * the flag (no card, no retry). Off screen the flag waits for [resumeSuggestions].
      */
     private fun evaluateSuggest() {
         val s = _state.value
         if (!s.suggest || !s.loaded || s.entry == null) return
+        if (!onScreen) return
         val enabled = s.suggestionsEnabled ?: return
         if (enabled && (s.nano == NanoReadiness.UNKNOWN || s.nano == NanoReadiness.CHECKING)) return
         suggestHandled()
@@ -407,7 +409,8 @@ class EntryViewModel(
      */
     fun stopSuggestions() {
         onScreen = false
-        // A search still waiting for Nano to be ready must not start later, off screen: drop it.
+        // A request already waiting (for Nano, or for the screen) when it pauses is dropped, not
+        // run later. One that arrives while paused (an edit was saved) waits for resumeSuggestions.
         if (_state.value.suggest) suggestHandled()
         val job = findJob ?: return
         if (!job.isActive) return
@@ -417,13 +420,18 @@ class EntryViewModel(
         setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage))
     }
 
-    /** The read view is on screen again (resumed): Find details and Try again may run. Nothing restarts on its own. */
+    /**
+     * The read view is on screen (resumed): Find details and Try again may run, and a request that
+     * arrived while it was not (the route flag before the first resume, an edit save) runs now.
+     * A search stopped by [stopSuggestions] does not restart on its own.
+     */
     fun resumeSuggestions() {
         onScreen = true
+        evaluateSuggest()
     }
 
-    /** False while the read view is paused ([stopSuggestions] until [resumeSuggestions]). */
-    private var onScreen = true
+    /** True only while the read view is resumed: false until the first [resumeSuggestions], and after [stopSuggestions]. */
+    private var onScreen = false
 
     /** Closes the card (and stops a search still running). */
     fun dismissCard() {
