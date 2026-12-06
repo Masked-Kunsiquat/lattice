@@ -10,6 +10,9 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.FixedAppClock
+import kotlinx.datetime.TimeZone
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.reminders.DateItem
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.TestViewModels
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +48,7 @@ class TodayViewModelTest {
         val journal = JournalRepository(db, clock)
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
-        vm = viewModels.track(TodayViewModel(ReminderRepository(db, clock)))
+        vm = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -96,6 +99,26 @@ class TodayViewModelTest {
         val plan = vm.state.value!!
         assertEquals(listOf(key), plan.items.map { it.key })
         assertEquals(emptyList(), plan.snoozed)
+    }
+
+    @Test fun resumingOnANewDayReplans() {
+        val clock = MovableClock(Instant.parse("2026-12-04T12:00:00Z"))
+        val sam = person("Sam", "sam")
+        await { memory.addDate(sam, "Birthday", 12, 6, 1990, true, 7) }
+        val moving = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
+        moving.state.onEach { }.launchIn(scope)
+        val first = await { moving.state.first { it != null && it.items.isNotEmpty() } }!!
+        assertEquals(2, (first.items.single() as DateItem).daysUntil)
+        // The repository flow does not tick at midnight: resuming on the next day re-plans.
+        clock.now = Instant.parse("2026-12-05T08:00:00Z")
+        moving.refreshDay()
+        val next = await { moving.state.first { (it?.items?.singleOrNull() as? DateItem)?.daysUntil == 1 } }
+        assertEquals(1, (next!!.items.single() as DateItem).daysUntil)
+    }
+
+    private class MovableClock(var now: Instant) : AppClock {
+        override fun now(): Instant = now
+        override fun timeZone(): TimeZone = TimeZone.UTC
     }
 
     @Test fun deletedPersonDisappearsFromToday() {

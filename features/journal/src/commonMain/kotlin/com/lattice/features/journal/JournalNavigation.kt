@@ -54,6 +54,16 @@ fun NavController.onEditorSaved(id: Long, wasNew: Boolean) {
     }
 }
 
+/**
+ * Leaves the editor after entry [id] was deleted. If that entry's read view is right under it,
+ * both go in one step, so the read view of a deleted entry never shows.
+ */
+fun NavController.onEditorDeleted(id: Long) {
+    val under = previousBackStackEntry
+    val readViewOfIt = under?.destination?.hasRoute<EntryDestination>() == true && under.toRoute<EntryDestination>().id == id
+    if (readViewOfIt) popBackStack<EntryDestination>(inclusive = true) else popBackStack()
+}
+
 /** The check-in screen; [face] preselects a mood. */
 @Serializable
 data class CheckInDestination(val face: Face? = null)
@@ -74,10 +84,23 @@ fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, 
     composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen) }
 }
 
-/** [onSaved] gets the entry id and whether it was new; [onDone] runs after delete, or back without saving. */
-fun NavGraphBuilder.entryEditorScreen(onSaved: (id: Long, wasNew: Boolean) -> Unit, onDone: () -> Unit) {
+/**
+ * [onSaved] gets the entry id and whether it was new; [onDeleted] the id of an entry just deleted;
+ * [onDone] runs on back without saving.
+ */
+fun NavGraphBuilder.entryEditorScreen(
+    onSaved: (id: Long, wasNew: Boolean) -> Unit,
+    onDone: () -> Unit,
+    onDeleted: (id: Long) -> Unit,
+) {
     composable<EntryEditorDestination> { entry ->
-        EntryEditorScreen(id = entry.toRoute<EntryEditorDestination>().id, onSaved = onSaved, onDone = onDone)
+        val id = entry.toRoute<EntryEditorDestination>().id
+        EntryEditorScreen(
+            id = id,
+            onSaved = onSaved,
+            onDone = onDone,
+            onDeleted = { if (id != null) onDeleted(id) else onDone() },
+        )
     }
 }
 

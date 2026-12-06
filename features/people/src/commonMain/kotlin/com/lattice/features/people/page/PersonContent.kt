@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -108,6 +110,49 @@ private sealed interface MemoryDialog {
 }
 
 /**
+ * Keeps the open dialog across rotation as its kind and row id. On restore the row is looked up in
+ * [state] again, so the dialog shows the current row; a row that is gone meanwhile closes it.
+ */
+private fun memoryDialogSaver(state: PersonUiState): Saver<MemoryDialog?, Any> = Saver(
+    save = { d ->
+        when (d) {
+            null -> null
+            is MemoryDialog.AddDetail -> arrayListOf<Any>("AddDetail", d.categoryId)
+            is MemoryDialog.EditDetail -> arrayListOf<Any>("EditDetail", d.detail.id)
+            MemoryDialog.AddDate -> arrayListOf<Any>("AddDate")
+            is MemoryDialog.EditDate -> arrayListOf<Any>("EditDate", d.date.id)
+            MemoryDialog.AddGift -> arrayListOf<Any>("AddGift")
+            is MemoryDialog.EditGift -> arrayListOf<Any>("EditGift", d.gift.id)
+            MemoryDialog.Labels -> arrayListOf<Any>("Labels")
+            MemoryDialog.AddLink -> arrayListOf<Any>("AddLink")
+            is MemoryDialog.EditLink -> arrayListOf<Any>("EditLink", d.link.linkId)
+            is MemoryDialog.Unlink -> arrayListOf<Any>("Unlink", d.link.linkId)
+            MemoryDialog.StayInTouch -> arrayListOf<Any>("StayInTouch")
+        }
+    },
+    restore = { saved ->
+        val parts = saved as List<*>
+        val id = parts.getOrNull(1) as? Long
+        val memory = state.memory
+        val links = state.relationships?.links.orEmpty()
+        when (parts.firstOrNull()) {
+            "AddDetail" -> id?.let { MemoryDialog.AddDetail(it) }
+            "EditDetail" -> memory?.categories?.flatMap { it.details }?.firstOrNull { it.id == id }?.let { MemoryDialog.EditDetail(it) }
+            "AddDate" -> MemoryDialog.AddDate
+            "EditDate" -> memory?.dates?.map { it.date }?.firstOrNull { it.id == id }?.let { MemoryDialog.EditDate(it) }
+            "AddGift" -> MemoryDialog.AddGift
+            "EditGift" -> memory?.let { it.openGifts + it.giftHistory }?.firstOrNull { it.id == id }?.let { MemoryDialog.EditGift(it) }
+            "Labels" -> MemoryDialog.Labels
+            "AddLink" -> MemoryDialog.AddLink
+            "EditLink" -> links.firstOrNull { it.linkId == id }?.let { MemoryDialog.EditLink(it) }
+            "Unlink" -> links.firstOrNull { it.linkId == id }?.let { MemoryDialog.Unlink(it) }
+            "StayInTouch" -> MemoryDialog.StayInTouch
+            else -> null
+        }
+    },
+)
+
+/**
  * The stateless person page: header, Dates, the visible categories, Gifts, Relationships, Stay in
  * touch, then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
  * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
@@ -139,7 +184,8 @@ fun PersonContent(
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var dialog by remember { mutableStateOf<MemoryDialog?>(null) }
+    // Saveable (as kind and id), so a rotation keeps the dialog and what was typed in it.
+    var dialog by rememberSaveable(stateSaver = memoryDialogSaver(state)) { mutableStateOf<MemoryDialog?>(null) }
 
     LaunchedEffect(message, dialog == null) {
         if (message != null && dialog == null) {
@@ -150,7 +196,7 @@ fun PersonContent(
 
     // Bumped whenever a dialog opens or closes, so a save that finishes late can tell whether the
     // dialog that started it is still the one on screen.
-    var dialogToken by remember { mutableIntStateOf(0) }
+    var dialogToken by rememberSaveable { mutableIntStateOf(0) }
 
     fun openDialog(d: MemoryDialog) {
         onMessageShown()
@@ -173,6 +219,8 @@ fun PersonContent(
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        // The app's outer Scaffold already applies the system bar insets.
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
@@ -211,6 +259,7 @@ fun PersonContent(
                             onAdd = { openDialog(MemoryDialog.AddDetail(group.category.id)) },
                             onEdit = { openDialog(MemoryDialog.EditDetail(it)) },
                             onOpenEntry = onOpenEntry,
+                            today = today,
                         )
                     }
                     manageCategoriesRow(onManageCategories)

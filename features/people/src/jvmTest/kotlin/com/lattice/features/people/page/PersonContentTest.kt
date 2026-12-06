@@ -2,6 +2,7 @@ package com.lattice.features.people.page
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -70,6 +71,21 @@ class PersonContentTest {
         onNodeWithText("from your entry · Dec 4 ›").performClick()
         waitForIdle()
         assertEquals(listOf(42L), opened)
+    }
+
+    @Test fun aSourceFromAnEarlierYearShowsTheYear() = runComposeUiTest {
+        val lastYear = LocalDate(TODAY.year - 1, 3, 9)
+        show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job", sourceEntryId = 42, sourceDate = lastYear))))))
+        onNodeWithText("from your entry · Mar 9, ${lastYear.year} ›").assertExists()
+    }
+
+    @Test fun anOpenDialogAndItsTextSurviveRecreation() = runComposeUiTest {
+        val recreation = Recreation()
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), recreation = recreation)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithTag("detail-text").performTextReplacement("New job at the bakery")
+        recreation.recreate(this)
+        onNodeWithTag("detail-text").assertTextContains("New job at the bakery")
     }
 
     @Test fun detailWithoutSourceShowsNoLink() = runComposeUiTest {

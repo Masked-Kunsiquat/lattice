@@ -5,6 +5,13 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.dp
@@ -123,24 +130,66 @@ internal fun ComposeUiTest.showPerson(
     openedPeople: MutableList<Long> = mutableListOf(),
     managed: MutableList<String> = mutableListOf(),
     tall: Boolean = false,
+    recreation: Recreation? = null,
 ) {
     setContent {
-        LatticeTheme {
-            Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
-                PersonContent(
-                    state = state,
-                    actions = actions,
-                    today = TODAY,
-                    editError = null,
-                    message = null,
-                    onMessageShown = {},
-                    onOpenEntry = { openedEntries += it },
-                    onOpenPerson = { openedPeople += it },
-                    onBack = {},
-                    onManageLabels = { managed += "labels" },
-                    onManageCategories = { managed += "categories" },
-                )
-            }
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall)
+    }
+}
+
+/**
+ * Saves and restores saveable state as an Activity recreation (rotation) does.
+ * `StateRestorationTester` is not implemented on desktop (it throws NotImplementedError), so this
+ * removes the content, swaps in a [SaveableStateRegistry] restored from the saved values and
+ * composes the content again at the same place (same keys, so the restored values are found).
+ */
+@OptIn(ExperimentalTestApi::class)
+internal class Recreation {
+    private var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+    private var shown by mutableStateOf(true)
+
+    @Composable
+    fun Host(content: @Composable () -> Unit) {
+        CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+            if (shown) content()
+        }
+    }
+
+    fun recreate(test: ComposeUiTest) {
+        val saved = test.runOnIdle { registry.performSave() }
+        shown = false
+        test.waitForIdle()
+        registry = SaveableStateRegistry(saved) { true }
+        shown = true
+        test.waitForIdle()
+    }
+}
+
+@Composable
+private fun PersonPage(
+    state: PersonUiState,
+    actions: PersonActions,
+    openedEntries: MutableList<Long>,
+    openedPeople: MutableList<Long>,
+    managed: MutableList<String>,
+    tall: Boolean,
+) {
+    LatticeTheme {
+        Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
+            PersonContent(
+                state = state,
+                actions = actions,
+                today = TODAY,
+                editError = null,
+                message = null,
+                onMessageShown = {},
+                onOpenEntry = { openedEntries += it },
+                onOpenPerson = { openedPeople += it },
+                onBack = {},
+                onManageLabels = { managed += "labels" },
+                onManageCategories = { managed += "categories" },
+            )
         }
     }
 }

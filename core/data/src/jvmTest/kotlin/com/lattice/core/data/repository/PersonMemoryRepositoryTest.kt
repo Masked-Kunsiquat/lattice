@@ -184,6 +184,30 @@ class PersonMemoryRepositoryTest {
         assertEquals(listOf("new", "old", "unknown"), mem().giftHistory.map { it.text })
     }
 
+    @Test fun updateGiftWritesEverythingOrNothing() = runTest {
+        val id = ok(repo.addGift(sam, "Book", null))
+        ok(repo.updateGift(id, " Novel ", "Birthday", GiftStatus.GIVEN, LocalDate(2026, 11, 1), LocalDate(2026, 11, 20)))
+        val given = mem().giftHistory.single()
+        assertEquals("Novel", given.text)
+        assertEquals("Birthday", given.occasion)
+        assertEquals(LocalDate(2026, 11, 1), given.boughtOn)
+        assertEquals(LocalDate(2026, 11, 20), given.givenOn)
+        // A refused edit (blank text, or dates that do not fit) changes nothing at all.
+        assertInvalid(repo.updateGift(id, " ", null, GiftStatus.IDEA, null, null))
+        assertInvalid(repo.updateGift(id, "Comic", null, GiftStatus.BOUGHT, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)))
+        assertEquals(given, mem().giftHistory.single())
+    }
+
+    @Test fun giftDatesMustFitTheStatus() = runTest {
+        val id = ok(repo.addGift(sam, "Book", null))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), null)) // an idea has no dates
+        ok(repo.setGiftStatus(id, GiftStatus.BOUGHT))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)))
+        ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 5), LocalDate(2026, 11, 1))) // given before bought
+        ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 5)))
+    }
+
     @Test fun openGiftsNewestFirst() = runTest {
         ok(repo.addGift(sam, "a", null))
         val b = ok(repo.addGift(sam, "b", null))

@@ -38,6 +38,7 @@ import com.lattice.features.people.formatDateRow
 import com.lattice.features.people.formatGiftRow
 import com.lattice.features.people.formatShortDate
 import com.lattice.features.people.formatStayInTouch
+import kotlinx.datetime.LocalDate
 
 // Each section's first row (its header, or its lone "+ Add …" row when empty) carries the tag
 // "section-…", so tests can check the order of sections.
@@ -67,6 +68,7 @@ internal fun LazyListScope.categorySection(
     onAdd: () -> Unit,
     onEdit: (Detail) -> Unit,
     onOpenEntry: (Long) -> Unit,
+    today: LocalDate,
 ) {
     val id = group.category.id
     if (group.details.isEmpty()) {
@@ -74,11 +76,11 @@ internal fun LazyListScope.categorySection(
         return
     }
     item(key = "category-$id-header") { SectionHeader(group.category.name, "section-category-$id", "add-category-$id", onAdd) }
-    items(group.details, key = { "detail-${it.id}" }) { detail -> DetailRow(detail, { onEdit(detail) }, onOpenEntry) }
+    items(group.details, key = { "detail-${it.id}" }) { detail -> DetailRow(detail, today, { onEdit(detail) }, onOpenEntry) }
 }
 
 @Composable
-private fun DetailRow(detail: Detail, onEdit: () -> Unit, onOpenEntry: (Long) -> Unit) {
+private fun DetailRow(detail: Detail, today: LocalDate, onEdit: () -> Unit, onOpenEntry: (Long) -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().testTag("detail-${detail.id}").clickable(onClick = onEdit)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -87,7 +89,7 @@ private fun DetailRow(detail: Detail, onEdit: () -> Unit, onOpenEntry: (Long) ->
         Text(detail.text, style = MaterialTheme.typography.bodyLarge)
         val entryId = detail.sourceEntryId
         if (entryId != null) {
-            val date = detail.sourceDate?.let { " · ${formatShortDate(it)}" }.orEmpty()
+            val date = detail.sourceDate?.let { " · ${formatShortDate(it, today)}" }.orEmpty()
             Text(
                 "from your entry$date ›",
                 style = MaterialTheme.typography.labelMedium,

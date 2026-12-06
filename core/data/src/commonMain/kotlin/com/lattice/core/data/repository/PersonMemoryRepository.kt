@@ -236,12 +236,56 @@ class PersonMemoryRepository(
         }
     }
 
-    /** Sets both dates as given; null clears one ("unknown"). The status is unchanged. */
+    /**
+     * Sets both dates as given; null clears one ("unknown"). The status is unchanged, and the dates
+     * must fit it (see [giftDateProblem]).
+     */
     suspend fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?): DataResult<Unit> = dataCall {
         db.writeTransaction {
             val gift = dao.getGift(id) ?: throw AppError.DatabaseError.NotFound()
+            giftDateProblem(gift.status, boughtOn, givenOn)?.let { throw invalid(it) }
             dao.updateGift(gift.copy(boughtOn = boughtOn?.toString(), givenOn = givenOn?.toString(), updatedAt = clock.now().toEpochMilliseconds()))
         }
+    }
+
+    /**
+     * The gift dialog's edit: text, occasion, status and both dates exactly as given, in one write,
+     * so a failure changes nothing. The dates must fit the status (see [giftDateProblem]).
+     */
+    suspend fun updateGift(
+        id: Long,
+        text: String,
+        occasion: String?,
+        status: GiftStatus,
+        boughtOn: LocalDate?,
+        givenOn: LocalDate?,
+    ): DataResult<Unit> = dataCall {
+        val t = required(text, "Write the gift idea.")
+        giftDateProblem(status, boughtOn, givenOn)?.let { throw invalid(it) }
+        db.writeTransaction {
+            val gift = dao.getGift(id) ?: throw AppError.DatabaseError.NotFound()
+            dao.updateGift(
+                gift.copy(
+                    text = t,
+                    occasion = occasion.cleaned(),
+                    status = status,
+                    boughtOn = boughtOn?.toString(),
+                    givenOn = givenOn?.toString(),
+                    updatedAt = clock.now().toEpochMilliseconds(),
+                ),
+            )
+        }
+    }
+
+    /**
+     * Why dates do not fit [status], or null: an idea has no dates, a bought gift has no given date,
+     * and a gift is not given before it was bought. A null date is "unknown" and always fits.
+     */
+    private fun giftDateProblem(status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?): String? = when {
+        status == GiftStatus.IDEA && (boughtOn != null || givenOn != null) -> "A gift idea has no dates yet."
+        status == GiftStatus.BOUGHT && givenOn != null -> "A bought gift has no given date yet."
+        boughtOn != null && givenOn != null && givenOn < boughtOn -> "The given date is before the bought date."
+        else -> null
     }
 
     suspend fun deleteGift(id: Long): DataResult<Unit> = dataCall {
