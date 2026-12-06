@@ -13,6 +13,7 @@ import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.AppClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 
 private const val TAG = "DigestWorker"
@@ -99,14 +100,19 @@ class DigestWorker(
             notifyCount = plan.notify.size,
             permitted = ReminderNotifications.canPost(applicationContext),
         )
-        // The database work above can cross midnight: then do not post for yesterday; record
-        // yesterday and queue the next run, which decides the new day on its own.
-        val decision = confirmSameDay(decided, decidedOn = today, today = clock.today())
         // Record before posting: if this run is cancelled or the process dies in between, the
         // replacement run sees today as done. One missed alert beats two.
         settings.recordDigestOn(today)
-        if (decision == DigestDecision.Send && !ReminderNotifications.postDigest(applicationContext, plan.notify)) {
-            Log.w(TAG, "digest not posted: notifications are off")
+        // The work above (the bookkeeping write included) can cross midnight: then do not post for
+        // yesterday; yesterday is recorded and the next run decides the new day on its own.
+        val decision = confirmSameDay(decided, decidedOn = today, today = clock.today())
+        if (decision == DigestDecision.Send) {
+            // Under the lock SnoozeReceiver holds while it compares and cancels, so a snooze can
+            // never dismiss a digest posted between its check and its cancel.
+            val posted = DigestNotificationLock.mutex.withLock {
+                ReminderNotifications.postDigest(applicationContext, plan.notify)
+            }
+            if (!posted) Log.w(TAG, "digest not posted: notifications are off")
         }
         if (decision is DigestDecision.Skip) Log.i(TAG, "digest skipped: ${decision.reason}")
         return finish(today)

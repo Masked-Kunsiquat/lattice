@@ -82,11 +82,11 @@ class CheckInReminderWorker(
             entriesToday = entries,
             permitted = ReminderNotifications.canPost(applicationContext),
         )
-        // The database work above can cross midnight: then do not post for yesterday; record
-        // yesterday and queue the next run, which decides the new day on its own.
-        val decision = confirmSameDay(decided, decidedOn = today, today = clock.today())
         // Record before posting so a cancelled or killed run cannot alert twice.
         settings.recordCheckInReminderOn(today)
+        // The work above (the bookkeeping write included) can cross midnight: then do not post for
+        // yesterday; yesterday is recorded and the next run decides the new day on its own.
+        val decision = confirmSameDay(decided, decidedOn = today, today = clock.today())
         if (decision == DigestDecision.Send && !ReminderNotifications.postCheckIn(applicationContext)) {
             Log.w(TAG, "check-in reminder not posted: notifications are off")
         }

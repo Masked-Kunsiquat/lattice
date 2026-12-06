@@ -60,7 +60,9 @@ class MainActivity : ComponentActivity() {
             setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
             return
         }
-        runDebugHooks(intent)
+        // Same as the shortcut: a recreated activity gets the launch intent again, and must not
+        // repeat a debug command (another digest, another backup).
+        if (savedInstanceState == null) runDebugHooks(intent)
         setContent {
             App(
                 pendingShortcut = pendingShortcut,

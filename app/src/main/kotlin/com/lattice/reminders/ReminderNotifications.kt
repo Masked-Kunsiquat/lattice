@@ -18,8 +18,18 @@ import com.lattice.MainActivity
 import com.lattice.R
 import com.lattice.core.data.reminders.DigestText
 import com.lattice.core.data.reminders.TodayItem
+import kotlinx.coroutines.sync.Mutex
 
 const val DIGEST_NOTIFICATION_ID = 1001
+
+/**
+ * One critical section, process-wide, for posting the digest ([DigestWorker]) and for
+ * [SnoozeReceiver]'s read-compare-cancel of it: both run in the app process. Without it a digest
+ * posted between the receiver's check and its cancel (same id) would be dismissed unseen.
+ */
+internal object DigestNotificationLock {
+    val mutex = Mutex()
+}
 const val CHECK_IN_NOTIFICATION_ID = 1002
 
 /** The digest notification's extra: the Today item keys it shows. */
@@ -140,10 +150,15 @@ object ReminderNotifications {
         )
     }
 
+    /**
+     * CANCEL_CURRENT, not UPDATE_CURRENT: the request code is fixed and the intents differ only in
+     * extras, so updating would hand an older, still visible digest's button this digest's keys.
+     * Cancelling makes the older button's token dead instead (a tap does nothing).
+     */
     private fun snooze(context: Context, keys: List<String>, days: Int, requestCode: Int): PendingIntent {
         val intent = Intent(context, SnoozeReceiver::class.java).putExtras(snoozeIntentExtras(keys, days))
         return PendingIntent.getBroadcast(
-            context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
     }
 }
