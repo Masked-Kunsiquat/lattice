@@ -45,6 +45,8 @@ internal fun SaveToSheet(
     sentence: String,
     people: List<PersonSummary>,
     categories: List<DetailCategory>,
+    /** Whether a save for this sentence and [personId] is still writing (perhaps from an earlier sheet). */
+    isSaving: (personId: Long) -> Boolean,
     /** [done] reports whether it was saved; Save stays disabled until then, so it cannot save twice. */
     onSave: (personId: Long, target: SaveTarget, text: String, done: (saved: Boolean) -> Unit) -> Unit,
     onDismiss: () -> Unit,
@@ -121,7 +123,7 @@ internal fun SaveToSheet(
                         onSave(person, target, text.trim()) { pending = false }
                     }
                 },
-                enabled = person != null && target != null && text.isNotBlank() && !pending,
+                enabled = person != null && target != null && text.isNotBlank() && !pending && !isSaving(person),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("save-to-confirm"),
             ) { Text("Save") }
         }

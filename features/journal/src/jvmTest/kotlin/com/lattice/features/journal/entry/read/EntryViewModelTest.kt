@@ -13,7 +13,11 @@ import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
+import androidx.room.useWriterConnection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -109,7 +113,7 @@ class EntryViewModelTest {
         vm.open(id, suggest = false)
         val s = until { it.loaded && it.categories.isNotEmpty() }
         val likes = s.categories.first { it.name == "Likes" }
-        vm.saveTo(sam, SaveTarget.Category(likes.id, likes.name), "  loves figs ")
+        vm.saveTo("@sam loves figs.", sam, SaveTarget.Category(likes.id, likes.name), "  loves figs ")
         assertEquals("Saved to Sam · Likes", until { it.message != null }.message)
         val details = await { memory.memory(sam).first() }.categories.first { it.category.id == likes.id }.details
         assertEquals(1, details.size)
@@ -124,7 +128,7 @@ class EntryViewModelTest {
         val id = entry("@sam wants a red scarf.")
         vm.open(id, suggest = false)
         until { it.loaded && it.people.isNotEmpty() }
-        vm.saveTo(sam, SaveTarget.GiftIdea, "A red scarf")
+        vm.saveTo("@sam wants a red scarf.", sam, SaveTarget.GiftIdea, "A red scarf")
         assertEquals("Saved to Sam · Gift idea", until { it.message != null }.message)
         val gifts = await { memory.memory(sam).first() }.openGifts
         assertEquals(listOf("A red scarf"), gifts.map { it.text })
@@ -136,8 +140,43 @@ class EntryViewModelTest {
         val id = entry("@sam.")
         vm.open(id, suggest = false)
         until { it.loaded && it.people.isNotEmpty() }
-        vm.saveTo(sam, SaveTarget.GiftIdea, "   ")
+        vm.saveTo("@sam.", sam, SaveTarget.GiftIdea, "   ")
         assertEquals("Write something to remember.", until { it.message != null }.message)
         assertTrue(await { memory.memory(sam).first() }.openGifts.isEmpty())
+    }
+
+    @Test fun aSecondSaveForTheSameSentenceIsRefusedWhileTheFirstWrites() {
+        val sam = create("Sam", "sam")
+        val zoe = create("Zoe", "zoe")
+        val sentence = "@sam wants a red scarf."
+        val id = entry("$sentence @zoe too.")
+        vm.open(id, suggest = false)
+        until { it.loaded && it.people.size == 2 }
+        // Hold the writer so the first save waits (a reopened sheet submits meanwhile).
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            db.useWriterConnection { held.complete(Unit); release.await() }
+        }
+        await { held.await() }
+        val results = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A red scarf") { results += it }
+        assertTrue(SaveRequest.Sentence(sam, sentence) in vm.state.value.savesInFlight)
+        vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A red scarf") { results += it }
+        assertEquals(listOf(false), results) // refused at once
+        // Another person is another request.
+        vm.saveTo(sentence, zoe, SaveTarget.GiftIdea, "A red scarf") { results += it }
+        release.complete(Unit)
+        await { holder.join() }
+        until { it.savesInFlight.isEmpty() }
+        await { while (results.size < 3) delay(10) }
+        assertEquals(listOf(false, true, true), results.toList())
+        assertEquals(listOf("A red scarf"), await { memory.memory(sam).first() }.openGifts.map { it.text })
+        assertEquals(listOf("A red scarf"), await { memory.memory(zoe).first() }.openGifts.map { it.text })
+
+        // Once the first has finished, the same request may save again.
+        vm.saveTo(sentence, sam, SaveTarget.GiftIdea, "A blue scarf") { results += it }
+        await { while (results.size < 4) delay(10) }
+        assertEquals(true, results.last())
     }
 }

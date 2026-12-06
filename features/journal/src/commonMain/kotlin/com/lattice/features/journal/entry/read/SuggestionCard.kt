@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,9 +96,14 @@ private fun SuggestionRow(
     targets: List<SaveTarget>,
     actions: SuggestionCardActions,
 ) {
-    var target by remember(item) { mutableStateOf(chosen ?: defaultTarget(item.category, targets)) }
-    var editing by remember(item) { mutableStateOf(false) }
-    var text by remember(item) { mutableStateOf(item.text) }
+    // The row's draft survives recreation (rotation): saved per person and suggestion, the target
+    // by its key (never the object), and looked up again in [targets].
+    var targetKey by rememberSaveable(personId, item) {
+        mutableStateOf((chosen ?: defaultTarget(item.category, targets))?.saveKey)
+    }
+    val target = targetKey?.let { k -> targets.firstOrNull { it.saveKey == k } }
+    var editing by rememberSaveable(personId, item) { mutableStateOf(false) }
+    var text by rememberSaveable(personId, item) { mutableStateOf(item.text) }
     var choosing by remember(item) { mutableStateOf(false) }
     val tag = "suggestion-$personId-${item.sentenceIndex}-${item.text}"
     Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -123,7 +129,7 @@ private fun SuggestionRow(
                 )
                 DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                     targets.forEach { t ->
-                        DropdownMenuItem(text = { Text(t.label) }, onClick = { target = t; choosing = false })
+                        DropdownMenuItem(text = { Text(t.label) }, onClick = { targetKey = t.saveKey; choosing = false })
                     }
                 }
             }
@@ -142,3 +148,10 @@ private fun SuggestionRow(
         }
     }
 }
+
+/** A [SaveTarget] as a saveable value: the category id (positive), or -1 for the gift target. */
+private val SaveTarget.saveKey: Long
+    get() = when (this) {
+        is SaveTarget.Category -> id
+        SaveTarget.GiftIdea -> -1L
+    }

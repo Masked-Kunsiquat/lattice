@@ -6,11 +6,14 @@ import com.lattice.core.ai.GIFT_IDEA
 import com.lattice.core.ai.GroundedSuggestion
 import com.lattice.core.ai.MAX_PEOPLE
 import com.lattice.core.ai.MAX_SENTENCES
+import com.lattice.core.ai.NanoInitResult
+import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.ai.OnDeviceAiException
 import com.lattice.core.ai.RawSuggestion
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.getDatabaseBuilder
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
@@ -19,6 +22,7 @@ import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
@@ -30,6 +34,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.job
@@ -68,14 +73,28 @@ class SuggestionsTest {
         memory = PersonMemoryRepository(db, clock)
     }
 
+    /** File databases a test opened (closed after the ViewModels), and their directories. */
+    private val fileDbs = mutableListOf<LatticeDatabase>()
+    private val tempDirs = mutableListOf<java.io.File>()
+
     @AfterTest fun tearDown() {
         viewModels.clear(scope)
         db.close()
+        fileDbs.forEach { it.close() }
+        tempDirs.forEach { it.deleteRecursively() }
         Dispatchers.resetMain()
     }
 
-    private fun newVm(enabled: Boolean = true, saved: SavedStateHandle = SavedStateHandle()): EntryViewModel {
-        val vm = viewModels.track(EntryViewModel(journal, people, memory, clock, suggester, FakeSuggestionSettings(enabled), ReadyNano, saved))
+    private fun newVm(
+        enabled: Boolean = true,
+        saved: SavedStateHandle = SavedStateHandle(),
+        settings: FakeSuggestionSettings = FakeSuggestionSettings(enabled),
+        nano: NanoInitializer = ReadyNano,
+        journal: JournalRepository = this.journal,
+        people: PeopleRepository = this.people,
+        memory: PersonMemoryRepository = this.memory,
+    ): EntryViewModel {
+        val vm = viewModels.track(EntryViewModel(journal, people, memory, clock, suggester, settings, nano, saved))
         vm.state.onEach { }.launchIn(scope)
         return vm
     }
@@ -463,5 +482,139 @@ class SuggestionsTest {
         edit(id, "@sam plays chess.")
         vm.until { it.entry?.text == "@sam plays chess." && it.card == SuggestionCardState.Hidden }
         assertEquals(1, suggester.requests.size) // hidden, not re-run
+    }
+
+    /** A search that runs until it is cancelled, completing [cancelled] when it is. */
+    private fun hangUntilCancelled(cancelled: CompletableDeferred<Boolean>) {
+        suggester.answer = {
+            try {
+                awaitCancellation()
+            } catch (e: CancellationException) {
+                cancelled.complete(true)
+                throw e
+            }
+        }
+    }
+
+    @Test fun findDetailsIsRefusedWhileSuggestionsAreOffOrNanoIsNotReady() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val off = newVm(enabled = false)
+        off.openReady(id)
+        off.findDetails()
+        assertEquals(SuggestionCardState.Hidden, off.state.value.card)
+
+        val unsupported = newVm(nano = object : NanoInitializer {
+            override fun initNanoFlow() = flowOf(NanoInitResult.NotSupported)
+        })
+        assertEquals(NanoReadiness.UNAVAILABLE, unsupported.openReady(id).nano)
+        unsupported.findDetails()
+        assertEquals(SuggestionCardState.Hidden, unsupported.state.value.card)
+        assertEquals(0, suggester.requests.size)
+    }
+
+    @Test fun turningSuggestionsOffStopsASearchAndClosesTheCard() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val cancelled = CompletableDeferred<Boolean>()
+        hangUntilCancelled(cancelled)
+        val settings = FakeSuggestionSettings(true)
+        val vm = newVm(settings = settings)
+        vm.openReady(id)
+        vm.findDetails()
+        await { while (suggester.requests.isEmpty()) delay(10) }
+        await { settings.setEnabled(false) }
+        assertTrue(await { cancelled.await() })
+        assertEquals(SuggestionCardState.Hidden, vm.until { it.suggestionsEnabled == false }.card)
+
+        // A failed card (with its Try again) closes too, and Try again then asks nothing.
+        await { settings.setEnabled(true) }
+        vm.until { it.nano == NanoReadiness.READY }
+        suggester.answer = { throw OnDeviceAiException(OnDeviceAiException.Reason.BUSY) }
+        vm.findDetails()
+        vm.until { it.card is SuggestionCardState.Failed }
+        await { settings.setEnabled(false) }
+        assertEquals(SuggestionCardState.Hidden, vm.until { it.suggestionsEnabled == false }.card)
+        val asked = suggester.requests.size
+        vm.findDetails()
+        assertEquals(asked, suggester.requests.size)
+    }
+
+    @Test fun leavingTheScreenStopsASearchAndOffersTryAgain() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val cancelled = CompletableDeferred<Boolean>()
+        hangUntilCancelled(cancelled)
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        await { while (suggester.requests.isEmpty()) delay(10) }
+        vm.stopSuggestions()
+        assertTrue(await { cancelled.await() })
+        assertEquals(
+            SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage),
+            vm.state.value.card,
+        )
+        // Nothing restarts on its own; Try again does.
+        await { delay(100) }
+        assertEquals(1, suggester.requests.size)
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        vm.findDetails()
+        val ready = vm.ready()
+        // A card that is not searching is left alone.
+        vm.stopSuggestions()
+        assertEquals(ready, vm.state.value.card)
+    }
+
+    @Test fun aFailedSaveOfTheLastRowDoesNotComeBackAfterTheEntryChanged() {
+        // Two instances on one file: the save writes through `first` (whose writer is held), the
+        // entry is edited and observed through `second` meanwhile.
+        val dir = kotlin.io.path.createTempDirectory("lattice-entry").toFile().also { tempDirs += it }
+        val file = java.io.File(dir, "lattice.db")
+        val first = getDatabaseBuilder(file).build().also { fileDbs += it }
+        val firstMemory = PersonMemoryRepository(first, clock)
+        await { firstMemory.categories().first() } // created and seeded before the second opens
+        val second = getDatabaseBuilder(file).build().also { fileDbs += it }
+        val secondJournal = JournalRepository(second, clock)
+        val secondPeople = PeopleRepository(second, secondJournal, clock)
+        val sam = ok(await { secondPeople.create("Sam", "sam") })
+        val id = ok(await { secondJournal.saveEntry(null, EntryDraft("@sam loves figs.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm(journal = secondJournal, people = secondPeople, memory = firstMemory)
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        await { first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") } }
+
+        val held = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            first.useWriterConnection { held.complete(Unit); release.await() }
+        }
+        await { held.await() }
+        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card) // the last row is out while it saves
+        ok(await { secondJournal.saveEntry(id, EntryDraft("@sam plays chess.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+        vm.until { it.entry?.text == "@sam plays chess." }
+        release.complete(Unit)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+        await { holder.join() }
+    }
+
+    @Test fun anUnreadableSettingCountsAsOff() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val unreadable = object : SuggestionSettings {
+            override val enabled: kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.flow { throw IllegalStateException("unreadable") }
+            override suspend fun setEnabled(enabled: Boolean) = Unit
+        }
+        val vm = viewModels.track(EntryViewModel(journal, people, memory, clock, suggester, unreadable, ReadyNano, SavedStateHandle()))
+        vm.state.onEach { }.launchIn(scope)
+        val s = vm.openReady(id, suggest = true)
+        assertEquals(false, s.suggestionsEnabled)
+        assertFalse(s.showFindDetails)
+        assertEquals(0, suggester.requests.size)
     }
 }

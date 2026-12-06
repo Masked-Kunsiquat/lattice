@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -143,5 +147,41 @@ class SuggestionCardTest {
         onNodeWithTag("${tag(7, row)}-save").performClick()
         waitForIdle()
         assertEquals(listOf<Any>(7L, row, "figs", SaveTarget.GiftIdea), r.saves.last())
+    }
+
+    @Test fun aRowDraftSurvivesRecreation() = runComposeUiTest {
+        val r = Recorded()
+        val actions = SuggestionCardActions({ p, s, t, target -> r.saves += listOf(p, s, t, target) }, { _, _ -> }, {}, {})
+        // Recreation by hand (StateRestorationTester is not implemented on the JVM): save the
+        // registry, drop the content, and compose it again from what was saved.
+        var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+        var shown by mutableStateOf(true)
+        setContent {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                if (shown) LatticeTheme { Box { SuggestionCard(ready, targets, actions) } }
+            }
+        }
+        onNodeWithTag("${tag(7, chess)}-edit").performClick()
+        waitForIdle()
+        onNodeWithTag("${tag(7, chess)}-field").performTextReplacement("chess")
+        onNodeWithTag("${tag(7, chess)}-category").performClick()
+        waitForIdle()
+        onNodeWithText(GIFT_IDEA).performClick()
+        waitForIdle()
+
+        val saved = runOnIdle { registry.performSave() }
+        runOnIdle { shown = false }
+        waitForIdle()
+        runOnIdle {
+            registry = SaveableStateRegistry(saved) { true }
+            shown = true
+        }
+        waitForIdle()
+
+        // Still editing, with the edited text and the chosen target.
+        onNodeWithTag("${tag(7, chess)}-field").assertTextContains("chess")
+        onNodeWithTag("${tag(7, chess)}-save").performClick()
+        waitForIdle()
+        assertEquals(listOf<Any>(7L, chess, "chess", SaveTarget.GiftIdea), r.saves.last())
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
@@ -87,6 +89,9 @@ fun EntryScreen(
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
         onBack()
     }
+    // Suggestions only run while Lattice is on screen: leaving the read view (another screen on
+    // top, the app in the background) stops a search; the card then offers Try again.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopSuggestions() }
     EntryContent(
         state = state,
         onBack = onBack,
@@ -118,7 +123,7 @@ internal fun EntryContent(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenPerson: (Long) -> Unit,
-    onSaveTo: (personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit) -> Unit,
+    onSaveTo: (sentence: String, personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit) -> Unit,
     onFindDetails: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
@@ -126,6 +131,9 @@ internal fun EntryContent(
 ) {
     var selected by rememberSaveable(state.entry?.text) { mutableStateOf<Int?>(null) }
     var saving by rememberSaveable { mutableStateOf<String?>(null) }
+    // Which sheet is open: every opening is a new one, so a save finishing late closes only the
+    // sheet it was submitted from, never one opened after it (even for the same sentence).
+    var sheet by rememberSaveable { mutableStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
@@ -167,7 +175,7 @@ internal fun EntryContent(
                 BottomAppBar(windowInsets = WindowInsets(0)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { selected = null }) { Text("Cancel") }
-                        TextButton(onClick = { saving = state.sentences[index] }) { Text("Save to…") }
+                        TextButton(onClick = { sheet++; saving = state.sentences[index] }) { Text("Save to…") }
                     }
                 }
             }
@@ -228,24 +236,32 @@ internal fun EntryContent(
     }
 
     saving?.let { sentence ->
-        SaveToSheet(
-            sentence = sentence,
-            people = state.people,
-            categories = state.categories,
-            // The sheet (and its draft) stays until the save succeeds; a failure only shows the message.
-            onSave = { person, target, text, done ->
-                onSaveTo(person, target, text) { saved ->
-                    done(saved)
-                    if (saved) {
-                        saving = null
-                        selected = null
+        key(sheet) {
+            SaveToSheet(
+                sentence = sentence,
+                people = state.people,
+                categories = state.categories,
+                isSaving = { person -> SaveRequest.Sentence(person, sentence) in state.savesInFlight },
+                // The sheet (and its draft) stays until the save succeeds; a failure only shows the message.
+                onSave = { person, target, text, done ->
+                    val submittedFrom = sheet
+                    onSaveTo(sentence, person, target, text) { saved ->
+                        done(saved)
+                        if (sheetClosesAfterSave(saved, submittedFrom, current = sheet, open = saving != null)) {
+                            saving = null
+                            selected = null
+                        }
                     }
-                }
-            },
-            onDismiss = { saving = null },
-        )
+                },
+                onDismiss = { saving = null },
+            )
+        }
     }
 }
+
+/** A save closes its sheet only if it succeeded and that sheet is still the one open. */
+internal fun sheetClosesAfterSave(saved: Boolean, submittedFrom: Int, current: Int, open: Boolean): Boolean =
+    saved && open && submittedFrom == current
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

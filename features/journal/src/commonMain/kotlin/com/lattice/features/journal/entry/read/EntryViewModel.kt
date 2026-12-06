@@ -32,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,6 +55,15 @@ sealed interface SaveTarget {
     data object GiftIdea : SaveTarget {
         override val label: String get() = GIFT_IDEA
     }
+}
+
+/**
+ * What one save is for, so the same write cannot start twice while the first is still running: a
+ * "Save to…" sheet's [sentence] for a person, or one card row for a person.
+ */
+sealed interface SaveRequest {
+    data class Sentence(val personId: Long, val sentence: String) : SaveRequest
+    data class Suggestion(val personId: Long, val suggestion: GroundedSuggestion) : SaveRequest
 }
 
 /** One person's grounded suggestions on the card. */
@@ -95,6 +105,8 @@ data class EntryUiState(
     val suggestionsEnabled: Boolean? = null,
     val nano: NanoReadiness = NanoReadiness.UNKNOWN,
     val card: SuggestionCardState = SuggestionCardState.Hidden,
+    /** Saves still writing; a second save for the same request is refused until its first ends. */
+    val savesInFlight: Set<SaveRequest> = emptySet(),
     /** A one-shot snackbar message. */
     val message: String? = null,
 ) {
@@ -185,8 +197,15 @@ class EntryViewModel(
         _state.update { it.copy(suggest = routeSuggest, zone = clock.timeZone()) }
         viewModelScope.launch {
             // Nano is checked (and prepared) only while suggestions are on.
-            suggestionSettings.enabled.distinctUntilChanged().collectLatest { on ->
+            // An unreadable setting counts as off here (no Find details); the Suggestions page reports it.
+            suggestionSettings.enabled.catch { e ->
+                if (e is CancellationException) throw e
+                log.w { "suggestion setting unreadable: ${e::class.simpleName}" }
+                emit(false)
+            }.distinctUntilChanged().collectLatest { on ->
                 _state.update { it.copy(suggestionsEnabled = on, nano = if (on) NanoReadiness.CHECKING else NanoReadiness.UNKNOWN) }
+                // Turned off: stop a search still running and close the card (Try again included).
+                if (!on && (findJob != null || _state.value.card != SuggestionCardState.Hidden)) dismissCard()
                 evaluateSuggest()
                 if (on) watchNano()
             }
@@ -217,13 +236,15 @@ class EntryViewModel(
     }
 
     /**
-     * The card (or the search in progress) belongs to the text and people it read. If the entry
-     * now differs, it is cancelled and hidden, not re-run: an edit save asks again on its own,
+     * The card (or the search in progress, or a save from it) belongs to the text and people it
+     * read. If the entry now differs, it is cancelled and hidden, not re-run: an edit save asks again on its own,
      * and any other change is not a request for suggestions.
      */
     private fun dropCardIfEntryChanged(item: TimelineItem) {
         val key = runKey ?: return
-        if (_state.value.card == SuggestionCardState.Hidden || item.key() == key) return
+        if (item.key() == key) return
+        // Even when the card is hidden (its last row is being saved): this bumps the generation,
+        // so a failed save cannot put a row for the old text back beside the changed entry.
         findJob?.cancel()
         findJob = null
         runKey = null
@@ -283,7 +304,9 @@ class EntryViewModel(
      */
     fun findDetails() {
         val id = entryId ?: return
-        if (_state.value.entry == null) return
+        val s = _state.value
+        // Only while suggestions are on and Nano is ready (a stale Try again must not reach the model).
+        if (s.entry == null || s.suggestionsEnabled != true || s.nano != NanoReadiness.READY) return
         val categories = _state.value.suggestionCategories
         findJob?.cancel()
         runKey = null
@@ -350,10 +373,12 @@ class EntryViewModel(
             _state.update { it.copy(message = "Write something to remember.") }
             return
         }
+        val request = SaveRequest.Suggestion(personId, suggestion)
+        if (request in _state.value.savesInFlight) return
         removeRow(personId, suggestion)
         val generation = cardGeneration
         val draft = suggestion.copy(text = text)
-        save(personId, valid, text) { saved ->
+        save(request, personId, valid, text) { saved ->
             if (!saved && generation == cardGeneration) restoreRow(group.person, draft, valid)
         }
     }
@@ -372,6 +397,20 @@ class EntryViewModel(
 
     /** Drops one row from the card; nothing is saved. */
     fun dismissSuggestion(personId: Long, suggestion: GroundedSuggestion) = removeRow(personId, suggestion)
+
+    /**
+     * The read view left the screen (no longer resumed): suggestions only run while Lattice is on
+     * screen, so a search still running is cancelled. Its card shows the background message with
+     * Try again; nothing restarts on its own. A card that is not searching is left as it is.
+     */
+    fun stopSuggestions() {
+        val job = findJob ?: return
+        if (!job.isActive) return
+        job.cancel()
+        findJob = null
+        runKey = null
+        setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage))
+    }
 
     /** Closes the card (and stops a search still running). */
     fun dismissCard() {
@@ -394,24 +433,43 @@ class EntryViewModel(
     fun messageShown() = _state.update { it.copy(message = null) }
 
     /**
-     * Saves [text] to [personId]: a detail sourced from this entry, or a gift idea. [onResult] says
-     * whether it was saved (the sheet stays open, with its draft, until it was).
+     * Saves [text] (from the sheet opened on [sentence]) to [personId]: a detail sourced from this
+     * entry, or a gift idea. [onResult] says whether it was saved (the sheet stays open, with its
+     * draft, until it was). While a save for the same person and sentence is still writing, another
+     * is refused (`onResult(false)`), so a reopened sheet cannot write it twice.
      */
-    fun saveTo(personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit = {}) =
-        save(personId, target, text, onResult)
+    fun saveTo(
+        sentence: String,
+        personId: Long,
+        target: SaveTarget,
+        text: String,
+        onResult: (saved: Boolean) -> Unit = {},
+    ) = save(SaveRequest.Sentence(personId, sentence), personId, target, text, onResult)
 
-    private fun save(personId: Long, target: SaveTarget, text: String, onResult: (saved: Boolean) -> Unit) {
+    private fun save(
+        request: SaveRequest,
+        personId: Long,
+        target: SaveTarget,
+        text: String,
+        onResult: (saved: Boolean) -> Unit,
+    ) {
         val entry = _state.value.entry ?: return onResult(false)
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
             _state.update { it.copy(message = "Write something to remember.") }
             return onResult(false)
         }
+        if (request in _state.value.savesInFlight) return onResult(false)
+        _state.update { it.copy(savesInFlight = it.savesInFlight + request) }
         val name = _state.value.people.firstOrNull { it.id == personId }?.displayName
         viewModelScope.launch {
-            val result = when (target) {
-                is SaveTarget.Category -> memory.addDetail(personId, target.id, trimmed, sourceEntryId = entry.id)
-                SaveTarget.GiftIdea -> memory.addGift(personId, trimmed, occasion = null)
+            val result = try {
+                when (target) {
+                    is SaveTarget.Category -> memory.addDetail(personId, target.id, trimmed, sourceEntryId = entry.id)
+                    SaveTarget.GiftIdea -> memory.addGift(personId, trimmed, occasion = null)
+                }
+            } finally {
+                _state.update { it.copy(savesInFlight = it.savesInFlight - request) }
             }
             val message = when (result) {
                 is DataResult.Success -> if (name != null) "Saved to $name · ${target.label}" else "Saved to ${target.label}"

@@ -15,6 +15,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Mood
@@ -27,6 +31,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
@@ -73,7 +79,7 @@ class EntryContentTest {
                     onBack = {},
                     onEdit = { r.edits += Unit },
                     onOpenPerson = { r.people += it },
-                    onSaveTo = { person, target, text, done -> r.saves += Triple(person, target, text); done(saveSucceeds) },
+                    onSaveTo = { _, person, target, text, done -> r.saves += Triple(person, target, text); done(saveSucceeds) },
                     onFindDetails = {},
                     onMessageShown = {},
                 )
@@ -108,7 +114,7 @@ class EntryContentTest {
         setContent {
             LatticeTheme {
                 EntryContent(
-                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _ -> },
+                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> },
                     onFindDetails = { taps++ }, onMessageShown = {},
                 )
             }
@@ -189,5 +195,51 @@ class EntryContentTest {
         onNodeWithTag("save-category-1").performClick()
         onNodeWithTag("save-to-confirm").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("save-to-text")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun saveIsDisabledWhileTheSameRequestIsStillWriting() = runComposeUiTest {
+        // A save for Zoe and this sentence is still writing (from a sheet dismissed earlier).
+        show(state.copy(savesInFlight = setOf(SaveRequest.Sentence(8, "She starts a new job Monday!"))))
+        openSaveTo(1)
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").assertIsNotEnabled()
+        // Another person is another request.
+        onNodeWithTag("save-person-7").performClick()
+        onNodeWithTag("save-to-confirm").assertIsEnabled()
+    }
+
+    @Test fun aLateSaveClosesOnlyTheSheetItWasSubmittedFrom() = runComposeUiTest {
+        var finish: ((Boolean) -> Unit)? = null
+        setContent {
+            LatticeTheme {
+                EntryContent(
+                    state = state, onBack = {}, onEdit = {}, onOpenPerson = {},
+                    onSaveTo = { _, _, _, _, done -> finish = done },
+                    onFindDetails = {}, onMessageShown = {},
+                )
+            }
+        }
+        openSaveTo(1)
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitForIdle()
+        // Sheet A is dismissed while its save still writes; sheet B opens on the same sentence.
+        // Tap the scrim above the sheet.
+        onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(centerX, 5f)) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("save-to-text")).fetchSemanticsNodes().isEmpty() }
+        openSaveTo(1)
+        onNodeWithTag("save-to-text").performTextReplacement("Draft in B")
+        runOnIdle { finish!!(true) }
+        waitForIdle()
+        onNodeWithTag("save-to-text").assertTextContains("Draft in B")
+    }
+
+    @Test fun onlyASuccessfulSaveFromTheOpenSheetClosesIt() {
+        assertTrue(sheetClosesAfterSave(saved = true, submittedFrom = 2, current = 2, open = true))
+        assertFalse(sheetClosesAfterSave(saved = false, submittedFrom = 2, current = 2, open = true))
+        assertFalse(sheetClosesAfterSave(saved = true, submittedFrom = 1, current = 2, open = true))
+        assertFalse(sheetClosesAfterSave(saved = true, submittedFrom = 2, current = 2, open = false))
     }
 }
