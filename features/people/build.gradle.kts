@@ -67,6 +67,9 @@ kotlin {
             // Headless Compose UI tests (runComposeUiTest) on the desktop JVM.
             implementation(libs.compose.mp.ui.test)
             implementation(compose.desktop.currentOs)
+            // A real Dispatchers.Main (Swing): Compose desktop (e.g. ModalBottomSheet) dispatches to Main,
+            // and without it a late animation step crashes after the test ends and fails the next one.
+            implementation(libs.kotlinx.coroutines.swing)
         }
     }
 }
