@@ -87,4 +87,14 @@ class AutoBackupViewModelTest {
         vm.clearBackupFolderError()
         assertNull(vm.autoBackup.value.error)
     }
+
+    @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
+        settings.failReads = true
+        val flaky = DataViewModel(BackupRepository(db, clock), clock, settings)
+        assertTrue(flaky.autoBackup.value.loadError)
+        settings.failReads = false
+        flaky.retryAutoBackupLoad()
+        assertEquals(false, flaky.autoBackup.value.loadError)
+        assertNull(flaky.autoBackup.value.folderUri)
+    }
 }

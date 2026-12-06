@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +93,15 @@ fun DataScreen(
                     "lattice-backup files there. It never touches other files. Backups are not encrypted.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (auto.loadError) {
+                Text(
+                    "Couldn't read the automatic backup settings.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("auto-backup-load-error"),
+                )
+                OutlinedButton(onClick = viewModel::retryAutoBackupLoad) { Text("Retry") }
+            }
             auto.lostMessage?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
@@ -105,7 +115,7 @@ fun DataScreen(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            OutlinedButton(
+            if (!auto.loadError) OutlinedButton(
                 onClick = { documents?.pickFolder { uri -> viewModel.chooseBackupFolder(uri) } },
                 enabled = documents != null,
             ) { Text(if (auto.folderUri == null) "Choose backup folder" else "Change backup folder") }

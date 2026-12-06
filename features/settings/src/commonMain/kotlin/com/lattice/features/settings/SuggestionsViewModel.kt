@@ -6,13 +6,19 @@ import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.data.settings.SuggestionSettings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The state of Gemini Nano on this phone, as the Suggestions page words it. */
@@ -34,31 +40,88 @@ sealed class NanoStatus {
         }
 }
 
-data class SuggestionsUiState(val enabled: Boolean = false, val status: NanoStatus? = null, val loaded: Boolean = false)
+data class SuggestionsUiState(
+    val enabled: Boolean = false,
+    val status: NanoStatus? = null,
+    val loaded: Boolean = false,
+    /** The setting could not be read: the page shows a message and Retry, not the switch. */
+    val loadError: Boolean = false,
+    /** One-shot snackbar text (a failed save); the screen calls [SuggestionsViewModel.messageShown]. */
+    val message: String? = null,
+)
 
 interface SuggestionsActions {
     fun setEnabled(enabled: Boolean)
+    /** Reads the setting again after [SuggestionsUiState.loadError]. */
+    fun retryLoad()
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SuggestionsViewModel(
     private val settings: SuggestionSettings,
     private val nano: NanoInitializer,
 ) : ViewModel(), SuggestionsActions {
     private val status = MutableStateFlow<NanoStatus?>(null)
+    private val message = MutableStateFlow<String?>(null)
+    // Each Retry re-subscribes to the preference.
+    private val attempt = MutableStateFlow(0)
     private var initJob: Job? = null
 
-    val state: StateFlow<SuggestionsUiState> = combine(settings.enabled, status) { on, s ->
-        SuggestionsUiState(enabled = on, status = if (on) s else null, loaded = true)
+    /** The stored setting; null when it could not be read (never a default: that would read as "off"). */
+    private val stored: Flow<Boolean?> = attempt.flatMapLatest {
+        settings.enabled.map<Boolean, Boolean?> { it }.catch { e ->
+            if (e is CancellationException) throw e
+            emit(null)
+        }
+    }
+
+    val state: StateFlow<SuggestionsUiState> = combine(stored, status, message) { on, s, text ->
+        if (on == null) {
+            SuggestionsUiState(loadError = true, message = text)
+        } else {
+            SuggestionsUiState(enabled = on, status = if (on) s else null, loaded = true, message = text)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SuggestionsUiState())
 
     init {
         // Opening the page while suggestions are on re-checks.
-        viewModelScope.launch { if (settings.enabled.first()) startInit() }
+        recheckIfOn()
+    }
+
+    /** Starts the Nano check if the stored setting is on; an unreadable setting shows on the page instead. */
+    private fun recheckIfOn() {
+        viewModelScope.launch {
+            val on = try {
+                settings.enabled.first()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false // the state's own read reports it (loadError)
+            }
+            if (on) startInit()
+        }
+    }
+
+    override fun retryLoad() {
+        attempt.update { it + 1 }
+        recheckIfOn()
+    }
+
+    /** The screen has shown [SuggestionsUiState.message]. */
+    fun messageShown() {
+        message.value = null
     }
 
     override fun setEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            settings.setEnabled(enabled)
+            try {
+                settings.setEnabled(enabled)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message.value = "Couldn't save that setting."
+                return@launch
+            }
             if (enabled) {
                 startInit()
             } else {

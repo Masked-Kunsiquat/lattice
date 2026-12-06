@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import com.lattice.core.data.settings.SuggestionSettings
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -92,5 +95,47 @@ class SuggestionsViewModelTest {
         val vm = vm()
         assertEquals(1, nano.calls)
         assertEquals(NanoStatus.Checking, vm.state.value.status)
+    }
+
+    @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
+        kotlinx.coroutines.runBlocking { settings.setEnabled(true) }
+        val flaky = FlakySuggestionSettings(settings).apply { failReads = true }
+        val vm = vms.track(SuggestionsViewModel(flaky, nano)).also { it.state.onEach { }.launchIn(scope) }
+        assertTrue(vm.state.value.loadError)
+        assertFalse(vm.state.value.loaded)
+        assertEquals(0, nano.calls)
+        flaky.failReads = false
+        vm.retryLoad()
+        assertFalse(vm.state.value.loadError)
+        assertTrue(vm.state.value.loaded)
+        assertTrue(vm.state.value.enabled)
+        assertEquals(1, nano.calls) // on: the retry checks Nano too
+    }
+
+    @Test fun aFailedWriteShowsAMessageAndStartsNothing() {
+        val flaky = FlakySuggestionSettings(settings).apply { writeFailure = IllegalStateException("disk full") }
+        val vm = vms.track(SuggestionsViewModel(flaky, nano)).also { it.state.onEach { }.launchIn(scope) }
+        vm.setEnabled(true)
+        assertEquals("Couldn't save that setting.", vm.state.value.message)
+        assertFalse(vm.state.value.enabled)
+        assertEquals(0, nano.calls)
+        vm.messageShown()
+        assertNull(vm.state.value.message)
+    }
+}
+
+/** Delegates to [inner]; reads or writes can be made to fail. */
+private class FlakySuggestionSettings(private val inner: SuggestionSettings) : SuggestionSettings {
+    var failReads = false
+    var writeFailure: Exception? = null
+
+    override val enabled: Flow<Boolean> = flow {
+        if (failReads) throw IllegalStateException("unreadable")
+        emitAll(inner.enabled)
+    }
+
+    override suspend fun setEnabled(enabled: Boolean) {
+        writeFailure?.let { throw it }
+        inner.setEnabled(enabled)
     }
 }

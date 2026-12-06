@@ -1,6 +1,8 @@
 package com.lattice.features.settings
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,7 +28,7 @@ class RemindersContentTest {
     @Test fun showsTimesPauseAndButtons() = runComposeUiTest {
         val actions = RecordingReminders()
         setContent {
-            LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, pausedUntil = LocalDate(2026, 12, 11)), actions, {}) }
+            LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, pausedUntil = LocalDate(2026, 12, 11), loaded = true), actions, {}) }
         }
         onNodeWithText("7:00 PM").assertExists()
         onNodeWithText("9:00 PM").assertExists()
@@ -35,13 +37,14 @@ class RemindersContentTest {
         onNodeWithText("1 week").performClick()
         onNodeWithText("1 day").performClick()
         onNodeWithText("Resume").performClick()
-        onNodeWithTag("checkin-switch").performClick()
+        onNodeWithTag("digest-switch").assertIsOn()
+        onNodeWithTag("checkin-switch").assertIsOff().performClick()
         assertEquals(listOf("pause=7", "pause=1", "resume", "checkin=true"), actions.calls)
     }
 
     @Test fun offRowOpensSettings() = runComposeUiTest {
         val actions = RecordingReminders()
-        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true), actions, {}, onOpenSettings = { actions.calls += "open" }) } }
+        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true, loaded = true), actions, {}, onOpenSettings = { actions.calls += "open" }) } }
         onNodeWithText("Notifications are off for Lattice").assertExists()
         onNodeWithText("Open settings").performClick()
         assertEquals(listOf("open"), actions.calls)
@@ -49,7 +52,7 @@ class RemindersContentTest {
 
     @Test fun pickingATimeStoresMinuteOfDay() = runComposeUiTest {
         val actions = RecordingReminders()
-        setContent { LatticeTheme { RemindersContent(RemindersUiState(), actions, {}) } }
+        setContent { LatticeTheme { RemindersContent(RemindersUiState(loaded = true), actions, {}) } }
         onNodeWithTag("digest-time").performClick()
         onNodeWithText("OK").performClick()
         assertEquals(listOf("digestAt=1140"), actions.calls)
@@ -62,5 +65,13 @@ class RemindersContentTest {
         onNodeWithTag("digest-switch").assertDoesNotExist()
         onNodeWithText("Retry").performClick()
         assertEquals(listOf("retry"), actions.calls)
+    }
+
+    @Test fun noControlsUntilTheSettingsAreRead() = runComposeUiTest {
+        val actions = RecordingReminders()
+        setContent { LatticeTheme { RemindersContent(RemindersUiState(), actions, {}) } }
+        onNodeWithTag("reminders-loading").assertExists()
+        onNodeWithTag("digest-time").assertDoesNotExist()
+        onNodeWithTag("digest-switch").assertDoesNotExist()
     }
 }
