@@ -54,6 +54,8 @@ interface SuggestionsActions {
     fun setEnabled(enabled: Boolean)
     /** Reads the setting again after [SuggestionsUiState.loadError]. */
     fun retryLoad()
+    /** Runs the Nano setup again after [NanoStatus.Failed]. */
+    fun retrySetup()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,6 +111,10 @@ class SuggestionsViewModel(
     override fun retryLoad() {
         attempt.update { it + 1 }
         recheckIfOn()
+    }
+
+    override fun retrySetup() {
+        if (status.value is NanoStatus.Failed) recheckIfOn()
     }
 
     /** The screen has shown [SuggestionsUiState.message]. */

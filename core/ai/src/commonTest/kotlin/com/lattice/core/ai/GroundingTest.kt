@@ -28,6 +28,13 @@ class GroundingTest {
         assertEquals(listOf(GroundedSuggestion(1, "We had lunch.", "Likes")), out)
     }
 
+    @Test fun curlyAndStraightApostrophesMatch() {
+        val req = SuggestionRequest(listOf("Sam’s sister loves figs."), "Sam", listOf("Likes"))
+        assertEquals(1, ground(req, listOf(RawSuggestion(0, "Sam's sister loves figs", "Likes")), emptySet()).size)
+        val straight = SuggestionRequest(listOf("Sam's sister loves figs."), "Sam", listOf("Likes"))
+        assertEquals(1, ground(straight, listOf(RawSuggestion(0, "Sam’s sister", "Likes")), emptySet()).size)
+    }
+
     @Test fun returnsTheRequestsCategorySpelling() {
         val out = ground(request, listOf(RawSuggestion(0, "hiking", "GIFT IDEA")), emptySet())
         assertEquals(listOf(GroundedSuggestion(0, "hiking", GIFT_IDEA)), out)

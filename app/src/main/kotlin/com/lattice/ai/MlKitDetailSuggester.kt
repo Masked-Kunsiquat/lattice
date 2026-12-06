@@ -17,6 +17,10 @@ import com.lattice.core.ai.SuggestionRequest
 import kotlinx.coroutines.CancellationException
 
 /** The one Gemini Nano client, created on first use (never in tests that only build the graph). */
+/**
+ * One client for the process, shared by setup and suggestions, and never closed on purpose:
+ * closing it would break the next search, and AICore releases it when the process ends.
+ */
 internal object NanoModel {
     val client: GenerativeModel by lazy { Generation.getClient() }
 }
@@ -84,9 +88,9 @@ class MlKitDetailSuggester(
         return reply
     }
 
+    /** The plain reply; a reply with no text is "no facts" (an empty list), as an empty typed reply is. */
     private suspend fun generatePlain(model: GenerativeModel, request: GenerateContentRequest): String =
-        model.generateContent(request).candidates.firstOrNull()?.text
-            ?: throw OnDeviceAiException(OnDeviceAiException.Reason.FAILED)
+        model.generateContent(request).candidates.firstOrNull()?.text.orEmpty()
 
     private companion object {
         val log = Logger.withTag("MlKitDetailSuggester")

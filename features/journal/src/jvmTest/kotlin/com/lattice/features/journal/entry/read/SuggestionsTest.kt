@@ -398,6 +398,35 @@ class SuggestionsTest {
         val s = vm.until { it.card != SuggestionCardState.Loading }
         assertEquals(2, suggester.requests.size)
         assertEquals(SuggestionCardState.Hidden, s.card)
+        // The card said "Finding details…": an empty answer says so instead of just vanishing.
+        assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
+    }
+
+    @Test fun anEntryWithNoPeopleSaysNothingWasFound() {
+        create("Sam", "sam")
+        val id = entry("Quiet day at home.")
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
+        assertEquals(0, suggester.requests.size)
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+    }
+
+    @Test fun renamingSomeoneKeepsAReadyCard() {
+        create("Sam", "sam")
+        val zoe = create("Zoe", "zoe")
+        val id = entry("@sam and @zoe love figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "love figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val ready = vm.ready()
+        // Same handle, new name: the people now sort the other way round, the entry is the same.
+        ok(await { people.rename(zoe, "Alex", "zoe") })
+        vm.until { s -> s.people.any { it.displayName == "Alex" } }
+        await { delay(100) }
+        assertEquals(ready, vm.state.value.card)
     }
 
     @Test fun leavingTheScreenCancelsTheCall() {
@@ -467,6 +496,7 @@ class SuggestionsTest {
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
         assertTrue(cards.none { it is SuggestionCardState.Ready })
         assertTrue(details(sam).isEmpty())
+        assertEquals(null, vm.state.value.message) // dropped, not "nothing found"
     }
 
     @Test fun changedEntryHidesAReadyCard() {

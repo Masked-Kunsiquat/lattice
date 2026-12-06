@@ -4,6 +4,10 @@ data class GroundedSuggestion(val sentenceIndex: Int, val text: String, val cate
 
 private val WORD = Regex("""[\p{L}\p{N}']+""")
 
+/** Lowercased words; curly apostrophes count as straight ones ("Sam’s" matches "Sam's"). */
+private fun words(text: String): Sequence<String> =
+    WORD.findAll(text.lowercase().replace('’', '\'').replace('‘', '\'')).map { it.value }
+
 /**
  * Keeps only suggestions that are grounded in the entry: the index is in range, the category is
  * one of [SuggestionRequest.categories], and every word of the text appears in the sentence (a text
@@ -25,12 +29,12 @@ fun ground(
         val category = request.categories.firstOrNull { it.equals(r.category, ignoreCase = true) } ?: continue
         val text = (r.text ?: sentence).trim()
         if (text.isBlank()) continue
-        val words = WORD.findAll(text.lowercase()).map { it.value }.toList()
+        val words = words(text).toList()
         if (words.isEmpty()) {
             // No words to check (a symbol, an emoji): only a literal piece of the sentence passes.
             if (!sentence.contains(text)) continue
         } else {
-            val sentenceWords = WORD.findAll(sentence.lowercase()).map { it.value }.toSet()
+            val sentenceWords = words(sentence).toSet()
             if (!words.all { it in sentenceWords }) continue
         }
         val key = text.lowercase()

@@ -148,10 +148,14 @@ private val log = Logger.withTag("EntryRead")
 /** What a Find details run depends on: the text and who is with or mentioned. */
 private data class EntryKey(val text: String, val with: List<Long>, val mentioned: List<Long>)
 
-private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }, mentioned.map { it.id })
+// Ids sorted by id: the item lists people by name, so renaming someone must not count as a change.
+private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }.sorted(), mentioned.map { it.id }.sorted())
 
 /** At most this many suggestions are kept per person. */
 private const val MAX_PER_PERSON = 3
+
+/** Shown when a search ends with nothing to suggest (no people, or no grounded answer). */
+internal const val NOTHING_FOUND = "No details found."
 
 class EntryViewModel(
     private val journal: JournalRepository,
@@ -350,6 +354,8 @@ class EntryViewModel(
             if (stale) log.d { "find details result dropped: entry changed" }
             runKey = if (stale) null else key
             setCard(if (stale) SuggestionCardState.Hidden else card)
+            // The card showed "Finding details…": an empty answer must not just vanish.
+            if (!stale && card == SuggestionCardState.Hidden) _state.update { it.copy(message = NOTHING_FOUND) }
         }
     }
 
