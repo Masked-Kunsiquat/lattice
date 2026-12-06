@@ -99,7 +99,7 @@ class PersonContentTest {
         show(state())
         onNodeWithText("⋮").performClick()
         onNodeWithText("Delete").performClick()
-        onNodeWithText("Their details, dates, gifts and links are deleted too.", substring = true).assertExists()
+        onNodeWithText("Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too.", substring = true).assertExists()
         onNodeWithText("Their entries are kept.", substring = true).assertExists()
     }
 
