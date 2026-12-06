@@ -18,4 +18,7 @@ class Converters {
 
     @TypeConverter fun contextKindToDb(v: ContextKind): String = v.name.lowercase()
     @TypeConverter fun contextKindFromDb(v: String): ContextKind = ContextKind.valueOf(v.uppercase())
+
+    @TypeConverter fun giftStatusToDb(v: GiftStatus): String = v.name.lowercase()
+    @TypeConverter fun giftStatusFromDb(v: String): GiftStatus = GiftStatus.valueOf(v.uppercase())
 }

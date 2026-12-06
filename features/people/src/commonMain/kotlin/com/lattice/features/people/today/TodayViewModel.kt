@@ -1,0 +1,55 @@
+package com.lattice.features.people.today
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.reminders.TodayPlan
+import com.lattice.core.data.repository.ReminderRepository
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the Today screen can do. [TodayViewModel] implements it; tests pass a fake. */
+interface TodayActions {
+    fun snooze(key: String, days: Int)
+    fun unsnooze(key: String)
+}
+
+class TodayViewModel(private val reminders: ReminderRepository) : ViewModel(), TodayActions {
+    private val refresh = MutableStateFlow(0)
+
+    /** Null until the first plan arrives. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val state: StateFlow<TodayPlan?> = refresh
+        .flatMapLatest { reminders.today() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    /** The repository flow doesn't tick at midnight, so the screen calls this on resume to re-plan. */
+    fun refreshDay() {
+        refresh.value++
+    }
+
+    override fun snooze(key: String, days: Int) {
+        viewModelScope.launch {
+            if (reminders.snooze(key, days) is DataResult.Error) _message.value = "Could not snooze."
+        }
+    }
+
+    override fun unsnooze(key: String) {
+        viewModelScope.launch {
+            if (reminders.unsnooze(key) is DataResult.Error) _message.value = "Could not unsnooze."
+        }
+    }
+}

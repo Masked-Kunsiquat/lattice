@@ -8,12 +8,15 @@ import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -35,8 +38,12 @@ class PersonViewModelTest {
     private lateinit var db: LatticeDatabase
     private lateinit var journal: JournalRepository
     private lateinit var people: PeopleRepository
+    private lateinit var memory: PersonMemoryRepository
+    private lateinit var relationships: RelationshipRepository
+    private lateinit var reminders: ReminderRepository
     private lateinit var vm: PersonViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val viewModels = TestViewModels()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -44,12 +51,15 @@ class PersonViewModelTest {
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, clock)
         people = PeopleRepository(db, journal, clock)
-        vm = PersonViewModel(people)
+        memory = PersonMemoryRepository(db, clock)
+        relationships = RelationshipRepository(db)
+        reminders = ReminderRepository(db, clock)
+        vm = viewModels.track(PersonViewModel(people, memory, relationships, reminders, clock))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        viewModels.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -124,7 +134,7 @@ class PersonViewModelTest {
 
     @Test fun archiveFromPageMovesToArchivedSection() {
         val sam = create("Sam", "sam")
-        val list = PeopleListViewModel(people)
+        val list = viewModels.track(PeopleListViewModel(people, relationships))
         list.state.onEach { }.launchIn(scope)
         vm.open(sam)
         await { vm.state.first { it.page != null } }
@@ -140,5 +150,132 @@ class PersonViewModelTest {
         await { vm.state.first { it.page != null } }
         vm.delete()
         await { vm.state.first { it.loaded && it.page == null } }
+    }
+
+    // --- Memory (Task 6) ---
+
+    @Test fun stateCombinesPageMemoryRelationshipsAndTouch() {
+        val sam = create("Sam", "sam")
+        val jo = create("Jo", "jo")
+        await { memory.addDate(sam, "Birthday", 3, 14, 1990, true, 3) }
+        await { relationships.link(sam, jo, "mom", "child") }
+        await { reminders.setStayInTouch(sam, 3) }
+        vm.open(sam)
+        val s = await {
+            vm.state.first { it.memory?.dates?.isNotEmpty() == true && it.relationships?.links?.isNotEmpty() == true && it.stayInTouch != null }
+        }
+        assertEquals(true, s.loaded)
+        assertEquals("Sam", s.page?.person?.displayName)
+        val date = s.memory!!.dates.single()
+        assertEquals(LocalDate(2027, 3, 14), date.next)
+        assertEquals(37, date.turns)
+        assertEquals(listOf("Notes", "Likes", "Dislikes"), s.memory.categories.map { it.category.name })
+        assertEquals("mom", s.relationships!!.links.single().otherIs)
+        assertEquals(3, s.stayInTouch!!.everyWeeks)
+    }
+
+    @Test fun addDetailAppearsInItsCategory() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
+        val saved = CompletableDeferred<Unit>()
+        vm.addDetail(likes.id, "  spicy food ") { saved.complete(Unit) }
+        val s = await { vm.state.first { st -> st.memory!!.categories.any { it.details.isNotEmpty() } } }
+        val withDetails = s.memory!!.categories.filter { it.details.isNotEmpty() }
+        assertEquals(listOf("Likes"), withDetails.map { it.category.name })
+        assertEquals("spicy food", withDetails.single().details.single().text)
+        await { saved.await() }
+        assertNull(vm.message.value)
+    }
+
+    @Test fun repeatedAddWhilePendingInsertsOnce() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
+        val first = CompletableDeferred<Unit>()
+        var secondRan = false
+        vm.addDetail(likes.id, "tea") { first.complete(Unit) }
+        vm.addDetail(likes.id, "tea") { secondRan = true }
+        await { first.await() }
+        // The flag is clear again after success: a later add goes through.
+        val third = CompletableDeferred<Unit>()
+        vm.addDetail(likes.id, "coffee") { third.complete(Unit) }
+        await { third.await() }
+        val texts = await { vm.state.first { st -> st.memory!!.categories.sumOf { it.details.size } >= 2 } }
+            .memory!!.categories.flatMap { it.details }.map { it.text }
+        assertEquals(listOf("tea", "coffee"), texts.sortedBy { if (it == "tea") 0 else 1 })
+        assertEquals(false, secondRan)
+    }
+
+    @Test fun failedAddClearsPending() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.memory != null } }
+        vm.addDate("Birthday", 2, 30, null, true, 3) { }
+        await { vm.message.first { it != null } }
+        val ok = CompletableDeferred<Unit>()
+        vm.addDate("Birthday", 3, 9, null, true, 3) { ok.complete(Unit) }
+        await { ok.await() }
+    }
+
+    @Test fun invalidDateShowsMessage() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.memory != null } }
+        var done = false
+        vm.addDate("Birthday", 2, 30, null, true, 3) { done = true }
+        assertEquals("That day doesn't exist in that month.", await { vm.message.first { it != null } })
+        assertEquals(false, done)
+    }
+
+    @Test fun givenBeforeListsGivenGifts() {
+        val sam = create("Sam", "sam")
+        val gift = (await { memory.addGift(sam, "Board game", "Christmas") } as DataResult.Success).data
+        await { memory.setGiftStatus(gift, com.lattice.core.data.db.GiftStatus.GIVEN) }
+        vm.open(sam)
+        assertEquals(listOf("Board game"), await { vm.givenBefore() })
+    }
+
+    // --- Relationships and stay in touch (Task 7) ---
+
+    @Test fun relationshipActionsWriteAndShow() {
+        val sam = create("Sam", "sam")
+        val jo = create("Jo", "jo")
+        create("Alex", "alex")
+        vm.open(sam)
+        val first = await { vm.state.first { it.loaded && it.allLabels.isNotEmpty() && it.others.size == 2 } }
+        // Others are everyone but this person, for the link picker.
+        assertEquals(listOf("Alex", "Jo"), first.others.map { it.displayName }.sorted())
+        val family = first.allLabels.first { it.name == "Family" }
+        val work = first.allLabels.first { it.name == "Work" }
+
+        vm.setLabels(setOf(work.id, family.id))
+        assertEquals(listOf("Family", "Work"), await { vm.state.first { it.relationships?.labels?.size == 2 } }.relationships!!.labels.map { it.name })
+
+        val linked = CompletableDeferred<Unit>()
+        vm.link(jo, "mom", "child") { linked.complete(Unit) }
+        val link = await { vm.state.first { it.relationships?.links?.isNotEmpty() == true } }.relationships!!.links.single()
+        await { linked.await() }
+        assertEquals("mom" to "child", link.otherIs to link.personIs)
+
+        vm.editLink(link.linkId, "stepmom", "child")
+        await { vm.state.first { it.relationships?.links?.singleOrNull()?.otherIs == "stepmom" } }
+        vm.unlink(link.linkId)
+        await { vm.state.first { it.relationships?.links?.isEmpty() == true } }
+
+        vm.setStayInTouch(4)
+        assertEquals(4, await { vm.state.first { it.stayInTouch != null } }.stayInTouch!!.everyWeeks)
+        vm.setStayInTouch(null)
+        await { vm.state.first { it.stayInTouch == null } }
+    }
+
+    @Test fun selfLinkShowsMessage() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.loaded } }
+        var done = false
+        vm.link(sam, "friend", "friend") { done = true }
+        assertEquals("A person cannot be linked to themselves.", await { vm.message.first { it != null } })
+        assertEquals(false, done)
     }
 }

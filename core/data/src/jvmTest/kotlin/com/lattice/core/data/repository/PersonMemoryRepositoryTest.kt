@@ -1,0 +1,209 @@
+package com.lattice.core.data.repository
+
+import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PersonMemoryRepositoryTest {
+    private lateinit var f: RepoFixture
+    private val repo get() = f.memory
+    private var sam = 0L
+    private var notes = 0L
+
+    @BeforeTest
+    fun setUp() = runTest {
+        f = RepoFixture()
+        sam = ok(f.people.create("Sam", "sam"))
+        notes = repo.categories().first().single { it.builtinKey == "notes" }.id
+    }
+
+    @AfterTest
+    fun tearDown() = f.close()
+
+    private suspend fun mem() = repo.memory(sam).first()
+
+    private fun assertInvalid(result: DataResult<*>) {
+        val error = assertIs<DataResult.Error>(result)
+        assertIs<AppError.ValidationError.InvalidInput>(error.throwable)
+    }
+
+    @Test fun detailKeepsItsTextWhenSourceEntryEdited() = runTest {
+        val entry = ok(f.journal.saveEntry(null, EntryDraft("Sam likes tea", null, NOON)))
+        ok(repo.addDetail(sam, notes, "likes tea", entry))
+        ok(f.journal.saveEntry(entry, EntryDraft("Sam likes coffee", null, NOON)))
+        val d = mem().categories.single { it.category.id == notes }.details.single()
+        assertEquals("likes tea", d.text)
+        assertEquals(entry, d.sourceEntryId)
+        assertEquals(LocalDate(2026, 12, 4), d.sourceDate)
+    }
+
+    @Test fun detailSurvivesSourceDeletionWithNullLink() = runTest {
+        val entry = ok(f.journal.saveEntry(null, EntryDraft("Sam likes tea", null, NOON)))
+        ok(repo.addDetail(sam, notes, "likes tea", entry))
+        ok(f.journal.delete(entry))
+        val d = mem().categories.single { it.category.id == notes }.details.single()
+        assertEquals("likes tea", d.text)
+        assertNull(d.sourceEntryId)
+        assertNull(d.sourceDate)
+    }
+
+    @Test fun memoryShowsVisibleCategoriesInOrderNewestDetailFirst() = runTest {
+        ok(repo.addDetail(sam, notes, "first"))
+        ok(repo.addDetail(sam, notes, "second"))
+        val m = mem()
+        assertEquals(listOf("notes", "likes", "dislikes"), m.categories.map { it.category.builtinKey })
+        assertEquals(listOf("second", "first"), m.categories[0].details.map { it.text })
+    }
+
+    @Test fun hiddenCategoryIsNotInMemory() = runTest {
+        ok(repo.setCategoryHidden(notes, true))
+        assertTrue(mem().categories.none { it.category.id == notes })
+        assertTrue(repo.categories().first().any { it.id == notes && it.hidden })
+    }
+
+    @Test fun builtInCannotBeDeletedButCanBeRenamedAndHidden() = runTest {
+        assertInvalid(repo.deleteCategory(notes))
+        ok(repo.renameCategory(notes, "Memos"))
+        ok(repo.setCategoryHidden(notes, true))
+        val c = repo.categories().first().single { it.id == notes }
+        assertEquals("Memos", c.name)
+        assertTrue(c.hidden)
+    }
+
+    @Test fun deletingCustomCategoryDeletesItsDetails() = runTest {
+        val id = ok(repo.addCategory("Allergies"))
+        ok(repo.addDetail(sam, id, "peanuts"))
+        assertEquals(1, ok(repo.detailCount(id)))
+        ok(repo.deleteCategory(id))
+        assertEquals(0, ok(repo.detailCount(id)))
+        assertTrue(repo.categories().first().none { it.id == id })
+    }
+
+    @Test fun categoryNamesAreUniqueIgnoringCase() = runTest {
+        assertInvalid(repo.addCategory("  likes "))
+        assertInvalid(repo.addCategory("  "))
+        val id = ok(repo.addCategory("Allergies"))
+        assertInvalid(repo.renameCategory(id, "NOTES"))
+        ok(repo.renameCategory(id, "allergies"))
+    }
+
+    @Test fun moveCategoryReorders() = runTest {
+        val extra = ok(repo.addCategory("Extra"))
+        ok(repo.moveCategory(extra, 0))
+        assertEquals("Extra", repo.categories().first().first().name)
+        ok(repo.moveCategory(extra, 99))
+        assertEquals("Extra", repo.categories().first().last().name)
+        assertEquals(listOf(0, 1, 2, 3), repo.categories().first().map { it.sortOrder })
+    }
+
+    @Test fun detailsRejectBlankText() = runTest {
+        assertInvalid(repo.addDetail(sam, notes, "   "))
+        val id = ok(repo.addDetail(sam, notes, "x"))
+        assertInvalid(repo.editDetail(id, "", notes))
+    }
+
+    @Test fun dateValidation() = runTest {
+        assertInvalid(repo.addDate(sam, " ", 3, 14, null, true, null))
+        assertInvalid(repo.addDate(sam, "Birthday", 0, 14, null, true, null))
+        assertInvalid(repo.addDate(sam, "Birthday", 13, 14, null, true, null))
+        assertInvalid(repo.addDate(sam, "Birthday", 2, 30, null, true, null))
+        assertInvalid(repo.addDate(sam, "Birthday", 4, 31, null, true, null))
+        assertInvalid(repo.addDate(sam, "Met", 3, 14, null, false, null))
+        assertInvalid(repo.addDate(sam, "Birthday", 2, 29, 2027, true, null))
+        assertInvalid(repo.addDate(sam, "Birthday", 3, 14, null, true, 31))
+        assertInvalid(repo.addDate(sam, "Birthday", 3, 14, null, true, -1))
+        ok(repo.addDate(sam, "Birthday", 2, 29, null, true, 30))
+        val id = ok(repo.addDate(sam, "Met", 3, 14, 2020, false, null))
+        assertInvalid(repo.editDate(id, "Met", 3, 14, null, false, null))
+        assertTrue(mem().dates.size == 2)
+    }
+
+    @Test fun datesSortedByNextNullsLast() = runTest {
+        ok(repo.addDate(sam, "Past", 1, 1, 2020, false, null))
+        ok(repo.addDate(sam, "Later", 6, 1, null, true, null))
+        ok(repo.addDate(sam, "Soon", 12, 20, null, true, 3))
+        assertEquals(listOf("Soon", "Later", "Past"), mem().dates.map { it.date.label })
+        assertNull(mem().dates.last().next)
+        assertEquals(16, mem().dates.first().daysUntil)
+    }
+
+    @Test fun turnsComputedWhenYearKnown() = runTest {
+        ok(repo.addDate(sam, "Birthday", 3, 14, 1990, true, 3))
+        val v = mem().dates.single()
+        assertEquals(LocalDate(2027, 3, 14), v.next)
+        assertEquals(37, v.turns)
+    }
+
+    @Test fun giftStatusStampsToday() = runTest {
+        val id = ok(repo.addGift(sam, "Book", " Birthday "))
+        ok(repo.setGiftStatus(id, GiftStatus.BOUGHT))
+        var g = mem().openGifts.single()
+        assertEquals(LocalDate(2026, 12, 4), g.boughtOn)
+        assertNull(g.givenOn)
+        assertEquals("Birthday", g.occasion)
+        ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
+        g = mem().giftHistory.single()
+        assertEquals(LocalDate(2026, 12, 4), g.givenOn)
+        assertTrue(mem().openGifts.isEmpty())
+        ok(repo.setGiftStatus(id, GiftStatus.IDEA))
+        g = mem().openGifts.single()
+        assertNull(g.boughtOn)
+        assertNull(g.givenOn)
+    }
+
+    @Test fun setGiftDateCanClearToUnknown() = runTest {
+        val id = ok(repo.addGift(sam, "Book", null))
+        ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
+        ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), null))
+        val g = mem().giftHistory.single()
+        assertEquals(LocalDate(2026, 11, 1), g.boughtOn)
+        assertNull(g.givenOn)
+    }
+
+    @Test fun historyOrderedNewestGivenFirstNullsLast() = runTest {
+        suspend fun given(text: String, on: LocalDate?): Long {
+            val id = ok(repo.addGift(sam, text, null))
+            ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
+            ok(repo.setGiftDate(id, null, on))
+            return id
+        }
+        given("unknown", null)
+        given("old", LocalDate(2024, 1, 1))
+        given("new", LocalDate(2025, 1, 1))
+        assertEquals(listOf("new", "old", "unknown"), mem().giftHistory.map { it.text })
+    }
+
+    @Test fun openGiftsNewestFirst() = runTest {
+        ok(repo.addGift(sam, "a", null))
+        val b = ok(repo.addGift(sam, "b", null))
+        ok(repo.setGiftStatus(b, GiftStatus.BOUGHT))
+        assertEquals(listOf("b", "a"), mem().openGifts.map { it.text })
+    }
+
+    @Test fun givenBeforeReturnsUpToThree() = runTest {
+        for ((i, t) in listOf("a", "b", "c", "d").withIndex()) {
+            val id = ok(repo.addGift(sam, t, null))
+            ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
+            ok(repo.setGiftDate(id, null, LocalDate(2025, 1, 1 + i)))
+        }
+        ok(repo.addGift(sam, "idea", null))
+        assertEquals(listOf("d", "c", "b"), ok(repo.givenBefore(sam)))
+    }
+
+    @Test fun existingTextsAreLowercasedTrimmed() = runTest {
+        ok(repo.addDetail(sam, notes, "  Likes TEA "))
+        ok(repo.addGift(sam, "Book", null))
+        assertEquals(setOf("likes tea", "book"), ok(repo.existingTexts(sam)))
+    }
+}

@@ -1,0 +1,147 @@
+package com.lattice.features.people.page
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.model.CategoryDetails
+import com.lattice.core.data.model.PersonLinkView
+import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.features.people.PersonUiState
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class PersonContentTest {
+    private fun ComposeUiTest.show(
+        state: PersonUiState,
+        actions: PersonActions = RecordingActions(),
+        opened: MutableList<Long> = mutableListOf(),
+        tall: Boolean = false,
+    ) = showPerson(state, actions, openedEntries = opened, tall = tall)
+
+    @Test fun sectionsInSpecOrder() = runComposeUiTest {
+        show(
+            state(
+                dates = listOf(BIRTHDAY),
+                categories = listOf(
+                    CategoryDetails(NOTES, listOf(detail(1, NOTES.id, "New job at the bakery"))),
+                    CategoryDetails(LIKES, listOf(detail(2, LIKES.id, "Spicy food"))),
+                ),
+                openGifts = listOf(gift(1, "That cookbook", GiftStatus.IDEA, "Birthday")),
+                links = listOf(PersonLinkView(1, 2, "Jo", "mom", "child")),
+                stayInTouch = StayInTouchView(3, LocalDate(2026, 11, 28), LocalDate(2026, 12, 19), false),
+            ),
+            tall = true,
+        )
+        val tags = listOf("section-dates", "section-category-1", "section-category-2", "section-gifts", "section-relationships", "section-stay-in-touch", "section-tabs")
+        val tops = tags.map { onNodeWithTag(it).getBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops, "section tops $tops")
+        assertEquals(tops.size, tops.toSet().size)
+        onNodeWithText("Birthday · Mar 14 (in 100 days) · turns 37", substring = true).assertExists()
+        onNodeWithText("Stay in touch: every 3 weeks · last with Nov 28").assertExists()
+    }
+
+    @Test fun emptySectionShowsOnlyAddRow() = runComposeUiTest {
+        show(state())
+        onNodeWithText("+ Add a date").assertExists()
+        onNodeWithText("+ Add to Notes").assertExists()
+        onNodeWithText("+ Add to Likes").assertExists()
+        onNodeWithText("+ Add a gift idea").assertExists()
+        // No separate header or header "+ Add" for an empty section.
+        onNodeWithText("Dates").assertDoesNotExist()
+        onNodeWithTag("add-dates").assertDoesNotExist()
+        onNodeWithText("Gifts").assertDoesNotExist()
+    }
+
+    @Test fun detailWithSourceShowsLinkAndOpensEntry() = runComposeUiTest {
+        val opened = mutableListOf<Long>()
+        show(
+            state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job", sourceEntryId = 42, sourceDate = TODAY))))),
+            opened = opened,
+        )
+        onNodeWithText("from your entry · Dec 4 ›").performClick()
+        waitForIdle()
+        assertEquals(listOf(42L), opened)
+    }
+
+    @Test fun detailWithoutSourceShowsNoLink() = runComposeUiTest {
+        show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))))
+        onNodeWithText("New job").assertExists()
+        onNodeWithText("from your entry", substring = true).assertDoesNotExist()
+        onNodeWithTag("detail-source-5").assertDoesNotExist()
+    }
+
+    @Test fun giftStepsIdeaBoughtGiven() = runComposeUiTest {
+        val actions = RecordingActions()
+        show(
+            state(
+                openGifts = listOf(gift(1, "Cookbook", GiftStatus.IDEA), gift(2, "Scarf", GiftStatus.BOUGHT)),
+                giftHistory = listOf(gift(3, "Board game", GiftStatus.GIVEN, "Christmas")),
+            ),
+            actions,
+        )
+        onNodeWithTag("gift-step-1").assertTextContains("Mark bought").performClick()
+        onNodeWithTag("gift-step-2").assertTextContains("Mark given").performClick()
+        onNodeWithTag("gift-step-3").assertDoesNotExist()
+        waitForIdle()
+        assertEquals(listOf("setGiftStatus(1,BOUGHT)", "setGiftStatus(2,GIVEN)"), actions.calls)
+    }
+
+    @Test fun deletePersonDialogSaysWhatIsLost() = runComposeUiTest {
+        show(state())
+        onNodeWithText("⋮").performClick()
+        onNodeWithText("Delete").performClick()
+        onNodeWithText("Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too.", substring = true).assertExists()
+        onNodeWithText("Their entries are kept.", substring = true).assertExists()
+    }
+
+    @Test fun deleteDetailAsksFirst() = runComposeUiTest {
+        val actions = RecordingActions()
+        show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithTag("detail-delete").performClick()
+        onNodeWithText("Delete this detail?").assertExists()
+        onNodeWithTag("confirm-cancel").performClick()
+        waitForIdle()
+        onNodeWithText("Delete this detail?").assertDoesNotExist()
+        assertTrue(actions.calls.isEmpty(), "calls ${actions.calls}")
+
+        // Cancel goes back to the detail's dialog; delete again and confirm.
+        onNodeWithTag("detail-delete").performClick()
+        onNodeWithTag("confirm-delete").performClick()
+        waitForIdle()
+        assertEquals(listOf("deleteDetail(5)"), actions.calls)
+    }
+
+    @Test fun giftHintShownWhenGivenBefore() = runComposeUiTest {
+        show(state(), RecordingActions(given = listOf("a", "b", "c")))
+        onNodeWithText("+ Add a gift idea").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("You've given Sam: a, b, c") == 1 }
+    }
+
+    @Test fun noGiftHintWhenNothingGiven() = runComposeUiTest {
+        show(state(), RecordingActions())
+        onNodeWithText("+ Add a gift idea").performClick()
+        waitForIdle()
+        onNodeWithText("You've given", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun birthdayHeadsUpPrefillsThree() = runComposeUiTest {
+        show(state())
+        onNodeWithText("+ Add a date").performClick()
+        onNodeWithTag("date-heads-up").assertTextContains("0")
+        onNodeWithText("Birthday").performClick()
+        onNodeWithTag("date-heads-up").assertTextContains("3")
+    }
+
+    private fun ComposeUiTest.onAllNodesWithTextCount(text: String): Int =
+        onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
+}

@@ -51,14 +51,15 @@ interface PeopleDao {
     @Query("SELECT * FROM people WHERE id = :id")
     fun personWithHandles(id: Long): Flow<PersonWithHandles?>
 
-    /** Every person, archived included: most recent contact first, never-contacted last, then name. */
+    /** Every person, archived included (only those holding [labelId] when it is set): most recent contact first, never-contacted last, then name. */
     @Query(
         "SELECT p.id AS id, p.display_name AS displayName, p.archived AS archived, " +
             "COALESCE((SELECT h.handle FROM person_handles h WHERE h.person_id = p.id AND h.is_primary = 1), '') AS handle, " +
             "(SELECT MAX(e.local_date) FROM entry_contacts c JOIN entries e ON e.id = c.entry_id " +
             "WHERE c.person_id = p.id) AS lastWith " +
             "FROM people p " +
+            "WHERE :labelId IS NULL OR EXISTS (SELECT 1 FROM person_labels pl WHERE pl.person_id = p.id AND pl.label_id = :labelId) " +
             "ORDER BY lastWith IS NULL, lastWith DESC, p.display_name COLLATE NOCASE, p.id",
     )
-    fun summaries(): Flow<List<PersonSummaryRow>>
+    fun summaries(labelId: Long?): Flow<List<PersonSummaryRow>>
 }

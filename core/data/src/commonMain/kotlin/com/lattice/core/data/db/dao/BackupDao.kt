@@ -3,12 +3,21 @@ package com.lattice.core.data.db.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import com.lattice.core.data.db.entities.DetailCategoryEntity
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.GiftEntity
+import com.lattice.core.data.db.entities.PersonDateEntity
+import com.lattice.core.data.db.entities.PersonDetailEntity
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
+import com.lattice.core.data.db.entities.PersonLabelEntity
+import com.lattice.core.data.db.entities.PersonLinkEntity
+import com.lattice.core.data.db.entities.RelationshipLabelEntity
+import com.lattice.core.data.db.entities.SnoozeEntity
+import com.lattice.core.data.db.entities.StayInTouchEntity
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.db.entities.TrackerEventEntity
 
@@ -45,7 +54,75 @@ interface BackupDao {
     @Query("SELECT * FROM entry_contexts ORDER BY entry_id, kind, value")
     suspend fun contexts(): List<EntryContextEntity>
 
+    @Query("SELECT * FROM detail_categories ORDER BY id")
+    suspend fun detailCategories(): List<DetailCategoryEntity>
+
+    @Query("SELECT * FROM person_details ORDER BY id")
+    suspend fun details(): List<PersonDetailEntity>
+
+    @Query("SELECT * FROM person_dates ORDER BY id")
+    suspend fun dates(): List<PersonDateEntity>
+
+    @Query("SELECT * FROM gifts ORDER BY id")
+    suspend fun gifts(): List<GiftEntity>
+
+    @Query("SELECT * FROM relationship_labels ORDER BY id")
+    suspend fun relationshipLabels(): List<RelationshipLabelEntity>
+
+    @Query("SELECT * FROM person_labels ORDER BY person_id, label_id")
+    suspend fun personLabels(): List<PersonLabelEntity>
+
+    @Query("SELECT * FROM person_links ORDER BY id")
+    suspend fun personLinks(): List<PersonLinkEntity>
+
+    @Query("SELECT * FROM stay_in_touch ORDER BY person_id")
+    suspend fun stayInTouch(): List<StayInTouchEntity>
+
+    @Query("SELECT * FROM snoozes ORDER BY item_key")
+    suspend fun snoozes(): List<SnoozeEntity>
+
+    // --- Built-ins missing after an import ---
+
+    @Query("SELECT builtin_key FROM detail_categories WHERE builtin_key IS NOT NULL")
+    suspend fun categoryBuiltinKeys(): List<String>
+
+    @Query("SELECT COALESCE(MAX(sort_order) + 1, 0) FROM detail_categories")
+    suspend fun nextCategorySortOrder(): Int
+
+    @Query("SELECT builtin_key FROM relationship_labels WHERE builtin_key IS NOT NULL")
+    suspend fun labelBuiltinKeys(): List<String>
+
+    @Query("SELECT COALESCE(MAX(sort_order) + 1, 0) FROM relationship_labels")
+    suspend fun nextLabelSortOrder(): Int
+
     // --- Deletes (children first; see BackupRepository.replaceAll) ---
+
+    @Query("DELETE FROM snoozes")
+    suspend fun deleteSnoozes()
+
+    @Query("DELETE FROM stay_in_touch")
+    suspend fun deleteStayInTouch()
+
+    @Query("DELETE FROM person_links")
+    suspend fun deletePersonLinks()
+
+    @Query("DELETE FROM person_labels")
+    suspend fun deletePersonLabels()
+
+    @Query("DELETE FROM gifts")
+    suspend fun deleteGifts()
+
+    @Query("DELETE FROM person_dates")
+    suspend fun deleteDates()
+
+    @Query("DELETE FROM person_details")
+    suspend fun deleteDetails()
+
+    @Query("DELETE FROM relationship_labels")
+    suspend fun deleteRelationshipLabels()
+
+    @Query("DELETE FROM detail_categories")
+    suspend fun deleteDetailCategories()
 
     @Query("DELETE FROM entry_contexts")
     suspend fun deleteContexts()
@@ -81,4 +158,13 @@ interface BackupDao {
     @Insert suspend fun insertContacts(rows: List<EntryContactEntity>)
     @Insert suspend fun insertMentions(rows: List<EntryMentionEntity>)
     @Insert suspend fun insertContexts(rows: List<EntryContextEntity>)
+    @Insert suspend fun insertDetailCategories(rows: List<DetailCategoryEntity>)
+    @Insert suspend fun insertRelationshipLabels(rows: List<RelationshipLabelEntity>)
+    @Insert suspend fun insertDetails(rows: List<PersonDetailEntity>)
+    @Insert suspend fun insertDates(rows: List<PersonDateEntity>)
+    @Insert suspend fun insertGifts(rows: List<GiftEntity>)
+    @Insert suspend fun insertPersonLabels(rows: List<PersonLabelEntity>)
+    @Insert suspend fun insertPersonLinks(rows: List<PersonLinkEntity>)
+    @Insert suspend fun insertStayInTouch(rows: List<StayInTouchEntity>)
+    @Insert suspend fun insertSnoozes(rows: List<SnoozeEntity>)
 }

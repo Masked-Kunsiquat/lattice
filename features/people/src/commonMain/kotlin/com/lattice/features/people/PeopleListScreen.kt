@@ -3,36 +3,57 @@ package com.lattice.features.people
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.RelationshipLabel
+import com.lattice.features.people.today.TodayViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
-/** The People tab: everyone by last contact, archived people in a collapsed section. */
+/**
+ * The People tab: everyone by last contact, archived people in a collapsed section, and label
+ * chips (All plus each label) that narrow the list.
+ */
 @Composable
 fun PeopleListScreen(
     onOpenPerson: (Long) -> Unit,
+    onOpenToday: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PeopleListViewModel = koinViewModel(),
+    todayViewModel: TodayViewModel = koinViewModel(),
 ) {
+    LifecycleResumeEffect(todayViewModel) {
+        todayViewModel.refreshDay()
+        onPauseOrDispose { }
+    }
+    val todayCount = todayViewModel.state.collectAsStateWithLifecycle().value?.items?.size ?: 0
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editError by viewModel.editError.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -42,6 +63,7 @@ fun PeopleListScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
+        topBar = { TodayAction(todayCount, onOpenToday) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearEditError(); adding = true },
@@ -55,10 +77,17 @@ fun PeopleListScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (state.labels.isNotEmpty()) {
+                item(key = "filters") { LabelFilters(state.labels, state.labelFilter, viewModel::setLabelFilter) }
+            }
             if (state.loaded && state.active.isEmpty() && state.archived.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        "No people yet. Add someone to keep track of when you last saw them.",
+                        if (state.labelFilter != null) {
+                            "No one has this label yet."
+                        } else {
+                            "No people yet. Add someone to keep track of when you last saw them."
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -91,6 +120,44 @@ fun PeopleListScreen(
             onSave = { name, handle -> viewModel.create(name, handle) { adding = false } },
             onDismiss = { adding = false },
         )
+    }
+}
+
+/**
+ * The "Today" top-bar action. Always shown, so snoozed items stay reachable (and can be unsnoozed)
+ * when nothing is due; the count badge appears only when something is due.
+ */
+@Composable
+internal fun TodayAction(count: Int, onClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = onClick, modifier = Modifier.testTag("people-today")) {
+            if (count > 0) {
+                BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text("Today") }
+            } else {
+                Text("Today")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabelFilters(labels: List<RelationshipLabel>, selected: Long?, onSelect: (Long?) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text("All") },
+            modifier = Modifier.testTag("filter-all"),
+        )
+        labels.forEach { label ->
+            FilterChip(
+                selected = selected == label.id,
+                onClick = { onSelect(label.id) },
+                label = { Text(label.name) },
+                modifier = Modifier.testTag("filter-${label.id}"),
+            )
+        }
     }
 }
 

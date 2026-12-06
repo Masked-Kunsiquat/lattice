@@ -4,12 +4,12 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -27,20 +27,23 @@ import kotlin.time.Instant
 class PeopleListViewModelTest {
     private lateinit var db: LatticeDatabase
     private lateinit var people: PeopleRepository
+    private lateinit var relationships: RelationshipRepository
     private lateinit var vm: PeopleListViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val viewModels = TestViewModels()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
         people = PeopleRepository(db, JournalRepository(db, clock), clock)
-        vm = PeopleListViewModel(people)
+        relationships = RelationshipRepository(db)
+        vm = viewModels.track(PeopleListViewModel(people, relationships))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        viewModels.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -65,5 +68,22 @@ class PeopleListViewModelTest {
         await { people.create("Sam", "sam") }
         vm.create("Other Sam", "sam") { }
         assertEquals(EditError.HandleTaken, await { vm.editError.first { it != null } })
+    }
+
+    @Test fun labelFilterNarrowsList() {
+        await { people.create("Sam", "sam") }
+        val jo = (await { people.create("Jo", "jo") } as DataResult.Success).data
+        val all = await { vm.state.first { it.active.size == 2 && it.labels.isNotEmpty() } }
+        assertEquals(listOf("Family", "Friend", "Work"), all.labels.map { it.name })
+        assertEquals(null, all.labelFilter)
+        val friend = all.labels.first { it.name == "Friend" }
+        await { relationships.setPersonLabels(jo, setOf(friend.id)) }
+
+        vm.setLabelFilter(friend.id)
+        val filtered = await { vm.state.first { it.labelFilter == friend.id && it.active.size == 1 } }
+        assertEquals("Jo", filtered.active.single().displayName)
+
+        vm.setLabelFilter(null)
+        assertEquals(2, await { vm.state.first { it.labelFilter == null && it.active.size == 2 } }.active.size)
     }
 }
