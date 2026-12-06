@@ -97,6 +97,20 @@ class ReminderPlannerTest {
         assertTrue(plan(LocalDate(2026, 12, 12), listOf(d), snoozes = snoozes).let { it.items.isEmpty() && it.snoozed.isEmpty() })
     }
 
+    @Test fun snoozedOneTimeDateStaysSnoozedAfterItPasses() {
+        val d = DateInput(1, 1, "Sam", "Move", 12, 5, 2026, false, 0, emptyList())
+        val snoozes = mapOf(dateKey(1) to LocalDate(2026, 12, 12))
+        val p = plan(LocalDate(2026, 12, 6), listOf(d), snoozes = snoozes)
+        val item = p.snoozed.single().first as DateItem
+        assertEquals(LocalDate(2026, 12, 5), item.on)
+        assertEquals(-1, item.daysUntil)
+        assertEquals(null, item.turns)
+        assertTrue(p.items.isEmpty() && p.notify.isEmpty())
+        // Without a snooze, or once it has expired, a passed one-time date is gone.
+        assertTrue(plan(LocalDate(2026, 12, 6), listOf(d)).let { it.items.isEmpty() && it.snoozed.isEmpty() })
+        assertTrue(plan(LocalDate(2026, 12, 12), listOf(d), snoozes = snoozes).let { it.items.isEmpty() && it.snoozed.isEmpty() })
+    }
+
     @Test fun snoozeEndingTodayNotifiesTouchOffCadence() {
         val t = touch(LocalDate(2026, 11, 28))
         val today = LocalDate(2026, 12, 22) // day 3 after due
