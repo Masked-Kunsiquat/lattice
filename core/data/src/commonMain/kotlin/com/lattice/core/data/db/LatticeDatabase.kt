@@ -84,8 +84,8 @@ expect object LatticeDatabaseConstructor : RoomDatabaseConstructor<LatticeDataba
 
 /**
  * Applies the settings every platform shares: [Dispatchers.IO] for queries, foreign keys on at
- * every open, the migration from v1, and the tracker and people-memory seeds on create. It does NOT set a driver; each platform's builder
- * does (bundled on JVM and iOS, SQLCipher on Android).
+ * every open, the migration from v1, and the tracker and people-memory seeds on create. It does
+ * NOT set a driver; each platform's builder does (bundled on JVM and iOS, SQLCipher on Android).
  */
 fun RoomDatabase.Builder<LatticeDatabase>.configureLatticeDatabase(): RoomDatabase.Builder<LatticeDatabase> =
     setQueryCoroutineContext(Dispatchers.IO)

@@ -12,12 +12,14 @@ import kotlin.test.Test
 class PeopleKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun peopleModuleVerifies() {
-        peopleModule.verify(extraTypes = listOf(
+        peopleModule.verify(
+            extraTypes = listOf(
                 PeopleRepository::class,
                 PersonMemoryRepository::class,
                 RelationshipRepository::class,
                 ReminderRepository::class,
                 AppClock::class,
-            ),)
+            ),
+        )
     }
 }
