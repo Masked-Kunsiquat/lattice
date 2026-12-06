@@ -380,7 +380,7 @@ fun PersonContent(
             text = {
                 Text(
                     "Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. " +
-                        "Their details, dates, gifts and links are deleted too. Archive them instead to keep everything.",
+                        "Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.",
                 )
             },
             confirmButton = { TextButton(onClick = { confirmDelete = false; actions.delete() }) { Text("Delete") } },

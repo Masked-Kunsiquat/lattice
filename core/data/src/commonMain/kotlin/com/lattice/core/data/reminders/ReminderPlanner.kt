@@ -81,6 +81,12 @@ private fun justPassed(d: DateInput, upcoming: LocalDate, today: LocalDate): Loc
     return previous.takeIf { it < today && it.daysUntil(today) <= today.daysUntil(upcoming) }
 }
 
+/** A one-time date that has already passed: shown only while a snooze keeps it. */
+private fun passedOnce(d: DateInput, today: LocalDate): LocalDate? {
+    if (d.repeatsYearly || d.year == null) return null
+    return DateMath.nextOccurrence(d.month, d.day, d.year, false, LocalDate(d.year, 1, 1))?.takeIf { it < today }
+}
+
 /** Pure: what is current, what the digest sends and what is snoozed on [today]. */
 fun planToday(
     today: LocalDate,
@@ -90,9 +96,11 @@ fun planToday(
 ): TodayPlan {
     val dateItems = dates.mapNotNull { d ->
         val headsUp = d.headsUpDays ?: return@mapNotNull null
-        val upcoming = DateMath.nextOccurrence(d.month, d.day, d.year, d.repeatsYearly, today) ?: return@mapNotNull null
         val snoozedUntil = snoozes[dateKey(d.dateId)]
         val stillSnoozed = snoozedUntil != null && snoozedUntil > today
+        val upcoming = DateMath.nextOccurrence(d.month, d.day, d.year, d.repeatsYearly, today)
+            ?: passedOnce(d, today)?.takeIf { stillSnoozed }
+            ?: return@mapNotNull null
         if (today.daysUntil(upcoming) > headsUp && !stillSnoozed) return@mapNotNull null
         // Kept only by its snooze, past its window: show the occurrence that just passed, not next year's.
         val next = if (today.daysUntil(upcoming) > headsUp) justPassed(d, upcoming, today) ?: upcoming else upcoming
