@@ -109,4 +109,76 @@ class EncryptedDatabaseTest {
         }
         assertTrue(e.message.orEmpty().contains("FOREIGN KEY", ignoreCase = true), e.message)
     }
+
+    /** Every statement of the version 1 schema, copied verbatim from `schemas/.../1.json` (tables, indices, setupQueries). */
+    private val v1Schema = listOf(
+        "CREATE TABLE IF NOT EXISTS `entries` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `valence` REAL, `energy` REAL, `text` TEXT NOT NULL DEFAULT '', `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS `index_entries_local_date` ON `entries` (`local_date`)",
+        "CREATE TABLE IF NOT EXISTS `trackers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tag` TEXT NOT NULL, `label` TEXT NOT NULL, `emoji` TEXT NOT NULL, `kind` TEXT NOT NULL, `unit` TEXT, `on_board` INTEGER NOT NULL, `board_order` INTEGER NOT NULL, `archived` INTEGER NOT NULL)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_trackers_tag` ON `trackers` (`tag`)",
+        "CREATE TABLE IF NOT EXISTS `tracker_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `entry_id` INTEGER NOT NULL, `tracker_id` INTEGER NOT NULL, `value` REAL, `source` TEXT NOT NULL, FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`tracker_id`) REFERENCES `trackers`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "CREATE INDEX IF NOT EXISTS `index_tracker_events_entry_id` ON `tracker_events` (`entry_id`)",
+        "CREATE INDEX IF NOT EXISTS `index_tracker_events_tracker_id` ON `tracker_events` (`tracker_id`)",
+        "CREATE TABLE IF NOT EXISTS `people` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `display_name` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `archived` INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS `person_handles` (`handle` TEXT NOT NULL, `person_id` INTEGER NOT NULL, `is_primary` INTEGER NOT NULL, PRIMARY KEY(`handle`), FOREIGN KEY(`person_id`) REFERENCES `people`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE INDEX IF NOT EXISTS `index_person_handles_person_id` ON `person_handles` (`person_id`)",
+        "CREATE TABLE IF NOT EXISTS `entry_contacts` (`entry_id` INTEGER NOT NULL, `person_id` INTEGER NOT NULL, `mode` TEXT, PRIMARY KEY(`entry_id`, `person_id`), FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`person_id`) REFERENCES `people`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE INDEX IF NOT EXISTS `index_entry_contacts_person_id` ON `entry_contacts` (`person_id`)",
+        "CREATE TABLE IF NOT EXISTS `entry_mentions` (`entry_id` INTEGER NOT NULL, `person_id` INTEGER NOT NULL, PRIMARY KEY(`entry_id`, `person_id`), FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`person_id`) REFERENCES `people`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE INDEX IF NOT EXISTS `index_entry_mentions_person_id` ON `entry_mentions` (`person_id`)",
+        "CREATE TABLE IF NOT EXISTS `entry_contexts` (`entry_id` INTEGER NOT NULL, `kind` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`entry_id`, `kind`, `value`), FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+        "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3b19c743ac3b9746888189c8588b47c7')",
+    )
+
+    /** Writes a full version 1 database encrypted with the app's real key, as the previous build left it. */
+    private fun createEncryptedV1() {
+        System.loadLibrary("sqlcipher")
+        val file = context.getDatabasePath(LATTICE_DATABASE_NAME).also { it.parentFile?.mkdirs() }
+        val v1 = net.zetetic.database.sqlcipher.SQLiteDatabase.openOrCreateDatabase(
+            file.path, DatabaseKeyStore(context).passphrase(), null, null, null,
+        )
+        v1.use { db ->
+            v1Schema.forEach { db.execSQL(it) }
+            db.execSQL(
+                "INSERT INTO entries (id, kind, occurred_at, local_date, text, created_at, updated_at) " +
+                    "VALUES (7, 'entry', 1, '2026-01-01', 'from v1', 1, 1)",
+            )
+            db.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (3, 'Sam', 5, 0)")
+            db.execSQL("INSERT INTO person_handles (handle, person_id, is_primary) VALUES ('sam', 3, 1)")
+            db.execSQL("INSERT INTO entry_contacts (entry_id, person_id, mode) VALUES (7, 3, 'call')")
+            db.version = 1
+        }
+    }
+
+    @Test
+    fun migratesEncryptedV1ToV2() = runBlocking {
+        createEncryptedV1()
+
+        val db = LatticeDatabase.getDatabase(context)
+        val entry = db.journalDao().getEntry(7)
+        assertNotNull(entry)
+        assertEquals("from v1", entry.text)
+
+        val categories = db.useReaderConnection { c ->
+            c.usePrepared("SELECT builtin_key FROM detail_categories ORDER BY sort_order") { s ->
+                buildList { while (s.step()) add(s.getText(0)) }
+            }
+        }
+        assertEquals(listOf("notes", "likes", "dislikes"), categories)
+        val labels = db.useReaderConnection { c ->
+            c.usePrepared("SELECT builtin_key FROM relationship_labels ORDER BY sort_order") { s ->
+                buildList { while (s.step()) add(s.getText(0)) }
+            }
+        }
+        assertEquals(listOf("family", "friend", "work"), labels)
+
+        val people = db.useReaderConnection { c ->
+            c.usePrepared(
+                "SELECT p.display_name, h.handle, c.entry_id, c.mode FROM people p " +
+                    "JOIN person_handles h ON h.person_id = p.id JOIN entry_contacts c ON c.person_id = p.id",
+            ) { s -> buildList { while (s.step()) add(listOf(s.getText(0), s.getText(1), s.getLong(2), s.getText(3))) } }
+        }
+        assertEquals(listOf(listOf<Any>("Sam", "sam", 7L, "call")), people)
+    }
 }

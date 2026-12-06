@@ -1,0 +1,65 @@
+package com.lattice.core.data.reminders
+
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration
+import kotlin.time.Instant
+
+enum class SkipReason { ALREADY_SENT, PAUSED, NOTHING_TO_SEND, NOT_PERMITTED, ENTRY_EXISTS }
+
+sealed interface DigestDecision {
+    data object Send : DigestDecision
+    data class Skip(val reason: SkipReason) : DigestDecision
+}
+
+object DigestRules {
+    /**
+     * The wait until the next run of a daily slot at [minuteOfDay] in [zone]. Zero when today's slot
+     * has passed and nothing ran today (catch up now); otherwise the time to the next slot
+     * strictly after [now]. A slot inside a DST gap resolves forward.
+     */
+    fun nextRun(now: Instant, zone: TimeZone, minuteOfDay: Int, lastRunOn: LocalDate?): Duration {
+        val today = now.toLocalDateTime(zone).date
+        val time = LocalTime(minuteOfDay / 60, minuteOfDay % 60)
+        val slot = LocalDateTime(today, time).toInstant(zone)
+        if (slot > now) return slot - now
+        if (lastRunOn != today) return Duration.ZERO
+        val tomorrow = LocalDateTime(today.plus(1, DateTimeUnit.DAY), time).toInstant(zone)
+        return tomorrow - now
+    }
+}
+
+fun nextRun(now: Instant, zone: TimeZone, minuteOfDay: Int, lastRunOn: LocalDate?): Duration =
+    DigestRules.nextRun(now, zone, minuteOfDay, lastRunOn)
+
+fun decideDigest(
+    today: LocalDate,
+    lastSentOn: LocalDate?,
+    pausedUntil: LocalDate?,
+    notifyCount: Int,
+    permitted: Boolean,
+): DigestDecision = when {
+    lastSentOn == today -> DigestDecision.Skip(SkipReason.ALREADY_SENT)
+    pausedUntil != null && today < pausedUntil -> DigestDecision.Skip(SkipReason.PAUSED)
+    notifyCount <= 0 -> DigestDecision.Skip(SkipReason.NOTHING_TO_SEND)
+    !permitted -> DigestDecision.Skip(SkipReason.NOT_PERMITTED)
+    else -> DigestDecision.Send
+}
+
+fun decideCheckInReminder(
+    today: LocalDate,
+    lastSentOn: LocalDate?,
+    entriesToday: Int,
+    permitted: Boolean,
+): DigestDecision = when {
+    lastSentOn == today -> DigestDecision.Skip(SkipReason.ALREADY_SENT)
+    entriesToday > 0 -> DigestDecision.Skip(SkipReason.ENTRY_EXISTS)
+    !permitted -> DigestDecision.Skip(SkipReason.NOT_PERMITTED)
+    else -> DigestDecision.Send
+}

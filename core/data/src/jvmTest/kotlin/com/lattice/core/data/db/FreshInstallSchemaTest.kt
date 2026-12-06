@@ -83,4 +83,81 @@ class FreshInstallSchemaTest {
         }
         assertTrue(e.message.orEmpty().contains("FOREIGN KEY"), e.message)
     }
+
+    private suspend fun rows(sql: String, read: (androidx.sqlite.SQLiteStatement) -> List<Any?>): List<List<Any?>> =
+        db.useReaderConnection { c -> c.usePrepared(sql) { s -> buildList { while (s.step()) add(read(s)) } } }
+
+    private suspend fun count(table: String): Long =
+        db.useReaderConnection { c -> c.usePrepared("SELECT COUNT(*) FROM $table") { it.step(); it.getLong(0) } }
+
+    @Test
+    fun seedsBuiltInCategoriesAndLabels() = runBlocking {
+        assertEquals(
+            listOf(
+                listOf<Any?>("notes", "Notes", 0L),
+                listOf<Any?>("likes", "Likes", 1L),
+                listOf<Any?>("dislikes", "Dislikes", 2L),
+            ),
+            rows("SELECT builtin_key, name, sort_order FROM detail_categories ORDER BY sort_order") {
+                listOf(it.getText(0), it.getText(1), it.getLong(2))
+            },
+        )
+        assertEquals(
+            listOf(
+                listOf<Any?>("family", "Family", 0L),
+                listOf<Any?>("friend", "Friend", 1L),
+                listOf<Any?>("work", "Work", 2L),
+            ),
+            rows("SELECT builtin_key, name, sort_order FROM relationship_labels ORDER BY sort_order") {
+                listOf(it.getText(0), it.getText(1), it.getLong(2))
+            },
+        )
+    }
+
+    @Test
+    fun deletingEntryNullsDetailSource() = runBlocking {
+        db.useWriterConnection { c ->
+            c.execSQL(
+                "INSERT INTO entries (id, kind, occurred_at, local_date, text, created_at, updated_at) " +
+                    "VALUES (1, 'entry', 0, '2026-01-01', 'x', 0, 0)",
+            )
+            c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'A', 0, 0)")
+            c.execSQL(
+                "INSERT INTO person_details (person_id, category_id, text, source_entry_id, created_at, updated_at) " +
+                    "VALUES (1, 1, 'likes tea', 1, 0, 0)",
+            )
+            c.execSQL("DELETE FROM entries WHERE id = 1")
+        }
+        assertEquals(
+            listOf(listOf<Any?>("likes tea", true)),
+            rows("SELECT text, source_entry_id IS NULL FROM person_details") {
+                listOf(it.getText(0), it.getLong(1) == 1L)
+            },
+        )
+    }
+
+    @Test
+    fun deletingPersonCascadesMemory() = runBlocking {
+        db.useWriterConnection { c ->
+            c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'A', 0, 0), (2, 'B', 0, 0)")
+            c.execSQL("INSERT INTO person_details (person_id, category_id, text, created_at, updated_at) VALUES (1, 1, 't', 0, 0)")
+            c.execSQL(
+                "INSERT INTO person_dates (person_id, label, month, day, year, repeats_yearly, heads_up_days, created_at) " +
+                    "VALUES (1, 'Birthday', 3, 4, NULL, 1, 3, 0)",
+            )
+            c.execSQL(
+                "INSERT INTO gifts (person_id, text, occasion, status, bought_on, given_on, created_at, updated_at) " +
+                    "VALUES (1, 'book', NULL, 'idea', NULL, NULL, 0, 0)",
+            )
+            c.execSQL("INSERT INTO person_labels (person_id, label_id) VALUES (1, 1)")
+            c.execSQL("INSERT INTO person_links (person_a, person_b, label_a_to_b, label_b_to_a) VALUES (1, 2, 'sister', 'brother')")
+            c.execSQL("INSERT INTO stay_in_touch (person_id, every_weeks, enabled_at) VALUES (1, 4, 0)")
+            c.execSQL("DELETE FROM people WHERE id = 1")
+        }
+        for (table in listOf("person_details", "person_dates", "gifts", "person_labels", "person_links", "stay_in_touch")) {
+            assertEquals(0L, count(table), table)
+        }
+        assertEquals(3L, count("detail_categories"))
+        assertEquals(3L, count("relationship_labels"))
+    }
 }

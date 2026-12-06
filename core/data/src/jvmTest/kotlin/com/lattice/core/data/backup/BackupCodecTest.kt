@@ -91,8 +91,8 @@ class BackupCodecTest {
     @Test fun rejectsFutureVersionWithoutTouchingData() = runTest {
         val before = backup.snapshot()
         val json = BackupCodec.encode(before).decodeToString()
-        assertTrue("\"formatVersion\":1" in json)
-        val bytes = json.replace("\"formatVersion\":1", "\"formatVersion\":2").bytes()
+        assertTrue("\"formatVersion\":2" in json)
+        val bytes = json.replace("\"formatVersion\":2", "\"formatVersion\":3").bytes()
         assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
         assertEquals(before.entries, backup.snapshot().entries)
     }
@@ -164,7 +164,7 @@ class BackupCodecTest {
 
     @Test fun encodesDatabaseValues() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
-        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":1,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
+        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":2,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
         assertTrue("\"kind\":\"checkin\"" in json)
         assertTrue("\"mode\":\"in_person\"" in json)
         assertTrue("\"localDate\":\"2026-12-04\"" in json)
@@ -187,7 +187,7 @@ class BackupCodecTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val cases = listOf(
             json.replace("\"app\":\"lattice\",", ""),
-            json.replace("\"formatVersion\":1,", ""),
+            json.replace("\"formatVersion\":2,", ""),
             json.replace(Regex("\"exportedAt\":\\d+,"), ""),
             json.replace(Regex(",\"contexts\":\\[[^]]*]"), ""),
             json.replaceFirst(Regex("\"localDate\":\"[^\"]*\","), ""),
@@ -202,8 +202,8 @@ class BackupCodecTest {
     @Test fun rejectsBadValues() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val cases = listOf(
-            json.replace("\"formatVersion\":1", "\"formatVersion\":0"),
-            json.replace("\"formatVersion\":1", "\"formatVersion\":\"1\""),
+            json.replace("\"formatVersion\":2", "\"formatVersion\":0"),
+            json.replace("\"formatVersion\":2", "\"formatVersion\":\"1\""),
             json.replace("\"kind\":\"checkin\"", "\"kind\":\"dream\""),
             json.replace("{\"app\":\"lattice\",", "{\"app\":\"lattice\",\"extra\":1,"),
             json.replaceFirst(Regex("\"id\":\\d+"), "\"id\":0"),
@@ -213,6 +213,41 @@ class BackupCodecTest {
             assertTrue(case != json, "the case did not change the json")
             assertFailsWith<BackupFormatException>(case.take(120)) { BackupCodec.decode(case.bytes()) }
         }
+    }
+
+    private suspend fun encodeWithDate(date: PersonDateRow): ByteArray {
+        val doc = backup.snapshot()
+        return BackupCodec.encode(doc.copy(dates = listOf(date.copy(personId = doc.people.first().id))))
+    }
+
+    private val goodDate = PersonDateRow(1, 0, "Birthday", 3, 14, 1990, true, 3, 0)
+
+    @Test fun acceptsValidDate() = runTest {
+        assertEquals(1, BackupCodec.decode(encodeWithDate(goodDate)).dates.size)
+    }
+
+    @Test fun rejectsFeb30() = runTest {
+        val e = assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(encodeWithDate(goodDate.copy(month = 2, day = 30)))
+        }
+        assertTrue("date 1 is invalid" in e.reason, e.reason)
+    }
+
+    @Test fun rejectsOnceDateWithoutYear() = runTest {
+        assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(encodeWithDate(goodDate.copy(year = null, repeatsYearly = false)))
+        }
+    }
+
+    @Test fun rejectsEveryWeeksZero() = runTest {
+        val doc = backup.snapshot()
+        val personId = doc.people.first().id
+        for (weeks in listOf(0, 53)) {
+            val bytes = BackupCodec.encode(doc.copy(stayInTouch = listOf(StayInTouchRow(personId, weeks, 0))))
+            assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
+        }
+        val ok = BackupCodec.encode(doc.copy(stayInTouch = listOf(StayInTouchRow(personId, 52, 0))))
+        assertEquals(1, BackupCodec.decode(ok).stayInTouch.size)
     }
 
     @Test fun rejectsForeignJsonWithLatticeReason() {

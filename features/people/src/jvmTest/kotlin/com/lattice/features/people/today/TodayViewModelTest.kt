@@ -1,0 +1,93 @@
+package com.lattice.features.people.today
+
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.reminders.dateKey
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.repository.ReminderRepository
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.DataResult
+import com.lattice.features.people.TestViewModels
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TodayViewModelTest {
+    private lateinit var db: LatticeDatabase
+    private lateinit var people: PeopleRepository
+    private lateinit var memory: PersonMemoryRepository
+    private lateinit var vm: TodayViewModel
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val viewModels = TestViewModels()
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
+        db = inMemoryLatticeDatabase()
+        val journal = JournalRepository(db, clock)
+        people = PeopleRepository(db, journal, clock)
+        memory = PersonMemoryRepository(db, clock)
+        vm = viewModels.track(TodayViewModel(ReminderRepository(db, clock)))
+        vm.state.onEach { }.launchIn(scope)
+    }
+
+    @AfterTest fun tearDown() {
+        viewModels.clear(scope)
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun person(name: String, handle: String): Long = (await { people.create(name, handle) } as DataResult.Success).data
+
+    /** A birthday today, so it is current. Returns the date row id. */
+    private fun birthdayToday(personId: Long): Long =
+        (await { memory.addDate(personId, "Birthday", 12, 4, 1990, true, 0) } as DataResult.Success).data
+
+    @Test fun snoozeMovesRowToSnoozedSection() {
+        val key = dateKey(birthdayToday(person("Sam", "sam")))
+        await { vm.state.first { it?.items?.map { i -> i.key } == listOf(key) } }
+        vm.snooze(key, 7)
+        val plan = await { vm.state.first { it != null && it.items.isEmpty() } }!!
+        assertEquals(listOf(key), plan.snoozed.map { it.first.key })
+        assertEquals(LocalDate(2026, 12, 11), plan.snoozed.single().second)
+    }
+
+    @Test fun unsnoozeRestores() {
+        val key = dateKey(birthdayToday(person("Sam", "sam")))
+        vm.snooze(key, 1)
+        await { vm.state.first { it != null && it.items.isEmpty() && it.snoozed.size == 1 } }
+        vm.unsnooze(key)
+        val plan = await { vm.state.first { it != null && it.snoozed.isEmpty() } }!!
+        assertEquals(listOf(key), plan.items.map { it.key })
+    }
+
+    @Test fun deletedPersonDisappearsFromToday() {
+        val sam = person("Sam", "sam")
+        val alex = person("Alex", "alex")
+        val samKey = dateKey(birthdayToday(sam))
+        birthdayToday(alex)
+        vm.snooze(samKey, 1)
+        await { vm.state.first { it != null && it.items.size == 1 && it.snoozed.size == 1 } }
+        await { people.delete(sam) }
+        val plan = await { vm.state.first { it != null && it.snoozed.isEmpty() } }!!
+        assertEquals(listOf(alex), plan.items.map { it.personId })
+    }
+}

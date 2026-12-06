@@ -1,0 +1,164 @@
+package com.lattice.features.people.page
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.lattice.core.data.model.PersonDate
+import com.lattice.core.data.reminders.DateMath
+import com.lattice.features.people.monthName
+
+private val LABEL_CHIPS = listOf("Birthday", "Anniversary")
+
+/**
+ * Adds or edits a date. The heads-up follows [DateMath.defaultHeadsUp] of the label until the
+ * owner edits it; an empty heads-up means no reminder. The repository checks the values and its
+ * message comes back as [error]; unreadable numbers are passed on as out-of-range ones so that
+ * the same rules answer.
+ */
+@Composable
+internal fun DateDialog(
+    initial: PersonDate?,
+    defaultMonth: Int,
+    error: String?,
+    onSave: (label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
+    var month by remember { mutableIntStateOf(initial?.month ?: defaultMonth) }
+    var day by remember { mutableStateOf(initial?.day?.toString().orEmpty()) }
+    var year by remember { mutableStateOf(initial?.year?.toString().orEmpty()) }
+    var yearly by remember { mutableStateOf(initial?.repeatsYearly ?: true) }
+    var headsUp by remember {
+        mutableStateOf(if (initial != null) initial.headsUpDays?.toString().orEmpty() else DateMath.defaultHeadsUp("").toString())
+    }
+    var headsUpEdited by remember { mutableStateOf(initial != null) }
+    var monthMenu by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+
+    fun setLabel(value: String) {
+        label = value
+        if (!headsUpEdited) headsUp = DateMath.defaultHeadsUp(value).toString()
+    }
+
+    if (confirming && onDelete != null) {
+        ConfirmDeleteDialog(
+            title = "Delete this date?",
+            text = "“${initial?.label.orEmpty()}” and its reminder are removed.",
+            onConfirm = { confirming = false; onDelete() },
+            onDismiss = { confirming = false },
+        )
+        return
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Add a date" else "Edit date") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = ::setLabel,
+                    label = { Text("Label") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("date-label"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LABEL_CHIPS.forEach { chip ->
+                        FilterChip(
+                            selected = label.trim().equals(chip, ignoreCase = true),
+                            onClick = { setLabel(chip) },
+                            label = { Text(chip) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box {
+                        OutlinedButton(onClick = { monthMenu = true }, modifier = Modifier.testTag("date-month")) {
+                            Text(monthName(month))
+                        }
+                        DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
+                            (1..12).forEach { m ->
+                                DropdownMenuItem(text = { Text(monthName(m)) }, onClick = { month = m; monthMenu = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = day,
+                        onValueChange = { day = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Day") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f).testTag("date-day"),
+                    )
+                }
+                OutlinedTextField(
+                    value = year,
+                    onValueChange = { year = it.filter(Char::isDigit).take(4) },
+                    label = { Text(if (yearly) "Year (optional)" else "Year") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("date-year"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = yearly, onClick = { yearly = true }, label = { Text("Yearly") })
+                    FilterChip(selected = !yearly, onClick = { yearly = false }, label = { Text("Once") })
+                }
+                OutlinedTextField(
+                    value = headsUp,
+                    onValueChange = { headsUp = it.filter(Char::isDigit).take(2); headsUpEdited = true },
+                    label = { Text("Heads-up (days before)") },
+                    supportingText = { Text("0 is the day itself; empty for no reminder.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth().testTag("date-heads-up"),
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(
+                    label,
+                    month,
+                    day.toIntOrNull() ?: 0,
+                    year.takeIf { it.isNotBlank() }?.let { it.toIntOrNull() ?: 0 },
+                    yearly,
+                    headsUp.takeIf { it.isNotBlank() }?.let { it.toIntOrNull() ?: -1 },
+                )
+            }) { Text("Save") }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("date-delete")) { Text("Delete") }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}

@@ -28,8 +28,8 @@ class PeopleRepository(
     private val dao = db.peopleDao()
     private val journalDao = db.journalDao()
 
-    /** Everyone, archived included: by `lastWith` descending (never-contacted last), then by name. */
-    fun people(): Flow<List<PersonSummary>> = dao.summaries().map { rows ->
+    /** Everyone, archived included: by `lastWith` descending (never-contacted last), then by name. A [labelId] keeps only people holding that label. */
+    fun people(labelId: Long? = null): Flow<List<PersonSummary>> = dao.summaries(labelId).map { rows ->
         rows.map { PersonSummary(it.id, it.displayName, it.handle, it.lastWith?.let(LocalDate::parse), it.archived) }
     }
 

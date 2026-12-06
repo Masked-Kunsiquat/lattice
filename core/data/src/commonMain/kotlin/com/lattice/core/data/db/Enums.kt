@@ -37,3 +37,10 @@ enum class ContextKind {
     @SerialName("context") CONTEXT,
     @SerialName("place") PLACE,
 }
+
+@Serializable
+enum class GiftStatus {
+    @SerialName("idea") IDEA,
+    @SerialName("bought") BOUGHT,
+    @SerialName("given") GIVEN,
+}

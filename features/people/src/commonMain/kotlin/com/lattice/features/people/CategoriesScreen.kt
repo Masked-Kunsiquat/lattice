@@ -1,0 +1,268 @@
+package com.lattice.features.people
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.model.DetailCategory
+import com.lattice.core.data.repository.PersonMemoryRepository
+import com.lattice.core.data.util.DataResult
+import com.lattice.features.people.page.ConfirmDeleteDialog
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
+
+/** What the categories screen can do. [CategoriesViewModel] implements it; tests pass a fake. */
+interface CategoriesActions {
+    fun add(name: String, onDone: () -> Unit = {})
+    fun rename(id: Long, name: String, onDone: () -> Unit = {})
+    fun setHidden(id: Long, hidden: Boolean)
+
+    /** Moves the category to [toIndex] in the list. */
+    fun move(id: Long, toIndex: Int)
+
+    /** Only for a custom category; its details go with it. */
+    fun delete(id: Long)
+
+    /** How many details (across everyone) are in the category, for the delete confirmation. */
+    suspend fun detailCount(id: Long): DataResult<Int>
+}
+
+class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewModel(), CategoriesActions {
+    /** Every category, hidden ones included, in order. */
+    val categories: StateFlow<List<DetailCategory>> = memory.categories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    override fun add(name: String, onDone: () -> Unit) = performStep(_message, "Could not save.", onDone) { memory.addCategory(name) }
+
+    override fun rename(id: Long, name: String, onDone: () -> Unit) =
+        performStep(_message, "Could not save.", onDone) { memory.renameCategory(id, name) }
+
+    override fun setHidden(id: Long, hidden: Boolean) =
+        performStep(_message, "Could not save.", {}) { memory.setCategoryHidden(id, hidden) }
+
+    override fun move(id: Long, toIndex: Int) = performStep(_message, "Could not save.", {}) { memory.moveCategory(id, toIndex) }
+
+    override fun delete(id: Long) = performStep(_message, "Could not delete.", {}) { memory.deleteCategory(id) }
+
+    override suspend fun detailCount(id: Long): DataResult<Int> = memory.detailCount(id)
+}
+
+private sealed interface CategoryDialog {
+    data object Add : CategoryDialog
+    data class Rename(val category: DetailCategory) : CategoryDialog
+    data class Delete(val category: DetailCategory, val details: Int) : CategoryDialog
+}
+
+@Composable
+fun CategoriesScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: CategoriesViewModel = koinViewModel(),
+) {
+    val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    CategoriesContent(categories, viewModel, message, viewModel::clearMessage, onBack, modifier)
+}
+
+/**
+ * The detail categories, in order: move up and down, hide or show, rename, and delete (custom
+ * ones only; built-ins can be hidden instead). Deleting asks first, with the count of details
+ * that go with it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CategoriesContent(
+    categories: List<DetailCategory>,
+    actions: CategoriesActions,
+    message: String?,
+    onMessageShown: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf<CategoryDialog?>(null) }
+
+    LaunchedEffect(message, dialog == null) {
+        if (message != null && dialog == null) {
+            snackbar.showSnackbar(message)
+            onMessageShown()
+        }
+    }
+
+    // Bumped every time a dialog opens or closes, so a save that finishes late can tell whether
+    // the dialog that started it is still the one on screen.
+    var dialogToken by remember { mutableIntStateOf(0) }
+
+    fun open(next: CategoryDialog) {
+        onMessageShown()
+        dialogToken++
+        dialog = next
+    }
+
+    fun close() {
+        dialogToken++
+        dialog = null
+        onMessageShown()
+    }
+
+    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    fun closer(): () -> Unit {
+        val started = dialogToken
+        return { if (dialogToken == started) close() }
+    }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Categories") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            )
+        },
+    ) { padding ->
+        LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
+            item(key = "intro") {
+                Text(
+                    "Hidden categories keep their details but don't show on person pages.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+            itemsIndexed(categories, key = { _, c -> c.id }) { index, category ->
+                CategoryRow(
+                    category = category,
+                    canMoveUp = index > 0,
+                    canMoveDown = index < categories.lastIndex,
+                    onMove = { delta -> actions.move(category.id, index + delta) },
+                    onToggleHidden = { actions.setHidden(category.id, !category.hidden) },
+                    onRename = { open(CategoryDialog.Rename(category)) },
+                    onDelete = {
+                        scope.launch {
+                            when (val count = actions.detailCount(category.id)) {
+                                // An unknown count must not read as "no details": say so and stop.
+                                is DataResult.Success -> open(CategoryDialog.Delete(category, count.data))
+                                else -> snackbar.showSnackbar("Could not check what is in \"${category.name}\". Nothing was deleted.")
+                            }
+                        }
+                    },
+                )
+            }
+            item(key = "add") {
+                TextButton(
+                    onClick = { open(CategoryDialog.Add) },
+                    modifier = Modifier.testTag("categories-add").padding(horizontal = 4.dp),
+                ) { Text("+ Add category") }
+            }
+        }
+    }
+
+    when (val d = dialog) {
+        null -> Unit
+        CategoryDialog.Add -> NameDialog(
+            title = "Add category",
+            initial = "",
+            error = message,
+            onSave = { name -> actions.add(name, closer()) },
+            onDismiss = ::close,
+        )
+        is CategoryDialog.Rename -> NameDialog(
+            title = "Rename category",
+            initial = d.category.name,
+            error = message,
+            onSave = { name -> actions.rename(d.category.id, name, closer()) },
+            onDismiss = ::close,
+        )
+        is CategoryDialog.Delete -> ConfirmDeleteDialog(
+            title = deleteCategoryTitle(d.category.name, d.details),
+            text = if (d.details > 0) {
+                "The details are removed from every person's page. Your entries stay as they are."
+            } else {
+                "No one has details in it."
+            },
+            onConfirm = { actions.delete(d.category.id); close() },
+            onDismiss = ::close,
+        )
+    }
+}
+
+/** `Delete "Hobbies" and its 2 details?`, or `Delete "Pets"?` when it is empty. */
+internal fun deleteCategoryTitle(name: String, details: Int): String = when (details) {
+    0 -> "Delete \"$name\"?"
+    1 -> "Delete \"$name\" and its 1 detail?"
+    else -> "Delete \"$name\" and its $details details?"
+}
+
+@Composable
+private fun CategoryRow(
+    category: DetailCategory,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMove: (Int) -> Unit,
+    onToggleHidden: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val id = category.id
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            category.name + if (category.hidden) " (hidden)" else "",
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (category.hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.testTag("category-$id"),
+        )
+        Row {
+            if (canMoveUp) TextButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("category-up-$id")) { Text("↑ Up") }
+            if (canMoveDown) TextButton(onClick = { onMove(1) }, modifier = Modifier.testTag("category-down-$id")) { Text("↓ Down") }
+            TextButton(onClick = onToggleHidden, modifier = Modifier.testTag("category-hide-$id")) {
+                Text(if (category.hidden) "Show" else "Hide")
+            }
+            TextButton(onClick = onRename, modifier = Modifier.testTag("category-rename-$id")) { Text("Rename") }
+            if (category.builtinKey == null) {
+                TextButton(onClick = onDelete, modifier = Modifier.testTag("category-delete-$id")) { Text("Delete") }
+            }
+        }
+        HorizontalDivider()
+    }
+}

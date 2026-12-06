@@ -1,9 +1,11 @@
 package com.lattice.core.data.backup
 
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.reminders.DateMath
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,8 +63,9 @@ object BackupCodec {
         }
         if (version < 1) throw BackupFormatException("This Lattice export has no valid format version.")
 
+        val source = if (version == 1) upgradeV1(obj) else obj
         val doc = try {
-            json.decodeFromJsonElement(BackupDocument.serializer(), obj)
+            json.decodeFromJsonElement(BackupDocument.serializer(), source)
         } catch (e: SerializationException) {
             throw BackupFormatException("This Lattice export is incomplete or damaged: ${e.message?.lineSequence()?.first()}", e)
         } catch (e: IllegalArgumentException) {
@@ -70,6 +73,20 @@ object BackupCodec {
         }
         validate(doc)
         return doc
+    }
+
+    private val V2_KEYS = listOf(
+        "detailCategories", "details", "dates", "gifts",
+        "relationshipLabels", "personLabels", "personLinks", "stayInTouch",
+    )
+
+    /** A format 1 file predates the people-memory tables: it must not carry them, and gets them empty. */
+    private fun upgradeV1(obj: JsonObject): JsonObject {
+        if (V2_KEYS.any { it in obj }) damaged("a format 1 file contains people-memory tables")
+        return JsonObject(
+            obj + V2_KEYS.associateWith { JsonArray(emptyList()) } +
+                ("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION)),
+        )
     }
 
     private const val NOT_LATTICE = "This file isn't a Lattice export."
@@ -113,5 +130,71 @@ object BackupCodec {
         for (r in doc.mentions) ref(r.entryId in entryIds && r.personId in personIds, "a mention points at a missing row")
         if (doc.contexts.toSet().size != doc.contexts.size) damaged("a context is repeated")
         for (r in doc.contexts) ref(r.entryId in entryIds, "a context points at a missing entry")
+
+        validatePeopleMemory(doc, entryIds, personIds)
+    }
+
+    private fun validatePeopleMemory(doc: BackupDocument, entryIds: Set<Long>, personIds: Set<Long>) {
+        fun ref(ok: Boolean, what: String) {
+            if (!ok) damaged(what)
+        }
+        fun isoDate(value: String?, what: String) {
+            if (value == null) return
+            try {
+                LocalDate.parse(value)
+            } catch (x: IllegalArgumentException) {
+                damaged("$what is not a valid date")
+            }
+        }
+        fun uniqueIds(name: String, ids: List<Long>): Set<Long> {
+            if (ids.any { it <= 0 }) damaged("$name has an id that is not positive")
+            val set = ids.toSet()
+            if (set.size != ids.size) damaged("$name has a repeated id")
+            return set
+        }
+        fun uniqueKeys(name: String, keys: List<String?>) {
+            val real = keys.filterNotNull()
+            if (real.toSet().size != real.size) damaged("$name has a repeated built-in key")
+        }
+        val categoryIds = uniqueIds("detailCategories", doc.detailCategories.map { it.id })
+        uniqueKeys("detailCategories", doc.detailCategories.map { it.builtinKey })
+        val labelIds = uniqueIds("relationshipLabels", doc.relationshipLabels.map { it.id })
+        uniqueKeys("relationshipLabels", doc.relationshipLabels.map { it.builtinKey })
+        uniqueIds("details", doc.details.map { it.id })
+        uniqueIds("dates", doc.dates.map { it.id })
+        uniqueIds("gifts", doc.gifts.map { it.id })
+        uniqueIds("personLinks", doc.personLinks.map { it.id })
+
+        for (r in doc.details) {
+            ref(r.personId in personIds, "detail ${r.id} points at a missing person")
+            ref(r.categoryId in categoryIds, "detail ${r.id} points at a missing category")
+            ref(r.sourceEntryId == null || r.sourceEntryId in entryIds, "detail ${r.id} points at a missing entry")
+        }
+        for (r in doc.dates) {
+            ref(r.personId in personIds, "date ${r.id} points at a missing person")
+            DateMath.dateProblem(r.month, r.day, r.year, r.repeatsYearly, r.headsUpDays)?.let {
+                damaged("date ${r.id} is invalid: $it")
+            }
+        }
+        for (r in doc.gifts) {
+            ref(r.personId in personIds, "gift ${r.id} points at a missing person")
+            isoDate(r.boughtOn, "gift ${r.id} boughtOn")
+            isoDate(r.givenOn, "gift ${r.id} givenOn")
+        }
+        if (doc.personLabels.map { it.personId to it.labelId }.toSet().size != doc.personLabels.size) {
+            damaged("a person label is repeated")
+        }
+        for (r in doc.personLabels) ref(r.personId in personIds && r.labelId in labelIds, "a person label points at a missing row")
+        for (r in doc.personLinks) {
+            ref(r.personA <= r.personB, "link ${r.id} is not in canonical order (personA must be lower than personB)")
+            ref(r.personA != r.personB, "link ${r.id} joins a person to themselves")
+            ref(r.personA in personIds && r.personB in personIds, "link ${r.id} points at a missing person")
+        }
+        if (doc.personLinks.map { it.personA to it.personB }.toSet().size != doc.personLinks.size) damaged("a link is repeated")
+        if (doc.stayInTouch.map { it.personId }.toSet().size != doc.stayInTouch.size) damaged("a stay-in-touch row is repeated")
+        for (r in doc.stayInTouch) {
+            ref(r.personId in personIds, "a stay-in-touch row points at a missing person")
+            ref(r.everyWeeks in 1..52, "a stay-in-touch row has an interval outside 1..52 weeks")
+        }
     }
 }

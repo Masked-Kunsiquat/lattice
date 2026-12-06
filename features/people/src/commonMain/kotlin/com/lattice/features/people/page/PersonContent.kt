@@ -1,0 +1,385 @@
+package com.lattice.features.people.page
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.model.Detail
+import com.lattice.core.data.model.Gift
+import com.lattice.core.data.model.PersonDate
+import com.lattice.core.data.model.PersonLinkView
+import com.lattice.features.people.EditError
+import com.lattice.features.people.PersonEditDialog
+import com.lattice.features.people.PersonUiState
+import kotlinx.datetime.LocalDate
+
+/**
+ * What the person page can do. [PersonViewModel][com.lattice.features.people.PersonViewModel]
+ * implements it; tests pass a recording fake. Every failure is reported through the ViewModel's
+ * message, and `onDone` runs only on success (so a dialog stays open on a bad date, say).
+ */
+interface PersonActions {
+    /** Renames the person and makes [handle] primary. */
+    fun save(name: String, handle: String, onSaved: () -> Unit)
+    fun clearEditError()
+    fun setArchived(archived: Boolean)
+
+    /** Deletes the person. */
+    fun delete()
+
+    fun addDetail(categoryId: Long, text: String, onDone: () -> Unit = {})
+    fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit = {})
+    fun deleteDetail(id: Long)
+
+    fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit = {})
+    fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit = {})
+    fun deleteDate(id: Long)
+
+    fun addGift(text: String, occasion: String?, onDone: () -> Unit = {})
+
+    /** The row dialog's save: text and occasion, then the status, then both dates as shown. */
+    fun editGift(
+        id: Long,
+        text: String,
+        occasion: String?,
+        status: GiftStatus,
+        boughtOn: LocalDate?,
+        givenOn: LocalDate?,
+        onDone: () -> Unit = {},
+    )
+    fun setGiftStatus(id: Long, status: GiftStatus)
+    fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?)
+    fun deleteGift(id: Long)
+
+    /** Up to three gifts already given to this person, for the add-gift hint. */
+    suspend fun givenBefore(): List<String>
+
+    /** Replaces the person's labels with exactly [labelIds]. */
+    fun setLabels(labelIds: Set<Long>, onDone: () -> Unit = {})
+
+    /** Links [otherId]: [otherIs] is what they are to this person, [personIsToOther] the reverse. */
+    fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit = {})
+    fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit = {})
+    fun unlink(linkId: Long)
+
+    /** Every [weeks] weeks (1–52), or null for off. */
+    fun setStayInTouch(weeks: Int?, onDone: () -> Unit = {})
+}
+
+/** The open memory dialog, if any. */
+private sealed interface MemoryDialog {
+    data class AddDetail(val categoryId: Long) : MemoryDialog
+    data class EditDetail(val detail: Detail) : MemoryDialog
+    data object AddDate : MemoryDialog
+    data class EditDate(val date: PersonDate) : MemoryDialog
+    data object AddGift : MemoryDialog
+    data class EditGift(val gift: Gift) : MemoryDialog
+    data object Labels : MemoryDialog
+    data object AddLink : MemoryDialog
+    data class EditLink(val link: PersonLinkView) : MemoryDialog
+    data class Unlink(val link: PersonLinkView) : MemoryDialog
+    data object StayInTouch : MemoryDialog
+}
+
+/**
+ * The stateless person page: header, Dates, the visible categories, Gifts, Relationships, Stay in
+ * touch, then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
+ * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
+ * gift dialog as the repository would. [onManageLabels] and [onManageCategories] open the labels
+ * and categories screens.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PersonContent(
+    state: PersonUiState,
+    actions: PersonActions,
+    today: LocalDate,
+    editError: EditError?,
+    message: String?,
+    onMessageShown: () -> Unit,
+    onOpenEntry: (Long) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onManageLabels: () -> Unit = {},
+    onManageCategories: () -> Unit = {},
+) {
+    val page = state.page
+    val memory = state.memory
+    val relationships = state.relationships
+    val snackbar = remember { SnackbarHostState() }
+
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var dialog by remember { mutableStateOf<MemoryDialog?>(null) }
+
+    LaunchedEffect(message, dialog == null) {
+        if (message != null && dialog == null) {
+            snackbar.showSnackbar(message)
+            onMessageShown()
+        }
+    }
+
+    // Bumped whenever a dialog opens or closes, so a save that finishes late can tell whether the
+    // dialog that started it is still the one on screen.
+    var dialogToken by remember { mutableIntStateOf(0) }
+
+    fun openDialog(d: MemoryDialog) {
+        onMessageShown()
+        dialogToken++
+        dialog = d
+    }
+
+    fun closeDialog() {
+        dialogToken++
+        dialog = null
+        onMessageShown()
+    }
+
+    /** A [closeDialog] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    fun closer(): () -> Unit {
+        val started = dialogToken
+        return { if (dialogToken == started) closeDialog() }
+    }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(page?.person?.displayName.orEmpty()) },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+                actions = {
+                    if (page != null) {
+                        TextButton(onClick = { menuOpen = true }) { Text("⋮") }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Edit") }, onClick = {
+                                menuOpen = false; actions.clearEditError(); editing = true
+                            })
+                            DropdownMenuItem(
+                                text = { Text(if (page.person.archived) "Unarchive" else "Archive") },
+                                onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
+                            )
+                            DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; confirmDelete = true })
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        if (page != null) {
+            val items = if (tab == 0) page.withHistory else page.mentionedIn
+            LazyColumn(
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                item(key = "header") { Header(page, relationships?.labels.orEmpty(), relationships?.links.orEmpty(), onOpenPerson) }
+                if (memory != null) {
+                    datesSection(memory.dates, onAdd = { openDialog(MemoryDialog.AddDate) }, onEdit = { openDialog(MemoryDialog.EditDate(it)) })
+                    memory.categories.forEach { group ->
+                        categorySection(
+                            group,
+                            onAdd = { openDialog(MemoryDialog.AddDetail(group.category.id)) },
+                            onEdit = { openDialog(MemoryDialog.EditDetail(it)) },
+                            onOpenEntry = onOpenEntry,
+                        )
+                    }
+                    manageCategoriesRow(onManageCategories)
+                    giftsSection(
+                        memory.openGifts,
+                        memory.giftHistory,
+                        onAdd = { openDialog(MemoryDialog.AddGift) },
+                        onEdit = { openDialog(MemoryDialog.EditGift(it)) },
+                        onStep = actions::setGiftStatus,
+                    )
+                }
+                relationshipsSection(
+                    labels = relationships?.labels.orEmpty(),
+                    links = relationships?.links.orEmpty(),
+                    onAddLabel = { openDialog(MemoryDialog.Labels) },
+                    onAddLink = { openDialog(MemoryDialog.AddLink) },
+                    onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
+                    onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
+                    onOpenPerson = onOpenPerson,
+                )
+                stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
+                item(key = "tabs") {
+                    TabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
+                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("With (${page.withHistory.size})") })
+                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Mentioned (${page.mentionedIn.size})") })
+                    }
+                }
+                if (items.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            if (tab == 0) "No check-ins with them yet." else "Not mentioned in any entry yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+                items(items, key = { "${tab}-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+            }
+        }
+    }
+
+    val name = page?.person?.displayName.orEmpty()
+    val visibleCategories = memory?.categories?.map { it.category }.orEmpty()
+    when (val d = dialog) {
+        null -> Unit
+        is MemoryDialog.AddDetail -> DetailDialog(
+            title = "Add to ${visibleCategories.firstOrNull { it.id == d.categoryId }?.name.orEmpty()}",
+            categories = visibleCategories,
+            initialCategoryId = d.categoryId,
+            initialText = "",
+            error = message,
+            onSave = { categoryId, text -> actions.addDetail(categoryId, text, closer()) },
+            onDelete = null,
+            onDismiss = ::closeDialog,
+        )
+        is MemoryDialog.EditDetail -> DetailDialog(
+            title = "Edit detail",
+            categories = visibleCategories,
+            initialCategoryId = d.detail.categoryId,
+            initialText = d.detail.text,
+            error = message,
+            onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
+            onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
+            onDismiss = ::closeDialog,
+        )
+        MemoryDialog.AddDate -> DateDialog(
+            initial = null,
+            defaultMonth = today.month.ordinal + 1,
+            error = message,
+            onSave = { label, month, day, year, yearly, headsUp ->
+                actions.addDate(label, month, day, year, yearly, headsUp, closer())
+            },
+            onDelete = null,
+            onDismiss = ::closeDialog,
+        )
+        is MemoryDialog.EditDate -> DateDialog(
+            initial = d.date,
+            defaultMonth = d.date.month,
+            error = message,
+            onSave = { label, month, day, year, yearly, headsUp ->
+                actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, closer())
+            },
+            onDelete = { actions.deleteDate(d.date.id); closeDialog() },
+            onDismiss = ::closeDialog,
+        )
+        MemoryDialog.AddGift -> GiftDialog(
+            personName = name,
+            initial = null,
+            today = today,
+            givenBefore = actions::givenBefore,
+            error = message,
+            onSave = { text, occasion, _, _, _ -> actions.addGift(text, occasion, closer()) },
+            onDelete = null,
+            onDismiss = ::closeDialog,
+        )
+        is MemoryDialog.EditGift -> GiftDialog(
+            personName = name,
+            initial = d.gift,
+            today = today,
+            givenBefore = null,
+            error = message,
+            onSave = { text, occasion, status, bought, given ->
+                actions.editGift(d.gift.id, text, occasion, status, bought, given, closer())
+            },
+            onDelete = { actions.deleteGift(d.gift.id); closeDialog() },
+            onDismiss = ::closeDialog,
+        )
+        MemoryDialog.Labels -> LabelsDialog(
+            all = state.allLabels,
+            initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
+            error = message,
+            onSave = { ids -> actions.setLabels(ids, closer()) },
+            onManage = { closeDialog(); onManageLabels() },
+            onDismiss = ::closeDialog,
+        )
+        MemoryDialog.AddLink -> {
+            val linked = relationships?.links.orEmpty().mapTo(HashSet()) { it.otherId }
+            LinkDialog(
+                personName = name,
+                candidates = state.others.filter { it.id !in linked },
+                editing = null,
+                error = message,
+                onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs, closer()) },
+                onDismiss = ::closeDialog,
+            )
+        }
+        is MemoryDialog.EditLink -> LinkDialog(
+            personName = name,
+            candidates = emptyList(),
+            editing = d.link,
+            error = message,
+            onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs, closer()) },
+            onDismiss = ::closeDialog,
+        )
+        is MemoryDialog.Unlink -> ConfirmDeleteDialog(
+            title = "Unlink ${d.link.otherName}?",
+            text = "The link between $name and ${d.link.otherName} is removed from both pages. Both people stay.",
+            onConfirm = { actions.unlink(d.link.linkId); closeDialog() },
+            onDismiss = ::closeDialog,
+            confirmText = "Unlink",
+        )
+        MemoryDialog.StayInTouch -> StayInTouchDialog(
+            personName = name,
+            current = state.stayInTouch,
+            error = message,
+            onSave = { weeks -> actions.setStayInTouch(weeks, closer()) },
+            onDismiss = ::closeDialog,
+        )
+    }
+
+    if (editing && page != null) {
+        PersonEditDialog(
+            title = "Edit person",
+            initialName = page.person.displayName,
+            initialHandle = page.handles.firstOrNull()?.handle.orEmpty(),
+            error = editError,
+            onChange = actions::clearEditError,
+            onSave = { newName, handle -> actions.save(newName, handle) { editing = false } },
+            onDismiss = { editing = false },
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete $name?") },
+            text = { Text("Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; actions.delete() }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}

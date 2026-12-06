@@ -23,6 +23,9 @@ class RepoFixture(val clock: FixedAppClock = FixedAppClock(NOON)) {
     val journal = JournalRepository(db, clock)
     val people = PeopleRepository(db, journal, clock)
     val trackers = TrackerRepository(db)
+    val memory = PersonMemoryRepository(db, clock)
+    val relationships = RelationshipRepository(db)
+    val reminders = ReminderRepository(db, clock)
 
     suspend fun trackerId(tag: String): Long = trackers.all().first().single { it.tag == tag }.id
 
