@@ -158,6 +158,16 @@ class PersonContentTest {
         onNodeWithTag("date-heads-up").assertTextContains("3")
     }
 
+    @Test fun anEditedHeadsUpSurvivesALabelChange() = runComposeUiTest {
+        show(state())
+        onNodeWithText("+ Add a date").performClick()
+        onNodeWithTag("date-heads-up").performTextReplacement("10")
+        onNodeWithText("Birthday").performClick()
+        onNodeWithTag("date-heads-up").assertTextContains("10")
+        onNodeWithTag("date-label").performTextReplacement("Name day")
+        onNodeWithTag("date-heads-up").assertTextContains("10")
+    }
+
     private fun ComposeUiTest.onAllNodesWithTextCount(text: String): Int =
         onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
 }

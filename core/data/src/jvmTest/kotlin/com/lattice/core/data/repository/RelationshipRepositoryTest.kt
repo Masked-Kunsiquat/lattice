@@ -102,6 +102,23 @@ class RelationshipRepositoryTest {
     }
 
     @Test
+    fun renamingALabelToACaseVariantOfItselfIsAllowed() = runTest {
+        val id = ok(repo.addLabel("Neighbour"))
+        ok(repo.renameLabel(id, "NEIGHBOUR"))
+        assertEquals("NEIGHBOUR", repo.labels().first().single { it.id == id }.name)
+    }
+
+    @Test
+    fun aMissingLabelIdKeepsThePersonsLabels() = runTest {
+        val family = repo.labels().first().first { it.builtinKey == "family" }
+        ok(repo.setPersonLabels(sam, setOf(family.id)))
+        val error = assertIs<DataResult.Error>(repo.setPersonLabels(sam, setOf(family.id, 999)))
+        assertIs<AppError.DatabaseError.NotFound>(error.throwable)
+        assertEquals(listOf("Family"), repo.relationships(sam).first().labels.map { it.name })
+        assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(repo.setPersonLabels(999, emptySet())).throwable)
+    }
+
+    @Test
     fun peopleFilterByLabel() = runTest {
         val friend = repo.labels().first().first { it.builtinKey != null }
         ok(repo.setPersonLabels(jo, setOf(friend.id)))

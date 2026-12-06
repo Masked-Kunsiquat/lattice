@@ -142,7 +142,7 @@ internal fun TodayAction(count: Int, onClick: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LabelFilters(labels: List<RelationshipLabel>, selected: Long?, onSelect: (Long?) -> Unit) {
+internal fun LabelFilters(labels: List<RelationshipLabel>, selected: Long?, onSelect: (Long?) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = selected == null,

@@ -129,6 +129,30 @@ class PersonMemoryRepositoryTest {
         assertTrue(mem().dates.size == 2)
     }
 
+    @Test fun editDateChecksHeadsUpAndYear() = runTest {
+        val id = ok(repo.addDate(sam, "Birthday", 3, 14, 1990, true, 7))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, 31))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, -1))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 0, true, 7))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 10000, true, 7))
+        val date = mem().dates.single().date
+        assertEquals(1990, date.year)
+        assertEquals(7, date.headsUpDays)
+        ok(repo.editDate(id, "Birthday", 3, 14, 9999, true, 0))
+    }
+
+    @Test fun editingSomethingMissingIsNotFound() = runTest {
+        fun notFound(result: DataResult<*>) = assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
+        notFound(repo.editDate(999, "Birthday", 3, 14, null, true, null))
+        notFound(repo.editDetail(999, "tea", notes))
+        notFound(repo.addDetail(sam, 999, "tea"))
+        val detail = ok(repo.addDetail(sam, notes, "tea"))
+        notFound(repo.editDetail(detail, "coffee", 999))
+        notFound(repo.renameCategory(999, "Food"))
+        notFound(repo.deleteCategory(999))
+        assertEquals("tea", mem().categories.flatMap { it.details }.single().text)
+    }
+
     @Test fun datesSortedByNextNullsLast() = runTest {
         ok(repo.addDate(sam, "Past", 1, 1, 2020, false, null))
         ok(repo.addDate(sam, "Later", 6, 1, null, true, null))

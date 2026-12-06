@@ -76,6 +76,18 @@ class RemindersViewModelTest {
         assertFalse(vm.state.value.notificationsOff)
     }
 
+    @Test fun thePermissionRequestIsOneShot() {
+        val vm = vm(granted = false)
+        vm.setDigestEnabled(true)
+        assertTrue(vm.state.value.requestPermission)
+        vm.requestHandled()
+        assertFalse(vm.state.value.requestPermission, "seen once, it does not ask again by itself")
+        vm.setDigestEnabled(false)
+        assertFalse(vm.state.value.requestPermission, "turning a reminder off never asks")
+        vm.setCheckInEnabled(true)
+        assertTrue(vm.state.value.requestPermission, "the next enable while still not granted asks again")
+    }
+
     @Test fun enablingWhenGrantedDoesNotRequest() {
         val vm = vm(granted = true)
         vm.setCheckInEnabled(true)
