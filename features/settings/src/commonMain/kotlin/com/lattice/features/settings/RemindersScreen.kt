@@ -37,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -146,7 +149,7 @@ fun RemindersContent(
             }
 
             SwitchRow("Daily digest", "digest-switch", state.digestEnabled, actions::setDigestEnabled)
-            TimeRow("digest-time", state.digestMinute, actions::setDigestMinute)
+            TimeRow("digest-time", "Digest time", state.digestMinute, actions::setDigestMinute)
 
             Text("Pause the digest", style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -165,7 +168,7 @@ fun RemindersContent(
             HorizontalDivider()
 
             SwitchRow("Check-in reminder", "checkin-switch", state.checkInEnabled, actions::setCheckInEnabled)
-            TimeRow("checkin-time", state.checkInMinute, actions::setCheckInMinute)
+            TimeRow("checkin-time", "Check-in reminder time", state.checkInMinute, actions::setCheckInMinute)
         }
     }
 }
@@ -188,20 +191,26 @@ private fun SwitchRow(label: String, tag: String, checked: Boolean, onChange: (B
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeRow(tag: String, minute: Int, onPick: (Int) -> Unit) {
+/** [name] tells the two time rows apart for a screen reader ("Digest time, 7:00 PM") and titles the picker. */
+private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val time = formatMinute(minute)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Time", style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { open = true }, modifier = Modifier.testTag(tag)) { Text(formatMinute(minute)) }
+        Text("Time", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics { })
+        TextButton(
+            onClick = { open = true },
+            modifier = Modifier.testTag(tag).semantics { contentDescription = "$name, $time" },
+        ) { Text(time) }
     }
     if (open) {
         val picker = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = false)
         AlertDialog(
             onDismissRequest = { open = false },
+            title = { Text(name) },
             text = { TimePicker(state = picker) },
             confirmButton = {
                 TextButton(onClick = { onPick(picker.hour * 60 + picker.minute); open = false }) { Text("OK") }

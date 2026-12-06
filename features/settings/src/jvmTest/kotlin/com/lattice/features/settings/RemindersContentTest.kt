@@ -3,6 +3,7 @@ package com.lattice.features.settings
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,6 +49,14 @@ class RemindersContentTest {
         onNodeWithText("Notifications are off for Lattice").assertExists()
         onNodeWithText("Open settings").performClick()
         assertEquals(listOf("open"), actions.calls)
+    }
+
+    @Test fun theTwoTimeRowsHaveDistinctNames() = runComposeUiTest {
+        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, checkInEnabled = true, loaded = true), RecordingReminders(), {}) } }
+        onNodeWithContentDescription("Digest time, 7:00 PM").assertExists()
+        onNodeWithContentDescription("Check-in reminder time, 9:00 PM").assertExists()
+        onNodeWithTag("checkin-time").performClick()
+        onNodeWithText("Check-in reminder time").assertExists() // the picker's title
     }
 
     @Test fun pickingATimeStoresMinuteOfDay() = runComposeUiTest {
