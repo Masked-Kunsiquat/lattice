@@ -92,6 +92,7 @@ fun EntryScreen(
     // Suggestions only run while Lattice is on screen: leaving the read view (another screen on
     // top, the app in the background) stops a search; the card then offers Try again.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopSuggestions() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resumeSuggestions() }
     EntryContent(
         state = state,
         onBack = onBack,

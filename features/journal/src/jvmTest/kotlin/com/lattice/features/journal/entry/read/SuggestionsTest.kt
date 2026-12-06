@@ -33,6 +33,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
@@ -541,6 +542,31 @@ class SuggestionsTest {
         assertEquals(asked, suggester.requests.size)
     }
 
+    @Test fun pausingBeforeNanoIsReadyDropsTheWaitingSearch() {
+        create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val nanoResults = MutableStateFlow<NanoInitResult>(NanoInitResult.Downloading(0))
+        val vm = newVm(nano = object : NanoInitializer {
+            override fun initNanoFlow() = nanoResults
+        })
+        vm.open(id, suggest = true)
+        vm.until { it.loaded && it.suggestionsEnabled != null && it.nano == NanoReadiness.CHECKING }
+        vm.stopSuggestions()
+        nanoResults.value = NanoInitResult.Success(4096)
+        vm.until { it.nano == NanoReadiness.READY }
+        await { delay(100) }
+        assertEquals(0, suggester.requests.size)
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+        // Paused: Find details is refused too. Back on screen, it runs.
+        vm.findDetails()
+        assertEquals(0, suggester.requests.size)
+        vm.resumeSuggestions()
+        vm.findDetails()
+        vm.ready()
+        assertEquals(1, suggester.requests.size)
+    }
+
     @Test fun leavingTheScreenStopsASearchAndOffersTryAgain() {
         create("Sam", "sam")
         val id = entry("@sam loves figs.")
@@ -560,6 +586,7 @@ class SuggestionsTest {
         await { delay(100) }
         assertEquals(1, suggester.requests.size)
         suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        vm.resumeSuggestions() // back on screen: Try again may run
         vm.findDetails()
         val ready = vm.ready()
         // A card that is not searching is left alone.

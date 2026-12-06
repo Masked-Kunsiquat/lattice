@@ -65,6 +65,8 @@ class SuggestionsViewModel(
     private val message = MutableStateFlow<String?>(null)
     // Each Retry re-subscribes to the preference.
     private val attempt = MutableStateFlow(0)
+    // The recheck's own read failed (even if the state's read succeeded): offer Retry, never a bare "on".
+    private val recheckFailed = MutableStateFlow(false)
     private var initJob: Job? = null
 
     /** The stored setting; null when it could not be read (never a default: that would read as "off"). */
@@ -75,8 +77,8 @@ class SuggestionsViewModel(
         }
     }
 
-    val state: StateFlow<SuggestionsUiState> = combine(stored, status, message) { on, s, text ->
-        if (on == null) {
+    val state: StateFlow<SuggestionsUiState> = combine(stored, status, message, recheckFailed) { on, s, text, failed ->
+        if (on == null || failed) {
             SuggestionsUiState(loadError = true, message = text)
         } else {
             SuggestionsUiState(enabled = on, status = if (on) s else null, loaded = true, message = text)
@@ -96,8 +98,10 @@ class SuggestionsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                false // the state's own read reports it (loadError)
+                recheckFailed.value = true // Retry reads again
+                return@launch
             }
+            recheckFailed.value = false
             if (on) startInit()
         }
     }

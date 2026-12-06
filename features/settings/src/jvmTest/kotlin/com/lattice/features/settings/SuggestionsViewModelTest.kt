@@ -112,6 +112,19 @@ class SuggestionsViewModelTest {
         assertEquals(1, nano.calls) // on: the retry checks Nano too
     }
 
+    @Test fun aFailedRecheckReadOffersRetryEvenWhenTheStateReadWorked() {
+        kotlinx.coroutines.runBlocking { settings.setEnabled(true) }
+        // Read 1 is the state's own subscription (it works); read 2 is the opening recheck (it fails).
+        val flaky = FlakySuggestionSettings(settings).apply { failRead = 2 }
+        val vm = vms.track(SuggestionsViewModel(flaky, nano)).also { it.state.onEach { }.launchIn(scope) }
+        assertTrue(vm.state.value.loadError)
+        assertEquals(0, nano.calls)
+        vm.retryLoad()
+        assertFalse(vm.state.value.loadError)
+        assertTrue(vm.state.value.enabled)
+        assertEquals(1, nano.calls)
+    }
+
     @Test fun aFailedWriteShowsAMessageAndStartsNothing() {
         val flaky = FlakySuggestionSettings(settings).apply { writeFailure = IllegalStateException("disk full") }
         val vm = vms.track(SuggestionsViewModel(flaky, nano)).also { it.state.onEach { }.launchIn(scope) }
@@ -128,9 +141,13 @@ class SuggestionsViewModelTest {
 private class FlakySuggestionSettings(private val inner: SuggestionSettings) : SuggestionSettings {
     var failReads = false
     var writeFailure: Exception? = null
+    /** Fails only the read with this number (1-based), counting every subscription. */
+    var failRead: Int? = null
+    private var reads = 0
 
     override val enabled: Flow<Boolean> = flow {
-        if (failReads) throw IllegalStateException("unreadable")
+        reads++
+        if (failReads || reads == failRead) throw IllegalStateException("unreadable")
         emitAll(inner.enabled)
     }
 

@@ -103,16 +103,17 @@ class DigestWorker(
         // Record before posting: if this run is cancelled or the process dies in between, the
         // replacement run sees today as done. One missed alert beats two.
         settings.recordDigestOn(today)
-        // The work above (the bookkeeping write included) can cross midnight: then do not post for
-        // yesterday; yesterday is recorded and the next run decides the new day on its own.
-        val decision = confirmSameDay(decided, decidedOn = today, today = clock.today())
-        if (decision == DigestDecision.Send) {
-            // Under the lock SnoozeReceiver holds while it compares and cancels, so a snooze can
-            // never dismiss a digest posted between its check and its cancel.
-            val posted = DigestNotificationLock.mutex.withLock {
-                ReminderNotifications.postDigest(applicationContext, plan.notify)
+        // Under the lock SnoozeReceiver holds while it compares and cancels, so a snooze can never
+        // dismiss a digest posted between its check and its cancel. The day is checked inside the
+        // lock, right before posting: the work above, the write and the wait for the lock can all
+        // cross midnight, and then yesterday's digest is not posted (yesterday is recorded; the
+        // next run decides the new day on its own).
+        val decision = DigestNotificationLock.mutex.withLock {
+            val now = confirmSameDay(decided, decidedOn = today, today = clock.today())
+            if (now == DigestDecision.Send && !ReminderNotifications.postDigest(applicationContext, plan.notify)) {
+                Log.w(TAG, "digest not posted: notifications are off")
             }
-            if (!posted) Log.w(TAG, "digest not posted: notifications are off")
+            now
         }
         if (decision is DigestDecision.Skip) Log.i(TAG, "digest skipped: ${decision.reason}")
         return finish(today)

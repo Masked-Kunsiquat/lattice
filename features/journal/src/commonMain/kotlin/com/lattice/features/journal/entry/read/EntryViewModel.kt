@@ -307,6 +307,8 @@ class EntryViewModel(
         val s = _state.value
         // Only while suggestions are on and Nano is ready (a stale Try again must not reach the model).
         if (s.entry == null || s.suggestionsEnabled != true || s.nano != NanoReadiness.READY) return
+        // Never while the read view is off screen (paused): suggestions only run with Lattice on screen.
+        if (!onScreen) return
         val categories = _state.value.suggestionCategories
         findJob?.cancel()
         runKey = null
@@ -404,6 +406,9 @@ class EntryViewModel(
      * Try again; nothing restarts on its own. A card that is not searching is left as it is.
      */
     fun stopSuggestions() {
+        onScreen = false
+        // A search still waiting for Nano to be ready must not start later, off screen: drop it.
+        if (_state.value.suggest) suggestHandled()
         val job = findJob ?: return
         if (!job.isActive) return
         job.cancel()
@@ -411,6 +416,14 @@ class EntryViewModel(
         runKey = null
         setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage))
     }
+
+    /** The read view is on screen again (resumed): Find details and Try again may run. Nothing restarts on its own. */
+    fun resumeSuggestions() {
+        onScreen = true
+    }
+
+    /** False while the read view is paused ([stopSuggestions] until [resumeSuggestions]). */
+    private var onScreen = true
 
     /** Closes the card (and stops a search still running). */
     fun dismissCard() {
