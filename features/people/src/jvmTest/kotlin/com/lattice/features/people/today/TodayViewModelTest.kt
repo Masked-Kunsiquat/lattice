@@ -1,5 +1,7 @@
 package com.lattice.features.people.today
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.reminders.dateKey
@@ -77,6 +79,23 @@ class TodayViewModelTest {
         vm.unsnooze(key)
         val plan = await { vm.state.first { it != null && it.snoozed.isEmpty() } }!!
         assertEquals(listOf(key), plan.items.map { it.key })
+    }
+
+    @Test fun aFailedSnoozeSaysSoAndKeepsTheRow() {
+        val key = dateKey(birthdayToday(person("Sam", "sam")))
+        await { vm.state.first { it?.items?.map { i -> i.key } == listOf(key) } }
+        // Insert and update both fail (an upsert may fall back from one to the other).
+        await {
+            db.useWriterConnection { c ->
+                c.execSQL("CREATE TRIGGER fail_snooze_insert BEFORE INSERT ON snoozes BEGIN SELECT RAISE(ABORT, 'no'); END")
+                c.execSQL("CREATE TRIGGER fail_snooze_update BEFORE UPDATE ON snoozes BEGIN SELECT RAISE(ABORT, 'no'); END")
+            }
+        }
+        vm.snooze(key, 1)
+        assertEquals("Could not snooze.", await { vm.message.first { it != null } })
+        val plan = vm.state.value!!
+        assertEquals(listOf(key), plan.items.map { it.key })
+        assertEquals(emptyList(), plan.snoozed)
     }
 
     @Test fun deletedPersonDisappearsFromToday() {

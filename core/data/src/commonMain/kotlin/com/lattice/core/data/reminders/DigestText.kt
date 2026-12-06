@@ -7,6 +7,18 @@ data class DigestNotification(val title: String, val lines: List<String>)
 object DigestText {
     private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
+    /** The labels the date dialog offers as chips; written mid-sentence they read lowercase. */
+    private val COMMON_LABELS = setOf("birthday", "anniversary")
+
+    /**
+     * A date's label as it reads mid-line: "Sam's birthday", but a label the owner typed keeps
+     * its own case ("Sam's Diwali", "Sam's Name day").
+     */
+    internal fun labelInLine(label: String): String {
+        val trimmed = label.trim()
+        return if (trimmed.lowercase() in COMMON_LABELS) trimmed.lowercase() else trimmed
+    }
+
     /** English "MMM d", for example "Nov 28". */
     internal fun shortDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}"
 
@@ -27,7 +39,7 @@ object DigestText {
                 else -> "in ${item.daysUntil} days"
             }
             buildList {
-                add("$icon${item.personName}'s ${item.label.trim().lowercase()} $whenText")
+                add("$icon${item.personName}'s ${labelInLine(item.label)} $whenText")
                 item.turns?.let { add(if (DateMath.isBirthday(item.label)) "turns $it" else if (it == 1) "1 year" else "$it years") }
                 if (item.giftIdeas.isNotEmpty()) add("ideas: ${item.giftIdeas.joinToString(", ")}")
             }.joinToString(" · ")

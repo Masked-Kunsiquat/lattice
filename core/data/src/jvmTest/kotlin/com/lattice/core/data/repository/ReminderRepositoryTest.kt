@@ -66,6 +66,13 @@ class ReminderRepositoryTest {
         assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }
 
+    @Test fun snoozeNeedsAtLeastOneDay() = runTest {
+        ok(repo.setStayInTouch(sam, 1))
+        assertIs<DataResult.Error>(repo.snooze(touchKey(sam), 0))
+        assertIs<DataResult.Error>(repo.snooze(touchKey(sam), -3))
+        assertEquals(0, f.db.reminderDao().snoozesNow().size)
+    }
+
     @Test fun sweepDropsOrphanAndPastSnoozes() = runTest {
         ok(repo.setStayInTouch(sam, 3))
         val other = ok(f.people.create("Jo", "jo"))
@@ -107,8 +114,13 @@ class ReminderRepositoryTest {
 
     @Test fun todayPlanHasDueTouchWithOpener() = runTest {
         ok(repo.setStayInTouch(sam, 1))
+        val likes = f.memory.categories().first().first { it.builtinKey == "likes" }.id
+        ok(f.memory.addDetail(sam, likes, "loves figs"))
+        val later = PersonMemoryRepository(f.db, com.lattice.core.data.time.FixedAppClock(Instant.parse("2026-12-04T13:00:00Z")))
+        ok(later.addDetail(sam, likes, "plays chess"))
         val late = ReminderRepository(f.db, com.lattice.core.data.time.FixedAppClock(Instant.parse("2026-12-12T12:00:00Z")))
-        assertEquals(1, ok(late.planNow()).items.size)
+        val item = assertIs<com.lattice.core.data.reminders.TouchItem>(ok(late.planNow()).items.single())
+        assertEquals("plays chess", item.opener) // the newest detail opens the conversation
         assertEquals(0, ok(repo.planNow()).items.size)
     }
 }

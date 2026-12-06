@@ -33,10 +33,18 @@ object DigestRules {
         val tomorrow = LocalDateTime(today.plus(1, DateTimeUnit.DAY), time).toInstant(zone)
         return tomorrow - now
     }
-}
 
-fun nextRun(now: Instant, zone: TimeZone, minuteOfDay: Int, lastRunOn: LocalDate?): Duration =
-    DigestRules.nextRun(now, zone, minuteOfDay, lastRunOn)
+    /**
+     * Whether today's slot at [minuteOfDay] in [zone] has come. A run that wakes before it was
+     * meant for an earlier day (Doze held yesterday's run past midnight) or woke early: it must
+     * not decide or record today, or today's slot would never fire.
+     */
+    fun slotReached(now: Instant, zone: TimeZone, minuteOfDay: Int): Boolean {
+        val today = now.toLocalDateTime(zone).date
+        val slot = LocalDateTime(today, LocalTime(minuteOfDay / 60, minuteOfDay % 60)).toInstant(zone)
+        return slot <= now
+    }
+}
 
 fun decideDigest(
     today: LocalDate,

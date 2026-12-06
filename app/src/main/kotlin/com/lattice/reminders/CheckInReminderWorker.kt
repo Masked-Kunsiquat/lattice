@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
 import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.data.reminders.DigestDecision
+import com.lattice.core.data.reminders.DigestRules
 import com.lattice.core.data.reminders.confirmSameDay
 import com.lattice.core.data.reminders.decideCheckInReminder
 import com.lattice.core.data.repository.ReminderRepository
@@ -45,13 +46,16 @@ class CheckInReminderWorker(
     /** The day this run decided for (read at its start); recovery records it, not a later day. */
     private var decidedOn: LocalDate? = null
 
+    /** True when this run woke before today's slot: recovery then records no day. */
+    private var beforeSlot = false
+
     /**
      * Records the day (so the next run is not due at once) and queues the next run. If either
      * fails, [Result.retry] (WorkManager backoff): a retry after the day was recorded sees
      * ALREADY_SENT, alerts nothing and queues the next run, so the daily chain never ends.
      */
     private suspend fun recover(): Result = try {
-        settings.recordCheckInReminderOn(decidedOn ?: clock.today())
+        if (!beforeSlot) settings.recordCheckInReminderOn(decidedOn ?: clock.today())
         scheduler.rescheduleCheckIn(ExistingWorkPolicy.APPEND_OR_REPLACE)
         Result.success()
     } catch (e: CancellationException) {
@@ -63,6 +67,14 @@ class CheckInReminderWorker(
 
     private suspend fun run(): Result {
         if (!settings.checkInEnabled.first()) return Result.success()
+        // Woken before today's slot (yesterday's run held past midnight, or an early wake): wait
+        // for the slot rather than decide and record today now.
+        if (!DigestRules.slotReached(clock.now(), clock.timeZone(), clampMinute(settings.checkInMinute.first()))) {
+            beforeSlot = true
+            Log.i(TAG, "woke before today's slot; waiting for it")
+            scheduler.rescheduleCheckIn(ExistingWorkPolicy.APPEND_OR_REPLACE)
+            return Result.success()
+        }
         val today = clock.today()
         decidedOn = today
 

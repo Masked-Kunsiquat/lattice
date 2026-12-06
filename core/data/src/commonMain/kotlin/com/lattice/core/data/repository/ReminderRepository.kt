@@ -85,6 +85,7 @@ class ReminderRepository(
 
     /** Hides the item until today + [days]. A no-op when the item no longer exists. */
     suspend fun snooze(key: String, days: Int): DataResult<Unit> = dataCall {
+        if (days < 1) throw AppError.ValidationError.InvalidInput("Snooze for at least one day")
         db.writeTransaction {
             if (itemExists(key)) {
                 dao.upsertSnooze(SnoozeEntity(key, clock.today().plus(days, DateTimeUnit.DAY).toString()))

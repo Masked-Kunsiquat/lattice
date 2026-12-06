@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
 import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.data.reminders.DigestDecision
+import com.lattice.core.data.reminders.DigestRules
 import com.lattice.core.data.reminders.confirmSameDay
 import com.lattice.core.data.reminders.decideDigest
 import com.lattice.core.data.repository.ReminderRepository
@@ -52,13 +53,16 @@ class DigestWorker(
     /** The day this run decided for (read at its start); recovery records it, not a later day. */
     private var decidedOn: LocalDate? = null
 
+    /** True when this run woke before today's slot: recovery then records no day. */
+    private var beforeSlot = false
+
     /**
      * Records the day (so the next run is not due at once) and queues the next run. If either
      * fails, [Result.retry] (WorkManager backoff): a retry after the day was recorded sees
      * ALREADY_SENT, alerts nothing and queues the next run, so the daily chain never ends.
      */
     private suspend fun recover(): Result = try {
-        settings.recordDigestOn(decidedOn ?: clock.today())
+        if (!beforeSlot) settings.recordDigestOn(decidedOn ?: clock.today())
         scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE)
         Result.success()
     } catch (e: CancellationException) {
@@ -70,6 +74,15 @@ class DigestWorker(
 
     private suspend fun run(): Result {
         if (!settings.digestEnabled.first()) return Result.success()
+        // Woken before today's slot: Doze held yesterday's run past midnight (or the wake was
+        // early). Deciding now would record today and today's slot would never fire, so wait for it.
+        val forced = inputData.getBoolean(KEY_RUN_NOW, false)
+        if (!forced && !DigestRules.slotReached(clock.now(), clock.timeZone(), clampMinute(settings.digestMinute.first()))) {
+            beforeSlot = true
+            Log.i(TAG, "woke before today's slot; waiting for it")
+            scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE)
+            return Result.success()
+        }
         val today = clock.today()
         decidedOn = today
 
@@ -123,5 +136,10 @@ class DigestWorker(
         settings.recordDigestOn(today)
         scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE)
         return Result.success()
+    }
+
+    companion object {
+        /** Input flag (debug `digest_now` only): run now even before today's slot. */
+        const val KEY_RUN_NOW = "run_now"
     }
 }
