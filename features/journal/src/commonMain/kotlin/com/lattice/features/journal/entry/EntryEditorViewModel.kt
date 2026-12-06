@@ -40,6 +40,8 @@ data class EntryEditorUiState(
     val saving: Boolean = false,
     /** True once everything is done (saved, and any unknown-handle prompt answered). */
     val saved: Boolean = false,
+    /** The entry's id once it is saved (for a new entry, the id it was given). */
+    val savedId: Long? = null,
     val deleted: Boolean = false,
     /** Lowercase handles in the saved text that match no person; the sheet asks about each. */
     val pendingNewPeople: Set<String> = emptySet(),
@@ -151,8 +153,8 @@ class EntryEditorViewModel(
             }
             val savedAs = EditorBaseline(s.text, s.mood, s.occurredAt)
             _state.update {
-                if (unknown.isEmpty()) it.copy(saving = false, saved = true, baseline = savedAs)
-                else it.copy(saving = false, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs)
+                if (unknown.isEmpty()) it.copy(saving = false, saved = true, savedId = result.data, baseline = savedAs)
+                else it.copy(saving = false, savedId = result.data, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs)
             }
         }
     }

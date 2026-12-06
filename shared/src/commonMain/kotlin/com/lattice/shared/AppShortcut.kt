@@ -1,7 +1,7 @@
 package com.lattice.shared
 
-/** Launcher shortcuts the app routes. */
-enum class AppShortcut { CHECK_IN }
+/** Launcher shortcuts and notification taps the app routes. */
+enum class AppShortcut { CHECK_IN, TODAY }
 
 /**
  * One delivery of a shortcut. Deliberately not a data class: each delivery is a distinct value,

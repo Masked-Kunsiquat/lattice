@@ -1,7 +1,9 @@
 package com.lattice.features.settings
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlin.time.Instant
 
 /** In-memory [AutoBackupSettings]. [simulateLost] does what the worker does when the folder is gone. */
@@ -12,9 +14,17 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     var failNextSet: Exception? = null
     val setCalls = mutableListOf<String?>()
 
-    override val folderUri: StateFlow<String?> get() = folder
-    override val lastBackup: StateFlow<Instant?> get() = last
-    override val folderLost: StateFlow<Boolean> get() = lost
+    /** While true, every read fails (an unreadable preferences file). Checked when a read starts. */
+    var failReads = false
+
+    private fun <T> read(source: Flow<T>): Flow<T> = flow {
+        if (failReads) throw IllegalStateException("unreadable")
+        emitAll(source)
+    }
+
+    override val folderUri: Flow<String?> get() = read(folder)
+    override val lastBackup: Flow<Instant?> get() = read(last)
+    override val folderLost: Flow<Boolean> get() = read(lost)
 
     override suspend fun setFolder(uri: String?) {
         failNextSet?.let { failNextSet = null; throw it }

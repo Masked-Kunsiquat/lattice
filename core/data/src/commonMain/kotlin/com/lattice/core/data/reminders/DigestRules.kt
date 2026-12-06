@@ -11,7 +11,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration
 import kotlin.time.Instant
 
-enum class SkipReason { ALREADY_SENT, PAUSED, NOTHING_TO_SEND, NOT_PERMITTED, ENTRY_EXISTS }
+enum class SkipReason { ALREADY_SENT, PAUSED, NOTHING_TO_SEND, NOT_PERMITTED, ENTRY_EXISTS, DAY_CHANGED }
 
 sealed interface DigestDecision {
     data object Send : DigestDecision
@@ -63,3 +63,11 @@ fun decideCheckInReminder(
     !permitted -> DigestDecision.Skip(SkipReason.NOT_PERMITTED)
     else -> DigestDecision.Send
 }
+
+/**
+ * A worker decides with the day it read at the start of its run, then does database work. If the
+ * day changed meanwhile ([today] is not [decidedOn]), a Send becomes Skip(DAY_CHANGED): the
+ * worker records [decidedOn] and queues the next run, which decides the new day fresh. Posting late would record yesterday and allow a second alert today.
+ */
+fun confirmSameDay(decision: DigestDecision, decidedOn: LocalDate, today: LocalDate): DigestDecision =
+    if (decision == DigestDecision.Send && today != decidedOn) DigestDecision.Skip(SkipReason.DAY_CHANGED) else decision

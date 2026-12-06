@@ -3,4 +3,13 @@
     <string name="app_name">Lattice</string>
     <string name="shortcut_check_in_short">Check in</string>
     <string name="shortcut_check_in_long">Check in now</string>
+
+    <!-- Reminders (notification channels, the digest's actions, the check-in reminder). -->
+    <string name="channel_reminders">Reminders</string>
+    <string name="channel_check_in">Check-in reminder</string>
+    <string name="snooze_tomorrow">Tomorrow</string>
+    <string name="snooze_week">1 week</string>
+    <string name="snooze_all_tomorrow">Snooze all until tomorrow</string>
+    <string name="check_in_reminder_title">Check in</string>
+    <string name="check_in_reminder_text">How was today? Tap to check in.</string>
 </resources>

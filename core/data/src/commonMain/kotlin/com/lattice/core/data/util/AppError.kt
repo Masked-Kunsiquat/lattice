@@ -3,8 +3,11 @@ package com.lattice.core.data.util
 /**
  * A sealed class hierarchy representing structured application errors.
  * Replaces raw strings/throwables with domain-specific error objects.
+ *
+ * An [Exception] (not a bare Throwable): [getOrThrow] rethrows it, and exception-based callers
+ * (the reminder workers, the suggestion run) catch `Exception`.
  */
-sealed class AppError : Throwable() {
+sealed class AppError : Exception() {
     
     sealed class DatabaseError : AppError() {
         class NotFound : DatabaseError()

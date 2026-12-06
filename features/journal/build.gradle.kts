@@ -39,6 +39,7 @@ kotlin {
             implementation(libs.jetbrains.navigationevent.compose)
             implementation(libs.kermit)
 
+            implementation(project(":core:ai"))
             implementation(project(":core:data"))
             implementation(project(":core:ui"))
 
@@ -66,6 +67,12 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.test)
+            // Headless Compose UI tests (runComposeUiTest) on the desktop JVM.
+            implementation(libs.compose.mp.ui.test)
+            implementation(compose.desktop.currentOs)
+            // A real Dispatchers.Main (Swing): Compose desktop (e.g. ModalBottomSheet) dispatches to Main,
+            // and without it a late animation step crashes after the test ends and fails the next one.
+            implementation(libs.kotlinx.coroutines.swing)
         }
     }
 }

@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 // Signing credentials, resolved in priority order:
@@ -98,6 +99,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":core:ai"))
     implementation(project(":core:data"))
     implementation(project(":core:ui"))
     implementation(project(":features:journal"))
@@ -116,6 +118,13 @@ dependencies {
     implementation(libs.koin.androidx.workmanager)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.kermit)
+
+    // ML Kit GenAI Prompt API: Gemini Nano on-device via AICore (ai/MlKitDetailSuggester).
+    // Its transport library declares INTERNET and ACCESS_NETWORK_STATE; the manifest removes both.
+    implementation(libs.mlkit.genai.prompt)
+    // Generates the GenerableProvider for the @Generable structured-output class (ai/NanoDetailReply).
+    ksp(libs.mlkit.genai.schema.compiler)
 
     testImplementation(libs.junit)
     testImplementation(platform(libs.koin.bom))

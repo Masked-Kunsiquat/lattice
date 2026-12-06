@@ -10,9 +10,13 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -50,27 +54,48 @@ data class AutoBackupUiState(
     val lastBackupText: String? = null,
     val folderLost: Boolean = false,
     val error: String? = null,
+    /** The settings could not be read: the section shows a message and Retry, not the folder buttons. */
+    val loadError: Boolean = false,
 ) {
     /** Set only while the folder is off because it was lost, not because the user cleared it. */
     val lostMessage: String? get() = if (folderLost && folderUri == null) BACKUP_FOLDER_LOST_MESSAGE else null
 }
 
 /** Export and import of the whole journal, and the automatic backup folder. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DataViewModel(
     private val backup: BackupRepository,
     private val clock: AppClock,
     private val autoBackupSettings: AutoBackupSettings,
 ) : ViewModel() {
     private val autoBackupError = MutableStateFlow<String?>(null)
+    // Each Retry re-subscribes to the settings.
+    private val autoBackupAttempt = MutableStateFlow(0)
 
-    val autoBackup: StateFlow<AutoBackupUiState> = combine(
-        autoBackupSettings.folderUri,
-        autoBackupSettings.lastBackup,
-        autoBackupSettings.folderLost,
-        autoBackupError,
-    ) { folder, last, lost, error ->
-        AutoBackupUiState(folder, last, last?.let(::formatInstant), lost, error)
+    private data class StoredBackup(val folder: String?, val last: Instant?, val lost: Boolean)
+
+    /** The stored settings; null when they could not be read (never defaults: those would read as "off"). */
+    private val storedBackup: Flow<StoredBackup?> = autoBackupAttempt.flatMapLatest {
+        combine(autoBackupSettings.folderUri, autoBackupSettings.lastBackup, autoBackupSettings.folderLost) { folder, last, lost ->
+            StoredBackup(folder, last, lost) as StoredBackup?
+        }.catch { e ->
+            if (e is CancellationException) throw e
+            emit(null)
+        }
+    }
+
+    val autoBackup: StateFlow<AutoBackupUiState> = combine(storedBackup, autoBackupError) { stored, error ->
+        if (stored == null) {
+            AutoBackupUiState(error = error, loadError = true)
+        } else {
+            AutoBackupUiState(stored.folder, stored.last, stored.last?.let(::formatInstant), stored.lost, error)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
+
+    /** Reads the automatic backup settings again after [AutoBackupUiState.loadError]. */
+    fun retryAutoBackupLoad() {
+        autoBackupAttempt.update { it + 1 }
+    }
 
     private fun formatInstant(instant: Instant): String {
         val t = instant.toLocalDateTime(clock.timeZone())

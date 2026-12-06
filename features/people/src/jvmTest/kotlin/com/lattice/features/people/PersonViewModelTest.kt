@@ -2,6 +2,7 @@ package com.lattice.features.people
 
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.db.testing.withWriterHeld
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -194,8 +195,12 @@ class PersonViewModelTest {
         val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
         val first = CompletableDeferred<Unit>()
         var secondRan = false
-        vm.addDetail(likes.id, "tea") { first.complete(Unit) }
-        vm.addDetail(likes.id, "tea") { secondRan = true }
+        // Hold the writer so the first add is still pending when the second tap arrives;
+        // otherwise a fast first write can finish before the second call and the test races.
+        db.withWriterHeld {
+            vm.addDetail(likes.id, "tea") { first.complete(Unit) }
+            vm.addDetail(likes.id, "tea") { secondRan = true }
+        }
         await { first.await() }
         // The flag is clear again after success: a later add goes through.
         val third = CompletableDeferred<Unit>()

@@ -1,8 +1,13 @@
 package com.lattice.features.journal.di
 
+import androidx.lifecycle.SavedStateHandle
+import com.lattice.core.ai.DetailSuggester
+import com.lattice.core.ai.NanoInitializer
+import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.TrackerRepository
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -12,7 +17,10 @@ class JournalKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun journalModuleVerifies() {
         journalModule.verify(
-            extraTypes = listOf(JournalRepository::class, PeopleRepository::class, TrackerRepository::class, AppClock::class),
+            extraTypes = listOf(
+                JournalRepository::class, PeopleRepository::class, PersonMemoryRepository::class, TrackerRepository::class, AppClock::class,
+                DetailSuggester::class, SuggestionSettings::class, NanoInitializer::class, SavedStateHandle::class,
+            ),
         )
     }
 }

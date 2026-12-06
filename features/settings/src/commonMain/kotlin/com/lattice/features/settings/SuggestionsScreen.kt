@@ -1,0 +1,122 @@
+package com.lattice.features.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.viewmodel.koinViewModel
+
+@Composable
+fun SuggestionsScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SuggestionsViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        val m = state.message ?: return@LaunchedEffect
+        // Acknowledge only once shown: clearing first would change this key and cancel the snackbar.
+        snackbar.showSnackbar(m)
+        viewModel.messageShown()
+    }
+    SuggestionsContent(state, viewModel, onBack, modifier, snackbar)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SuggestionsContent(
+    state: SuggestionsUiState,
+    actions: SuggestionsActions,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Suggestions") },
+                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+            )
+        },
+    ) { padding ->
+        if (state.loadError) {
+            Column(
+                modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp).testTag("suggestions-load-error"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Couldn't read the suggestions setting.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = actions::retryLoad) { Text("Retry") }
+            }
+            return@Scaffold
+        }
+        // No switch until the stored value is in: a default "off" could be toggled by mistake.
+        if (!state.loaded) {
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.testTag("suggestions-loading"))
+            }
+            return@Scaffold
+        }
+        Column(
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // One toggleable row: the label and the switch are a single accessibility node.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = state.enabled, role = Role.Switch, onValueChange = actions::setEnabled)
+                    .testTag("suggestions-switch"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    "Suggest details from entries (Gemini Nano, on this phone)",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = state.enabled, onCheckedChange = null)
+            }
+            state.status?.let {
+                Text(
+                    it.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("nano-status"),
+                )
+            }
+        }
+    }
+}

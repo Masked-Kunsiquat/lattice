@@ -18,15 +18,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.EntryDestination
 import com.lattice.features.journal.EntryEditorDestination
 import com.lattice.features.journal.TimelineDestination
 import com.lattice.features.journal.checkInScreen
 import com.lattice.features.journal.entryEditorScreen
+import com.lattice.features.journal.entryScreen
+import com.lattice.features.journal.onEditorSaved
 import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
+import com.lattice.features.people.CategoriesDestination
+import com.lattice.features.people.LabelsDestination
 import com.lattice.features.people.PeopleDestination
+import com.lattice.features.people.PersonDestination
+import com.lattice.features.people.TodayDestination
 import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
+import com.lattice.features.settings.NotificationAccess
 import com.lattice.features.settings.SettingsDestination
 import com.lattice.features.settings.settingsGraph
 import androidx.navigation.NavOptions
@@ -50,6 +58,7 @@ fun App(
     onShortcutConsumed: () -> Unit = {},
     documents: DocumentActions? = null,
     onImportCompleted: () -> Unit = {},
+    notifications: NotificationAccess? = null,
 ) {
     LatticeTheme {
         val request by pendingShortcut.collectAsStateWithLifecycle()
@@ -57,6 +66,7 @@ fun App(
             val r = request ?: return@LaunchedEffect
             when (r.shortcut) {
                 AppShortcut.CHECK_IN -> navController.navigateToCheckIn()
+                AppShortcut.TODAY -> navController.navigate(TodayDestination) { launchSingleTop = true }
             }
             onShortcutConsumed()
         }
@@ -104,18 +114,31 @@ fun App(
                 timelineScreen(
                     onFace = { navController.navigateToCheckIn(it) },
                     onWrite = { navController.navigate(EntryEditorDestination()) },
-                    onOpen = { navController.navigate(EntryEditorDestination(it)) },
+                    onOpen = { navController.navigate(EntryDestination(it)) },
                 )
-                entryEditorScreen(onDone = { navController.popBackStack() })
+                entryScreen(
+                    onEdit = { navController.navigate(EntryEditorDestination(it)) },
+                    onOpenPerson = { navController.navigate(PersonDestination(it)) },
+                    onBack = { navController.popBackStack() },
+                )
+                // A new entry replaces the editor with its read view (suggest on); an edit returns
+                // to the read view and flags it to suggest once. Delete or back without saving pops.
+                entryEditorScreen(
+                    onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
+                    onDone = { navController.popBackStack() },
+                )
                 checkInScreen(onDone = { navController.popBackStack() })
                 peopleGraph(
-                    onOpenEntry = { navController.navigate(EntryEditorDestination(it)) },
+                    onOpenEntry = { navController.navigate(EntryDestination(it)) },
                     navController = navController,
                 )
                 settingsGraph(
                     navController = navController,
                     documents = documents,
                     onImportCompleted = onImportCompleted,
+                    notifications = notifications,
+                    onCategories = { navController.navigate(CategoriesDestination) },
+                    onLabels = { navController.navigate(LabelsDestination) },
                 )
             }
         }
