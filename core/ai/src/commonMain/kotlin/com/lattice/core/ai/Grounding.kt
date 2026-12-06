@@ -6,7 +6,8 @@ private val WORD = Regex("""[\p{L}\p{N}']+""")
 
 /**
  * Keeps only suggestions that are grounded in the entry: the index is in range, the category is
- * one of [SuggestionRequest.categories], and every word of the text appears in the sentence.
+ * one of [SuggestionRequest.categories], and every word of the text appears in the sentence (a text
+ * with no words at all must occur in the sentence literally).
  * The returned category is the request's own spelling, not the model's.
  * Drops texts already in [existing] (lowercased, trimmed) and duplicates, then takes the first [max].
  */
@@ -24,8 +25,14 @@ fun ground(
         val category = request.categories.firstOrNull { it.equals(r.category, ignoreCase = true) } ?: continue
         val text = (r.text ?: sentence).trim()
         if (text.isBlank()) continue
-        val sentenceWords = WORD.findAll(sentence.lowercase()).map { it.value }.toSet()
-        if (!WORD.findAll(text.lowercase()).all { it.value in sentenceWords }) continue
+        val words = WORD.findAll(text.lowercase()).map { it.value }.toList()
+        if (words.isEmpty()) {
+            // No words to check (a symbol, an emoji): only a literal piece of the sentence passes.
+            if (!sentence.contains(text)) continue
+        } else {
+            val sentenceWords = WORD.findAll(sentence.lowercase()).map { it.value }.toSet()
+            if (!words.all { it in sentenceWords }) continue
+        }
         val key = text.lowercase()
         if (key in existing || !seen.add(key)) continue
         out += GroundedSuggestion(r.sentenceIndex, text, category)

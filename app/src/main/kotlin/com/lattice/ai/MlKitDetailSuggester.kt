@@ -29,8 +29,8 @@ internal object NanoModel {
  * way [shouldFallBackToPlainText] accepts. An empty typed reply is a valid "no facts" answer and is
  * returned as is. Every other failure becomes an [OnDeviceAiException].
  *
- * Returns raw suggestions with the category mapped to the request's spelling when it matches
- * ignoring case; the caller grounds them. Never logs the prompt, the entry or the reply.
+ * Returns raw suggestions with the category number mapped to the request's category name; the
+ * caller grounds them. Never logs the prompt, the entry or the reply.
  */
 class MlKitDetailSuggester(
     private val model: () -> GenerativeModel = { NanoModel.client },
@@ -50,9 +50,7 @@ class MlKitDetailSuggester(
             }
             val typed = generateStructured(model, contentRequest)
             typed?.toRawSuggestions(request.categories)
-                ?: DetailPrompt.parsePlain(generatePlain(model, contentRequest), request.categories).map {
-                    it.copy(category = canonicalCategory(it.category, request.categories))
-                }
+                ?: DetailPrompt.parsePlain(generatePlain(model, contentRequest), request.categories)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             log.w { "suggest failed: ${e.describe()}" }

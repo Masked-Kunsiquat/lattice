@@ -58,4 +58,19 @@ class GroundingTest {
         assertEquals(3, ground(request, raw, emptySet()).size)
         assertEquals(2, ground(request, raw, emptySet(), max = 2).size)
     }
+
+    /** The gem emoji, U+1F48E: no word tokens at all. */
+    private val gem = "💎"
+
+    @Test fun dropsAWordlessTextThatIsNotInTheSentence() {
+        val tea = request.copy(sentences = listOf("Sam likes tea."))
+        assertEquals(emptyList(), ground(tea, listOf(RawSuggestion(0, gem, "Likes")), emptySet()))
+        assertEquals(emptyList(), ground(tea, listOf(RawSuggestion(0, " - ", "Likes")), emptySet()))
+    }
+
+    @Test fun keepsAWordlessTextThatOccursInTheSentence() {
+        val rings = request.copy(sentences = listOf("Sam loves $gem rings."))
+        val out = ground(rings, listOf(RawSuggestion(0, gem, "Likes")), emptySet())
+        assertEquals(listOf(GroundedSuggestion(0, gem, "Likes")), out)
+    }
 }
