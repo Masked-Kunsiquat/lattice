@@ -13,9 +13,9 @@ Debug app id: `com.lattice.debug` (separate data from the real journal). Tick ea
 
 ## 2. Recovery screen
 
-- [ ] `adb shell run-as com.lattice.debug mv no_backup/db.key no_backup/db.key.bak`, then launch: the recovery screen appears.
+- [ ] `adb shell am force-stop com.lattice.debug` (a running app would only get the intent, not reopen the database), then `adb shell run-as com.lattice.debug mv no_backup/db.key no_backup/db.key.bak`, then launch: the recovery screen appears.
 - [ ] Tap "Try again": the screen still appears.
-- [ ] `adb shell run-as com.lattice.debug mv no_backup/db.key.bak no_backup/db.key`, relaunch: the app opens normally with its data.
+- [ ] `adb shell am force-stop com.lattice.debug`, then `adb shell run-as com.lattice.debug mv no_backup/db.key.bak no_backup/db.key`, relaunch: the app opens normally with its data.
 
 ## 3. Digest
 
@@ -23,6 +23,7 @@ Debug app id: `com.lattice.debug` (separate data from the real journal). Tick ea
 - [ ] Add a date for today (heads-up 0) to a person.
 - [ ] Run the `digest_now` command below: one notification arrives; tapping it opens Today.
 - [ ] Note: `digest_now` clears today's record, so running it again sends again (debug hook). The at-most-once rule applies to the scheduled run: after the notification, leave the app alone and no second one arrives the same day.
+- [ ] Run `digest_now` again for a fresh notification (tapping the first one dismissed it, actions included).
 - [ ] Tap "Tomorrow" on the notification: it goes away and Today lists the item under Snoozed.
 
 ## 4. Permission denied
@@ -42,7 +43,7 @@ Debug app id: `com.lattice.debug` (separate data from the real journal). Tick ea
 
 ## 7. No network permission
 
-- [ ] Settings > Apps > Lattice debug > Permissions: no network-related permission is listed (Notifications only, if granted).
+- [ ] Run the aapt2 check from CLAUDE.md's Verification section on the installed debug APK: no output and exit 0. (The system's app permissions page can omit normal permissions such as INTERNET, so it proves nothing.)
 
 ## adb helpers
 

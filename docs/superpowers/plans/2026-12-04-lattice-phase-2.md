@@ -722,7 +722,7 @@ app/  ai/ (ML Kit), reminders/ (DataStore, schedulers, workers, receivers, notif
 - [ ] **Step 3: Verify.**
   - Run `./gradlew --max-workers=2 :app:testDebugUnitTest lint assembleDebug`.
   - Then run the aapt2 command above locally. Expected: no output, and exit 0.
-  - Also run (with `AAPT2` set as above) `"$AAPT2" dump badging app/build/outputs/apk/debug/app-debug.apk | grep uses-permission`. Expected: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, WorkManager's `WAKE_LOCK` and `FOREGROUND_SERVICE`, and the AICore `BIND_SERVICE` permission; no `INTERNET` and no `ACCESS_NETWORK_STATE`.
+  - Also run, in a subshell that sets `AAPT2` itself (the check's subshell does not leave it set): `( AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2; "$AAPT2" dump badging app/build/outputs/apk/debug/app-debug.apk | grep uses-permission )`. Expected: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, WorkManager's `WAKE_LOCK` and `FOREGROUND_SERVICE`, and the AICore `BIND_SERVICE` permission; no `INTERNET` and no `ACCESS_NETWORK_STATE`.
 - [ ] **Step 4: Commit**: `feat(app): Gemini Nano detail suggestions via ML Kit, network permissions stripped`
 
 ---
