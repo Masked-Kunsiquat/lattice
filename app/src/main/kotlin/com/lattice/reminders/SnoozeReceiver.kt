@@ -1,5 +1,6 @@
 package com.lattice.reminders
 
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -54,8 +55,18 @@ fun parseSnoozeExtras(extras: Bundle?): SnoozeRequest? = parseSnooze(
 private val SNOOZE_DAYS = setOf(1, 7)
 
 /**
+ * Pure: whether a snooze action for [actionKeys] may cancel the posted digest showing [postedKeys]
+ * (null when none is posted). Only its own digest: a stale action from an older digest must not
+ * dismiss a newer one that shows other items.
+ */
+internal fun snoozeMayCancelDigest(actionKeys: List<String>, postedKeys: List<String>?): Boolean =
+    postedKeys != null && postedKeys.toSet() == actionKeys.toSet()
+
+/**
  * The digest's snooze actions (explicit broadcasts, not exported). Snoozes each key through
- * [ReminderRepository.snooze], which ignores keys whose item is gone, then removes the digest.
+ * [ReminderRepository.snooze], which ignores keys whose item is gone. Then removes the digest, but
+ * only if every snooze succeeded (otherwise its actions stay for a retry) and the posted digest is
+ * still the one this action came from ([snoozeMayCancelDigest]).
  */
 class SnoozeReceiver : BroadcastReceiver(), KoinComponent {
     private val reminders: ReminderRepository by inject()
@@ -65,18 +76,31 @@ class SnoozeReceiver : BroadcastReceiver(), KoinComponent {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
+                var allSnoozed = true
                 for (key in request.keys) {
                     val result = reminders.snooze(key, request.days)
-                    if (result is DataResult.Error) Log.w(TAG, "snooze failed", result.throwable)
+                    if (result is DataResult.Error) {
+                        allSnoozed = false
+                        Log.w(TAG, "snooze failed: ${result.throwable::class.simpleName}")
+                    }
                 }
-                NotificationManagerCompat.from(context).cancel(DIGEST_NOTIFICATION_ID)
+                if (allSnoozed && snoozeMayCancelDigest(request.keys, postedDigestKeys(context))) {
+                    NotificationManagerCompat.from(context).cancel(DIGEST_NOTIFICATION_ID)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "snooze failed", e)
+                Log.w(TAG, "snooze failed: ${e::class.simpleName}")
             } finally {
                 pending.finish()
             }
         }
+    }
+
+    /** The item keys of the digest currently posted, or null when none is. */
+    private fun postedDigestKeys(context: Context): List<String>? {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return null
+        val posted = manager.activeNotifications.firstOrNull { it.id == DIGEST_NOTIFICATION_ID } ?: return null
+        return posted.notification.extras.getStringArray(EXTRA_DIGEST_KEYS)?.toList()
     }
 }

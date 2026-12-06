@@ -71,4 +71,12 @@ class DigestRulesTest {
         assertEquals(DigestDecision.Skip(SkipReason.NOT_PERMITTED), decideCheckInReminder(d, null, 0, false))
         assertEquals(DigestDecision.Send, decideCheckInReminder(d, null, 0, true))
     }
+
+    @Test fun aSendDecidedYesterdayIsSkippedAfterMidnight() {
+        val next = LocalDate(2026, 12, 5)
+        assertEquals(DigestDecision.Skip(SkipReason.DAY_CHANGED), confirmSameDay(DigestDecision.Send, decidedOn = d, today = next))
+        assertEquals(DigestDecision.Send, confirmSameDay(DigestDecision.Send, decidedOn = d, today = d))
+        val skip = DigestDecision.Skip(SkipReason.PAUSED)
+        assertEquals(skip, confirmSameDay(skip, decidedOn = d, today = next))
+    }
 }

@@ -1,6 +1,8 @@
 package com.lattice.reminders
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -32,5 +34,12 @@ class SnoozeIntentTest {
     @Test fun blankKeysAreDropped() {
         assertEquals(SnoozeRequest(listOf("touch:2"), 1), parseSnooze(arrayOf("", " ", "touch:2"), 1))
         assertNull(parseSnooze(arrayOf(""), 1))
+    }
+
+    @Test fun aSnoozeCancelsOnlyItsOwnDigest() {
+        assertTrue(snoozeMayCancelDigest(listOf("date:4", "touch:9"), listOf("touch:9", "date:4")))
+        assertFalse(snoozeMayCancelDigest(listOf("date:4"), listOf("date:4", "touch:9")))
+        assertFalse(snoozeMayCancelDigest(listOf("date:4"), listOf("touch:9")))
+        assertFalse(snoozeMayCancelDigest(listOf("date:4"), null))
     }
 }

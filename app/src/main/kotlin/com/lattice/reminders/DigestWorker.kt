@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
 import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.data.reminders.DigestDecision
+import com.lattice.core.data.reminders.confirmSameDay
 import com.lattice.core.data.reminders.decideDigest
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.AppClock
@@ -44,18 +45,32 @@ class DigestWorker(
     } catch (e: Exception) {
         // Never end the daily chain on an unexpected failure (a DataStore or enqueue error).
         Log.w(TAG, "digest run failed: ${e::class.simpleName}")
-        val today = clock.today()
-        // Record first so the next run is not due immediately; if that fails too, do not queue
-        // (it would spin); LatticeApp.onCreate queues again on the next start.
-        if (runCatching { settings.recordDigestOn(today) }.isSuccess) {
-            runCatching { scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE) }
-        }
+        recover()
+    }
+
+    /** The day this run decided for (read at its start); recovery records it, not a later day. */
+    private var decidedOn: LocalDate? = null
+
+    /**
+     * Records the day (so the next run is not due at once) and queues the next run. If either
+     * fails, [Result.retry] (WorkManager backoff): a retry after the day was recorded sees
+     * ALREADY_SENT, alerts nothing and queues the next run, so the daily chain never ends.
+     */
+    private suspend fun recover(): Result = try {
+        settings.recordDigestOn(decidedOn ?: clock.today())
+        scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE)
         Result.success()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "digest recovery failed: ${e::class.simpleName}")
+        Result.retry()
     }
 
     private suspend fun run(): Result {
         if (!settings.digestEnabled.first()) return Result.success()
         val today = clock.today()
+        decidedOn = today
 
         try {
             reminders.sweepSnoozes().getOrThrow()
@@ -77,13 +92,16 @@ class DigestWorker(
             return finish(today)
         }
 
-        val decision = decideDigest(
+        val decided = decideDigest(
             today = today,
             lastSentOn = settings.lastDigestOn.first(),
             pausedUntil = settings.pausedUntil.first(),
             notifyCount = plan.notify.size,
             permitted = ReminderNotifications.canPost(applicationContext),
         )
+        // The database work above can cross midnight: then do not post for yesterday; record
+        // yesterday and queue the next run, which decides the new day on its own.
+        val decision = confirmSameDay(decided, decidedOn = today, today = clock.today())
         // Record before posting: if this run is cancelled or the process dies in between, the
         // replacement run sees today as done. One missed alert beats two.
         settings.recordDigestOn(today)

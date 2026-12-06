@@ -8,6 +8,7 @@ import com.lattice.di.allModules
 import com.lattice.reminders.ReminderNotifications
 import com.lattice.reminders.ReminderScheduler
 import androidx.work.ExistingWorkPolicy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,8 +44,13 @@ class LatticeApp : Application() {
         // Make sure each enabled reminder is queued. KEEP: this process may have started just to
         // run a reminder worker, and REPLACE would cancel it. Changes reschedule on their own.
         scope.launch {
-            runCatching { reminderScheduler.reschedule(ExistingWorkPolicy.KEEP) }
-                .onFailure { Log.w("LatticeApp", "reminder schedule failed", it) }
+            try {
+                reminderScheduler.reschedule(ExistingWorkPolicy.KEEP)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("LatticeApp", "reminder schedule failed", e)
+            }
         }
     }
 }

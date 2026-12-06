@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lattice.core.data.settings.ReminderScheduleException
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -67,31 +69,42 @@ class ReminderStore internal constructor(
 
     override suspend fun setDigestEnabled(enabled: Boolean) {
         store.edit { it[DIGEST_ENABLED] = enabled }
-        afterSettingsChange()
+        rescheduleAfterChange()
     }
 
     override suspend fun setDigestMinute(minute: Int) {
         store.edit { it[DIGEST_MINUTE] = clampMinute(minute) }
-        afterSettingsChange()
+        rescheduleAfterChange()
     }
 
     override suspend fun pauseDigest(until: LocalDate?) {
         store.edit { if (until == null) it.remove(PAUSED_UNTIL) else it[PAUSED_UNTIL] = until.toString() }
-        afterSettingsChange()
+        rescheduleAfterChange()
     }
 
     override suspend fun setCheckInEnabled(enabled: Boolean) {
         store.edit { it[CHECKIN_ENABLED] = enabled }
-        afterSettingsChange()
+        rescheduleAfterChange()
     }
 
     override suspend fun setCheckInMinute(minute: Int) {
         store.edit { it[CHECKIN_MINUTE] = clampMinute(minute) }
-        afterSettingsChange()
+        rescheduleAfterChange()
     }
 
     override suspend fun setEnabled(enabled: Boolean) {
         store.edit { it[SUGGESTIONS_ENABLED] = enabled }
+    }
+
+    /** The write is done; a scheduling failure becomes [ReminderScheduleException] (the value stays). */
+    private suspend fun rescheduleAfterChange() {
+        try {
+            afterSettingsChange()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw ReminderScheduleException(e)
+        }
     }
 
     suspend fun recordDigestOn(day: LocalDate) {

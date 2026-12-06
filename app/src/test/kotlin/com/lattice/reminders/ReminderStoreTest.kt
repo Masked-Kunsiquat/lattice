@@ -1,6 +1,7 @@
 package com.lattice.reminders
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.lattice.core.data.settings.ReminderScheduleException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -88,5 +89,15 @@ class ReminderStoreTest {
         s.recordCheckInReminderOn(LocalDate(2026, 12, 4))
         s.clearLastDigestOn()
         assertEquals(5, changes)
+    }
+
+    @Test fun aSchedulingFailureKeepsTheValueAndSaysSo() = runBlocking {
+        val s = ReminderStore(
+            PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("failing.preferences_pb") },
+            afterSettingsChange = { throw IllegalStateException("enqueue failed") },
+        )
+        val thrown = runCatching { s.setDigestEnabled(true) }.exceptionOrNull()
+        assertTrue(thrown is ReminderScheduleException)
+        assertTrue(s.digestEnabled.first())
     }
 }

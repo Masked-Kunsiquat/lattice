@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -20,6 +21,9 @@ import com.lattice.core.data.reminders.TodayItem
 
 const val DIGEST_NOTIFICATION_ID = 1001
 const val CHECK_IN_NOTIFICATION_ID = 1002
+
+/** The digest notification's extra: the Today item keys it shows. */
+internal const val EXTRA_DIGEST_KEYS = "com.lattice.digest_keys"
 
 const val REMINDERS_CHANNEL_ID = "reminders"
 const val CHECK_IN_CHANNEL_ID = "check_in"
@@ -74,6 +78,8 @@ object ReminderNotifications {
             // Names, details and gift ideas stay off the lock screen: it shows a generic version.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicDigest(context, notify.size))
+            // Which items this digest shows: a snooze action cancels the digest only if it is still this one.
+            .addExtras(Bundle().apply { putStringArray(EXTRA_DIGEST_KEYS, notify.map { it.key }.toTypedArray()) })
         // Android shows at most three actions: per-item buttons only fit a single item.
         val single = notify.singleOrNull()
         if (single != null) {
