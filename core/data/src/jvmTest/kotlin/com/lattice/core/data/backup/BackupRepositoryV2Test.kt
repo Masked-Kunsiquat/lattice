@@ -114,10 +114,10 @@ class BackupRepositoryV2Test {
     }
 
     @Test fun importClearsSnoozes() = runTest {
-        f.db.backupDao().insertSnoozes(listOf(SnoozeEntity("x", "2026-12-10")))
-        assertEquals(1, f.db.backupDao().snoozes().size)
+        f.db.reminderDao().upsertSnooze(SnoozeEntity("x", "2026-12-10"))
+        assertEquals(1, f.db.reminderDao().snoozesNow().size)
         fullDoc().imported()
-        assertEquals(0, f.db.backupDao().snoozes().size)
+        assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }
 
     @Test fun rejectsBrokenV2References() = runTest {

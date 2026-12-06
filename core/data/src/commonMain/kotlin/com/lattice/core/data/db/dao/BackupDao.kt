@@ -16,7 +16,6 @@ import com.lattice.core.data.db.entities.PersonHandleEntity
 import com.lattice.core.data.db.entities.PersonLabelEntity
 import com.lattice.core.data.db.entities.PersonLinkEntity
 import com.lattice.core.data.db.entities.RelationshipLabelEntity
-import com.lattice.core.data.db.entities.SnoozeEntity
 import com.lattice.core.data.db.entities.StayInTouchEntity
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.db.entities.TrackerEventEntity
@@ -77,9 +76,6 @@ interface BackupDao {
 
     @Query("SELECT * FROM stay_in_touch ORDER BY person_id")
     suspend fun stayInTouch(): List<StayInTouchEntity>
-
-    @Query("SELECT * FROM snoozes ORDER BY item_key")
-    suspend fun snoozes(): List<SnoozeEntity>
 
     // --- Built-ins missing after an import ---
 
@@ -166,5 +162,4 @@ interface BackupDao {
     @Insert suspend fun insertPersonLabels(rows: List<PersonLabelEntity>)
     @Insert suspend fun insertPersonLinks(rows: List<PersonLinkEntity>)
     @Insert suspend fun insertStayInTouch(rows: List<StayInTouchEntity>)
-    @Insert suspend fun insertSnoozes(rows: List<SnoozeEntity>)
 }

@@ -94,13 +94,15 @@ object BackupCodec {
     private fun damaged(detail: String): Nothing =
         throw BackupFormatException("This Lattice export is incomplete or damaged: $detail.")
 
+    /** The ids of one list, refused unless every id is positive and none repeats. */
+    private fun uniquePositive(name: String, ids: List<Long>): Set<Long> {
+        if (ids.any { it <= 0 }) damaged("$name has an id that is not positive")
+        val set = ids.toSet()
+        if (set.size != ids.size) damaged("$name has a repeated id")
+        return set
+    }
+
     private fun validate(doc: BackupDocument) {
-        fun uniquePositive(name: String, ids: List<Long>): Set<Long> {
-            if (ids.any { it <= 0 }) damaged("$name has an id that is not positive")
-            val set = ids.toSet()
-            if (set.size != ids.size) damaged("$name has a repeated id")
-            return set
-        }
         val entryIds = uniquePositive("entries", doc.entries.map { it.id })
         val trackerIds = uniquePositive("trackers", doc.trackers.map { it.id })
         uniquePositive("trackerEvents", doc.trackerEvents.map { it.id })
@@ -146,24 +148,18 @@ object BackupCodec {
                 damaged("$what is not a valid date")
             }
         }
-        fun uniqueIds(name: String, ids: List<Long>): Set<Long> {
-            if (ids.any { it <= 0 }) damaged("$name has an id that is not positive")
-            val set = ids.toSet()
-            if (set.size != ids.size) damaged("$name has a repeated id")
-            return set
-        }
         fun uniqueKeys(name: String, keys: List<String?>) {
             val real = keys.filterNotNull()
             if (real.toSet().size != real.size) damaged("$name has a repeated built-in key")
         }
-        val categoryIds = uniqueIds("detailCategories", doc.detailCategories.map { it.id })
+        val categoryIds = uniquePositive("detailCategories", doc.detailCategories.map { it.id })
         uniqueKeys("detailCategories", doc.detailCategories.map { it.builtinKey })
-        val labelIds = uniqueIds("relationshipLabels", doc.relationshipLabels.map { it.id })
+        val labelIds = uniquePositive("relationshipLabels", doc.relationshipLabels.map { it.id })
         uniqueKeys("relationshipLabels", doc.relationshipLabels.map { it.builtinKey })
-        uniqueIds("details", doc.details.map { it.id })
-        uniqueIds("dates", doc.dates.map { it.id })
-        uniqueIds("gifts", doc.gifts.map { it.id })
-        uniqueIds("personLinks", doc.personLinks.map { it.id })
+        uniquePositive("details", doc.details.map { it.id })
+        uniquePositive("dates", doc.dates.map { it.id })
+        uniquePositive("gifts", doc.gifts.map { it.id })
+        uniquePositive("personLinks", doc.personLinks.map { it.id })
 
         for (r in doc.details) {
             ref(r.personId in personIds, "detail ${r.id} points at a missing person")

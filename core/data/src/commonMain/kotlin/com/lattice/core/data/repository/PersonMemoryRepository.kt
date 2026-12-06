@@ -139,6 +139,7 @@ class PersonMemoryRepository(
         val t = required(text, "Write something to remember.")
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
+            requirePerson(personId)
             dao.getCategory(categoryId) ?: throw AppError.DatabaseError.NotFound()
             dao.insertDetail(PersonDetailEntity(personId = personId, categoryId = categoryId, text = t, sourceEntryId = sourceEntryId, createdAt = now, updatedAt = now))
         }
@@ -172,6 +173,7 @@ class PersonMemoryRepository(
         checkDate(month, day, year, repeatsYearly, headsUpDays)
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
+            requirePerson(personId)
             dao.insertDate(PersonDateEntity(personId = personId, label = l, month = month, day = day, year = year, repeatsYearly = repeatsYearly, headsUpDays = headsUpDays, createdAt = now))
         }
     }
@@ -207,6 +209,7 @@ class PersonMemoryRepository(
         val t = required(text, "Write the gift idea.")
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
+            requirePerson(personId)
             dao.insertGift(GiftEntity(personId = personId, text = t, occasion = occasion.cleaned(), status = GiftStatus.IDEA, createdAt = now, updatedAt = now))
         }
     }
@@ -295,6 +298,11 @@ class PersonMemoryRepository(
     // --- Helpers ---
 
     private fun invalid(message: String) = AppError.ValidationError.InvalidInput(message)
+
+    /** A missing person is [AppError.DatabaseError.NotFound], not a foreign-key failure on insert. */
+    private suspend fun requirePerson(personId: Long) {
+        if (dao.personExists(personId) == 0) throw AppError.DatabaseError.NotFound()
+    }
 
     private fun required(value: String, message: String): String =
         value.trim().ifEmpty { throw invalid(message) }

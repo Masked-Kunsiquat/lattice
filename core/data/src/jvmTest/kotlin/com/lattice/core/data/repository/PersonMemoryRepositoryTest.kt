@@ -208,6 +208,17 @@ class PersonMemoryRepositoryTest {
         ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 5)))
     }
 
+    @Test fun addingForAMissingPersonIsNotFound() = runTest {
+        val likes = repo.categories().first().first { it.builtinKey == "likes" }.id
+        for (result in listOf(
+            repo.addDetail(999, likes, "tea"),
+            repo.addDate(999, "Birthday", 3, 9, null, true, 7),
+            repo.addGift(999, "Book", null),
+        )) {
+            assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
+        }
+    }
+
     @Test fun openGiftsNewestFirst() = runTest {
         ok(repo.addGift(sam, "a", null))
         val b = ok(repo.addGift(sam, "b", null))
