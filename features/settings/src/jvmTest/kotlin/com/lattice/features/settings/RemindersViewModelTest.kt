@@ -1,11 +1,17 @@
 package com.lattice.features.settings
 
+import com.lattice.core.data.settings.ReminderScheduleException
+import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.testing.InMemoryReminderSettings
+import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.FixedAppClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.resetMain
@@ -105,4 +111,79 @@ class RemindersViewModelTest {
         later.state.onEach { }.launchIn(scope)
         assertNull(later.state.value.pausedUntil)
     }
+
+    @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
+        val flaky = FlakySettings(settings).apply { failReads = true }
+        val vm = vms.track(RemindersViewModel(flaky, clock)).also { it.state.onEach { }.launchIn(scope) }
+        assertTrue(vm.state.value.loadError)
+        assertFalse(vm.state.value.loaded)
+        flaky.failReads = false
+        vm.retryLoad()
+        assertFalse(vm.state.value.loadError)
+        assertTrue(vm.state.value.loaded)
+    }
+
+    @Test fun aFailedWriteShowsAMessage() {
+        val flaky = FlakySettings(settings).apply { writeFailure = IllegalStateException("disk full") }
+        val vm = vms.track(RemindersViewModel(flaky, clock)).also { it.state.onEach { }.launchIn(scope) }
+        vm.setDigestMinute(600)
+        assertEquals("Couldn't save that setting.", vm.state.value.message)
+        assertEquals(1140, vm.state.value.digestMinute)
+        vm.messageShown()
+        assertNull(vm.state.value.message)
+    }
+
+    @Test fun aSavedValueThatCouldNotBeScheduledSaysSo() {
+        val flaky = FlakySettings(settings).apply { scheduleFails = true }
+        val vm = vms.track(RemindersViewModel(flaky, clock)).also { it.state.onEach { }.launchIn(scope) }
+        vm.setDigestMinute(600)
+        assertEquals("Saved, but the reminder couldn't be scheduled.", vm.state.value.message)
+        assertEquals(600, vm.state.value.digestMinute)
+    }
+
+    @Test fun aPauseThatEndedOvernightStopsShowingOnResume() {
+        val moving = MovingClock(Instant.parse("2026-12-04T12:00:00Z"))
+        val vm = vms.track(RemindersViewModel(settings, moving)).also { it.state.onEach { }.launchIn(scope) }
+        vm.refreshAccess(true)
+        vm.pauseDays(1)
+        assertEquals(LocalDate(2026, 12, 5), vm.state.value.pausedUntil)
+        moving.now = Instant.parse("2026-12-05T08:00:00Z")
+        vm.refreshAccess(true) // the screen resumes; access did not change
+        assertNull(vm.state.value.pausedUntil)
+    }
+}
+
+private class MovingClock(var now: Instant) : AppClock {
+    override fun now(): Instant = now
+    override fun timeZone(): TimeZone = TimeZone.UTC
+}
+
+/** Delegates to [inner]; reads, writes or the reschedule after a write can be made to fail. */
+private class FlakySettings(private val inner: InMemoryReminderSettings) : ReminderSettings {
+    var failReads = false
+    var writeFailure: Exception? = null
+    var scheduleFails = false
+
+    private fun <T> read(source: Flow<T>): Flow<T> = flow {
+        if (failReads) throw IllegalStateException("unreadable")
+        emitAll(source)
+    }
+
+    private suspend fun write(block: suspend () -> Unit) {
+        writeFailure?.let { throw it }
+        block()
+        if (scheduleFails) throw ReminderScheduleException(IllegalStateException("enqueue failed"))
+    }
+
+    override val digestEnabled = read(inner.digestEnabled)
+    override val digestMinute = read(inner.digestMinute)
+    override val pausedUntil = read(inner.pausedUntil)
+    override val checkInEnabled = read(inner.checkInEnabled)
+    override val checkInMinute = read(inner.checkInMinute)
+
+    override suspend fun setDigestEnabled(enabled: Boolean) = write { inner.setDigestEnabled(enabled) }
+    override suspend fun setDigestMinute(minute: Int) = write { inner.setDigestMinute(minute) }
+    override suspend fun pauseDigest(until: LocalDate?) = write { inner.pauseDigest(until) }
+    override suspend fun setCheckInEnabled(enabled: Boolean) = write { inner.setCheckInEnabled(enabled) }
+    override suspend fun setCheckInMinute(minute: Int) = write { inner.setCheckInMinute(minute) }
 }

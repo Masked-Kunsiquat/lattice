@@ -15,6 +15,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +75,14 @@ fun RemindersScreen(
             currentAccess.request { viewModel.onAccessResult(it) }
         }
     }
-    RemindersContent(state, viewModel, onBack, modifier, onOpenSettings = { currentAccess.openSystemSettings() })
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.message) {
+        val m = state.message ?: return@LaunchedEffect
+        // Acknowledge only once shown: clearing first would change this key and cancel the snackbar.
+        snackbar.showSnackbar(m)
+        viewModel.messageShown()
+    }
+    RemindersContent(state, viewModel, onBack, modifier, onOpenSettings = { currentAccess.openSystemSettings() }, snackbar = snackbar)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,11 +93,13 @@ fun RemindersContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Reminders") },
@@ -96,6 +107,16 @@ fun RemindersContent(
             )
         },
     ) { padding ->
+        if (state.loadError) {
+            Column(
+                modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp).testTag("reminders-load-error"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Couldn't read reminder settings.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = actions::retryLoad) { Text("Retry") }
+            }
+            return@Scaffold
+        }
         Column(
             modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

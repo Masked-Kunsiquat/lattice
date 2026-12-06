@@ -18,6 +18,7 @@ private class RecordingReminders : RemindersActions {
     override fun resume() { calls += "resume" }
     override fun setCheckInEnabled(enabled: Boolean) { calls += "checkin=$enabled" }
     override fun setCheckInMinute(minute: Int) { calls += "checkinAt=$minute" }
+    override fun retryLoad() { calls += "retry" }
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -52,5 +53,14 @@ class RemindersContentTest {
         onNodeWithTag("digest-time").performClick()
         onNodeWithText("OK").performClick()
         assertEquals(listOf("digestAt=1140"), actions.calls)
+    }
+
+    @Test fun aReadFailureShowsRetryNotTheControls() = runComposeUiTest {
+        val actions = RecordingReminders()
+        setContent { LatticeTheme { RemindersContent(RemindersUiState(loadError = true), actions, {}) } }
+        onNodeWithText("Couldn't read reminder settings.").assertExists()
+        onNodeWithTag("digest-switch").assertDoesNotExist()
+        onNodeWithText("Retry").performClick()
+        assertEquals(listOf("retry"), actions.calls)
     }
 }
