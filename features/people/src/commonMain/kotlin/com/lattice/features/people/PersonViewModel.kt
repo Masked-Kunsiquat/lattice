@@ -53,6 +53,9 @@ class PersonViewModel(
     private val reminders: ReminderRepository,
     private val clock: AppClock,
 ) : ViewModel(), PersonActions {
+    /** Survives a rotation, so a save that finishes after it still closes its dialog. */
+    val dialogSaves = DialogSaves()
+
     private val personId = MutableStateFlow<Long?>(null)
     private val _today = MutableStateFlow(clock.today())
 

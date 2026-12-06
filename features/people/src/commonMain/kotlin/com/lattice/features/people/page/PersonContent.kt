@@ -1,11 +1,11 @@
 package com.lattice.features.people.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +36,8 @@ import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
+import com.lattice.features.people.CloseOnSave
+import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
@@ -174,6 +176,7 @@ fun PersonContent(
     modifier: Modifier = Modifier,
     onManageLabels: () -> Unit = {},
     onManageCategories: () -> Unit = {},
+    dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val page = state.page
     val memory = state.memory
@@ -210,11 +213,16 @@ fun PersonContent(
         onMessageShown()
     }
 
-    /** A [closeDialog] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    /**
+     * Closes the dialog open right now when its save finishes; a no-op once that dialog is gone or
+     * replaced. It goes through [dialogSaves] (owned by the ViewModel), so it still reaches the
+     * dialog after a rotation rebuilt the page.
+     */
     fun closer(): () -> Unit {
         val started = dialogToken
-        return { if (dialogToken == started) closeDialog() }
+        return { dialogSaves.finish(started) }
     }
+    CloseOnSave(dialogSaves, dialogToken) { closeDialog() }
 
     Scaffold(
         modifier = modifier,

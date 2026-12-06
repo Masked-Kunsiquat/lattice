@@ -9,6 +9,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,6 +23,8 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -71,4 +75,25 @@ internal fun NameDialog(
         confirmButton = { TextButton(onClick = { onSave(name) }, modifier = Modifier.testTag("name-save")) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * Carries "the save started from dialog N has finished" from a save to its page. The screen's
+ * ViewModel owns it, so it outlives a rotation: the rebuilt page still closes the dialog the save
+ * came from, and only while that dialog is still the one open (the page's dialog token is saveable).
+ */
+class DialogSaves {
+    private val finished = MutableStateFlow<Int?>(null)
+    val done: StateFlow<Int?> = finished.asStateFlow()
+
+    fun finish(token: Int) {
+        finished.value = token
+    }
+}
+
+/** Calls [close] when [saves] reports that the save from the dialog with [token] has finished. */
+@Composable
+internal fun CloseOnSave(saves: DialogSaves, token: Int, close: () -> Unit) {
+    val done by saves.done.collectAsState()
+    LaunchedEffect(done) { if (done != null && done == token) close() }
 }

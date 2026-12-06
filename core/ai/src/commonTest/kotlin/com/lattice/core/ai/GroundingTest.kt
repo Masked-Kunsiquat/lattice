@@ -35,6 +35,22 @@ class GroundingTest {
         assertEquals(1, ground(straight, listOf(RawSuggestion(0, "Sam’s sister", "Likes")), emptySet()).size)
     }
 
+    @Test fun quotesAroundWordsDoNotStopGrounding() {
+        val req = SuggestionRequest(listOf("Sam said ‘loves hiking’ twice."), "Sam", listOf("Likes"))
+        assertEquals(1, ground(req, listOf(RawSuggestion(0, "loves hiking", "Likes")), emptySet()).size)
+        val straight = SuggestionRequest(listOf("Sam said 'loves hiking' twice."), "Sam", listOf("Likes"))
+        assertEquals(1, ground(straight, listOf(RawSuggestion(0, "loves hiking", "Likes")), emptySet()).size)
+    }
+
+    @Test fun duplicatesCompareApostrophesNormalized() {
+        val req = SuggestionRequest(listOf("Sam’s sister loves figs."), "Sam", listOf("Likes"))
+        // Already saved with a straight apostrophe: the curly spelling is the same detail.
+        assertEquals(0, ground(req, listOf(RawSuggestion(0, "Sam’s sister", "Likes")), setOf("sam's sister")).size)
+        // Two spellings from the model make one card, keeping the first spelling as shown.
+        val both = ground(req, listOf(RawSuggestion(0, "Sam’s sister", "Likes"), RawSuggestion(0, "Sam's sister", "Likes")), emptySet())
+        assertEquals(listOf("Sam’s sister"), both.map { it.text })
+    }
+
     @Test fun returnsTheRequestsCategorySpelling() {
         val out = ground(request, listOf(RawSuggestion(0, "hiking", "GIFT IDEA")), emptySet())
         assertEquals(listOf(GroundedSuggestion(0, "hiking", GIFT_IDEA)), out)

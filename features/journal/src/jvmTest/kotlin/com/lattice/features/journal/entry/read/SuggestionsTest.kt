@@ -351,6 +351,24 @@ class SuggestionsTest {
         assertEquals(SaveTarget.GiftIdea, card.chosen[sam to restored])
     }
 
+    @Test fun anEmptySearchDoesNotReplaceAWaitingSaveError() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        failInserts("person_details")
+        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+        vm.until { it.message != null }
+        // Not shown yet when a new search comes back empty: the failure is what the user must see.
+        suggester.answer = { emptyList() }
+        vm.findDetails()
+        vm.until { it.card == SuggestionCardState.Hidden }
+        assertEquals("Couldn't save. Please try again.", vm.state.value.message)
+    }
+
     @Test fun aFailedSaveDoesNotBringBackADismissedCard() {
         val sam = create("Sam", "sam")
         val id = entry("@sam loves figs. @sam plays chess.")
@@ -426,7 +444,10 @@ class SuggestionsTest {
         ok(await { people.rename(zoe, "Alex", "zoe") })
         vm.until { s -> s.people.any { it.displayName == "Alex" } }
         await { delay(100) }
-        assertEquals(ready, vm.state.value.card)
+        val kept = vm.state.value.card as SuggestionCardState.Ready
+        assertEquals(ready.perPerson.map { it.person.id to it.items }, kept.perPerson.map { it.person.id to it.items })
+        // The kept card shows the new name.
+        assertEquals(listOf("Sam", "Alex"), kept.perPerson.map { it.person.displayName })
     }
 
     @Test fun leavingTheScreenCancelsTheCall() {

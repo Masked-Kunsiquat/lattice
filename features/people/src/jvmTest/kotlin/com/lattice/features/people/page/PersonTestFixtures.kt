@@ -3,8 +3,6 @@ package com.lattice.features.people.page
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -12,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.dp
@@ -32,9 +32,10 @@ import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.PersonUiState
-import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 // Shared by the person-page UI tests: a hand-built state and a recording PersonActions.
 
@@ -131,10 +132,12 @@ internal fun ComposeUiTest.showPerson(
     managed: MutableList<String> = mutableListOf(),
     tall: Boolean = false,
     recreation: Recreation? = null,
+    // Outside the composition, like the ViewModel's: it outlives a recreation.
+    dialogSaves: DialogSaves = DialogSaves(),
 ) {
     setContent {
-        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall) }
-            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall)
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves)
     }
 }
 
@@ -174,6 +177,7 @@ private fun PersonPage(
     openedPeople: MutableList<Long>,
     managed: MutableList<String>,
     tall: Boolean,
+    dialogSaves: DialogSaves,
 ) {
     LatticeTheme {
         Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
@@ -189,6 +193,7 @@ private fun PersonPage(
                 onBack = {},
                 onManageLabels = { managed += "labels" },
                 onManageCategories = { managed += "categories" },
+                dialogSaves = dialogSaves,
             )
         }
     }

@@ -233,7 +233,10 @@ class EntryViewModel(
                         )
                     }
                 }
-                if (item != null) dropCardIfEntryChanged(item)
+                if (item != null) {
+                    dropCardIfEntryChanged(item)
+                    renameCardPeople(item)
+                }
                 evaluateSuggest()
             }
         }
@@ -253,6 +256,19 @@ class EntryViewModel(
         findJob = null
         runKey = null
         setCard(SuggestionCardState.Hidden)
+    }
+
+    /**
+     * A kept card names each person as they were when the search ran; after a rename it shows
+     * the current name. Not a new card: the generation stays, so a pending save still matches.
+     */
+    private fun renameCardPeople(item: TimelineItem) {
+        val byId = (item.withPeople + item.mentioned).associateBy { it.id }
+        _state.update { s ->
+            val card = s.card as? SuggestionCardState.Ready ?: return@update s
+            val renamed = card.perPerson.map { group -> byId[group.person.id]?.let { group.copy(person = it) } ?: group }
+            if (renamed == card.perPerson) s else s.copy(card = card.copy(perPerson = renamed))
+        }
     }
 
     private suspend fun watchNano() {
@@ -355,7 +371,8 @@ class EntryViewModel(
             runKey = if (stale) null else key
             setCard(if (stale) SuggestionCardState.Hidden else card)
             // The card showed "Finding details…": an empty answer must not just vanish.
-            if (!stale && card == SuggestionCardState.Hidden) _state.update { it.copy(message = NOTHING_FOUND) }
+            // A message still waiting (a failed save, say) matters more and is not replaced.
+            if (!stale && card == SuggestionCardState.Hidden) _state.update { it.copy(message = it.message ?: NOTHING_FOUND) }
         }
     }
 

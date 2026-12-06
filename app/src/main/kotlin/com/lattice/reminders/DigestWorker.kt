@@ -5,17 +5,18 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkerParameters
-import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.data.reminders.DigestDecision
 import com.lattice.core.data.reminders.DigestRules
 import com.lattice.core.data.reminders.confirmSameDay
 import com.lattice.core.data.reminders.decideDigest
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.util.getOrThrow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 
 private const val TAG = "DigestWorker"
 
@@ -77,13 +78,18 @@ class DigestWorker(
         // Woken before today's slot: Doze held yesterday's run past midnight (or the wake was
         // early). Deciding now would record today and today's slot would never fire, so wait for it.
         val forced = inputData.getBoolean(KEY_RUN_NOW, false)
-        if (!forced && !DigestRules.slotReached(clock.now(), clock.timeZone(), clampMinute(settings.digestMinute.first()))) {
+        // One clock reading for the slot check and the day decided on, taken after the setting read,
+        // so a run straddling midnight cannot check one day's slot and record the next day.
+        val minute = clampMinute(settings.digestMinute.first())
+        val now = clock.now()
+        val zone = clock.timeZone()
+        if (!forced && !DigestRules.slotReached(now, zone, minute)) {
             beforeSlot = true
             Log.i(TAG, "woke before today's slot; waiting for it")
             scheduler.rescheduleDigest(ExistingWorkPolicy.APPEND_OR_REPLACE)
             return Result.success()
         }
-        val today = clock.today()
+        val today = now.toLocalDateTime(zone).date
         decidedOn = today
 
         try {

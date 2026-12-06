@@ -53,6 +53,9 @@ interface LabelsActions {
 }
 
 class LabelsViewModel(private val relationships: RelationshipRepository) : ViewModel(), LabelsActions {
+    /** Survives a rotation, so a save that finishes after it still closes its dialog. */
+    val dialogSaves = DialogSaves()
+
     val labels: StateFlow<List<RelationshipLabel>> = relationships.labels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -107,7 +110,7 @@ fun LabelsScreen(
 ) {
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    LabelsContent(labels, viewModel, message, viewModel::clearMessage, onBack, modifier)
+    LabelsContent(labels, viewModel, message, viewModel::clearMessage, onBack, modifier, viewModel.dialogSaves)
 }
 
 /** The relationship labels: rename any, delete custom ones (asks first), add more. */
@@ -120,6 +123,7 @@ fun LabelsContent(
     onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val snackbar = remember { SnackbarHostState() }
     var dialog by rememberSaveable(stateSaver = labelDialogSaver(labels)) { mutableStateOf<LabelDialog?>(null) }
@@ -147,11 +151,16 @@ fun LabelsContent(
         onMessageShown()
     }
 
-    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    /**
+     * Closes the dialog open right now when its save finishes; a no-op once that dialog is gone or
+     * replaced. It goes through [dialogSaves] (owned by the ViewModel), so it still reaches the
+     * dialog after a rotation rebuilt the screen.
+     */
     fun closer(): () -> Unit {
         val started = dialogToken
-        return { if (dialogToken == started) close() }
+        return { dialogSaves.finish(started) }
     }
+    CloseOnSave(dialogSaves, dialogToken) { close() }
 
     Scaffold(
         modifier = modifier,

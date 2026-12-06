@@ -25,8 +25,9 @@ class TodayViewModel(
     private val reminders: ReminderRepository,
     private val clock: AppClock,
 ) : ViewModel(), TodayActions {
-    // The plan is for this day; a new value (only when the date has changed) re-plans.
-    private val day = MutableStateFlow(clock.today())
+    // The plan is for this day in this zone (a stay-in-touch start date depends on the zone);
+    // a new value, only when either has changed, re-plans.
+    private val day = MutableStateFlow(clock.today() to clock.timeZone())
 
     /** Null until the first plan arrives. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,10 +44,10 @@ class TodayViewModel(
 
     /**
      * The repository flow doesn't tick at midnight, so the screen calls this on resume. It re-plans
-     * only if the date has changed since (the same day is not collected again).
+     * only if the date or the time zone has changed since (the same day is not collected again).
      */
     fun refreshDay() {
-        day.value = clock.today()
+        day.value = clock.today() to clock.timeZone()
     }
 
     override fun snooze(key: String, days: Int) {

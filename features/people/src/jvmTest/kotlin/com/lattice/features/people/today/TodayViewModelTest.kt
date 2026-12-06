@@ -13,6 +13,7 @@ import com.lattice.core.data.time.FixedAppClock
 import kotlinx.datetime.TimeZone
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.reminders.DateItem
+import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.TestViewModels
 import kotlinx.coroutines.CoroutineScope
@@ -116,9 +117,26 @@ class TodayViewModelTest {
         assertEquals(1, (next!!.items.single() as DateItem).daysUntil)
     }
 
-    private class MovableClock(var now: Instant) : AppClock {
+    @Test fun resumingInANewZoneReplansTheSameDay() {
+        // Stay in touch turned on at 23:30 UTC on Nov 20: that is Nov 21 in Paris.
+        val clock = MovableClock(Instant.parse("2026-11-20T23:30:00Z"))
+        val repo = ReminderRepository(db, clock)
+        val sam = person("Sam", "sam")
+        await { repo.setStayInTouch(sam, 2) }
+        clock.now = Instant.parse("2026-12-04T12:00:00Z")
+        val moving = viewModels.track(TodayViewModel(repo, clock))
+        moving.state.onEach { }.launchIn(scope)
+        // In UTC it started Nov 20, so two weeks later it is due today (Dec 4).
+        await { moving.state.first { it != null && it.items.any { item -> item is TouchItem } } }
+        // Same date in Paris, but it started Nov 21 there, so it is not due until tomorrow.
+        clock.zone = TimeZone.of("Europe/Paris")
+        moving.refreshDay()
+        await { moving.state.first { it != null && it.items.none { item -> item is TouchItem } } }
+    }
+
+    private class MovableClock(var now: Instant, var zone: TimeZone = TimeZone.UTC) : AppClock {
         override fun now(): Instant = now
-        override fun timeZone(): TimeZone = TimeZone.UTC
+        override fun timeZone(): TimeZone = zone
     }
 
     @Test fun deletedPersonDisappearsFromToday() {

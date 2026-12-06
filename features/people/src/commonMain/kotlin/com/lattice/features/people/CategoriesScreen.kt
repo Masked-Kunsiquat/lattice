@@ -62,6 +62,9 @@ interface CategoriesActions {
 }
 
 class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewModel(), CategoriesActions {
+    /** Survives a rotation, so a save that finishes after it still closes its dialog. */
+    val dialogSaves = DialogSaves()
+
     /** Every category, hidden ones included, in order. */
     val categories: StateFlow<List<DetailCategory>> = memory.categories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -124,7 +127,7 @@ fun CategoriesScreen(
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    CategoriesContent(categories, viewModel, message, viewModel::clearMessage, onBack, modifier)
+    CategoriesContent(categories, viewModel, message, viewModel::clearMessage, onBack, modifier, viewModel.dialogSaves)
 }
 
 /**
@@ -141,6 +144,7 @@ fun CategoriesContent(
     onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -169,11 +173,16 @@ fun CategoriesContent(
         onMessageShown()
     }
 
-    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    /**
+     * Closes the dialog open right now when its save finishes; a no-op once that dialog is gone or
+     * replaced. It goes through [dialogSaves] (owned by the ViewModel), so it still reaches the
+     * dialog after a rotation rebuilt the screen.
+     */
     fun closer(): () -> Unit {
         val started = dialogToken
-        return { if (dialogToken == started) close() }
+        return { dialogSaves.finish(started) }
     }
+    CloseOnSave(dialogSaves, dialogToken) { close() }
 
     Scaffold(
         modifier = modifier,

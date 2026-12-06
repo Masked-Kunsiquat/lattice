@@ -88,6 +88,37 @@ class PersonContentTest {
         onNodeWithTag("detail-text").assertTextContains("New job at the bakery")
     }
 
+    @Test fun aSaveFinishingAfterRecreationClosesTheRestoredDialog() = runComposeUiTest {
+        val recreation = Recreation()
+        val parked = mutableListOf<() -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, recreation = recreation)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithTag("detail-text").performTextReplacement("New job at the bakery")
+        onNodeWithText("Save").performClick()
+        // Rotated while the write runs: the dialog comes back, then the write finishes.
+        recreation.recreate(this)
+        onNodeWithTag("detail-text").assertExists()
+        runOnIdle { parked.single()() }
+        onNodeWithTag("detail-text").assertDoesNotExist()
+    }
+
+    @Test fun aLateSaveDoesNotCloseALaterDialog() = runComposeUiTest {
+        val parked = mutableListOf<() -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithTag("detail-6").performClick()
+        runOnIdle { parked.single()() }
+        onNodeWithTag("detail-text").assertTextContains("Plays chess")
+    }
+
     @Test fun detailWithoutSourceShowsNoLink() = runComposeUiTest {
         show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))))
         onNodeWithText("New job").assertExists()
