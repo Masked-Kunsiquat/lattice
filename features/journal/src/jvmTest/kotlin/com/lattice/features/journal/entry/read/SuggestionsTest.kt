@@ -450,6 +450,50 @@ class SuggestionsTest {
         assertEquals(listOf("Sam", "Alex"), kept.perPerson.map { it.person.displayName })
     }
 
+    @Test fun aRenameDuringTheSearchShowsTheNewName() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val gate = CompletableDeferred<Unit>()
+        suggester.answer = { gate.await(); listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        await { while (suggester.requests.isEmpty()) delay(10) }
+        ok(await { people.rename(sam, "Alex", "sam") })
+        vm.until { s -> s.people.any { it.displayName == "Alex" } }
+        gate.complete(Unit)
+        assertEquals(listOf("Alex"), vm.ready().perPerson.map { it.person.displayName })
+    }
+
+    @Test fun aRowPutBackAfterARenameShowsTheNewName() {
+        // Two instances on one file, as in aFailedSaveOfTheLastRowDoesNotComeBackAfterTheEntryChanged:
+        // the save writes through `first` (held, then failing), the rename goes through `second`.
+        val dir = kotlin.io.path.createTempDirectory("lattice-entry").toFile().also { tempDirs += it }
+        val file = java.io.File(dir, "lattice.db")
+        val first = getDatabaseBuilder(file).build().also { fileDbs += it }
+        val firstMemory = PersonMemoryRepository(first, clock)
+        await { firstMemory.categories().first() }
+        val second = getDatabaseBuilder(file).build().also { fileDbs += it }
+        val secondJournal = JournalRepository(second, clock)
+        val secondPeople = PeopleRepository(second, secondJournal, clock)
+        val sam = ok(await { secondPeople.create("Sam", "sam") })
+        val id = ok(await { secondJournal.saveEntry(null, EntryDraft("@sam loves figs.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm(journal = secondJournal, people = secondPeople, memory = firstMemory)
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        await { first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") } }
+
+        first.withWriterHeld {
+            vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+            ok(await { secondPeople.rename(sam, "Alex", "sam") })
+            vm.until { s -> s.people.any { it.displayName == "Alex" } }
+        }
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals(listOf("Alex"), vm.ready().perPerson.map { it.person.displayName })
+    }
+
     @Test fun leavingTheScreenCancelsTheCall() {
         create("Sam", "sam")
         val id = entry("@sam loves figs.")

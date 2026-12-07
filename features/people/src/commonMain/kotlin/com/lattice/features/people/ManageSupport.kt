@@ -25,6 +25,7 @@ import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -81,13 +82,20 @@ internal fun NameDialog(
  * Carries "the save started from dialog N has finished" from a save to its page. The screen's
  * ViewModel owns it, so it outlives a rotation: the rebuilt page still closes the dialog the save
  * came from, and only while that dialog is still the one open (the page's dialog token is saveable).
+ * Every finished token is kept until the page uses it, so saves that finish out of order (or
+ * several during one rotation) are not lost; tokens only grow, so older ones never match again.
  */
 class DialogSaves {
-    private val finished = MutableStateFlow<Int?>(null)
-    val done: StateFlow<Int?> = finished.asStateFlow()
+    private val finished = MutableStateFlow<Set<Int>>(emptySet())
+    val done: StateFlow<Set<Int>> = finished.asStateFlow()
 
     fun finish(token: Int) {
-        finished.value = token
+        finished.update { it + token }
+    }
+
+    /** Drops [token] and every older one: they belong to dialogs that are gone. */
+    fun consumeUpTo(token: Int) {
+        finished.update { set -> set.filterTo(HashSet()) { it > token } }
     }
 }
 
@@ -95,5 +103,10 @@ class DialogSaves {
 @Composable
 internal fun CloseOnSave(saves: DialogSaves, token: Int, close: () -> Unit) {
     val done by saves.done.collectAsState()
-    LaunchedEffect(done) { if (done != null && done == token) close() }
+    LaunchedEffect(done, token) {
+        if (token in done) {
+            saves.consumeUpTo(token)
+            close()
+        }
+    }
 }

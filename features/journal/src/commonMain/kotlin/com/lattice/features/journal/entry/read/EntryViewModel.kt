@@ -258,15 +258,23 @@ class EntryViewModel(
         setCard(SuggestionCardState.Hidden)
     }
 
+    /** The entry's people as last observed, by id: the names a card shows. */
+    private var currentPeople: Map<Long, PersonRef> = emptyMap()
+
+    /** [person] under their current name (a rename after the search read them). */
+    private fun current(person: PersonRef): PersonRef = currentPeople[person.id] ?: person
+
     /**
      * A kept card names each person as they were when the search ran; after a rename it shows
      * the current name. Not a new card: the generation stays, so a pending save still matches.
+     * A search still running and a row put back by a failed save take the names from
+     * [currentPeople] too.
      */
     private fun renameCardPeople(item: TimelineItem) {
-        val byId = (item.withPeople + item.mentioned).associateBy { it.id }
+        currentPeople = (item.withPeople + item.mentioned).associateBy { it.id }
         _state.update { s ->
             val card = s.card as? SuggestionCardState.Ready ?: return@update s
-            val renamed = card.perPerson.map { group -> byId[group.person.id]?.let { group.copy(person = it) } ?: group }
+            val renamed = card.perPerson.map { group -> group.copy(person = current(group.person)) }
             if (renamed == card.perPerson) s else s.copy(card = card.copy(perPerson = renamed))
         }
     }
@@ -356,7 +364,8 @@ class EntryViewModel(
                     val kept = ground(request, raw, existing = memory.existingTexts(person.id).getOrThrow(), max = MAX_PER_PERSON)
                     if (kept.isNotEmpty()) found += PersonSuggestions(person, kept)
                 }
-                if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found)
+                // A rename while the model ran: show the current name, not the one the search read.
+                if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found.map { it.copy(person = current(it.person)) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -410,7 +419,9 @@ class EntryViewModel(
         }
     }
 
-    private fun restoreRow(person: PersonRef, row: GroundedSuggestion, target: SaveTarget) = _state.update { s ->
+    private fun restoreRow(saved: PersonRef, row: GroundedSuggestion, target: SaveTarget) = _state.update { s ->
+        // A rename while the write ran: the row comes back under the current name.
+        val person = current(saved)
         val ready = s.card as? SuggestionCardState.Ready
         val groups = ready?.perPerson.orEmpty()
         val merged = if (groups.any { it.person.id == person.id }) {
