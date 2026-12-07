@@ -1,5 +1,6 @@
 package com.lattice.features.people.today
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
@@ -46,7 +47,7 @@ class TodayViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
-        val journal = JournalRepository(db, clock)
+        val journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
         vm = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))

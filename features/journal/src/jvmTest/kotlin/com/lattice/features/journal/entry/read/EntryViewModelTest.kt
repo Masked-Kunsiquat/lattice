@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry.read
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -47,7 +48,7 @@ class EntryViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, clock)
+        journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
         vm = viewModels.track(

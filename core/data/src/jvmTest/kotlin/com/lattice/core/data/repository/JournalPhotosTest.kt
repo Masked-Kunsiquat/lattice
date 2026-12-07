@@ -1,0 +1,64 @@
+package com.lattice.core.data.repository
+
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class JournalPhotosTest {
+    private val store = InMemoryPhotoStore()
+    private val f = RepoFixture()
+    private val journal = JournalRepository(f.db, FixedAppClock(NOON), store)
+
+    private fun ref(name: String) = PhotoRef(name, 100, 80)
+    private fun draft(vararg names: String) = EntryDraft("text", null, NOON, names.map(::ref))
+
+    @Test fun savedPhotosComeBackInOrder() = runTest {
+        val id = ok(journal.saveEntry(null, draft("b", "a")))
+        assertEquals(listOf("b", "a"), journal.item(id).first()!!.photos.map { it.fileName })
+    }
+
+    @Test fun removingAPhotoOnEditDeletesItsFileAfterCommit() = runTest {
+        val id = ok(journal.saveEntry(null, draft("a", "b")))
+        ok(journal.saveEntry(id, draft("b")))
+        assertEquals(listOf("a"), store.deleted)
+        assertEquals(listOf("b"), journal.item(id).first()!!.photos.map { it.fileName })
+    }
+
+    @Test fun deletingAnEntryDeletesItsPhotoFilesAfterCommit() = runTest {
+        val id = ok(journal.saveEntry(null, draft("a", "b")))
+        ok(journal.delete(id))
+        assertEquals(setOf("a", "b"), store.deleted.toSet())
+        val before = store.deleted
+        val missing = journal.delete(9999)
+        assertIs<DataResult.Error>(missing)
+        assertIs<AppError.DatabaseError.NotFound>(missing.throwable)
+        assertEquals(before, store.deleted)
+    }
+
+    @Test fun aCheckInKeepsPhotosWithoutANote() = runTest {
+        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, 0.0), emptyList(), emptyList(), "", listOf(ref("a")))))
+        assertEquals(1, journal.item(id).first()!!.photos.size)
+    }
+
+    @Test fun aFailedSaveDeletesNothing() = runTest {
+        ok(journal.saveEntry(null, draft("a")))
+        val second = ok(journal.saveEntry(null, draft("b")))
+        // Moving "a" onto the second entry collides with the first entry's row on file_name.
+        val result = journal.saveEntry(second, draft("a"))
+        assertIs<DataResult.Error>(result)
+        assertTrue(store.deleted.isEmpty())
+        assertEquals(listOf("b"), journal.item(second).first()!!.photos.map { it.fileName })
+        assertEquals(2, ok(journal.photoCount()))
+    }
+}

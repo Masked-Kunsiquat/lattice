@@ -8,15 +8,18 @@ import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.EntryWithRelations
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.TrackerEventEntity
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonRef
+import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.model.TrackerUse
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.tokens.TokenParser
 import com.lattice.core.data.util.AppError
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
 /**
@@ -40,14 +44,16 @@ import kotlin.time.Instant
 class JournalRepository(
     private val db: LatticeDatabase,
     private val clock: AppClock,
+    private val photoStore: PhotoStore,
 ) {
     private val dao = db.journalDao()
     private val peopleDao = db.peopleDao()
     private val trackerDao = db.trackerDao()
+    private val photoDao = db.photoDao()
 
     /** Saves a new check-in at [AppClock.now] with its taps, contacts and note. Returns its id. */
     suspend fun saveCheckIn(draft: CheckInDraft): DataResult<Long> = dataCall {
-        db.writeTransaction {
+        val (id, orphans) = db.writeTransaction {
             val now = clock.now()
             val nowMs = now.toEpochMilliseconds()
             val id = dao.insertEntry(
@@ -73,8 +79,10 @@ class JournalRepository(
                     draft.with.distinctBy { it.personId }.map { EntryContactEntity(entryId = id, personId = it.personId, mode = it.mode) },
                 )
             }
-            id
+            id to replacePhotos(id, draft.photos, nowMs)
         }
+        deleteFilesQuietly(orphans)
+        id
     }
 
     /**
@@ -83,7 +91,7 @@ class JournalRepository(
      * Returns the entry's id, or [AppError.DatabaseError.NotFound] if [id] does not exist.
      */
     suspend fun saveEntry(id: Long?, draft: EntryDraft): DataResult<Long> = dataCall {
-        db.writeTransaction {
+        val (savedId, orphans) = db.writeTransaction {
             val nowMs = clock.now().toEpochMilliseconds()
             val occurredMs = draft.occurredAt.toEpochMilliseconds()
             val entryId = if (id == null) {
@@ -123,13 +131,53 @@ class JournalRepository(
                 id
             }
             rebuildTextRows(entryId, draft.text)
-            entryId
+            entryId to replacePhotos(entryId, draft.photos, nowMs)
         }
+        deleteFilesQuietly(orphans)
+        savedId
     }
 
     /** Deletes an entry and (by cascade) all its rows. [AppError.DatabaseError.NotFound] if absent. */
     suspend fun delete(id: Long): DataResult<Unit> = dataCall {
-        if (dao.deleteEntry(id) == 0) throw AppError.DatabaseError.NotFound()
+        val names = db.writeTransaction {
+            val names = photoDao.forEntry(id).map { it.fileName }
+            if (dao.deleteEntry(id) == 0) throw AppError.DatabaseError.NotFound()
+            names
+        }
+        deleteFilesQuietly(names)
+    }
+
+    /** How many photo rows exist, across all entries. */
+    suspend fun photoCount(): DataResult<Int> = dataCall { photoDao.count() }
+
+    /**
+     * Replaces [entryId]'s photo rows with [refs] in order and returns the file names that are no
+     * longer referenced by it. Call it inside a write transaction; delete the files after commit.
+     */
+    private suspend fun replacePhotos(entryId: Long, refs: List<PhotoRef>, nowMs: Long): List<String> {
+        val before = photoDao.forEntry(entryId).map { it.fileName }
+        photoDao.deleteForEntry(entryId)
+        if (refs.isNotEmpty()) {
+            photoDao.insertAll(
+                refs.mapIndexed { i, r ->
+                    EntryPhotoEntity(entryId = entryId, fileName = r.fileName, position = i, width = r.width, height = r.height, addedAt = nowMs)
+                },
+            )
+        }
+        val kept = refs.mapTo(HashSet()) { it.fileName }
+        return before.filter { it !in kept }
+    }
+
+    /** Runs after a commit: a failing delete must not turn a saved change into an error. */
+    private suspend fun deleteFilesQuietly(names: List<String>) {
+        if (names.isEmpty()) return
+        try {
+            photoStore.delete(names)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The rows are committed; leftover files are swept as orphans later.
+        }
     }
 
     /** Every entry, newest first. */
@@ -196,6 +244,7 @@ class JournalRepository(
             },
             withPeople = withPeople.toRefs(),
             mentioned = mentioned.toRefs(),
+            photos = photos.sortedBy { it.position }.map { PhotoRef(it.fileName, it.width, it.height) },
         )
     }
 

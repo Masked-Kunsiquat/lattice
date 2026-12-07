@@ -1,5 +1,6 @@
 package com.lattice.features.settings
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.backup.BackupCodec
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.LatticeDatabase
@@ -39,7 +40,7 @@ class DataViewModelTest {
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, clock)
+        journal = JournalRepository(db, clock, InMemoryPhotoStore())
         backup = BackupRepository(db, clock)
         vm = DataViewModel(backup, clock, FakeAutoBackupSettings())
         await {

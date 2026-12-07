@@ -28,6 +28,8 @@ data class EntryWithRelations(
         associateBy = Junction(EntryMentionEntity::class, parentColumn = "entry_id", entityColumn = "person_id"),
     )
     val mentioned: List<PersonEntity>,
+    @Relation(parentColumn = "id", entityColumn = "entry_id")
+    val photos: List<EntryPhotoEntity>,
 )
 
 data class PersonWithHandles(

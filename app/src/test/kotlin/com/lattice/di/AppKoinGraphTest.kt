@@ -1,5 +1,6 @@
 package com.lattice.di
 
+import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
 import android.content.Context
@@ -20,10 +21,10 @@ import org.koin.dsl.module
 import org.koin.test.verify.verify
 
 class AppKoinGraphTest {
-    /** SavedStateHandle is supplied by Koin's ViewModel factory at creation, not by a definition. */
+    /** PhotoStore has no Android binding until AndroidPhotoStore lands (photos plan, Task 3). SavedStateHandle is supplied by Koin's ViewModel factory at creation, not by a definition. */
     @OptIn(org.koin.core.annotation.KoinExperimentalAPI::class)
     @Test fun everyModuleVerifies() {
-        module { includes(allModules) }.verify(extraTypes = listOf(Context::class, WorkerParameters::class, SavedStateHandle::class))
+        module { includes(allModules) }.verify(extraTypes = listOf(Context::class, WorkerParameters::class, SavedStateHandle::class, PhotoStore::class))
     }
 
     @Test fun noDuplicateDefinitions() {

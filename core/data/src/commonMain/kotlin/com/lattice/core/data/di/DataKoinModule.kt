@@ -14,7 +14,7 @@ import org.koin.dsl.module
 
 /**
  * Platform-neutral data-layer definitions. A platform module is loaded alongside it and binds
- * `LatticeDatabase` (Android: `androidDataModule`).
+ * `LatticeDatabase` and `PhotoStore` (Android: `androidDataModule`).
  */
 val commonDataModule = module {
     single<AppClock> { SystemAppClock }
