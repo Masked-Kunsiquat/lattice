@@ -138,11 +138,38 @@ class PhotoSwapTest {
         // The rows were replaced, then a photo row was added before recovery ran: the staged
         // (fresh, never reused) names are still in the rows, so the import committed.
         fill(photos, O)
+        fill(photos, X) // the photo saved during the pending window: its file is in photos/
         fill(staging, N)
         swap.writeMarker(STAGING)
         rowNames = setOf(N, X)
         recoverTwice()
-        assertNewState()
+        assertEquals(setOf("$N.img", "$N.thumb", "$X.img", "$X.thumb"), names(photos))
+        assertEquals("img $X", File(photos, "$X.img").readText())
+        assertDone()
+    }
+
+    @Test
+    fun aFinishThatStoppedBeforeDeletingPhotosOldKeepsTheRowsFiles() = runTest {
+        // Staging already moved in; photos-old still holds O and the pending-window photo X.
+        fill(old, O)
+        fill(old, X)
+        fill(photos, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N, X)
+        recoverTwice()
+        assertEquals(setOf("$N.img", "$N.thumb", "$X.img", "$X.thumb"), names(photos))
+        assertDone()
+    }
+
+    @Test
+    fun aDirectSwapKeepsFilesTheRowsStillHold() = runTest {
+        fill(photos, O)
+        fill(photos, X)
+        fill(staging, N)
+        rowNames = setOf(N, X)
+        swap.swap(staging)
+        assertEquals(setOf("$N.img", "$N.thumb", "$X.img", "$X.thumb"), names(photos))
+        assertFalse(old.exists())
     }
 
     @Test
@@ -248,6 +275,7 @@ class PhotoSwapTest {
     fun swapMovesStagingIntoPlace() = runTest {
         fill(photos, O)
         fill(staging, N)
+        rowNames = setOf(N) // the committed rows
         swap.writeMarker(STAGING)
         swap.swap(staging)
         swap.clearMarker()

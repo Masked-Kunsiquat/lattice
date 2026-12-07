@@ -88,8 +88,11 @@ class PhotoSwap internal constructor(
         if (!marker.delete() && marker.exists()) throw IOException("Could not remove the swap marker")
     }
 
-    /** Moves `photos/` to `photos-old/`, [staging] to `photos/`, then deletes `photos-old/`. */
-    fun swap(staging: File) {
+    /**
+     * Moves `photos/` to `photos-old/`, [staging] to `photos/`, moves back any file of
+     * `photos-old/` the rows still hold ([keepRowFiles]), then deletes `photos-old/`.
+     */
+    suspend fun swap(staging: File) {
         if (photos.exists()) {
             discard(old) // only a stale leftover can be here: the live photos are still in photos/
             rename(photos, old)
@@ -97,7 +100,31 @@ class PhotoSwap internal constructor(
         rename(staging, photos)
         syncRoot()
         File(photos, COMMITTING).delete() // the sentinel's job ends here; a leftover one is harmless
+        keepRowFiles()
         discard(old)
+    }
+
+    /**
+     * Before `photos-old/` is deleted at the end of a finished swap: moves into `photos/` every
+     * `.img`/`.thumb` of `photos-old/` whose photo the rows hold and `photos/` lacks (a photo
+     * saved while the swap was pending). Renames only, before anything is deleted, so a crash
+     * here leaves the rest in `photos-old/` for the next run. The rows are read only when there
+     * is such a file; if they cannot be read this throws and `photos-old/` is kept.
+     */
+    private suspend fun keepRowFiles() {
+        if (!old.isDirectory || !photos.isDirectory) return
+        val installed = photos.list().orEmpty().toHashSet()
+        val candidates = old.list().orEmpty()
+            .filter { (it.endsWith(".img") || it.endsWith(".thumb")) && it !in installed }
+        if (candidates.isEmpty()) return
+        val held = rowNames()
+        var moved = false
+        for (name in candidates) {
+            if (name.substringBefore('.') !in held) continue
+            rename(File(old, name), File(photos, name))
+            moved = true
+        }
+        if (moved) syncRoot()
     }
 
     /**
@@ -116,6 +143,7 @@ class PhotoSwap internal constructor(
                 rename(old, photos)
                 syncRoot()
             } else {
+                keepRowFiles()
                 discard(old)
             }
         }
@@ -154,6 +182,7 @@ class PhotoSwap internal constructor(
                 syncRoot()
                 resolution = Resolution.UNDONE
             } else {
+                keepRowFiles()
                 discard(old)
                 resolution = Resolution.FINISHED
             }

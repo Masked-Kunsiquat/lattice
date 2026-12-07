@@ -36,8 +36,8 @@ private const val MAX_ATTEMPTS = 3
  *   success so WorkManager does not retry. The Data screen then tells the user to choose again.
  * - Other failures (disk full, provider hiccup) retry a few times, then wait for the next day.
  * - While an import's photo swap is unresolved ([PhotoMaintenance.hasPendingSwap]) it writes
- *   nothing and retries. A backup too large to restore ([BackupTooLargeException]) fails the run;
- *   neither records a success.
+ *   nothing and retries (up to [MAX_ATTEMPTS] runs, like other errors). A backup too large to
+ *   restore ([BackupTooLargeException]) fails the run. Neither records a success.
  * - [BackupFolderStore.recordSuccess] runs only after the write and retention succeeded, with how
  *   many photos the export had to leave out (shown on the Data screen).
  */
@@ -60,8 +60,9 @@ class BackupWorker(
             // An import's swap that recovery could not finish: the rows name photos that are not in
             // photos/ yet. Write nothing and record nothing; try again later.
             if (maintenance.hasPendingSwap()) {
-                Log.w(TAG, "an import's photo swap is still pending; backup deferred")
-                return Result.retry()
+                Log.w(TAG, "an import's photo swap is still pending; backup deferred (attempt ${runAttemptCount + 1})")
+                // Same cap as other errors: then wait for the next day. Never a recorded success.
+                return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.success()
             }
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
