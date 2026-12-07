@@ -80,6 +80,10 @@ kotlin {
             implementation(libs.sqlcipher.android)
             implementation(libs.androidx.sqlite)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.ext.junit)
             implementation(libs.androidx.test.runner)
