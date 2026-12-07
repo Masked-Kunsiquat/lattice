@@ -53,7 +53,9 @@ class ZipBackupTransferTest {
 
     /** When true, moving a folder onto `photos/` fails (a rename the file system refuses). */
     private var blockPhotosMove = false
-    private val swap = PhotoSwap(root, { rows.photoFileNames() }) { from, to ->
+    /** Far after every file these tests write: no file counts as recently added (see PhotoSwapTest for that rule). */
+    private val swapClock = FixedAppClock(Instant.parse("2100-01-01T00:00:00Z"))
+    private val swap = PhotoSwap(root, swapClock, { rows.photoFileNames() }) { from, to ->
         if (blockPhotosMove && to.name == "photos") false else from.renameTo(to)
     }
 
@@ -617,6 +619,55 @@ class ZipBackupTransferTest {
         assertIs<BackupTooLargeException>(assertIs<DataResult.Error>(tinyJson.export { _, _, _ -> }).throwable)
         // At a cap it fits, it succeeds.
         exportBytes(transfer(zipCap = 1_000_000))
+    }
+
+    @Test
+    fun aPhotoFreeImportWhoseRowsCommittedBeforeAnErrorSucceeds() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val prepared = prepare(t, v2Json())
+        rows.applyThenFail = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+        assertTrue(rows.doc.photos.isEmpty())
+        assertFalse(File(root, "photos-swap").exists())
+        assertNoStaging()
+    }
+
+    @Test
+    fun aPhotoFreeImportThatRolledBackFails() = runTest {
+        store(A)
+        val before = document(listOf(row(1, A)))
+        rows.doc = before
+        val t = transfer()
+        val prepared = prepare(t, v2Json())
+        rows.failReplace = true
+        assertIs<DataResult.Error>(t.commitImport(prepared))
+        assertEquals(before, rows.doc)
+        assertContentEquals(image(A), readStored(A))
+        assertNoStaging()
+    }
+
+    @Test
+    fun aCommittedStagingWhoseAdoptionFailsBlocksExport() = runTest {
+        // A committed import lost its marker, and start-up adoption cannot move the folder.
+        val fresh = "00000000-0000-0000-0000-0000000000dd"
+        store(A)
+        rows.doc = document(listOf(row(1, fresh)))
+        val staging = File(root, "photos-import-1").apply { mkdirs() }
+        files.write(staging, fresh, PhotoVariant.FULL, cipher.encrypt(image(B), files.fileName(fresh, PhotoVariant.FULL)))
+        files.write(staging, fresh, PhotoVariant.THUMB, cipher.encrypt(image(B), files.fileName(fresh, PhotoVariant.THUMB)))
+        swap.markCommitting(staging)
+        blockPhotosMove = true
+        kotlin.test.assertFailsWith<java.io.IOException> { swap.recover() }
+        assertTrue(swap.hasPendingSwap())
+        assertIs<DataResult.Error>(transfer().export { _, _, _ -> })
+        assertTrue(staging.isDirectory)
+
+        blockPhotosMove = false
+        swap.recover()
+        assertFalse(swap.hasPendingSwap())
+        assertContentEquals(image(B), readStored(fresh))
     }
 
     private suspend fun prepare(t: ZipBackupTransfer, bytes: ByteArray): PreparedImport =

@@ -1,5 +1,6 @@
 package com.lattice.core.data.photos
 
+import com.lattice.core.data.time.AppClock
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -29,10 +30,12 @@ import java.nio.file.StandardOpenOption
  */
 class PhotoSwap internal constructor(
     private val root: File,
+    private val clock: AppClock,
     private val rowNames: suspend () -> Set<String>,
     private val move: (File, File) -> Boolean,
 ) {
-    constructor(root: File, rowNames: suspend () -> Set<String>) : this(root, rowNames, { from, to -> from.renameTo(to) })
+    constructor(root: File, clock: AppClock, rowNames: suspend () -> Set<String>) :
+        this(root, clock, rowNames, { from, to -> from.renameTo(to) })
 
     private val photos = File(root, PHOTOS)
     private val old = File(root, OLD)
@@ -51,6 +54,15 @@ class PhotoSwap internal constructor(
     }
 
     fun hasMarker(): Boolean = marker.exists()
+
+    /**
+     * True while an import's swap is unresolved: the marker exists, or a staging folder carries the
+     * `committing` sentinel (a commit is under way, or a committed folder whose marker was lost
+     * could not be adopted). Work that reads or writes `photos/` waits while it is true.
+     */
+    fun hasPendingSwap(): Boolean =
+        marker.exists() ||
+            root.listFiles().orEmpty().any { it.isDirectory && isStagingName(it.name) && File(it, COMMITTING).isFile }
 
     /** The staging folder the marker names, or null without a (valid) marker. */
     fun markedStagingName(): String? = if (marker.exists()) readMarker() else null
@@ -106,22 +118,28 @@ class PhotoSwap internal constructor(
 
     /**
      * Before `photos-old/` is deleted at the end of a finished swap: moves into `photos/` every
-     * `.img`/`.thumb` of `photos-old/` whose photo the rows hold and `photos/` lacks (a photo
-     * saved while the swap was pending). Renames only, before anything is deleted, so a crash
-     * here leaves the rest in `photos-old/` for the next run. The rows are read only when there
-     * is such a file; if they cannot be read this throws and `photos-old/` is kept.
+     * `.img`/`.thumb` of `photos-old/` that `photos/` lacks and whose photo either the rows hold
+     * (a photo saved while the swap was pending) or was written within [PhotoFiles.SWEEP_GRACE_MS]
+     * by [clock] (a photo added in an editor and not saved yet; if it is never saved, the sweep
+     * removes it later, as for any unsaved photo). Renames only, before anything is deleted, so a
+     * crash here leaves the rest in `photos-old/` for the next run. The rows are read only when an
+     * older file needs them; if they cannot be read this throws and `photos-old/` is kept.
      */
     private suspend fun keepRowFiles() {
         if (!old.isDirectory || !photos.isDirectory) return
         val installed = photos.list().orEmpty().toHashSet()
-        val candidates = old.list().orEmpty()
-            .filter { (it.endsWith(".img") || it.endsWith(".thumb")) && it !in installed }
+        val candidates = old.listFiles().orEmpty()
+            .filter { it.isFile && (it.name.endsWith(".img") || it.name.endsWith(".thumb")) && it.name !in installed }
         if (candidates.isEmpty()) return
-        val held = rowNames()
+        val cutoff = clock.now().toEpochMilliseconds() - PhotoFiles.SWEEP_GRACE_MS
+        // A photo counts as recent if any of its files is: both encodings travel together.
+        val recent = candidates.filter { it.lastModified() >= cutoff }.mapTo(HashSet()) { it.name.substringBefore('.') }
+        var held: Set<String>? = null
         var moved = false
-        for (name in candidates) {
-            if (name.substringBefore('.') !in held) continue
-            rename(File(old, name), File(photos, name))
+        for (file in candidates) {
+            val base = file.name.substringBefore('.')
+            if (base !in recent && base !in (held ?: rowNames().also { held = it })) continue
+            rename(file, File(photos, file.name))
             moved = true
         }
         if (moved) syncRoot()

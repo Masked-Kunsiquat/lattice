@@ -92,8 +92,9 @@ class ZipBackupTransfer(
             } catch (_: Exception) {
                 // checked just below
             }
-            if (swap.hasMarker()) return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
         }
+        // Also a committed staging folder whose marker was lost and that recovery could not move.
+        if (swap.hasPendingSwap()) return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
         val out = SinkStream(sink, zipCap)
         var jsonTooBig = false
         return try {
@@ -373,14 +374,21 @@ class ZipBackupTransfer(
             } catch (_: Exception) {
                 null
             }
-            if (rowsNow != null) {
+            val byNames = if (rowsNow != null) {
                 PhotoSwap.isCommitted(incoming, rowsNow)
             } else {
                 resolution == PhotoSwap.Resolution.FINISHED && incoming.isNotEmpty()
             }
+            // An import without photos leaves no staged name to find: compare the rows themselves.
+            // Equal rows mean the transaction committed (or the journal already held exactly
+            // this, which is the same outcome). The old photo files are then orphans the sweep removes.
+            byNames || try {
+                sameRows(rows.snapshot(), prepared.document)
+            } catch (_: Exception) {
+                false
+            }
         }
         if (failure is CancellationException) throw failure
-        // An empty staging folder (a JSON import) proves nothing either way, so the error stands.
         if (committed) return DataResult.Success(Unit)
         return DataResult.Error(failure as? AppError ?: AppError.Unexpected(failure))
     }
@@ -432,6 +440,20 @@ class ZipBackupTransfer(
         private const val ZIP_TOO_LARGE = "This backup is too large to restore (over 2 GB)"
         private const val JSON_TOO_LARGE = "This backup's journal data is too large to restore (over 64 MB)"
     }
+}
+
+/**
+ * Whether [a] and [b] hold the same rows in every table, in any order. The document's own
+ * fields (app, format version, export time) are ignored.
+ */
+internal fun sameRows(a: BackupDocument, b: BackupDocument): Boolean {
+    fun BackupDocument.tables(): List<Set<Any>> = listOf(
+        entries.toSet(), trackers.toSet(), trackerEvents.toSet(), people.toSet(), personHandles.toSet(),
+        contacts.toSet(), mentions.toSet(), contexts.toSet(), detailCategories.toSet(), details.toSet(),
+        dates.toSet(), gifts.toSet(), relationshipLabels.toSet(), personLabels.toSet(), personLinks.toSet(),
+        stayInTouch.toSet(), photos.toSet(),
+    )
+    return a.tables() == b.tables()
 }
 
 /** Reads up to [cap] bytes to the end; null if there are more. */

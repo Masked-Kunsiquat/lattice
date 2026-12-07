@@ -59,7 +59,7 @@ class PhotoMaintenance(
      * True while an import's swap is unresolved (its marker exists): recovery failed or an import
      * is committing. Work that reads or writes `photos/` (a backup, adding a photo) waits.
      */
-    fun hasPendingSwap(): Boolean = swap.hasMarker()
+    fun hasPendingSwap(): Boolean = swap.hasPendingSwap()
 
     private companion object {
         const val TAG = "PhotoMaintenance"

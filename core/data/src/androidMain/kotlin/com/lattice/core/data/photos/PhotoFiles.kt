@@ -48,7 +48,7 @@ class PhotoFiles(val root: File, private val clock: AppClock) {
      * `.tmp` files older than 24 h. Younger files may belong to a photo that is still being saved.
      */
     fun sweep(referenced: Set<String>) {
-        val cutoff = clock.now().toEpochMilliseconds() - MAX_AGE_MS
+        val cutoff = clock.now().toEpochMilliseconds() - SWEEP_GRACE_MS
         val all = dir.listFiles() ?: return
         for (file in all) {
             if (!file.isFile || file.lastModified() >= cutoff) continue
@@ -59,10 +59,11 @@ class PhotoFiles(val root: File, private val clock: AppClock) {
         }
     }
 
-    private companion object {
-        val UUID_NAME = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
-        fun isPhotoName(name: String) = UUID_NAME.matches(name)
-        const val TMP = ".tmp"
-        const val MAX_AGE_MS = 24L * 60 * 60 * 1000
+    companion object {
+        /** A file younger than this may belong to a photo that is still being saved (24 h). */
+        const val SWEEP_GRACE_MS = 24L * 60 * 60 * 1000
+        private val UUID_NAME = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        private fun isPhotoName(name: String) = UUID_NAME.matches(name)
+        private const val TMP = ".tmp"
     }
 }

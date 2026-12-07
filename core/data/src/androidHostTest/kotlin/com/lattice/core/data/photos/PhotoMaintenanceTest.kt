@@ -36,7 +36,7 @@ class PhotoMaintenanceTest {
             return names()
         }
     }
-    private val swap = PhotoSwap(root) { rows.photoFileNames() }
+    private val swap = PhotoSwap(root, clock) { rows.photoFileNames() }
     private fun maintenance() = PhotoMaintenance(swap, files, { rows.photoFileNames() }) { failures += it }
 
     private fun photo(name: String) = File(photos, "$name.img").apply {
@@ -120,6 +120,26 @@ class PhotoMaintenanceTest {
         val healthy = maintenance()
         healthy.run()
         assertFalse(healthy.hasPendingSwap())
+    }
+
+    @Test fun aMoveThatKeepsFailingLeavesTheSwapPendingAndDeletesNothing() = runTest {
+        // A committed import's marker; every move onto photos/ fails during start-up recovery.
+        val live = photo(orphan)
+        val staging = File(root, "photos-import-1").apply { mkdirs() }
+        File(staging, "$kept.img").writeBytes(byteArrayOf(2))
+        File(staging, "$kept.thumb").writeBytes(byteArrayOf(2))
+        val failing = PhotoSwap(root, clock, { rows.photoFileNames() }) { from, to ->
+            if (to.name == "photos") false else from.renameTo(to)
+        }
+        failing.writeMarker(staging.name)
+        val m = PhotoMaintenance(failing, files, { rows.photoFileNames() }) { failures += it }
+        m.run()
+        m.awaitReady()
+        assertEquals(1, failures.size)
+        assertTrue(m.hasPendingSwap())
+        assertTrue(File(staging, "$kept.img").isFile, "the staged photos are kept")
+        assertTrue(live.exists() || File(root, "photos-old/${live.name}").exists(), "the live photo is kept")
+        assertTrue(File(root, "photos-swap").exists())
     }
 
     @Test fun runsOncePerProcess() = runTest {

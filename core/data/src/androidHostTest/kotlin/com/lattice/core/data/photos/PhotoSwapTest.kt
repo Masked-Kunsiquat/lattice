@@ -1,5 +1,6 @@
 package com.lattice.core.data.photos
 
+import com.lattice.core.data.time.FixedAppClock
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -8,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * Each crash point of an import commit, rebuilt on disk, then [PhotoSwap.recover] run twice (a
@@ -16,7 +18,8 @@ import kotlin.test.assertTrue
 class PhotoSwapTest {
     private val root: File = Files.createTempDirectory("swap-test").toFile()
     private var rowNames: Set<String> = setOf(O)
-    private val swap = PhotoSwap(root) { rowNames }
+    private val clock = FixedAppClock(Instant.parse("2026-12-06T12:00:00Z"))
+    private val swap = PhotoSwap(root, clock) { rowNames }
 
     private val photos = File(root, "photos")
     private val old = File(root, "photos-old")
@@ -28,10 +31,12 @@ class PhotoSwapTest {
         root.deleteRecursively()
     }
 
-    private fun fill(dir: File, name: String) {
+    /** Writes both files of [name], last modified [ageHours] before the clock (old by default). */
+    private fun fill(dir: File, name: String, ageHours: Long = 48) {
         dir.mkdirs()
-        File(dir, "$name.img").writeText("img $name")
-        File(dir, "$name.thumb").writeText("thumb $name")
+        val at = clock.now().toEpochMilliseconds() - ageHours * 3600 * 1000
+        File(dir, "$name.img").apply { writeText("img $name"); setLastModified(at) }
+        File(dir, "$name.thumb").apply { writeText("thumb $name"); setLastModified(at) }
     }
 
     private fun names(dir: File): Set<String> = dir.list().orEmpty().toSet()
@@ -158,6 +163,20 @@ class PhotoSwapTest {
         rowNames = setOf(N, X)
         recoverTwice()
         assertEquals(setOf("$N.img", "$N.thumb", "$X.img", "$X.thumb"), names(photos))
+        assertDone()
+    }
+
+    @Test
+    fun aRecentlyAddedUnsavedPhotoSurvivesAFinishedSwap() = runTest {
+        // D was just added in an editor (no row yet) while the swap was pending; O is an old orphan.
+        fill(photos, O)
+        fill(photos, D, ageHours = 1)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N)
+        recoverTwice()
+        assertEquals(setOf("$N.img", "$N.thumb", "$D.img", "$D.thumb"), names(photos))
+        assertEquals("img $D", File(photos, "$D.img").readText())
         assertDone()
     }
 
@@ -294,6 +313,7 @@ class PhotoSwapTest {
         const val O = "00000000-0000-0000-0000-000000000001"
         const val N = "00000000-0000-0000-0000-000000000002"
         const val X = "00000000-0000-0000-0000-000000000003"
+        const val D = "00000000-0000-0000-0000-000000000004"
         const val STAGING = "photos-import-1765022400000"
     }
 }

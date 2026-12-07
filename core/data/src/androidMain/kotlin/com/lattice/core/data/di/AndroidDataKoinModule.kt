@@ -36,7 +36,7 @@ val androidDataModule = module {
         AndroidPhotoStore(get(), get(), get(), maintenance::awaitReady, maintenance::hasPendingSwap)
     }
     // The swap asks the rows lazily: the database is only opened when recovery needs it.
-    single { PhotoSwap(androidContext().filesDir) { get<BackupRows>().photoFileNames() } }
+    single { PhotoSwap(androidContext().filesDir, get<AppClock>()) { get<BackupRows>().photoFileNames() } }
     // Lazy rows: building this must not open the database (a lost key would throw here).
     single { PhotoMaintenance(get(), get(), photoFileNames = { get<BackupRows>().photoFileNames() }) }
     single<BackupTransfer> {
