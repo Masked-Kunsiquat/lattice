@@ -49,6 +49,42 @@ class LostDatabaseRecoveryTest {
         assertEquals("pk", File(photoKey(db).parentFile, "photo.key.lost-$now").readText())
     }
 
+    @Test fun startFreshSetsEveryImportLeftoverAside() {
+        val (db, key) = dirs()
+        db.writeText("journal")
+        key.writeText("k")
+        val files = photoDir(db).parentFile
+        val dir = photoDir(db).also { it.mkdirs() }
+        File(dir, "a.img").writeText("live")
+        val leftovers = listOf("photos-import-5", "photos-import-6-1", "photos-old", "photos-old.discard", "photos-import-7.discard")
+        leftovers.forEach { name -> File(files, name).mkdirs(); File(files, "$name/x.img").writeText(name) }
+        File(files, "photos-swap").writeText("photos-import-5")
+        File(files, "photos-swap.tmp").writeText("t")
+        File(files, "photos-old.lost-$now").mkdirs() // an earlier archive: never overwritten, never moved again
+        File(files, "unrelated").mkdirs()
+        photoKey(db).writeText("pk")
+        val order = mutableListOf<String>()
+        val recording = LostDatabaseRecovery(
+            dropUnusableWrappingKey = {},
+            rename = { from, to -> order += from.name; from.renameTo(to) },
+        )
+
+        recording.startFresh(db, key, now, dir, photoKey(db))
+
+        // photos first, then the leftovers, the marker after the folders it names, then the keys and database.
+        assertEquals("photos", order.first())
+        assertEquals(leftovers.sorted(), order.subList(1, 1 + leftovers.size).sorted())
+        assertEquals(listOf("photos-swap", "photos-swap.tmp", "photo.key", "lattice.db", "db.key"), order.drop(1 + leftovers.size))
+        leftovers.forEach { name ->
+            assertFalse(File(files, name).exists())
+            val target = if (name == "photos-old") "photos-old.lost-$now-1" else "$name.lost-$now"
+            assertEquals(name, File(files, "$target/x.img").readText())
+        }
+        assertEquals("photos-import-5", File(files, "photos-swap.lost-$now").readText())
+        assertTrue(File(files, "photos-old.lost-$now").isDirectory)
+        assertTrue(File(files, "unrelated").isDirectory)
+    }
+
     @Test fun aFailedPhotosRenameThrowsAndDeletesNothing() {
         val (db, key) = dirs()
         db.writeText("journal")
