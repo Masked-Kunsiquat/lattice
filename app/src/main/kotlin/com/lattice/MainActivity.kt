@@ -7,11 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.DatabaseKeyStore
-import com.lattice.core.data.photos.PhotoKeyStore
-import java.io.File
 import com.lattice.core.data.db.LATTICE_DATABASE_NAME
 import com.lattice.core.data.db.checkOpens
 import com.lattice.core.data.db.closeAndReset
+import com.lattice.core.data.photos.PhotoKeyStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.recovery.KeyLostScreen
 import com.lattice.recovery.LostDatabaseRecovery
@@ -23,6 +22,7 @@ import com.lattice.reminders.AndroidNotificationAccess
 import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import com.lattice.shared.App
@@ -112,8 +112,11 @@ class MainActivity : ComponentActivity() {
             LatticeDatabase.closeAndReset()
             LostDatabaseRecovery(
                 dropUnusableWrappingKey = {
-                    DatabaseKeyStore.dropWrappingKeyIfUnusable()
-                    PhotoKeyStore.dropWrappingKeyIfUnusable()
+                    // Independent: one failing must not skip the other.
+                    runCatching { DatabaseKeyStore.dropWrappingKeyIfUnusable() }
+                        .onFailure { Log.w(TAG, "could not check the database wrapping key", it) }
+                    runCatching { PhotoKeyStore.dropWrappingKeyIfUnusable() }
+                        .onFailure { Log.w(TAG, "could not check the photo wrapping key", it) }
                 },
             ).startFresh(
                 dbFile = getDatabasePath(LATTICE_DATABASE_NAME),

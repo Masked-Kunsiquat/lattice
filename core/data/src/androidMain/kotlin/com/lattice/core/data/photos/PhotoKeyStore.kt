@@ -13,10 +13,11 @@ import java.io.File
  */
 class PhotoKeyStore(
     context: Context,
-    file: File = keyFile(context),
+    private val file: File = keyFile(context),
     private val alias: String = KEY_ALIAS,
 ) : PhotoKey {
     private val wrapped = WrappedKeyFile(file, alias)
+    // Cached so every thumbnail decrypt does not unwrap through the Keystore; bytes() hands out copies.
     private var cached: ByteArray? = null
 
     @Synchronized
@@ -32,14 +33,33 @@ class PhotoKeyStore(
     }
 
     /**
-     * Makes a new key when the old one is unusable (import after a lost key): drops the Keystore
-     * alias if it cannot work, then overwrites the unreadable `photo.key`. Photos encrypted with
-     * the old key stay unreadable.
+     * For import after a lost key. Does nothing if the key still works (the failure was transient).
+     * Otherwise sets the unreadable `photo.key` aside as `photo.key.lost-<nowMillis>` (never
+     * overwritten or deleted), drops the Keystore alias only if it is unusable, and makes a new key.
+     * Photos encrypted with the old key stay unreadable.
+     *
+     * @param nowMillis from the app's `AppClock`.
      */
     @Synchronized
-    fun replaceUnusable() {
+    fun replaceUnusable(nowMillis: Long) {
+        try {
+            val working = wrapped.load()
+            if (working != null) {
+                cached?.fill(0)
+                cached = working
+                return
+            }
+        } catch (_: WrappedKeyLostException) {
+            // fall through: the key is unusable
+        }
         cached?.fill(0)
         cached = null
+        if (file.exists()) {
+            var target = File(file.parentFile, "${file.name}.lost-$nowMillis")
+            var n = 1
+            while (target.exists()) target = File(file.parentFile, "${file.name}.lost-$nowMillis-${n++}")
+            check(file.renameTo(target)) { "Could not set the photo key aside" }
+        }
         wrapped.dropAliasIfUnusable()
         cached = wrapped.create()
     }

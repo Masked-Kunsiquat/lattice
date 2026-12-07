@@ -14,7 +14,7 @@ class DatabaseKeyStore(
     context: Context,
     private val databaseFile: File = context.applicationContext.getDatabasePath(LATTICE_DATABASE_NAME),
 ) {
-    private val wrapped = WrappedKeyFile(keyFile(context), KEY_ALIAS)
+    private val wrapped = WrappedKeyFile(keyFile(context), KEY_ALIAS, "Could not persist the database key")
 
     /**
      * Returns the passphrase, creating and persisting it on first use. A fresh copy each call.
@@ -27,17 +27,15 @@ class DatabaseKeyStore(
     fun passphrase(): ByteArray {
         try {
             wrapped.load()?.let { return it }
+            if (databaseFile.exists()) {
+                throw DatabaseKeyLostException("Database exists but its key file is missing")
+            }
+            return wrapped.create()
         } catch (e: WrappedKeyLostException) {
-            throw DatabaseKeyLostException(databaseMessage(e.message), e.cause)
+            val message = if (e.keystoreKeyGone) "Keystore key is gone; the database cannot be decrypted" else e.message.orEmpty()
+            throw DatabaseKeyLostException(message, e.cause)
         }
-        if (databaseFile.exists()) {
-            throw DatabaseKeyLostException("Database exists but its key file is missing")
-        }
-        return wrapped.create()
     }
-
-    private fun databaseMessage(message: String?): String =
-        if (message == "Keystore key is gone") "Keystore key is gone; the database cannot be decrypted" else message.orEmpty()
 
     companion object {
         private const val KEY_ALIAS = "lattice_db_wrap"

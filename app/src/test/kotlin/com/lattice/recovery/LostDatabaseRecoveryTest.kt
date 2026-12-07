@@ -42,11 +42,34 @@ class LostDatabaseRecoveryTest {
 
         recording.startFresh(db, key, now, dir, photoKey(db))
 
-        assertEquals(listOf("lattice.db", "db.key", "photos", "photo.key"), order)
+        assertEquals(listOf("photos", "photo.key", "lattice.db", "db.key"), order)
         assertFalse(dir.exists())
         assertFalse(photoKey(db).exists())
         assertEquals("enc", File(dir.parentFile, "photos.lost-$now/a.img").readText())
         assertEquals("pk", File(photoKey(db).parentFile, "photo.key.lost-$now").readText())
+    }
+
+    @Test fun aFailedPhotosRenameThrowsAndDeletesNothing() {
+        val (db, key) = dirs()
+        db.writeText("journal")
+        key.writeText("k")
+        val dir = photoDir(db).also { it.mkdirs() }
+        File(dir, "a.img").writeText("enc")
+        val failing = LostDatabaseRecovery(
+            dropUnusableWrappingKey = { keyDropped++ },
+            rename = { from, to -> from.name != "photos" && from.renameTo(to) },
+        )
+
+        try {
+            failing.startFresh(db, key, now, dir, photoKey(db))
+            fail("expected IOException")
+        } catch (_: IOException) {
+        }
+
+        assertEquals("enc", File(dir, "a.img").readText())
+        assertEquals("journal", db.readText())
+        assertEquals("k", key.readText())
+        assertEquals(0, keyDropped)
     }
 
     @Test fun missingPhotosAreSkipped() {

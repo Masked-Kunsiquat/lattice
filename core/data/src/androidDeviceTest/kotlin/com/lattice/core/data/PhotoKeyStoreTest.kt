@@ -64,11 +64,25 @@ class PhotoKeyStoreTest {
         val old = s.bytes()
         file.writeBytes(byteArrayOf(9, 9, 9))
         assertFailsWith<PhotoKeyLostException> { store().bytes() }
-        s.replaceUnusable()
+        s.replaceUnusable(77L)
         val fresh = store().bytes()
         assertNotNull(fresh)
         assertEquals(32, fresh.size)
         assertTrue(!old.contentEquals(fresh))
         assertContentEquals(fresh, s.bytes())
+        assertContentEquals(byteArrayOf(9, 9, 9), File(file.parentFile, "photo-test.key.lost-77").readBytes())
+        File(file.parentFile, "photo-test.key.lost-77").delete()
+    }
+
+    @Test
+    fun replaceUnusableOnAWorkingKeyKeepsIt() {
+        val s = store()
+        val before = s.bytes()
+        val fileBefore = file.readBytes()
+        s.replaceUnusable(77L)
+        assertContentEquals(before, s.bytes())
+        assertContentEquals(before, store().bytes())
+        assertContentEquals(fileBefore, file.readBytes())
+        assertTrue(!File(file.parentFile, "photo-test.key.lost-77").exists())
     }
 }

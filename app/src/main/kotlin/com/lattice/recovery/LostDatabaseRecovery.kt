@@ -31,17 +31,20 @@ class LostDatabaseRecovery(
 ) {
 
     /**
-     * Moves the database files aside, then the key files, then the `photos/` directory and `photo.key`. Returns the renamed files.
+     * Moves the `photos/` directory and `photo.key` aside, then the database files, then the key files. Returns the renamed files.
      *
      * @throws IOException if a file cannot be moved; files moved so far stay moved, the database
      * (moved last) and the key are kept, so trying again picks up where this stopped.
      */
     fun startFresh(dbFile: File, keyFile: File, nowMillis: Long, photoDir: File, photoKeyFile: File): List<File> {
-        // Photos go after the database and db.key, so an interruption still shows the recovery screen.
-        val moved = moveAside(dbFile, DATABASE_SUFFIXES, nowMillis) +
-            moveAside(keyFile, KEY_SUFFIXES, nowMillis) +
-            moveAside(photoDir, listOf(""), nowMillis) +
-            moveAside(photoKeyFile, KEY_SUFFIXES, nowMillis)
+        // Photos first, the database files (lattice.db last) after: if anything is interrupted,
+        // lattice.db is still in place, so the next start shows the recovery screen again and the
+        // retry continues. Moving the database first could let a fresh empty database and the
+        // photo sweep delete photos that are still readable.
+        val moved = moveAside(photoDir, listOf(""), nowMillis) +
+            moveAside(photoKeyFile, KEY_SUFFIXES, nowMillis) +
+            moveAside(dbFile, DATABASE_SUFFIXES, nowMillis) +
+            moveAside(keyFile, KEY_SUFFIXES, nowMillis)
         dropUnusableWrappingKey()
         return moved
     }

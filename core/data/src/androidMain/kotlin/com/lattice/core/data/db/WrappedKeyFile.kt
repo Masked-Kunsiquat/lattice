@@ -19,7 +19,11 @@ import javax.crypto.spec.GCMParameterSpec
  * never leaves the Keystore, so the file is useless off this device. Keys are never logged; callers
  * zero the returned arrays when done.
  */
-class WrappedKeyFile(private val file: File, private val alias: String) {
+internal class WrappedKeyFile(
+    private val file: File,
+    private val alias: String,
+    private val persistFailure: String = "Could not persist the key file",
+) {
 
     /**
      * The key, or null if [file] does not exist. A fresh array each call.
@@ -38,7 +42,7 @@ class WrappedKeyFile(private val file: File, private val alias: String) {
                 out.write(blob)
                 out.fd.sync()
             }
-            check(tmp.renameTo(file)) { "Could not persist the key file" }
+            check(tmp.renameTo(file)) { persistFailure }
         } catch (e: Throwable) {
             key.fill(0)
             throw e
@@ -67,7 +71,7 @@ class WrappedKeyFile(private val file: File, private val alias: String) {
             val iv = blob.copyOfRange(1, 1 + ivLen)
             val ct = blob.copyOfRange(1 + ivLen, blob.size)
             val key = existingWrappingKey()
-                ?: throw WrappedKeyLostException("Keystore key is gone")
+                ?: throw WrappedKeyLostException("Keystore key is gone", keystoreKeyGone = true)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             try {
                 cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
@@ -134,4 +138,9 @@ class WrappedKeyFile(private val file: File, private val alias: String) {
 }
 
 /** The wrapped key cannot be recovered (corrupt file, Keystore key gone or unreadable). */
-class WrappedKeyLostException(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
+internal class WrappedKeyLostException(
+    message: String,
+    cause: Throwable? = null,
+    /** The Keystore wrapping key is missing (as opposed to a corrupt file or an unreadable Keystore). */
+    val keystoreKeyGone: Boolean = false,
+) : IllegalStateException(message, cause)
