@@ -1,6 +1,7 @@
 package com.lattice.core.data.di
 
 import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.inMemoryTestDb
 import com.lattice.core.data.repository.JournalRepository
@@ -14,6 +15,7 @@ import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
 class DataKoinModuleTest {
 
@@ -36,6 +38,8 @@ class DataKoinModuleTest {
             assertNotNull(app.koin.get<PeopleRepository>())
             assertNotNull(app.koin.get<TrackerRepository>())
             assertNotNull(app.koin.get<BackupRepository>())
+            assertSame(app.koin.get<BackupRepository>(), app.koin.get<BackupRows>())
+            assertNotNull(app.koin.get<PhotoStore>())
         } finally {
             app.close()
             db.close()

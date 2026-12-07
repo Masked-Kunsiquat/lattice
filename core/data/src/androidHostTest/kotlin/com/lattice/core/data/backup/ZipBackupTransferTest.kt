@@ -36,6 +36,7 @@ class ZipBackupTransferTest {
     private val cipher = PhotoCipher { ByteArray(32) { it.toByte() } }
     private val rows = FakeRows()
     private var renewCalls = 0
+    private var readyCalls = 0
 
     private val A = "00000000-0000-0000-0000-00000000000a"
     private val B = "00000000-0000-0000-0000-00000000000b"
@@ -64,6 +65,7 @@ class ZipBackupTransferTest {
         renewKeyIfUnusable = { renewCalls++ },
         swap = swap,
         clock = clock,
+        awaitReady = { readyCalls++ },
         zipCap = zipCap,
         jsonCap = jsonCap,
     )
@@ -206,6 +208,16 @@ class ZipBackupTransferTest {
 
         importBytes(bytes)
         assertEquals(listOf(A), rows.doc.photos.map { it.fileName })
+    }
+
+    @Test
+    fun importWaitsForStartUpMaintenance() = runTest {
+        val (bytes, _) = exportBytes()
+        val t = transfer()
+        val prepared = prepare(t, bytes)
+        assertEquals(1, readyCalls)
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+        assertEquals(2, readyCalls)
     }
 
     @Test

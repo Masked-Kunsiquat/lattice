@@ -1,0 +1,90 @@
+package com.lattice.core.data.photos
+
+import com.lattice.core.data.backup.BackupDocument
+import com.lattice.core.data.backup.BackupRows
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class PhotoMaintenanceTest {
+    private val root: File = Files.createTempDirectory("maintenance-test").toFile()
+    private val clock = FixedAppClock(Instant.parse("2026-12-06T12:00:00Z"))
+    private val files = PhotoFiles(root, clock)
+    private val photos = File(root, "photos").apply { mkdirs() }
+    private val orphan = "00000000-0000-0000-0000-0000000000aa"
+    private val kept = "00000000-0000-0000-0000-0000000000bb"
+    private var names: () -> Set<String> = { setOf(kept) }
+    private var gate: CompletableDeferred<Unit>? = null
+    private val failures = mutableListOf<Throwable>()
+
+    private val rows = object : BackupRows {
+        override suspend fun snapshot(): BackupDocument = error("not used")
+        override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = error("not used")
+        override suspend fun photoFileNames(): Set<String> {
+            gate?.await()
+            return names()
+        }
+    }
+    private val swap = PhotoSwap(root) { rows.photoFileNames() }
+    private fun maintenance() = PhotoMaintenance(swap, files, rows) { failures += it }
+
+    private fun photo(name: String) = File(photos, "$name.img").apply {
+        writeBytes(byteArrayOf(1))
+        setLastModified(clock.now().toEpochMilliseconds() - 48L * 3600 * 1000)
+    }
+
+    @AfterTest fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    @Test fun runSweepsFilesNoRowNames() = runTest {
+        val a = photo(orphan)
+        val b = photo(kept)
+        maintenance().run()
+        assertFalse(a.exists())
+        assertTrue(b.exists())
+    }
+
+    @Test fun awaitReadyWaitsForRun() = runTest {
+        val m = maintenance()
+        gate = CompletableDeferred()
+        var released = false
+        val waiter = launch { m.awaitReady(); released = true }
+        val runner = launch { m.run() }
+        testScheduler.advanceUntilIdle()
+        assertFalse(released)
+        gate!!.complete(Unit)
+        waiter.join(); runner.join()
+        assertTrue(released)
+    }
+
+    @Test fun aFailureIsReportedAndStillReleasesAwaitReady() = runTest {
+        val a = photo(orphan)
+        names = { throw IllegalStateException("db closed") }
+        val m = maintenance()
+        m.run()
+        m.awaitReady()
+        assertEquals(1, failures.size)
+        assertIs<IllegalStateException>(failures[0])
+        assertTrue(a.exists()) // a failed run sweeps nothing
+    }
+
+    @Test fun runsOncePerProcess() = runTest {
+        val m = maintenance()
+        m.run()
+        photo(orphan)
+        m.run()
+        assertTrue(File(photos, "$orphan.img").exists())
+    }
+}

@@ -2,15 +2,54 @@ package com.lattice.core.data.di
 
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.getDatabase
+import com.lattice.core.data.backup.BackupRows
+import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.photos.AndroidPhotoStore
+import com.lattice.core.data.photos.BitmapPhotoProcessor
+import com.lattice.core.data.photos.PhotoCipher
+import com.lattice.core.data.photos.PhotoFiles
+import com.lattice.core.data.photos.PhotoKey
+import com.lattice.core.data.photos.PhotoKeyStore
+import com.lattice.core.data.photos.PhotoMaintenance
+import com.lattice.core.data.photos.PhotoProcessor
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.data.photos.PhotoSwap
+import com.lattice.core.data.time.AppClock
 import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
-/** Android-only data-layer definitions: the SQLCipher-encrypted database and its DAOs. */
+/** Android-only data-layer definitions: the SQLCipher-encrypted database and its DAOs, the encrypted photo files and the zip export/import. */
 val androidDataModule = module {
     single<LatticeDatabase> { LatticeDatabase.getDatabase(androidContext()) }
     single { get<LatticeDatabase>().journalDao() }
     single { get<LatticeDatabase>().peopleDao() }
     single { get<LatticeDatabase>().trackerDao() }
+
+    single { PhotoKeyStore(androidContext()) }.bind<PhotoKey>()
+    single { PhotoCipher(get<PhotoKey>()) }
+    single { PhotoFiles(androidContext().filesDir, get<AppClock>()) }
+    single<PhotoProcessor> { BitmapPhotoProcessor() }
+    single<PhotoStore> { AndroidPhotoStore(get(), get(), get()) }
+    // The swap asks the rows lazily: the database is only opened when recovery needs it.
+    single { PhotoSwap(androidContext().filesDir) { get<BackupRows>().photoFileNames() } }
+    single { PhotoMaintenance(get(), get(), get<BackupRows>()) }
+    single<BackupTransfer> {
+        val clock = get<AppClock>()
+        val keys = get<PhotoKeyStore>()
+        val maintenance = get<PhotoMaintenance>()
+        ZipBackupTransfer(
+            rows = get<BackupRows>(),
+            files = get(),
+            cipher = get(),
+            processor = get(),
+            renewKeyIfUnusable = { keys.replaceUnusable(clock.now().toEpochMilliseconds()) },
+            swap = get(),
+            clock = clock,
+            awaitReady = maintenance::awaitReady,
+        )
+    }
 }
 
 /**

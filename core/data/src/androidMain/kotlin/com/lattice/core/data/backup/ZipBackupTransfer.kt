@@ -48,6 +48,8 @@ import java.util.zip.ZipOutputStream
  *
  * Nothing here logs a file name, document content or photo bytes.
  *
+ * @param awaitReady suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`);
+ *   [prepareImport] and [commitImport] call it first.
  * @param zipCap the most bytes read from a zip import (2 GB; smaller in tests).
  * @param jsonCap the most bytes of JSON read (a JSON file, or `backup.json` in a zip).
  */
@@ -59,6 +61,7 @@ class ZipBackupTransfer(
     private val renewKeyIfUnusable: () -> Unit,
     private val swap: PhotoSwap,
     private val clock: AppClock,
+    private val awaitReady: suspend () -> Unit,
     private val zipCap: Long = MAX_ZIP_BYTES,
     private val jsonCap: Long = MAX_JSON_BYTES,
 ) : BackupTransfer {
@@ -109,6 +112,7 @@ class ZipBackupTransfer(
 
     override suspend fun prepareImport(source: BackupSource): DataResult<PreparedImport> =
         withContext(Dispatchers.IO) {
+            awaitReady() // start-up recovery first: nothing may stage beside an unresolved swap
             val counted = CappedInputStream(SourceStream(source), zipCap)
             try {
                 val input = PushbackInputStream(counted, 2)
@@ -246,6 +250,7 @@ class ZipBackupTransfer(
     }
 
     override suspend fun commitImport(prepared: PreparedImport): DataResult<Unit> = withContext(Dispatchers.IO) {
+        awaitReady()
         commitLock.withLock { commit(prepared) }
     }
 
