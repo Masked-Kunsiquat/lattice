@@ -1,0 +1,178 @@
+package com.lattice.core.data.photos
+
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * Each crash point of an import commit, rebuilt on disk, then [PhotoSwap.recover] run twice (a
+ * crash during recovery re-runs it). Old photo: O. Imported photo: N.
+ */
+class PhotoSwapTest {
+    private val root: File = Files.createTempDirectory("swap-test").toFile()
+    private var rowNames: Set<String> = setOf(O)
+    private val swap = PhotoSwap(root) { rowNames }
+
+    private val photos = File(root, "photos")
+    private val old = File(root, "photos-old")
+    private val marker = File(root, "photos-swap")
+    private val staging = File(root, STAGING)
+
+    @AfterTest
+    fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    private fun fill(dir: File, name: String) {
+        dir.mkdirs()
+        File(dir, "$name.img").writeText("img $name")
+        File(dir, "$name.thumb").writeText("thumb $name")
+    }
+
+    private fun names(dir: File): Set<String> = dir.list().orEmpty().toSet()
+
+    private suspend fun recoverTwice() {
+        swap.recover()
+        swap.recover()
+    }
+
+    private fun assertOldState() {
+        assertEquals(setOf("$O.img", "$O.thumb"), names(photos))
+        assertDone()
+    }
+
+    private fun assertNewState() {
+        assertEquals(setOf("$N.img", "$N.thumb"), names(photos))
+        assertDone()
+    }
+
+    private fun assertDone() {
+        assertFalse(marker.exists(), "marker left")
+        assertFalse(old.exists(), "photos-old left")
+        assertFalse(staging.exists(), "staging left")
+        assertTrue(root.list().orEmpty().none { it.endsWith(".discard") }, "discard folder left")
+    }
+
+    @Test
+    fun recoveryFinishesOrUndoesEverySwapStep() = runTest {
+        markerOnly()
+        cleanUp(); markerAndStagingBeforeReplaceAll()
+        cleanUp(); afterReplaceAll()
+        cleanUp(); afterPhotosMovedToOld()
+        cleanUp(); afterStagingMovedToPhotos()
+    }
+
+    /** The marker names a staging folder that is gone (or was never there): nothing to undo. */
+    private suspend fun markerOnly() {
+        root.mkdirs()
+        fill(photos, O)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(O)
+        recoverTwice()
+        assertOldState()
+    }
+
+    /** Staged and marked; the rows were not replaced. */
+    private suspend fun markerAndStagingBeforeReplaceAll() {
+        root.mkdirs()
+        fill(photos, O)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(O)
+        recoverTwice()
+        assertOldState()
+    }
+
+    /** The rows committed; no folder moved yet. */
+    private suspend fun afterReplaceAll() {
+        root.mkdirs()
+        fill(photos, O)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N)
+        recoverTwice()
+        assertNewState()
+    }
+
+    /** `photos` moved to `photos-old`; staging not moved yet. */
+    private suspend fun afterPhotosMovedToOld() {
+        root.mkdirs()
+        fill(old, O)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N)
+        recoverTwice()
+        assertNewState()
+    }
+
+    /** Staging moved to `photos`; `photos-old` not deleted yet. */
+    private suspend fun afterStagingMovedToPhotos() {
+        root.mkdirs()
+        fill(old, O)
+        fill(photos, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N)
+        recoverTwice()
+        assertNewState()
+    }
+
+    @Test
+    fun recoveryWithAnEmptyImportFinishesTheSwap() = runTest {
+        // A v2 import: the rows have no photos, the staging folder is empty.
+        fill(photos, O)
+        staging.mkdirs()
+        swap.writeMarker(STAGING)
+        rowNames = emptySet()
+        recoverTwice()
+        assertEquals(emptySet(), names(photos))
+        assertDone()
+    }
+
+    @Test
+    fun undoRestoresPhotosOldWhenPhotosIsMissing() = runTest {
+        fill(old, O)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(O)
+        recoverTwice()
+        assertOldState()
+    }
+
+    @Test
+    fun withoutAMarkerRecoveryDeletesLeftoverStaging() = runTest {
+        fill(photos, O)
+        fill(staging, N)
+        File(root, "$STAGING.discard").mkdirs()
+        swap.recover()
+        assertOldState()
+    }
+
+    @Test
+    fun swapMovesStagingIntoPlace() = runTest {
+        fill(photos, O)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        swap.swap(staging)
+        swap.clearMarker()
+        assertNewState()
+    }
+
+    @Test
+    fun anInvalidMarkerTouchesNoFolder() = runTest {
+        fill(photos, O)
+        marker.writeText("../photos")
+        swap.recover()
+        assertOldState()
+    }
+
+    private companion object {
+        const val O = "00000000-0000-0000-0000-000000000001"
+        const val N = "00000000-0000-0000-0000-000000000002"
+        const val STAGING = "photos-import-1765022400000"
+    }
+}
