@@ -364,8 +364,7 @@ class EntryViewModel(
                     val kept = ground(request, raw, existing = memory.existingTexts(person.id).getOrThrow(), max = MAX_PER_PERSON)
                     if (kept.isNotEmpty()) found += PersonSuggestions(person, kept)
                 }
-                // A rename while the model ran: show the current name, not the one the search read.
-                if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found.map { it.copy(person = current(it.person)) })
+                if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -378,7 +377,10 @@ class EntryViewModel(
             val stale = journal.item(id).first()?.key() != key
             if (stale) log.d { "find details result dropped: entry changed" }
             runKey = if (stale) null else key
-            setCard(if (stale) SuggestionCardState.Hidden else card)
+            // A rename while the search ran (the stale check included): names are refreshed here,
+            // with no suspension before the card is published, so no rename can slip in between.
+            val named = if (card is SuggestionCardState.Ready) card.copy(perPerson = card.perPerson.map { it.copy(person = current(it.person)) }) else card
+            setCard(if (stale) SuggestionCardState.Hidden else named)
             // The card showed "Finding details…": an empty answer must not just vanish.
             // A message still waiting (a failed save, say) matters more and is not replaced.
             if (!stale && card == SuggestionCardState.Hidden) _state.update { it.copy(message = it.message ?: NOTHING_FOUND) }
