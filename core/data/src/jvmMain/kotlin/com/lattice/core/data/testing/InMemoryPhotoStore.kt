@@ -15,6 +15,9 @@ class InMemoryPhotoStore : PhotoStore {
     /** When true, [add] fails with the same error a real store gives for an unusable photo. */
     var fail: Boolean = false
 
+    /** Runs at the start of [delete] (a test can hold a delete there). */
+    var deleteHook: (suspend () -> Unit)? = null
+
     val deleted: List<String> get() = deletedNames.toList()
 
     override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> {
@@ -27,6 +30,7 @@ class InMemoryPhotoStore : PhotoStore {
     override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? = files[fileName]
 
     override suspend fun delete(fileNames: Collection<String>) {
+        deleteHook?.invoke()
         for (name in fileNames) {
             files.remove(name)
             deletedNames += name

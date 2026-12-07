@@ -8,11 +8,17 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class JournalPhotosTest {
@@ -55,6 +61,24 @@ class JournalPhotosTest {
     @Test fun aCheckInWithoutAPhotoListHasNoPhotos() = runTest {
         val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, 0.0), emptyList(), emptyList(), "n")))
         assertTrue(journal.item(id).first()!!.photos.isEmpty())
+    }
+
+    @Test fun aSaveWaitsWhileAnotherSaveDeletesItsFiles() = runBlocking {
+        val first = ok(journal.saveEntry(null, draft("p")))
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        store.deleteHook = { entered.complete(Unit); gate.await() }
+        // A removes p: after its commit it looks p up and deletes it; that delete is held.
+        val a = async(Dispatchers.Default) { journal.saveEntry(first, draft()) }
+        entered.await()
+        store.deleteHook = null
+        // B writes photo rows: it must not commit between A's lookup and A's delete.
+        val b = async(Dispatchers.Default) { journal.saveEntry(null, draft("q")) }
+        assertNull(withTimeoutOrNull(300) { b.await() }, "B committed while A was deleting files")
+        gate.complete(Unit)
+        ok(a.await())
+        ok(b.await())
+        assertEquals(listOf("p"), store.deleted)
     }
 
     @Test fun deletingAnEntryDeletesItsPhotoFilesAfterCommit() = runTest {

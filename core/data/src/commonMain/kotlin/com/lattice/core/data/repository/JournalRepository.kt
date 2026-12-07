@@ -26,6 +26,8 @@ import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -53,7 +55,7 @@ class JournalRepository(
 
     /** Saves a new check-in at [AppClock.now] with its taps, contacts and note. Returns its id. */
     suspend fun saveCheckIn(draft: CheckInDraft): DataResult<Long> = dataCall {
-        val (id, orphans) = db.writeTransaction {
+        val (id, orphans) = photoLock.withLock { db.writeTransaction {
             val now = clock.now()
             val nowMs = now.toEpochMilliseconds()
             val id = dao.insertEntry(
@@ -80,7 +82,7 @@ class JournalRepository(
                 )
             }
             id to replacePhotos(id, draft.photos, nowMs)
-        }
+        } }
         deleteFilesQuietly(orphans)
         id
     }
@@ -91,7 +93,7 @@ class JournalRepository(
      * Returns the entry's id, or [AppError.DatabaseError.NotFound] if [id] does not exist.
      */
     suspend fun saveEntry(id: Long?, draft: EntryDraft): DataResult<Long> = dataCall {
-        val (savedId, orphans) = db.writeTransaction {
+        val (savedId, orphans) = photoLock.withLock { db.writeTransaction {
             val nowMs = clock.now().toEpochMilliseconds()
             val occurredMs = draft.occurredAt.toEpochMilliseconds()
             val entryId = if (id == null) {
@@ -132,17 +134,19 @@ class JournalRepository(
             }
             rebuildTextRows(entryId, draft.text)
             entryId to replacePhotos(entryId, draft.photos, nowMs)
-        }
+        } }
         deleteFilesQuietly(orphans)
         savedId
     }
 
     /** Deletes an entry and (by cascade) all its rows. [AppError.DatabaseError.NotFound] if absent. */
     suspend fun delete(id: Long): DataResult<Unit> = dataCall {
-        val names = db.writeTransaction {
-            val names = photoDao.forEntry(id).map { it.fileName }
-            if (dao.deleteEntry(id) == 0) throw AppError.DatabaseError.NotFound()
-            names
+        val names = photoLock.withLock {
+            db.writeTransaction {
+                val names = photoDao.forEntry(id).map { it.fileName }
+                if (dao.deleteEntry(id) == 0) throw AppError.DatabaseError.NotFound()
+                names
+            }
         }
         deleteFilesQuietly(names)
     }
@@ -178,10 +182,13 @@ class JournalRepository(
     private suspend fun deleteFilesQuietly(names: List<String>) {
         if (names.isEmpty()) return
         try {
-            val referenced = photoDao.allFileNames().toHashSet()
-            val unreferenced = names.filter { it !in referenced }
-            if (unreferenced.isEmpty()) return
-            photoStore.delete(unreferenced)
+            // Lookup and delete under the photo lock: no save can add a row naming one of these
+            // files between the two.
+            photoLock.withLock {
+                val referenced = photoDao.allFileNames().toHashSet()
+                val unreferenced = names.filter { it !in referenced }
+                if (unreferenced.isNotEmpty()) photoStore.delete(unreferenced)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -261,4 +268,13 @@ class JournalRepository(
         sortedWith(compareBy({ it.displayName.lowercase() }, { it.id })).map { PersonRef(it.id, it.displayName) }
 
     private fun localDateOf(instant: Instant, zone: TimeZone): LocalDate = instant.toLocalDateTime(zone).date
+
+    private companion object {
+        /**
+         * One per process: every photo-row write (each save and delete transaction) and every
+         * post-commit lookup-and-delete of photo files runs under it, so a file is never deleted
+         * after a lookup that missed a row committed in between.
+         */
+        val photoLock = Mutex()
+    }
 }
