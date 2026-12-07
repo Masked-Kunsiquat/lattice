@@ -3,6 +3,7 @@ package com.lattice.core.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import com.lattice.core.data.photos.BitmapPhotoProcessor
@@ -106,5 +107,104 @@ class BitmapPhotoProcessorTest {
     fun garbageIsRefused() {
         assertNull(processor.process(Random(1).nextBytes(5000)))
         assertNull(processor.process(ByteArray(0)))
+    }
+
+    @Test
+    fun sampledLargeImageScalesExactly() {
+        // 5000 wide decodes at sample size 2 (2500x500), then scales by 0.8192: 500 * 0.8192 = 409.6 -> 410.
+        val result = assertNotNull(processor.process(jpeg(5000, 1000)))
+        assertEquals(2048, result.width)
+        assertEquals(410, result.height)
+        assertEquals(2048 to 410, size(result.full))
+    }
+
+    @Test
+    fun exact2048EdgeStays2048() {
+        val result = assertNotNull(processor.process(jpeg(2048, 1024)))
+        assertEquals(2048, result.width)
+        assertEquals(1024, result.height)
+    }
+
+    /** 80x40 with quadrants red (top-left), green (top-right), blue (bottom-left), yellow (bottom-right). */
+    private fun quadrants(): ByteArray {
+        val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
+        for (x in 0 until 80) for (y in 0 until 40) {
+            bitmap.setPixel(
+                x, y,
+                when {
+                    x < 40 && y < 20 -> Color.RED
+                    x >= 40 && y < 20 -> Color.GREEN
+                    x < 40 -> Color.BLUE
+                    else -> Color.YELLOW
+                },
+            )
+        }
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    private fun name(color: Int): String = when {
+        Color.red(color) > 200 && Color.green(color) < 80 && Color.blue(color) < 80 -> "red"
+        Color.green(color) > 150 && Color.red(color) < 80 && Color.blue(color) < 80 -> "green"
+        Color.blue(color) > 200 && Color.red(color) < 80 && Color.green(color) < 80 -> "blue"
+        Color.red(color) > 200 && Color.green(color) > 200 && Color.blue(color) < 80 -> "yellow"
+        else -> "other"
+    }
+
+    /** Colours at the centres of the output's four quadrants: top-left, top-right, bottom-left, bottom-right. */
+    private fun corners(bytes: ByteArray): List<String> {
+        val bitmap = assertNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        val w = bitmap.width
+        val h = bitmap.height
+        val result = listOf(w / 4 to h / 4, 3 * w / 4 to h / 4, w / 4 to 3 * h / 4, 3 * w / 4 to 3 * h / 4)
+            .map { (x, y) -> name(bitmap.getPixel(x, y)) }
+        bitmap.recycle()
+        return result
+    }
+
+    private fun orientedCorners(orientation: Int): List<String> {
+        val tagged = withExif(jpegFromPng(quadrants())) {
+            it.setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+        }
+        return corners(assertNotNull(processor.process(tagged)).full)
+    }
+
+    private fun jpegFromPng(png: ByteArray): ByteArray {
+        val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    @Test
+    fun rotate90MovesTopLeftToTopRight() {
+        // Clockwise quarter turn: red TL -> TR, green TR -> BR, blue BL -> TL, yellow BR -> BL.
+        assertEquals(listOf("blue", "red", "yellow", "green"), orientedCorners(ExifInterface.ORIENTATION_ROTATE_90))
+    }
+
+    @Test
+    fun transposeKeepsTopLeftAndSwapsTheOthersAcrossTheDiagonal() {
+        assertEquals(listOf("red", "blue", "green", "yellow"), orientedCorners(ExifInterface.ORIENTATION_TRANSPOSE))
+    }
+
+    @Test
+    fun transverseMovesTopLeftToBottomRight() {
+        assertEquals(listOf("yellow", "green", "blue", "red"), orientedCorners(ExifInterface.ORIENTATION_TRANSVERSE))
+    }
+
+    @Test
+    fun transparentPngBecomesWhiteNotBlack() {
+        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.TRANSPARENT)
+        val png = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        bitmap.recycle()
+        val result = assertNotNull(processor.process(png))
+        val decoded = assertNotNull(BitmapFactory.decodeByteArray(result.full, 0, result.full.size))
+        val pixel = decoded.getPixel(50, 50)
+        decoded.recycle()
+        assertTrue(Color.red(pixel) > 240 && Color.green(pixel) > 240 && Color.blue(pixel) > 240)
     }
 }

@@ -2,6 +2,8 @@ package com.lattice.core.data.photos
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
@@ -16,7 +18,16 @@ import kotlin.math.roundToInt
  */
 class BitmapPhotoProcessor : PhotoProcessor {
 
-    override fun process(source: ByteArray): ProcessedPhoto? {
+    /** Never throws: anything that goes wrong, including running out of memory, refuses the photo. */
+    override fun process(source: ByteArray): ProcessedPhoto? = try {
+        decodeAndEncode(source)
+    } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+
+    private fun decodeAndEncode(source: ByteArray): ProcessedPhoto? {
         if (source.isEmpty()) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(source, 0, source.size, bounds)
@@ -27,18 +38,32 @@ class BitmapPhotoProcessor : PhotoProcessor {
         }
         val decoded = BitmapFactory.decodeByteArray(source, 0, source.size, options) ?: return null
 
-        var oriented: Bitmap? = null
-        var full: Bitmap? = null
-        var thumb: Bitmap? = null
+        val made = mutableListOf(decoded)
         try {
-            oriented = orient(decoded, orientation(source))
-            full = scaleToEdge(oriented, FULL_EDGE)
-            thumb = scaleToEdge(full, THUMB_EDGE)
+            // Each step frees its input as soon as it has produced a different output (peak memory).
+            fun <T : Bitmap> next(from: Bitmap, to: T): T {
+                made += to
+                if (to !== from) from.recycle()
+                return to
+            }
+            val flat = next(decoded, flatten(decoded))
+            val oriented = next(flat, orient(flat, orientation(source)))
+            val full = next(oriented, scaleToEdge(oriented, FULL_EDGE))
+            val thumb = scaleToEdge(full, THUMB_EDGE).also { made += it }
             return ProcessedPhoto(encode(full), encode(thumb), full.width, full.height)
         } finally {
-            // Recycle each distinct bitmap once; the helpers return their input when nothing changes.
-            listOfNotNull(decoded, oriented, full, thumb).distinct().forEach { it.recycle() }
+            made.forEach { if (!it.isRecycled) it.recycle() }
         }
+    }
+
+    /** JPEG has no alpha: draw transparent pixels onto white, not black. */
+    private fun flatten(bitmap: Bitmap): Bitmap {
+        if (!bitmap.hasAlpha()) return bitmap
+        val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        canvas.drawColor(Color.WHITE)
+        canvas.drawBitmap(bitmap, 0f, 0f, null)
+        return out
     }
 
     private fun orientation(source: ByteArray): Int = try {
