@@ -8,6 +8,7 @@ import org.koin.core.scope.Scope
 
 internal actual fun Scope.coilPlatformContext(): PlatformContext = PlatformContext.INSTANCE
 
-internal actual val photoIoDispatcher: CoroutineDispatcher = Dispatchers.IO
+// Dispatchers.IO is internal in the shared iOS metadata source set; Default is visible there (iOS has no photo store yet).
+internal actual val photoIoDispatcher: CoroutineDispatcher = Dispatchers.Default
 
 internal actual val photoFileSystem: FileSystem = FileSystem.SYSTEM
