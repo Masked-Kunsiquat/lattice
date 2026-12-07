@@ -174,8 +174,15 @@ class DataViewModel(
     val state: StateFlow<DataUiState> = _state.asStateFlow()
 
     init {
-        // An import whose photos start-up recovery could not put in place: say so, instead of
-        // letting the restart after "import complete" look like a full success.
+        refreshPhotoRecovery()
+    }
+
+    /**
+     * Asks again whether an import's photos are still unrestored ([PhotoRecoveryStatus]); the Data
+     * screen calls it each time it resumes. Says so instead of letting the restart after "import
+     * complete" look like a full success, and clears the note once the photos are in place.
+     */
+    fun refreshPhotoRecovery() {
         viewModelScope.launch {
             val pending = try {
                 photoRecovery.pending()
@@ -184,7 +191,7 @@ class DataViewModel(
             } catch (e: Exception) {
                 false
             }
-            if (pending) _state.update { it.copy(photoRecoveryMessage = PHOTO_RECOVERY_PENDING_MESSAGE) }
+            _state.update { it.copy(photoRecoveryMessage = if (pending) PHOTO_RECOVERY_PENDING_MESSAGE else null) }
         }
     }
 

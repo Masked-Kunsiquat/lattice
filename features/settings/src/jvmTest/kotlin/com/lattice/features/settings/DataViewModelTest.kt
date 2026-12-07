@@ -87,6 +87,18 @@ class DataViewModelTest {
         assertNull(vm.state.value.photoRecoveryMessage)
     }
 
+    @Test fun photoRecoveryIsAskedAgainOnRefresh() {
+        var pending = false
+        val model = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
+        assertNull(model.state.value.photoRecoveryMessage)
+        pending = true
+        model.refreshPhotoRecovery()
+        assertEquals(PHOTO_RECOVERY_PENDING_MESSAGE, await { model.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage)
+        pending = false
+        model.refreshPhotoRecovery()
+        assertNull(await { model.state.first { it.photoRecoveryMessage == null } }.photoRecoveryMessage)
+    }
+
     @Test fun exportFileNameIsAZipDatedByTheClock() {
         assertEquals("lattice-export-2026-12-04.zip", vm.exportFileName())
     }

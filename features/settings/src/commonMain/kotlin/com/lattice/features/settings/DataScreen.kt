@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -44,6 +46,8 @@ fun DataScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
     val enabled = documents != null && !state.busy && !state.imported
+    // Each time the screen comes back, ask again whether an import's photos are still unrestored.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPhotoRecovery() }
 
     Scaffold(
         modifier = modifier,
