@@ -11,12 +11,14 @@ import com.lattice.core.data.util.DataResult
  * A [BackupTransfer] with scripted results. [export] writes [exportBytes] to the sink and
  * returns [exportResult]; [prepareImport] reads the whole source into [importedBytes] and
  * returns [prepareResult]; [commitImport] and [discard] record the import they were given.
+ * [discard] first waits for [discardGate] when one is set.
  */
 class FakeBackupTransfer : BackupTransfer {
     var exportBytes: ByteArray = "export".encodeToByteArray()
     var exportResult: DataResult<ExportReport> = DataResult.Success(ExportReport(photosLeftOut = 0))
     var prepareResult: DataResult<PreparedImport>? = null
     var commitResult: DataResult<Unit> = DataResult.Success(Unit)
+    var discardGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     var exports = 0
         private set
@@ -49,6 +51,7 @@ class FakeBackupTransfer : BackupTransfer {
     }
 
     override suspend fun discard(prepared: PreparedImport) {
+        discardGate?.await()
         discarded += prepared
     }
 }

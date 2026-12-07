@@ -198,7 +198,7 @@ class DataViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                "Export failed: ${e.message ?: "unknown error"}. Nothing was written."
+                "Export failed: ${e.rootMessage("unknown error")}. Nothing was written."
             }
             _state.update { it.copy(busy = false, message = message) }
         }
@@ -292,12 +292,12 @@ class DataViewModel(
         }
     }
 
-    /** Drops the pending import and deletes what it staged. */
+    /** Drops the pending import and deletes what it staged, even if the screen goes away meanwhile. */
     fun cancelImport() {
         val prepared = pending
         pending = null
         _state.update { it.copy(pendingImport = null) }
-        if (prepared != null) viewModelScope.launch { transfer.discard(prepared) }
+        if (prepared != null) viewModelScope.launch { withContext(NonCancellable) { transfer.discard(prepared) } }
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -310,8 +310,9 @@ class DataViewModel(
     }
 }
 
-private fun Throwable.rootMessage(): String {
+/** The deepest cause's message: wrappers such as `AppError.Unexpected` carry none of their own. */
+private fun Throwable.rootMessage(fallback: String = "database error"): String {
     var t: Throwable = this
     while (t.cause != null && t.cause !== t) t = t.cause!!
-    return t.message ?: "database error"
+    return t.message ?: fallback
 }

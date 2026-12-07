@@ -20,6 +20,7 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.FixedAppClock
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -111,6 +112,13 @@ class DataViewModelTest {
         vm.export { block -> block(nullSink()) }
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertTrue(s.message!!.startsWith("Export failed: disk full"), s.message)
+    }
+
+    @Test fun exportErrorShowsTheRootCause() {
+        transfer.exportResult = DataResult.Error(com.lattice.core.data.util.AppError.Unexpected(java.io.IOException("disk full")))
+        vm.export { block -> block(nullSink()) }
+        val s = await { vm.state.first { !it.busy && it.message != null } }
+        assertEquals("Export failed: disk full. Nothing was written.", s.message)
     }
 
     @Test fun refusedFileSaysWhyAndChangesNothing() {
@@ -205,6 +213,37 @@ class DataViewModelTest {
         assertFalse(vm.state.value.imported)
         assertEquals(listOf(p), transfer.discarded)
         assertTrue(transfer.committed.isEmpty())
+    }
+
+    @Test fun cancelStillDiscardsWhenTheScreenGoesAway() {
+        val p = prepared()
+        transfer.prepareResult = DataResult.Success(p)
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transfer.discardGate = gate
+        vm.cancelImport()
+        // The ViewModel is cleared while the discard is still running.
+        vm.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+        gate.complete(Unit)
+        assertEquals(listOf(p), transfer.discarded)
+    }
+
+    @Test fun aSecondPickWithoutCancelDiscardsTheFirstAndConfirmCommitsTheSecond() {
+        val first = prepared(staging = "photos-import-1")
+        transfer.prepareResult = DataResult.Success(first)
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        val second = prepared(staging = "photos-import-2")
+        transfer.prepareResult = DataResult.Success(second)
+        pick()
+        await { vm.state.first { it.pendingImport != null && !it.busy } }
+        assertEquals(listOf(first), transfer.discarded)
+
+        vm.confirmImport()
+        await { vm.state.first { it.imported } }
+        assertEquals(listOf(second), transfer.committed)
+        assertEquals(listOf(first), transfer.discarded)
     }
 
     @Test fun aSecondPickDiscardsTheFirstStaging() {

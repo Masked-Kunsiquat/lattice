@@ -429,8 +429,8 @@ class ZipBackupTransfer(
         private const val BAD_IMAGE = "One of the photos in this export can't be read, so it can't be imported."
         private const val KEY_FAILED = "Photos can't be unlocked right now, so the import can't continue. Try again."
         private const val SWAP_PENDING = "Photos from an earlier import are still being put in place. Restart Lattice and try again"
-        private const val ZIP_TOO_LARGE = "This backup is too large to restore (over 2 GB)."
-        private const val JSON_TOO_LARGE = "This backup's journal data is too large to restore (over 64 MB)."
+        private const val ZIP_TOO_LARGE = "This backup is too large to restore (over 2 GB)"
+        private const val JSON_TOO_LARGE = "This backup's journal data is too large to restore (over 64 MB)"
     }
 }
 
