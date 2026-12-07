@@ -2,6 +2,7 @@ package com.lattice.core.data.photos
 
 import com.lattice.core.data.time.AppClock
 import java.io.File
+import java.io.FileOutputStream
 
 /** The files under `root/photos`: `<name>.img` and `<name>.thumb`, each one encrypted blob. */
 class PhotoFiles(root: File, private val clock: AppClock) {
@@ -13,11 +14,15 @@ class PhotoFiles(root: File, private val clock: AppClock) {
 
     /** Writes [blob] to a `.tmp` file in [dir], then renames it into place. */
     fun write(dir: File, name: String, variant: PhotoVariant, blob: ByteArray) {
+        require(isPhotoName(name)) { "Not a photo name" }
         dir.mkdirs()
         val target = File(dir, fileName(name, variant))
         val tmp = File(dir, target.name + TMP)
         try {
-            tmp.writeBytes(blob)
+            FileOutputStream(tmp).use {
+                it.write(blob)
+                it.fd.sync()
+            }
             if (!tmp.renameTo(target)) throw java.io.IOException("Could not move a photo file into place")
         } finally {
             tmp.delete()
@@ -25,7 +30,7 @@ class PhotoFiles(root: File, private val clock: AppClock) {
     }
 
     fun readBlob(name: String, variant: PhotoVariant): ByteArray? =
-        try {
+        if (!isPhotoName(name)) null else try {
             File(dir, fileName(name, variant)).takeIf { it.isFile }?.readBytes()
         } catch (e: java.io.IOException) {
             null
@@ -33,6 +38,7 @@ class PhotoFiles(root: File, private val clock: AppClock) {
 
     fun delete(names: Collection<String>) {
         for (name in names) {
+            if (!isPhotoName(name)) continue
             for (variant in PhotoVariant.entries) File(dir, fileName(name, variant)).delete()
         }
     }
@@ -54,6 +60,8 @@ class PhotoFiles(root: File, private val clock: AppClock) {
     }
 
     private companion object {
+        val UUID_NAME = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+        fun isPhotoName(name: String) = UUID_NAME.matches(name)
         const val TMP = ".tmp"
         const val MAX_AGE_MS = 24L * 60 * 60 * 1000
     }

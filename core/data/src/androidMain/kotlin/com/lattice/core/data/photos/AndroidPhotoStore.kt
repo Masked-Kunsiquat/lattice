@@ -30,7 +30,11 @@ class AndroidPhotoStore(
             if (bytes.size > MAX_SOURCE_BYTES) return@withContext refused
             val name = Uuid.random().toString()
             try {
-                val processed = processor.process(bytes) ?: return@withContext refused
+                val processed = try {
+                    processor.process(bytes)
+                } catch (e: OutOfMemoryError) {
+                    null
+                } ?: return@withContext refused
                 val full = cipher.encrypt(processed.full, files.fileName(name, PhotoVariant.FULL))
                 val thumb = cipher.encrypt(processed.thumb, files.fileName(name, PhotoVariant.THUMB))
                 files.dir.mkdirs()
@@ -42,7 +46,7 @@ class AndroidPhotoStore(
                 throw e
             } catch (e: Exception) {
                 files.delete(listOf(name))
-                DataResult.Error(e)
+                DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
             }
         }
 

@@ -3,6 +3,7 @@ package com.lattice.core.data.photos
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PhotoCipherTest {
@@ -40,5 +41,12 @@ class PhotoCipherTest {
         val blob = cipher.encrypt(plain, "a.img")
         assertNull(PhotoCipher { error("key lost") }.decrypt(blob, "a.img"))
         assertNull(cipher.decrypt(ByteArray(5), "a.img"))
+    }
+
+    @Test
+    fun wrongKeySizeIsRefused() {
+        val short = PhotoCipher { ByteArray(24) }
+        assertFailsWith<IllegalArgumentException> { short.encrypt(plain, "a.img") }
+        assertNull(short.decrypt(cipher.encrypt(plain, "a.img"), "a.img"))
     }
 }
