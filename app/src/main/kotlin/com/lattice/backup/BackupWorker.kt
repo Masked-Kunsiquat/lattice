@@ -9,6 +9,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
@@ -41,6 +42,7 @@ class BackupWorker(
     params: WorkerParameters,
     private val store: BackupFolderStore,
     private val transfer: BackupTransfer,
+    private val maintenance: PhotoMaintenance,
     private val clock: AppClock,
 ) : CoroutineWorker(context, params) {
 
@@ -49,6 +51,8 @@ class BackupWorker(
         val folder = store.folderUri.first()?.let(Uri::parse) ?: return Result.success()
         if (!store.hasPermission(folder)) return lost()
         return try {
+            // A worker can start the process: let start-up recovery finish before reading photo files.
+            maintenance.awaitReady()
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
                     .writeBackup(backupFileName(clock.today())) { sink -> exportTo(sink) }

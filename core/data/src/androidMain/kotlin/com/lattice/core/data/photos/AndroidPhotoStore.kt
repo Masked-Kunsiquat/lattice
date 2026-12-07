@@ -21,11 +21,14 @@ class AndroidPhotoStore(
     private val files: PhotoFiles,
     private val cipher: PhotoCipher,
     private val processor: PhotoProcessor,
+    /** Suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`). */
+    private val awaitReady: suspend () -> Unit = {},
 ) : PhotoStore {
 
     @OptIn(ExperimentalUuidApi::class)
     override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> =
         withContext(Dispatchers.IO) {
+            awaitReady()
             val refused = DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD))
             if (bytes.size > MAX_SOURCE_BYTES) return@withContext refused
             val name = Uuid.random().toString()
@@ -57,6 +60,7 @@ class AndroidPhotoStore(
         }
 
     override suspend fun delete(fileNames: Collection<String>) {
+        awaitReady()
         withContext(Dispatchers.IO) { files.delete(fileNames) }
     }
 

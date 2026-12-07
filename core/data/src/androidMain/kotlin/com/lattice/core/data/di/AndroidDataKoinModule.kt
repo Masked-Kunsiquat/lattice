@@ -31,10 +31,11 @@ val androidDataModule = module {
     single { PhotoCipher(get<PhotoKey>()) }
     single { PhotoFiles(androidContext().filesDir, get<AppClock>()) }
     single<PhotoProcessor> { BitmapPhotoProcessor() }
-    single<PhotoStore> { AndroidPhotoStore(get(), get(), get()) }
+    single<PhotoStore> { AndroidPhotoStore(get(), get(), get(), get<PhotoMaintenance>()::awaitReady) }
     // The swap asks the rows lazily: the database is only opened when recovery needs it.
     single { PhotoSwap(androidContext().filesDir) { get<BackupRows>().photoFileNames() } }
-    single { PhotoMaintenance(get(), get(), get<BackupRows>()) }
+    // Lazy rows: building this must not open the database (a lost key would throw here).
+    single { PhotoMaintenance(get(), get(), photoFileNames = { get<BackupRows>().photoFileNames() }) }
     single<BackupTransfer> {
         val clock = get<AppClock>()
         val keys = get<PhotoKeyStore>()

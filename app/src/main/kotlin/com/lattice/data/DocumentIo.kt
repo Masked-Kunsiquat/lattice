@@ -1,6 +1,7 @@
 package com.lattice.data
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,6 +9,7 @@ import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.features.settings.DocumentActions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -72,6 +74,16 @@ class DocumentIo(activity: ComponentActivity) {
 
     /** Runs [block] against a sink that writes to [uri] through the content resolver, truncating whatever was there. */
     private suspend fun write(uri: Uri, block: suspend (BackupSink) -> Unit) = withContext(Dispatchers.IO) {
+        try {
+            writeTo(uri, block)
+        } catch (e: Throwable) {
+            // A failed export must not leave a half-written file ("Nothing was written."). Best effort.
+            withContext(NonCancellable) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
+            throw e
+        }
+    }
+
+    private suspend fun writeTo(uri: Uri, block: suspend (BackupSink) -> Unit) {
         // "wt" truncates; a provider that rejects it gets "w" (CreateDocument made the file empty).
         val stream = try {
             resolver.openOutputStream(uri, "wt")

@@ -1,7 +1,6 @@
 package com.lattice.core.data.photos
 
 import android.util.Log
-import com.lattice.core.data.backup.BackupRows
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -14,6 +13,9 @@ import kotlinx.coroutines.withContext
  * that was interrupted), and only then [PhotoFiles.sweep] against the rows' file names. An import
  * must not stage or commit before this has finished, so it calls [awaitReady] first.
  *
+ * [photoFileNames] is a lazy lookup: constructing this class opens nothing, so a database whose
+ * key is lost fails inside [run], not while the object is being built.
+ *
  * A failure (the database cannot be opened, a folder cannot be moved) is passed to [onFailure]
  * and releases [awaitReady] all the same; the sweep is skipped, since it must never run against
  * an unresolved swap. Nothing here logs a file name; the default [onFailure] logs the exception
@@ -22,7 +24,7 @@ import kotlinx.coroutines.withContext
 class PhotoMaintenance(
     private val swap: PhotoSwap,
     private val files: PhotoFiles,
-    private val rows: BackupRows,
+    private val photoFileNames: suspend () -> Set<String>,
     private val onFailure: (Throwable) -> Unit = { Log.w(TAG, "photo maintenance failed: ${it::class.java.simpleName}") },
 ) {
     private val lock = Mutex()
@@ -35,14 +37,16 @@ class PhotoMaintenance(
             try {
                 withContext(Dispatchers.IO) {
                     swap.recover()
-                    files.sweep(rows.photoFileNames())
+                    files.sweep(photoFileNames())
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 onFailure(e)
+            } finally {
+                // Success, failure or cancellation: never leave an import waiting forever.
+                ready.complete(Unit)
             }
-            ready.complete(Unit)
         }
     }
 

@@ -37,7 +37,7 @@ class PhotoMaintenanceTest {
         }
     }
     private val swap = PhotoSwap(root) { rows.photoFileNames() }
-    private fun maintenance() = PhotoMaintenance(swap, files, rows) { failures += it }
+    private fun maintenance() = PhotoMaintenance(swap, files, { rows.photoFileNames() }) { failures += it }
 
     private fun photo(name: String) = File(photos, "$name.img").apply {
         writeBytes(byteArrayOf(1))
@@ -78,6 +78,30 @@ class PhotoMaintenanceTest {
         assertEquals(1, failures.size)
         assertIs<IllegalStateException>(failures[0])
         assertTrue(a.exists()) // a failed run sweeps nothing
+    }
+
+    @Test fun constructingNeverCallsTheLookup() = runTest {
+        var calls = 0
+        PhotoMaintenance(swap, files, { calls++; emptySet() }) { failures += it }
+        assertEquals(0, calls)
+    }
+
+    @Test fun aThrowingLookupStillReleasesAwaitReady() = runTest {
+        val m = PhotoMaintenance(swap, files, { throw IllegalStateException("key lost") }) { failures += it }
+        m.run()
+        m.awaitReady()
+        assertEquals(1, failures.size)
+    }
+
+    @Test fun cancellationStillReleasesAwaitReady() = runTest {
+        val m = maintenance()
+        gate = CompletableDeferred() // run() blocks in the lookup
+        val job = launch { m.run() }
+        testScheduler.advanceUntilIdle()
+        job.cancel()
+        job.join()
+        m.awaitReady() // must not hang
+        assertTrue(failures.isEmpty())
     }
 
     @Test fun runsOncePerProcess() = runTest {

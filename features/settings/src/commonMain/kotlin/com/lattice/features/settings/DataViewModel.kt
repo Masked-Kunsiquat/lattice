@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,15 +33,24 @@ import kotlinx.coroutines.launch
 
 /**
  * The counts an import confirmation shows: what the file holds, which replaces everything.
- * [photosRemoved] is how many photos the import deletes because the file brings none.
+ * [photosRemoved] is how many photos the import deletes because the file brings none;
+ * [photoCountUnknown] is set when the file has no photos and the current count could not be read.
  */
-data class ImportPreview(val entries: Int, val people: Int, val trackers: Int, val photosRemoved: Int = 0) {
+data class ImportPreview(
+    val entries: Int,
+    val people: Int,
+    val trackers: Int,
+    val photosRemoved: Int = 0,
+    val photoCountUnknown: Boolean = false,
+) {
     val question: String get() = "Replace everything with: $entries entries, $people people, $trackers trackers?"
 
     /** Shown when the file has no photos and some exist now; null otherwise. */
     val photoWarning: String?
         get() = if (photosRemoved > 0) {
             "This backup has no photos: your $photosRemoved ${if (photosRemoved == 1) "photo" else "photos"} will be removed."
+        } else if (photoCountUnknown) {
+            "This backup has no photos: your photos will be removed."
         } else {
             null
         }
@@ -209,8 +220,11 @@ class DataViewModel(
             try {
                 read { source -> result = transfer.prepareImport(source) }
             } catch (e: CancellationException) {
+                discardStaged(result)
                 throw e
             } catch (e: Exception) {
+                // The file was staged but closing or reading it failed afterwards: nothing may keep it.
+                discardStaged(result)
                 _state.update { it.copy(busy = false, message = "Could not read the file: ${e.message ?: "unknown error"}. Nothing was changed.") }
                 return@launch
             }
@@ -218,16 +232,26 @@ class DataViewModel(
                 is DataResult.Success -> {
                     val prepared = r.data
                     pending = prepared
-                    val removed = if (prepared.photoCount == 0) {
-                        (journal.photoCount() as? DataResult.Success)?.data ?: 0
-                    } else {
-                        0
+                    var removed = 0
+                    var unknown = false
+                    if (prepared.photoCount == 0) {
+                        val count = try {
+                            journal.photoCount()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            DataResult.Error(e)
+                        }
+                        when (count) {
+                            is DataResult.Success -> removed = count.data
+                            else -> unknown = true
+                        }
                     }
                     val doc = prepared.document
                     _state.update {
                         it.copy(
                             busy = false,
-                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed),
+                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed, unknown),
                         )
                     }
                 }
@@ -239,6 +263,13 @@ class DataViewModel(
                 else -> _state.update { it.copy(busy = false, message = "Could not read the file. Nothing was changed.") }
             }
         }
+    }
+
+    /** Deletes what a successful [BackupTransfer.prepareImport] staged, even if the caller is being cancelled. */
+    private suspend fun discardStaged(result: DataResult<PreparedImport>?) {
+        val prepared = (result as? DataResult.Success)?.data ?: return
+        if (pending === prepared) pending = null
+        withContext(NonCancellable) { transfer.discard(prepared) }
     }
 
     /** Replaces everything with the pending file; its photos swap in with the rows. */

@@ -56,7 +56,7 @@ class BackupFolderStore(
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
         )
         if (previous != null && previous != uri) release(previous)
-        context.autoBackupStore.edit { it[FOLDER] = uri; it.remove(LOST) }
+        context.autoBackupStore.edit { it[FOLDER] = uri; it.remove(LOST); it.remove(LEFT_OUT) }
         scheduler.schedule()
     }
 
@@ -71,7 +71,7 @@ class BackupFolderStore(
     /** Called by the worker when the folder is unusable: clears it, cancels the job and flags it for the Data screen. */
     suspend fun markLost() {
         folderUri.first()?.let(::release)
-        context.autoBackupStore.edit { it.remove(FOLDER); it[LOST] = true }
+        context.autoBackupStore.edit { it.remove(FOLDER); it[LOST] = true; it.remove(LEFT_OUT) }
         scheduler.cancel()
     }
 

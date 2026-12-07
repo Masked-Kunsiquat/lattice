@@ -18,6 +18,8 @@ import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.FixedAppClock
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -157,6 +159,27 @@ class DataViewModelTest {
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
         assertEquals("This backup has no photos: your 1 photo will be removed.", preview.photoWarning)
+    }
+
+    @Test fun unreadablePhotoCountStillWarns() {
+        val p = prepared(photos = 0)
+        // The count query fails: its table is gone.
+        await { db.useWriterConnection { c -> c.execSQL("DROP TABLE entry_photos") } }
+        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings())
+        transfer.prepareResult = DataResult.Success(p)
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        assertEquals("This backup has no photos: your photos will be removed.", preview.photoWarning)
+    }
+
+    @Test fun readFailureAfterPrepareDiscardsTheStaging() {
+        val p = prepared()
+        transfer.prepareResult = DataResult.Success(p)
+        vm.importFrom { block -> block(BackupSource { -1 }); throw java.io.IOException("close failed") }
+        val s = await { vm.state.first { !it.busy && it.message != null } }
+        assertTrue(s.message!!.startsWith("Could not read"), s.message)
+        assertNull(s.pendingImport)
+        assertEquals(listOf(p), transfer.discarded)
     }
 
     @Test fun noWarningWhenTheBackupHasPhotosOrNoneExist() {
