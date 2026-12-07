@@ -153,6 +153,36 @@ class PhotoSwapTest {
     }
 
     @Test
+    fun anUnmarkedStagingThatMatchesTheRowsIsAdopted() = runTest {
+        // The rows were committed but the marker's rename was lost (a power cut).
+        fill(photos, O)
+        fill(staging, N)
+        rowNames = setOf(N)
+        swap.recover()
+        swap.recover()
+        assertNewState()
+    }
+
+    @Test
+    fun anUnmarkedEmptyStagingIsNotAdopted() = runTest {
+        fill(photos, O)
+        staging.mkdirs()
+        rowNames = emptySet()
+        swap.recover()
+        assertOldState()
+    }
+
+    @Test
+    fun withoutAMarkerPhotosOldIsRestoredOrDeleted() = runTest {
+        fill(old, O)
+        swap.recover()
+        assertOldState()
+        fill(old, N)
+        swap.recover()
+        assertOldState()
+    }
+
+    @Test
     fun swapMovesStagingIntoPlace() = runTest {
         fill(photos, O)
         fill(staging, N)

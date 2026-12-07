@@ -9,6 +9,7 @@ import com.lattice.core.data.photos.ProcessedPhoto
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -45,15 +46,26 @@ class ZipBackupTransferTest {
         if (src.isEmpty()) null else ProcessedPhoto(src, src, 640, 480)
     }
 
-    private fun transfer(zipCap: Long = ZipBackupTransfer.MAX_ZIP_BYTES) = ZipBackupTransfer(
+    /** When true, moving a folder onto `photos/` fails (a rename the file system refuses). */
+    private var blockPhotosMove = false
+    private val swap = PhotoSwap(root, { rows.photoFileNames() }) { from, to ->
+        if (blockPhotosMove && to.name == "photos") false else from.renameTo(to)
+    }
+
+    private fun transfer(
+        zipCap: Long = ZipBackupTransfer.MAX_ZIP_BYTES,
+        jsonCap: Long = ZipBackupTransfer.MAX_JSON_BYTES,
+        processor: com.lattice.core.data.photos.PhotoProcessor = this.processor,
+    ) = ZipBackupTransfer(
         rows = rows,
         files = files,
         cipher = cipher,
         processor = processor,
         renewKeyIfUnusable = { renewCalls++ },
-        swap = PhotoSwap(root) { rows.photoFileNames() },
+        swap = swap,
         clock = clock,
         zipCap = zipCap,
+        jsonCap = jsonCap,
     )
 
     @AfterTest
@@ -66,10 +78,14 @@ class ZipBackupTransferTest {
     private class FakeRows : BackupRows {
         var doc: BackupDocument = document(emptyList())
         var failReplace = false
+
+        /** The rows change, then an error is reported (an exception after the commit). */
+        var applyThenFail = false
         override suspend fun snapshot() = doc
         override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> {
             if (failReplace) return DataResult.Error(AppError.DatabaseError.ConstraintViolation("no"))
             this.doc = doc
+            if (applyThenFail) return DataResult.Error(AppError.DatabaseError.QueryError(IllegalStateException("after commit")))
             return DataResult.Success(Unit)
         }
         override suspend fun photoFileNames() = doc.photos.map { it.fileName }.toSet()
@@ -263,6 +279,7 @@ class ZipBackupTransferTest {
         assertTrue(rows.doc.photos.isEmpty())
         assertTrue(files.dir.list().orEmpty().isEmpty())
         assertNoStaging()
+        assertEquals(0, renewCalls) // a JSON import writes no photo, so it leaves the key alone
         assertFalse(File(root, "photos-swap").exists())
     }
 
@@ -297,6 +314,167 @@ class ZipBackupTransferTest {
     fun notABackupIsRefused() = runTest {
         assertRefused(transfer().prepareImport(source("hello".encodeToByteArray())))
         assertRefused(transfer().prepareImport(source("PK not really a zip".encodeToByteArray())))
+    }
+
+    @Test
+    fun anErrorAfterTheRowsChangedStillSwapsThePhotos() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        rows.applyThenFail = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+        assertEquals(listOf(B), rows.doc.photos.map { it.fileName })
+        assertContentEquals(image(B), readStored(B))
+        assertNull(files.readBlob(A, PhotoVariant.FULL))
+        assertNoStaging()
+        assertFalse(File(root, "photos-swap").exists())
+    }
+
+    @Test
+    fun aFailedSwapAfterCommitKeepsTheMarkerAndBlocksTheNextCommit() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val first = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        blockPhotosMove = true
+        // The rows are replaced, so the import succeeded; the swap is left to recovery.
+        assertIs<DataResult.Success<Unit>>(t.commitImport(first))
+        assertTrue(File(root, "photos-swap").exists())
+        assertTrue(File(root, assertNotNull(first.stagingName)).isDirectory)
+
+        // A second import cannot overwrite the pending marker while the swap still fails.
+        val second = prepare(t, zip("backup.json" to json(document(listOf(row(1, C)))), "photos/$C.jpg" to image(C)))
+        assertIs<DataResult.Error>(t.commitImport(second))
+        assertEquals(listOf(B), rows.doc.photos.map { it.fileName })
+        assertTrue(File(root, assertNotNull(first.stagingName)).isDirectory, "the first import's photos are kept")
+        assertFalse(File(root, assertNotNull(second.stagingName)).exists())
+
+        // Start-up recovery finishes the first import.
+        blockPhotosMove = false
+        swap.recover()
+        assertContentEquals(image(B), readStored(B))
+        assertFalse(File(root, "photos-swap").exists())
+        assertFalse(File(root, "photos-old").exists())
+        assertNoStaging()
+    }
+
+    @Test
+    fun aPendingMarkerIsResolvedBeforeTheNextCommit() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val first = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        blockPhotosMove = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(first))
+        blockPhotosMove = false
+        val second = prepare(t, zip("backup.json" to json(document(listOf(row(1, C)))), "photos/$C.jpg" to image(C)))
+        assertIs<DataResult.Success<Unit>>(t.commitImport(second))
+        assertEquals(listOf(C), rows.doc.photos.map { it.fileName })
+        assertEquals(setOf("$C.img", "$C.thumb"), files.dir.list().orEmpty().toSet())
+        assertNoStaging()
+        assertFalse(File(root, "photos-swap").exists())
+    }
+
+    @Test
+    fun jsonOverItsCapIsRefused() = runTest {
+        val v2 = v2Json()
+        assertRefused(transfer(jsonCap = v2.size - 1L).prepareImport(source(v2)))
+        val atCap = transfer(jsonCap = v2.size.toLong())
+        atCap.discard(prepare(atCap, v2))
+        val inZip = zip("backup.json" to json(document(emptyList())))
+        assertRefused(transfer(jsonCap = 10).prepareImport(source(inZip)))
+    }
+
+    @Test
+    fun aSecondBackupJsonIsRefused() = runTest {
+        val doc = json(document(emptyList()))
+        assertRefused(transfer().prepareImport(source(renamed(zip("backup.json" to doc, "backup.jsoX" to doc), "backup.jsoX", "backup.json"))))
+    }
+
+    @Test
+    fun aRepeatedImageIsRefused() = runTest {
+        val doc = json(document(listOf(row(1, A))))
+        val bytes = zip("backup.json" to doc, "photos/$A.jpg" to image(A), "photos/$B.jpg" to image(A))
+        assertRefused(transfer().prepareImport(source(renamed(bytes, B, A))))
+    }
+
+    @Test
+    fun aMalformedEntryNameIsRefused() = runTest {
+        // Invalid UTF-8 in a local header's name: ZipInputStream throws IllegalArgumentException.
+        val bytes = zip("backup.json" to json(document(emptyList())))
+        val name = "backup.json".encodeToByteArray()
+        val at = indexOf(bytes, name)
+        bytes[at] = 0xC3.toByte()
+        bytes[at + 1] = 0x28
+        assertRefused(transfer().prepareImport(source(bytes)))
+    }
+
+    @Test
+    fun aSourceThatStopsReturningDataFails() = runTest {
+        val result = transfer().prepareImport { 0 }
+        assertIs<DataResult.Error>(result)
+        assertNoStaging()
+    }
+
+    @Test
+    fun exportStoresImagesUncompressed() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val (bytes, _) = exportBytes()
+        ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                if (e.name.startsWith("photos/")) assertEquals(ZipEntry.STORED, e.method)
+            }
+        }
+    }
+
+    @Test
+    fun cancellingWhileStagingLeavesNoStagingFolder() = runTest {
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val slow = com.lattice.core.data.photos.PhotoProcessor { src ->
+            started.complete(Unit)
+            release.await()
+            ProcessedPhoto(src, src, 640, 480)
+        }
+        val bytes = zip(
+            "backup.json" to json(document(listOf(row(1, A), row(2, B)))),
+            "photos/$A.jpg" to image(A),
+            "photos/$B.jpg" to image(B),
+        )
+        val t = transfer(processor = slow)
+        val job = launch(kotlinx.coroutines.Dispatchers.Default) { t.prepareImport(source(bytes)) }
+        started.await()
+        job.cancel()
+        release.countDown()
+        job.join()
+        assertNoStaging()
+    }
+
+    private suspend fun prepare(t: ZipBackupTransfer, bytes: ByteArray): PreparedImport =
+        assertIs<DataResult.Success<PreparedImport>>(t.prepareImport(source(bytes))).data
+
+    /** Renames every occurrence of [from] in the archive's headers to [to] (same length). */
+    private fun renamed(bytes: ByteArray, from: String, to: String): ByteArray {
+        require(from.length == to.length)
+        val f = from.encodeToByteArray()
+        val r = to.encodeToByteArray()
+        var at = indexOf(bytes, f)
+        while (at >= 0) {
+            r.copyInto(bytes, at)
+            at = indexOf(bytes, f)
+        }
+        return bytes
+    }
+
+    private fun indexOf(bytes: ByteArray, part: ByteArray): Int {
+        outer@ for (i in 0..bytes.size - part.size) {
+            for (j in part.indices) if (bytes[i + j] != part[j]) continue@outer
+            return i
+        }
+        return -1
     }
 
     /** A format 2 export: no `photos` list. */

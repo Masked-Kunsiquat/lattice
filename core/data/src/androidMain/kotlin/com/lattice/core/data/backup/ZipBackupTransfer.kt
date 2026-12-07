@@ -16,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
@@ -23,6 +24,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PushbackInputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
@@ -70,7 +72,7 @@ class ZipBackupTransfer(
             val doc = rows.snapshot()
             var leftOut = 0
             val kept = ArrayList<PhotoRow>(doc.photos.size)
-            ZipOutputStream(SinkStream(sink)).use { zip ->
+            ZipOutputStream(BufferedOutputStream(SinkStream(sink), BUFFER_SIZE)).use { zip ->
                 for (row in doc.photos) {
                     currentCoroutineContext().ensureActive()
                     val full = files.fileName(row.fileName, PhotoVariant.FULL)
@@ -79,7 +81,16 @@ class ZipBackupTransfer(
                         leftOut++
                         continue
                     }
-                    zip.putNextEntry(ZipEntry("$PHOTOS_PREFIX${row.fileName}$JPG"))
+                    // JPEG does not deflate: store it, which needs the size and CRC up front.
+                    val crc = CRC32().apply { update(plain) }
+                    zip.putNextEntry(
+                        ZipEntry("$PHOTOS_PREFIX${row.fileName}$JPG").apply {
+                            method = ZipEntry.STORED
+                            size = plain.size.toLong()
+                            compressedSize = plain.size.toLong()
+                            this.crc = crc.value
+                        },
+                    )
                     zip.write(plain)
                     zip.closeEntry()
                     kept += row
@@ -119,7 +130,9 @@ class ZipBackupTransfer(
                 DataResult.Error(
                     when {
                         counted.exceeded -> BackupFormatException(TOO_BIG, e)
-                        e is ZipException || e is EOFException -> BackupFormatException(DAMAGED_ZIP, e)
+                        // ZipInputStream throws IllegalArgumentException for a malformed entry name.
+                        e is ZipException || e is EOFException || e is IllegalArgumentException ->
+                            BackupFormatException(DAMAGED_ZIP, e)
                         e is AppError -> e
                         else -> AppError.Unexpected(e)
                     },
@@ -131,12 +144,8 @@ class ZipBackupTransfer(
     private fun prepareJson(input: InputStream): PreparedImport {
         val bytes = input.readCapped(jsonCap) ?: throw BackupFormatException(TOO_BIG)
         val doc = BackupCodec.decodeStandalone(bytes)
-        // Best effort: this import writes no photo, so a key the Keystore cannot make now must
-        // not block it. A key that works is left alone.
-        try {
-            renewKeyIfUnusable()
-        } catch (_: Exception) {
-        }
+        // No key renewal here: this import writes no photo, and a transient unwrap failure must
+        // not set a working photo.key aside for an import the user may still cancel.
         val staging = newStagingDir()
         return PreparedImport(doc, photoCount = 0, stagingName = staging.name)
     }
@@ -238,6 +247,19 @@ class ZipBackupTransfer(
     }
 
     private suspend fun commit(prepared: PreparedImport): DataResult<Unit> {
+        // An earlier commit whose swap failed left its marker: finish or undo it first. A marker
+        // that is still there must not be overwritten, or that import's staging folder would
+        // lose its only record and start-up recovery would delete it.
+        try {
+            withContext(NonCancellable) { swap.resolveMarker() }
+        } catch (_: Exception) {
+            // checked just below
+        }
+        if (swap.hasMarker()) {
+            prepared.stagingName?.takeIf { PhotoSwap.isStagingName(it) }?.let { discardQuietly(File(root, it)) }
+            return DataResult.Error(AppError.Unexpected(IllegalStateException("An earlier import is not finished")))
+        }
+
         val staging = try {
             prepared.stagingName?.let { name ->
                 require(PhotoSwap.isStagingName(name)) { "Not a staging folder name" }
@@ -246,6 +268,16 @@ class ZipBackupTransfer(
         } catch (e: Exception) {
             return DataResult.Error(AppError.Unexpected(e))
         }
+        val before = try {
+            rows.photoFileNames()
+        } catch (e: CancellationException) {
+            discardQuietly(staging)
+            throw e
+        } catch (e: Exception) {
+            discardQuietly(staging)
+            return DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
+        }
+        val incoming = swap.stagedNames(staging)
         try {
             swap.writeMarker(staging.name)
         } catch (e: Exception) {
@@ -253,46 +285,40 @@ class ZipBackupTransfer(
             return DataResult.Error(AppError.Unexpected(e))
         }
 
-        val replaced = try {
+        val replaced: DataResult<Unit> = try {
             rows.replaceAll(prepared.document)
         } catch (e: Throwable) {
-            // Cancelled or crashed inside replaceAll: it may or may not have committed. The rows'
-            // names decide, exactly as start-up recovery would.
+            DataResult.Error(e)
+        }
+        if (replaced is DataResult.Success) {
+            // The rows are replaced. Finish even if cancelled: the rows now name the staged photos.
             withContext(NonCancellable) {
                 try {
-                    swap.resolveMarker()
-                } catch (_: Exception) {
-                    // the marker stays; start-up recovery finishes it
+                    swap.swap(staging)
+                    swap.clearMarker()
+                } catch (_: IOException) {
+                    // The marker stays: the next commit or start-up recovery finishes the swap.
                 }
             }
-            if (e is CancellationException) throw e
-            return DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
-        }
-        if (replaced is DataResult.Error) {
-            // The transaction rolled back: the old rows and photos stay.
-            try {
-                PhotoSwap.discard(staging)
-                swap.clearMarker()
-            } catch (_: IOException) {
-                // start-up recovery: the rows still name the old photos, so it undoes the import
-            }
-            return replaced
+            return DataResult.Success(Unit)
         }
 
-        // The rows are replaced. Finish even if cancelled: the rows now name the staged photos.
-        withContext(NonCancellable) {
+        // An error, or a throw (cancellation included): the transaction may still have committed
+        // (an exception after the commit is reported the same way). The rows' names decide,
+        // exactly as start-up recovery would.
+        val failure = (replaced as DataResult.Error).throwable
+        val resolution = withContext(NonCancellable) {
             try {
-                swap.swap(staging)
-                swap.clearMarker()
-            } catch (_: IOException) {
-                try {
-                    swap.resolveMarker()
-                } catch (_: Exception) {
-                    // the marker stays; start-up recovery finishes the swap
-                }
+                swap.resolveMarker()
+            } catch (_: Exception) {
+                null // the marker stays; the next commit or start-up recovery resolves it
             }
         }
-        return DataResult.Success(Unit)
+        if (failure is CancellationException) throw failure
+        // FINISHED means the rows name the staged photos. If they named the same photos before,
+        // that proves nothing, so the error stands.
+        if (resolution == PhotoSwap.Resolution.FINISHED && incoming != before) return DataResult.Success(Unit)
+        return DataResult.Error(failure as? AppError ?: AppError.Unexpected(failure))
     }
 
     override suspend fun discard(prepared: PreparedImport) {
@@ -357,20 +383,29 @@ private class SourceStream(private val source: BackupSource) : InputStream() {
 
     override fun read(): Int {
         val one = ByteArray(1)
-        while (true) {
-            val n = source.read(one)
-            if (n < 0) return -1
-            if (n == 1) return one[0].toInt() and 0xFF
-        }
+        return if (readSome(one) < 0) -1 else one[0].toInt() and 0xFF
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (len == 0) return 0
-        if (off == 0 && len == b.size) return source.read(b)
+        if (off == 0 && len == b.size) return readSome(b)
         if (scratch.size != len) scratch = ByteArray(len)
-        val n = source.read(scratch)
+        val n = readSome(scratch)
         if (n > 0) System.arraycopy(scratch, 0, b, off, n)
         return n
+    }
+
+    /** Reads at least one byte or the end. A source that keeps returning 0 is an error, not a spin. */
+    private fun readSome(buffer: ByteArray): Int {
+        repeat(MAX_EMPTY_READS) {
+            val n = source.read(buffer)
+            if (n != 0) return n
+        }
+        throw IOException("The file stopped returning data")
+    }
+
+    private companion object {
+        const val MAX_EMPTY_READS = 16
     }
 }
 
