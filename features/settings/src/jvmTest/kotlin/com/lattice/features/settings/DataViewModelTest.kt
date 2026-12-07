@@ -1,7 +1,15 @@
 package com.lattice.features.settings
 
 import com.lattice.core.data.testing.InMemoryPhotoStore
-import com.lattice.core.data.backup.BackupCodec
+import com.lattice.core.data.backup.BackupFormatException
+import com.lattice.core.data.backup.BackupSink
+import com.lattice.core.data.backup.BackupSource
+import com.lattice.core.data.backup.ExportReport
+import com.lattice.core.data.backup.PreparedImport
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.testing.FakeBackupTransfer
+import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -35,6 +43,7 @@ class DataViewModelTest {
     private lateinit var db: LatticeDatabase
     private lateinit var journal: JournalRepository
     private lateinit var backup: BackupRepository
+    private lateinit var transfer: FakeBackupTransfer
     private lateinit var vm: DataViewModel
 
     @BeforeTest fun setUp() {
@@ -42,7 +51,8 @@ class DataViewModelTest {
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         backup = BackupRepository(db, clock)
-        vm = DataViewModel(backup, clock, FakeAutoBackupSettings())
+        transfer = FakeBackupTransfer()
+        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings())
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
             journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))
@@ -58,17 +68,34 @@ class DataViewModelTest {
 
     private fun texts(): List<String> = await { journal.timeline().first().map { it.text } }
 
-    @Test fun exportFileNameUsesTheClockDate() {
-        assertEquals("lattice-export-2026-12-04.json", vm.exportFileName())
+    private fun prepared(photos: Int = 0, staging: String? = "photos-import-1") =
+        PreparedImport(await { backup.snapshot() }, photos, staging)
+
+    private fun pick() = vm.importFrom { block -> block(BackupSource { -1 }) }
+
+    private fun nullSink() = BackupSink { _, _, _ -> }
+
+    @Test fun exportFileNameIsAZipDatedByTheClock() {
+        assertEquals("lattice-export-2026-12-04.zip", vm.exportFileName())
     }
 
-    @Test fun exportWritesTheSnapshot() {
-        var written: ByteArray? = null
-        vm.export { written = it }
-        await { vm.state.first { !it.busy && it.message != null } }
-        val doc = BackupCodec.decode(assertNotNull(written))
-        assertEquals(listOf("first"), doc.entries.map { it.text })
-        assertEquals("Exported 1 entries, 1 people, 12 trackers.", vm.state.value.message)
+    @Test fun exportStreamsThroughTheTransfer() {
+        var written = ByteArray(0)
+        vm.export { block -> block(BackupSink { b, o, l -> written += b.copyOfRange(o, o + l) }) }
+        val s = await { vm.state.first { !it.busy && it.message != null } }
+        assertEquals(1, transfer.exports)
+        assertEquals("export", written.decodeToString())
+        assertEquals("Export saved.", s.message)
+    }
+
+    @Test fun exportReportsLeftOutPhotos() {
+        transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 2))
+        vm.export { block -> block(nullSink()) }
+        assertEquals("Export saved. 2 photos couldn't be included.", await { vm.state.first { !it.busy && it.message != null } }.message)
+
+        transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 1))
+        vm.export { block -> block(nullSink()) }
+        assertEquals("Export saved. 1 photo couldn't be included.", await { vm.state.first { !it.busy && it.message?.contains("1 photo") == true } }.message)
     }
 
     @Test fun exportFailureIsReported() {
@@ -77,12 +104,20 @@ class DataViewModelTest {
         assertTrue(s.message!!.startsWith("Export failed"), s.message)
     }
 
-    @Test fun badFileIsRefusedAndNothingChanges() {
-        vm.import("{\"app\":\"hangr\",\"formatVersion\":1}".encodeToByteArray())
+    @Test fun exportErrorResultIsReported() {
+        transfer.exportResult = DataResult.Error(java.io.IOException("disk full"))
+        vm.export { block -> block(nullSink()) }
+        val s = await { vm.state.first { !it.busy && it.message != null } }
+        assertTrue(s.message!!.startsWith("Export failed: disk full"), s.message)
+    }
+
+    @Test fun refusedFileSaysWhyAndChangesNothing() {
+        transfer.prepareResult = DataResult.Error(BackupFormatException("This file is not a Lattice export."))
+        pick()
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertNull(s.pendingImport)
-        assertTrue("Lattice" in s.message!!, s.message)
-        assertEquals(listOf("first"), texts())
+        assertEquals("This file is not a Lattice export. Nothing was changed.", s.message)
+        assertTrue(transfer.committed.isEmpty())
     }
 
     @Test fun unreadableFileIsRefused() {
@@ -92,42 +127,84 @@ class DataViewModelTest {
         assertTrue(s.message!!.startsWith("Could not read"), s.message)
     }
 
-    @Test fun importAsksWithCountsThenReplacesOnConfirm() {
-        val bytes = BackupCodec.encode(await { backup.snapshot() })
-        await { journal.saveCheckIn(CheckInDraft(Mood(-1.0, null), emptyList(), emptyList(), "added later")) }
-
-        vm.import(bytes)
+    @Test fun importAsksWithCountsThenCommitsOnConfirm() {
+        val p = prepared()
+        transfer.prepareResult = DataResult.Success(p)
+        pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
         assertEquals(ImportPreview(entries = 1, people = 1, trackers = 12), preview)
         assertEquals("Replace everything with: 1 entries, 1 people, 12 trackers?", preview.question)
-        assertEquals(setOf("first", "added later"), texts().toSet()) // nothing changed before confirm
+        assertNull(preview.photoWarning)
+        assertTrue(transfer.committed.isEmpty())
 
         vm.confirmImport()
         assertTrue(await { vm.state.first { it.imported } }.imported)
-        assertEquals(listOf("first"), texts())
+        assertEquals(listOf(p), transfer.committed)
+        assertTrue(transfer.discarded.isEmpty())
     }
 
-    @Test fun cancelLeavesDataAlone() {
-        val bytes = BackupCodec.encode(await { backup.snapshot() })
-        await { journal.saveCheckIn(CheckInDraft(Mood(-1.0, null), emptyList(), emptyList(), "added later")) }
-        vm.import(bytes)
+    @Test fun importOfAPhotolessBackupWarnsAboutRemoval() {
+        await { journal.saveEntry(null, EntryDraft("pics", null, clock.now(), listOf(PhotoRef("a", 10, 10), PhotoRef("b", 10, 10)))) }
+        transfer.prepareResult = DataResult.Success(prepared(photos = 0))
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        assertEquals("This backup has no photos: your 2 photos will be removed.", preview.photoWarning)
+    }
+
+    @Test fun singularPhotoWarning() {
+        await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10)))) }
+        transfer.prepareResult = DataResult.Success(prepared(photos = 0))
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        assertEquals("This backup has no photos: your 1 photo will be removed.", preview.photoWarning)
+    }
+
+    @Test fun noWarningWhenTheBackupHasPhotosOrNoneExist() {
+        await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10)))) }
+        transfer.prepareResult = DataResult.Success(prepared(photos = 3))
+        pick()
+        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning)
+    }
+
+    @Test fun noWarningWhenThereAreNoPhotosToLose() {
+        transfer.prepareResult = DataResult.Success(prepared(photos = 0))
+        pick()
+        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning)
+    }
+
+    @Test fun cancelDiscardsTheStaging() {
+        val p = prepared()
+        transfer.prepareResult = DataResult.Success(p)
+        pick()
         await { vm.state.first { it.pendingImport != null } }
         vm.cancelImport()
         assertNull(vm.state.value.pendingImport)
         assertFalse(vm.state.value.imported)
-        assertEquals(setOf("first", "added later"), texts().toSet())
+        assertEquals(listOf(p), transfer.discarded)
+        assertTrue(transfer.committed.isEmpty())
     }
 
-    @Test fun failedReplaceReportsAndKeepsData() {
-        val doc = await { backup.snapshot() }
-        // A repeated tag passes the codec but fails the database's UNIQUE index mid-import.
-        val broken = doc.copy(trackers = doc.trackers + doc.trackers.first().copy(id = 999))
-        vm.import(BackupCodec.encode(broken))
+    @Test fun aSecondPickDiscardsTheFirstStaging() {
+        val first = prepared(staging = "photos-import-1")
+        transfer.prepareResult = DataResult.Success(first)
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        transfer.prepareResult = DataResult.Success(prepared(staging = "photos-import-2"))
+        vm.cancelImport()
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        assertEquals(listOf(first), transfer.discarded)
+    }
+
+    @Test fun failedCommitReportsAndDoesNotDiscard() {
+        transfer.prepareResult = DataResult.Success(prepared())
+        transfer.commitResult = DataResult.Error(IllegalStateException("database error"))
+        pick()
         await { vm.state.first { it.pendingImport != null } }
         vm.confirmImport()
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertFalse(s.imported)
-        assertTrue(s.message!!.startsWith("Import failed"), s.message)
-        assertEquals(listOf("first"), texts())
+        assertEquals("Import failed: database error. Nothing was changed.", s.message)
+        assertTrue(transfer.discarded.isEmpty()) // the commit cleans up after itself
     }
 }

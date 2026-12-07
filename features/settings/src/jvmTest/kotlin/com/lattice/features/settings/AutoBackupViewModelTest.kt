@@ -12,6 +12,9 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.testing.FakeBackupTransfer
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -28,12 +31,21 @@ class AutoBackupViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
         settings = FakeAutoBackupSettings()
-        vm = DataViewModel(BackupRepository(db, clock), clock, settings)
+        vm = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings)
     }
 
     @AfterTest fun tearDown() {
         db.close()
         Dispatchers.resetMain()
+    }
+
+    @Test fun lastRunLeftOutPhotosShowOnTheDataScreen() {
+        assertEquals(0, vm.autoBackup.value.photosLeftOut)
+        settings.simulateLeftOut(3)
+        assertEquals(3, vm.autoBackup.value.photosLeftOut)
+        assertEquals("3 photos couldn't be included", vm.autoBackup.value.leftOutMessage)
+        settings.simulateLeftOut(0)
+        assertEquals(null, vm.autoBackup.value.leftOutMessage)
     }
 
     @Test fun startsWithNoFolder() {
@@ -90,7 +102,7 @@ class AutoBackupViewModelTest {
 
     @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
         settings.failReads = true
-        val flaky = DataViewModel(BackupRepository(db, clock), clock, settings)
+        val flaky = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings)
         assertTrue(flaky.autoBackup.value.loadError)
         settings.failReads = false
         flaky.retryAutoBackupLoad()

@@ -21,6 +21,9 @@ interface AutoBackupSettings {
      */
     val folderLost: Flow<Boolean>
 
+    /** How many photos the last automatic backup had to leave out (unreadable files); 0 when none. */
+    val lastPhotosLeftOut: Flow<Int>
+
     /** Turns automatic backup on for [uri], or off for null. Throws if the folder cannot be used. */
     suspend fun setFolder(uri: String?)
 }

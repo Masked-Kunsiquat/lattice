@@ -64,7 +64,7 @@ fun DataScreen(
 
             Text("Export", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Saves all your entries, check-ins, people and trackers to one JSON file.",
+                "Saves all your entries, check-ins, people, trackers and photos to one zip file.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
@@ -79,7 +79,7 @@ fun DataScreen(
 
             Text("Import", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             Text(
-                "Replaces everything in Lattice with the contents of a Lattice export file. You'll be asked to confirm first.",
+                "Replaces everything in Lattice with the contents of a Lattice export file (a zip, or an older JSON file). You'll be asked to confirm first.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedButton(
@@ -114,6 +114,9 @@ fun DataScreen(
                     "Last backup: ${auto.lastBackupText ?: "none yet"}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                auto.leftOutMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
             }
             if (!auto.loadError) OutlinedButton(
                 onClick = { documents?.pickFolder { uri -> viewModel.chooseBackupFolder(uri) } },
@@ -145,7 +148,8 @@ fun DataScreen(
             text = {
                 Text(
                     preview.question + "\n\nEverything in Lattice now is deleted and cannot be recovered. " +
-                        "Export first if you want to keep it.",
+                        "Export first if you want to keep it." +
+                        (preview.photoWarning?.let { "\n\n$it" } ?: ""),
                 )
             },
             confirmButton = { TextButton(onClick = viewModel::confirmImport) { Text("Replace everything") } },
