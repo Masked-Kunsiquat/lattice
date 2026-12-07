@@ -8,6 +8,7 @@ import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.GiftEntity
 import com.lattice.core.data.db.entities.PersonDateEntity
 import com.lattice.core.data.db.entities.PersonDetailEntity
@@ -77,6 +78,9 @@ interface BackupDao {
     @Query("SELECT * FROM stay_in_touch ORDER BY person_id")
     suspend fun stayInTouch(): List<StayInTouchEntity>
 
+    @Query("SELECT * FROM entry_photos ORDER BY id")
+    suspend fun photos(): List<EntryPhotoEntity>
+
     // --- Built-ins missing after an import ---
 
     @Query("SELECT builtin_key FROM detail_categories WHERE builtin_key IS NOT NULL")
@@ -92,6 +96,9 @@ interface BackupDao {
     suspend fun nextLabelSortOrder(): Int
 
     // --- Deletes (children first; see BackupRepository.replaceAll) ---
+
+    @Query("DELETE FROM entry_photos")
+    suspend fun deletePhotos()
 
     @Query("DELETE FROM snoozes")
     suspend fun deleteSnoozes()
@@ -147,6 +154,7 @@ interface BackupDao {
     // --- Inserts with the given ids (parents first) ---
 
     @Insert suspend fun insertEntries(rows: List<EntryEntity>)
+    @Insert suspend fun insertPhotos(rows: List<EntryPhotoEntity>)
     @Insert suspend fun insertTrackers(rows: List<TrackerEntity>)
     @Insert suspend fun insertTrackerEvents(rows: List<TrackerEventEntity>)
     @Insert suspend fun insertPeople(rows: List<PersonEntity>)

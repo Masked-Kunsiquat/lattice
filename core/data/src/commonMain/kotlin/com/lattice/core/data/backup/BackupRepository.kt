@@ -38,6 +38,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             personLabels = dao.personLabels().map { it.toRow() },
             personLinks = dao.personLinks().map { it.toRow() },
             stayInTouch = dao.stayInTouch().map { it.toRow() },
+            photos = dao.photos().map { it.toRow() },
         )
     }
 
@@ -54,6 +55,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
      */
     suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = dataCall {
         db.writeTransaction {
+            dao.deletePhotos()
             dao.deleteSnoozes() // keyed by ids that are about to be replaced; not exported
             dao.deleteStayInTouch()
             dao.deletePersonLinks()
@@ -73,6 +75,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.deleteEntries()
 
             dao.insertEntries(doc.entries.map { it.toEntity() })
+            dao.insertPhotos(doc.photos.map { it.toEntity() })
             dao.insertTrackers(doc.trackers.map { it.toEntity() })
             dao.insertTrackerEvents(doc.trackerEvents.map { it.toEntity() })
             dao.insertPeople(doc.people.map { it.toEntity() })

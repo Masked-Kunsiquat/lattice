@@ -11,6 +11,7 @@ import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.GiftEntity
 import com.lattice.core.data.db.entities.PersonDateEntity
 import com.lattice.core.data.db.entities.PersonDetailEntity
@@ -36,7 +37,7 @@ import kotlin.time.Instant
 const val BACKUP_APP = "lattice"
 
 /** The newest [BackupDocument.formatVersion] this build reads and the one it writes. */
-const val BACKUP_FORMAT_VERSION = 2
+const val BACKUP_FORMAT_VERSION = 3
 
 /**
  * The whole database as one JSON document (the export file, `lattice-export-<yyyy-MM-dd>.json`).
@@ -76,6 +77,8 @@ data class BackupDocument(
     val personLabels: List<PersonLabelRow>,
     val personLinks: List<PersonLinkRow>,
     val stayInTouch: List<StayInTouchRow>,
+    // Format 3: photo rows only. The image files travel in the export archive, not in this JSON.
+    val photos: List<PhotoRow>,
 )
 
 /** `entries`. Times are epoch ms; [localDate] is ISO `yyyy-MM-dd`. */
@@ -240,6 +243,18 @@ data class StayInTouchRow(
     val enabledAt: Long,
 )
 
+/** `entry_photos`. [fileName] is a lowercase UUID (the app-private file); [addedAt] is epoch ms. */
+@Serializable
+data class PhotoRow(
+    val id: Long,
+    val entryId: Long,
+    val fileName: String,
+    val position: Int,
+    val width: Int,
+    val height: Int,
+    val addedAt: Long,
+)
+
 /** [Instant] as epoch milliseconds, the way the database stores time. */
 internal object InstantEpochMillisSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor =
@@ -299,3 +314,6 @@ internal fun PersonLinkRow.toEntity() = PersonLinkEntity(id, personA, personB, l
 
 internal fun StayInTouchEntity.toRow() = StayInTouchRow(personId, everyWeeks, enabledAt)
 internal fun StayInTouchRow.toEntity() = StayInTouchEntity(personId, everyWeeks, enabledAt)
+
+internal fun EntryPhotoEntity.toRow() = PhotoRow(id, entryId, fileName, position, width, height, addedAt)
+internal fun PhotoRow.toEntity() = EntryPhotoEntity(id, entryId, fileName, position, width, height, addedAt)

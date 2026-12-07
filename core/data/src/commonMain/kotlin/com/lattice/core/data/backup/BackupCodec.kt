@@ -63,7 +63,11 @@ object BackupCodec {
         }
         if (version < 1) throw BackupFormatException("This Lattice export has no valid format version.")
 
-        val source = if (version == 1) upgradeV1(obj) else obj
+        val source = when (version) {
+            1 -> upgradeV2(upgradeV1(obj))
+            2 -> upgradeV2(obj)
+            else -> obj
+        }
         val doc = try {
             json.decodeFromJsonElement(BackupDocument.serializer(), source)
         } catch (e: SerializationException) {
@@ -88,6 +92,16 @@ object BackupCodec {
                 ("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION)),
         )
     }
+
+    /** A format 2 file predates photos: it must not carry them, and gets them empty. */
+    private fun upgradeV2(obj: JsonObject): JsonObject {
+        if ("photos" in obj) damaged("a format ${(obj["formatVersion"] as? JsonPrimitive)?.content ?: 2} file contains photos")
+        return JsonObject(
+            obj + ("photos" to JsonArray(emptyList())) + ("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION)),
+        )
+    }
+
+    private val PHOTO_FILE_NAME = Regex("^[0-9a-f-]{36}$")
 
     private const val NOT_LATTICE = "This file isn't a Lattice export."
 
@@ -134,6 +148,18 @@ object BackupCodec {
         for (r in doc.contexts) ref(r.entryId in entryIds, "a context points at a missing entry")
 
         validatePeopleMemory(doc, entryIds, personIds)
+        validatePhotos(doc, entryIds)
+    }
+
+    private fun validatePhotos(doc: BackupDocument, entryIds: Set<Long>) {
+        uniquePositive("photos", doc.photos.map { it.id })
+        if (doc.photos.map { it.fileName }.toSet().size != doc.photos.size) damaged("a photo file name is repeated")
+        for (r in doc.photos) {
+            if (r.entryId !in entryIds) damaged("photo ${r.id} points at a missing entry")
+            if (!PHOTO_FILE_NAME.matches(r.fileName)) damaged("photo ${r.id} has an invalid file name")
+            if (r.position < 0) damaged("photo ${r.id} has a negative position")
+            if (r.width <= 0 || r.height <= 0) damaged("photo ${r.id} has an invalid size")
+        }
     }
 
     private fun validatePeopleMemory(doc: BackupDocument, entryIds: Set<Long>, personIds: Set<Long>) {
