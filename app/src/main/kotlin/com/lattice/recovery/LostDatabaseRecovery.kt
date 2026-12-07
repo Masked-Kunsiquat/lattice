@@ -31,14 +31,17 @@ class LostDatabaseRecovery(
 ) {
 
     /**
-     * Moves the database files aside, then the key files. Returns the renamed files.
+     * Moves the database files aside, then the key files, then the `photos/` directory and `photo.key`. Returns the renamed files.
      *
      * @throws IOException if a file cannot be moved; files moved so far stay moved, the database
      * (moved last) and the key are kept, so trying again picks up where this stopped.
      */
-    fun startFresh(dbFile: File, keyFile: File, nowMillis: Long): List<File> {
+    fun startFresh(dbFile: File, keyFile: File, nowMillis: Long, photoDir: File, photoKeyFile: File): List<File> {
+        // Photos go after the database and db.key, so an interruption still shows the recovery screen.
         val moved = moveAside(dbFile, DATABASE_SUFFIXES, nowMillis) +
-            moveAside(keyFile, KEY_SUFFIXES, nowMillis)
+            moveAside(keyFile, KEY_SUFFIXES, nowMillis) +
+            moveAside(photoDir, listOf(""), nowMillis) +
+            moveAside(photoKeyFile, KEY_SUFFIXES, nowMillis)
         dropUnusableWrappingKey()
         return moved
     }

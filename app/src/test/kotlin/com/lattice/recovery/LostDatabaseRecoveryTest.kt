@@ -24,6 +24,37 @@ class LostDatabaseRecoveryTest {
         return File(databases, "lattice.db") to File(noBackup, "db.key")
     }
 
+    private fun photoDir(db: File) = File(db.parentFile.parentFile, "photos")
+    private fun photoKey(db: File) = File(db.parentFile.parentFile, "no_backup/photo.key")
+
+    @Test fun startFreshSetsPhotosAside() {
+        val (db, key) = dirs()
+        db.writeText("journal")
+        key.writeText("k")
+        val dir = photoDir(db).also { it.mkdirs() }
+        File(dir, "a.img").writeText("enc")
+        photoKey(db).writeText("pk")
+        val order = mutableListOf<String>()
+        val recording = LostDatabaseRecovery(
+            dropUnusableWrappingKey = {},
+            rename = { from, to -> order += from.name; from.renameTo(to) },
+        )
+
+        recording.startFresh(db, key, now, dir, photoKey(db))
+
+        assertEquals(listOf("lattice.db", "db.key", "photos", "photo.key"), order)
+        assertFalse(dir.exists())
+        assertFalse(photoKey(db).exists())
+        assertEquals("enc", File(dir.parentFile, "photos.lost-$now/a.img").readText())
+        assertEquals("pk", File(photoKey(db).parentFile, "photo.key.lost-$now").readText())
+    }
+
+    @Test fun missingPhotosAreSkipped() {
+        val (db, key) = dirs()
+        key.writeText("k")
+        assertEquals(listOf("db.key.lost-$now"), recovery.startFresh(db, key, now, photoDir(db), photoKey(db)).map { it.name })
+    }
+
     @Test fun renamesEveryDatabaseFileAndNeverDeletesThem() {
         val (db, key) = dirs()
         val names = listOf("lattice.db", "lattice.db-wal", "lattice.db-shm", "lattice.db-journal")
@@ -31,7 +62,7 @@ class LostDatabaseRecoveryTest {
         key.writeText("k")
         File(key.path + ".tmp").writeText("t")
 
-        recovery.startFresh(db, key, now)
+        recovery.startFresh(db, key, now, photoDir(db), photoKey(db))
 
         names.forEach { name ->
             assertFalse(File(db.parentFile, name).exists())
@@ -51,7 +82,7 @@ class LostDatabaseRecoveryTest {
             rename = { from, to -> order += from.name; from.renameTo(to) },
         )
 
-        recording.startFresh(db, key, now)
+        recording.startFresh(db, key, now, photoDir(db), photoKey(db))
 
         assertEquals("lattice.db", order.filter { it.startsWith("lattice.db") }.last())
     }
@@ -67,7 +98,7 @@ class LostDatabaseRecoveryTest {
         )
 
         try {
-            failing.startFresh(db, key, now)
+            failing.startFresh(db, key, now, photoDir(db), photoKey(db))
             fail("expected IOException")
         } catch (_: IOException) {
         }
@@ -83,7 +114,7 @@ class LostDatabaseRecoveryTest {
         key.writeText("k")
         File(key.path + ".tmp").writeText("t")
 
-        recovery.startFresh(db, key, now)
+        recovery.startFresh(db, key, now, photoDir(db), photoKey(db))
 
         assertFalse(key.exists())
         assertFalse(File(key.path + ".tmp").exists())
@@ -96,7 +127,7 @@ class LostDatabaseRecoveryTest {
         db.writeBytes(byteArrayOf(1, 2, 3))
         File(db.path + "-wal").writeText("wal")
 
-        val moved = recovery.startFresh(db, key, now)
+        val moved = recovery.startFresh(db, key, now, photoDir(db), photoKey(db))
 
         assertEquals(
             listOf("lattice.db-wal.lost-$now", "lattice.db.lost-$now"),
@@ -111,7 +142,7 @@ class LostDatabaseRecoveryTest {
         File(db.parentFile, "lattice.db.lost-$now").writeText("earlier")
         db.writeText("now")
 
-        val moved = recovery.startFresh(db, key, now)
+        val moved = recovery.startFresh(db, key, now, photoDir(db), photoKey(db))
 
         assertEquals("earlier", File(db.parentFile, "lattice.db.lost-$now").readText())
         assertEquals("now", moved.single().readText())
@@ -121,7 +152,7 @@ class LostDatabaseRecoveryTest {
     @Test fun nothingToMoveStillSetsTheKeyAside() {
         val (db, key) = dirs()
         key.writeText("k")
-        assertEquals(listOf("db.key.lost-$now"), recovery.startFresh(db, key, now).map { it.name })
+        assertEquals(listOf("db.key.lost-$now"), recovery.startFresh(db, key, now, photoDir(db), photoKey(db)).map { it.name })
         assertFalse(key.exists())
         assertEquals(1, keyDropped)
     }

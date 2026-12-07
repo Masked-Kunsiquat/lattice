@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.DatabaseKeyStore
+import com.lattice.core.data.photos.PhotoKeyStore
+import java.io.File
 import com.lattice.core.data.db.LATTICE_DATABASE_NAME
 import com.lattice.core.data.db.checkOpens
 import com.lattice.core.data.db.closeAndReset
@@ -108,9 +110,16 @@ class MainActivity : ComponentActivity() {
     private fun startFresh(): Boolean {
         return try {
             LatticeDatabase.closeAndReset()
-            LostDatabaseRecovery(dropUnusableWrappingKey = DatabaseKeyStore::dropWrappingKeyIfUnusable).startFresh(
+            LostDatabaseRecovery(
+                dropUnusableWrappingKey = {
+                    DatabaseKeyStore.dropWrappingKeyIfUnusable()
+                    PhotoKeyStore.dropWrappingKeyIfUnusable()
+                },
+            ).startFresh(
                 dbFile = getDatabasePath(LATTICE_DATABASE_NAME),
                 keyFile = DatabaseKeyStore.keyFile(this),
+                photoDir = File(filesDir, "photos"),
+                photoKeyFile = PhotoKeyStore.keyFile(this),
                 nowMillis = get<AppClock>().now().toEpochMilliseconds(),
             )
             restartProcess()
