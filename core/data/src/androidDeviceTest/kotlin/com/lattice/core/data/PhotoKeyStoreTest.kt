@@ -25,14 +25,19 @@ class PhotoKeyStoreTest {
 
     private fun store() = PhotoKeyStore(context, file, alias)
 
+    /** When true, the final rename onto photo-test.key fails (a crash, or a refused rename). */
+    private var failFinalRename = false
+    private fun failingStore() = PhotoKeyStore(context, file, alias) { from, to ->
+        if (failFinalRename && to == file) false else from.renameTo(to)
+    }
+
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     /** Test files only: `photo-test.key`, its `.tmp` and every `photo-test.key.lost-*` archive. */
     private fun resetAll() {
-        file.delete()
-        File(context.noBackupFilesDir, "photo-test.key.tmp").delete()
+        // Test files only: photo-test.key and every sibling it leaves (.tmp, .tmp.stale-*, .lost-*).
         context.noBackupFilesDir.listFiles().orEmpty()
-            .filter { it.name.startsWith("photo-test.key.lost-") }
+            .filter { it.name.startsWith("photo-test.key") }
             .forEach { it.delete() }
         keyStore().deleteEntry(alias)
     }
@@ -130,6 +135,50 @@ class PhotoKeyStoreTest {
         assertContentEquals(key, store().bytes())
         assertContentEquals("photo".encodeToByteArray(), PhotoCipher(store()).decrypt(blob, "a.img"))
         assertContentEquals(oldFile, File(file.parentFile, "photo-test.key.lost-77").readBytes())
+    }
+
+    @Test
+    fun aFailedFinalRenameLeavesPhotoKeyAndKeepsACopy() {
+        val s = failingStore()
+        val key = s.bytes()
+        val blob = PhotoCipher(s).encrypt("photo".encodeToByteArray(), "a.img")
+        val damaged = byteArrayOf(1, 2, 3, 4, 5)
+        file.writeBytes(damaged)
+        failFinalRename = true
+        assertFailsWith<PhotoKeyLostException> { s.replaceUnusable(77L) }
+        assertContentEquals(damaged, file.readBytes(), "photo.key is never moved away")
+        assertContentEquals(damaged, File(file.parentFile, "photo-test.key.lost-77").readBytes())
+        // The next start finds the complete write-back and uses it: never a fresh key.
+        failFinalRename = false
+        assertContentEquals(key, store().bytes())
+        assertContentEquals("photo".encodeToByteArray(), PhotoCipher(store()).decrypt(blob, "a.img"))
+    }
+
+    @Test
+    fun aCrashBeforeTheFinalRenameNeverMintsAFreshKey() {
+        val s = failingStore()
+        val key = s.bytes()
+        val blob = PhotoCipher(s).encrypt("photo".encodeToByteArray(), "a.img")
+        file.delete()
+        failFinalRename = true
+        assertFailsWith<PhotoKeyLostException> { s.replaceUnusable(77L) }
+        assertTrue(!file.exists())
+        failFinalRename = false
+        val next = store()
+        assertContentEquals(key, next.bytes())
+        assertContentEquals("photo".encodeToByteArray(), PhotoCipher(next).decrypt(blob, "a.img"))
+    }
+
+    @Test
+    fun repeatedWriteBacksKeepOneCopyOfTheSameOldFile() {
+        val s = store()
+        s.bytes()
+        val damaged = byteArrayOf(1, 2, 3, 4, 5)
+        file.writeBytes(damaged)
+        s.replaceUnusable(77L)
+        file.writeBytes(damaged)
+        s.replaceUnusable(78L)
+        assertEquals(listOf("photo-test.key.lost-77"), lostFiles())
     }
 
     @Test

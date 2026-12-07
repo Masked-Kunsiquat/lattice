@@ -23,20 +23,70 @@ internal class WrappedKeyFile(
     private val file: File,
     private val alias: String,
     private val persistFailure: String = "Could not persist the key file",
+    /** The final `.tmp` → [file] rename (replaces atomically on Android); injectable for tests. */
+    private val move: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
+    /**
+     * Photo key only (the database key keeps its behaviour): a complete `.tmp` is the newest write
+     * of the key when [file] does not unwrap, so [load] finishes that write instead of letting a
+     * new key be made; and a write never overwrites an existing `.tmp` (it is set aside first).
+     */
+    private val recoverTmp: Boolean = false,
 ) {
+    private val tmp = File(file.parentFile, "${file.name}.tmp")
 
     /**
      * The key, or null if [file] does not exist. A fresh array each call.
      *
      * @throws WrappedKeyLostException if the file exists but cannot be unwrapped. The file is never touched.
      */
-    fun load(): ByteArray? = if (file.exists()) unwrap(file.readBytes()) else null
+    fun load(): ByteArray? {
+        if (recoverTmp) finishInterruptedWrite()?.let { return it }
+        return if (file.exists()) unwrap(file.readBytes()) else null
+    }
+
+    /**
+     * A `.tmp` that unwraps while [file] is missing or does not unwrap: a write that stopped before
+     * its final rename (a crash, or a refused rename). [file] is copied aside ([copyAside]), then
+     * the `.tmp` replaces it and its key is returned. Null if there is nothing to finish. A `.tmp`
+     * that does not unwrap, or one that [file] already matches, is left to [save].
+     */
+    private fun finishInterruptedWrite(): ByteArray? {
+        if (!tmp.exists()) return null
+        val fromTmp = try {
+            unwrap(tmp.readBytes())
+        } catch (_: WrappedKeyLostException) {
+            return null
+        }
+        val current = if (file.exists()) {
+            try {
+                unwrap(file.readBytes())
+            } catch (_: WrappedKeyLostException) {
+                null
+            }
+        } else {
+            null
+        }
+        if (current != null) {
+            // The file works and wins; a .tmp holding the same key is redundant.
+            if (current.contentEquals(fromTmp)) tmp.delete()
+            fromTmp.fill(0)
+            return current
+        }
+        try {
+            copyAside(file.lastModified())
+            check(move(tmp, file)) { persistFailure }
+        } catch (e: Throwable) {
+            fromTmp.fill(0)
+            throw e
+        }
+        return fromTmp
+    }
 
     /** Makes a new random key, wraps it, replaces [file] (atomically, via `.tmp`) and returns it. */
-    fun create(): ByteArray {
+    fun create(beforeReplace: () -> Unit = {}): ByteArray {
         val key = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
         try {
-            save(key)
+            save(key, beforeReplace)
         } catch (e: Throwable) {
             key.fill(0)
             throw e
@@ -46,18 +96,47 @@ internal class WrappedKeyFile(
 
     /**
      * Wraps [key] (making the Keystore key if it is missing) and writes it to a `.tmp` sibling;
-     * only then runs [beforeReplace] and renames the `.tmp` over [file]. A failure to wrap or
-     * write changes nothing. [key] is not zeroed.
+     * only then runs [beforeReplace] and renames the `.tmp` over [file] (an atomic replace on
+     * Android: [file] is either the old or the new copy, never missing). A failure to wrap or
+     * write changes nothing; a failed final rename leaves [file] as it was and the complete
+     * `.tmp` for [load] to finish. [key] is not zeroed.
      */
     fun save(key: ByteArray, beforeReplace: () -> Unit = {}) {
         val blob = wrap(key)
-        val tmp = File(file.parentFile, "${file.name}.tmp")
+        if (recoverTmp && tmp.exists()) {
+            // Never overwrite a .tmp: it may be the only complete copy of a key.
+            var stale = File(tmp.parentFile, "${tmp.name}.stale-1")
+            var n = 2
+            while (stale.exists()) stale = File(tmp.parentFile, "${tmp.name}.stale-${n++}")
+            check(tmp.renameTo(stale)) { persistFailure }
+        }
         FileOutputStream(tmp).use { out ->
             out.write(blob)
             out.fd.sync()
         }
         beforeReplace()
-        check(tmp.renameTo(file)) { persistFailure }
+        check(move(tmp, file)) { persistFailure }
+    }
+
+    /**
+     * Copies [file] (if it exists) to `<name>.lost-<suffixMillis>` (a counter is added if taken),
+     * durably, unless a `<name>.lost-*` copy with the same bytes already exists. The original is
+     * never moved or deleted here.
+     */
+    fun copyAside(suffixMillis: Long) {
+        if (!file.exists()) return
+        val bytes = file.readBytes()
+        val dir = file.parentFile ?: return
+        val prefix = "${file.name}.lost-"
+        val same = dir.listFiles().orEmpty().any { it.isFile && it.name.startsWith(prefix) && it.readBytes().contentEquals(bytes) }
+        if (same) return
+        var target = File(dir, "$prefix$suffixMillis")
+        var n = 1
+        while (target.exists()) target = File(dir, "$prefix$suffixMillis-${n++}")
+        FileOutputStream(target).use { out ->
+            out.write(bytes)
+            out.fd.sync()
+        }
     }
 
     /**

@@ -132,7 +132,11 @@ class PhotoSwap internal constructor(
             .filter { it.isFile && (it.name.endsWith(".img") || it.name.endsWith(".thumb")) && it.name !in installed }
         if (candidates.isEmpty()) return
         val cutoff = clock.now().toEpochMilliseconds() - PhotoFiles.SWEEP_GRACE_MS
-        // A photo counts as recent if any of its files is: both encodings travel together.
+        // Decided per photo name, moved per file: a photo counts as recent if any of its files is,
+        // and is held if its name is in the rows. That assumes a photo's `.img` and `.thumb` live in
+        // the same folder: true, since staging folders are installed only when complete (every
+        // `.img` has its `.thumb`) and the store writes both into photos/. A lone file is still
+        // judged by its own name, so nothing the rows hold is ever left behind.
         val recent = candidates.filter { it.lastModified() >= cutoff }.mapTo(HashSet()) { it.name.substringBefore('.') }
         var held: Set<String>? = null
         var moved = false

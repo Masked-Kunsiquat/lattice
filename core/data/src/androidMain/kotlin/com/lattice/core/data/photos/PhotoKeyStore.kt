@@ -12,12 +12,16 @@ import java.io.File
  * key, and only one that is definitely gone (missing file or missing Keystore alias).
  * [bytes] returns a fresh copy each call (the cipher zeroes it). The key is never logged.
  */
-class PhotoKeyStore(
+class PhotoKeyStore internal constructor(
     context: Context,
-    private val file: File = keyFile(context),
-    private val alias: String = KEY_ALIAS,
+    private val file: File,
+    private val alias: String,
+    move: (File, File) -> Boolean,
 ) : PhotoKey {
-    private val wrapped = WrappedKeyFile(file, alias)
+    constructor(context: Context, file: File = keyFile(context), alias: String = KEY_ALIAS) :
+        this(context, file, alias, { from, to -> from.renameTo(to) })
+
+    private val wrapped = WrappedKeyFile(file, alias, move = move, recoverTmp = true)
     // Cached so every thumbnail decrypt does not unwrap through the Keystore; bytes() hands out copies.
     private var cached: ByteArray? = null
 
@@ -34,10 +38,17 @@ class PhotoKeyStore(
     }
 
     /**
-     * For a zip import, before it stages photos. Replaces the key ONLY when it is definitely gone:
-     * `photo.key` is missing (a key is made), or the Keystore alias does not exist (the file can
-     * never be unwrapped again: it is set aside as `photo.key.lost-<nowMillis>`, never overwritten
-     * or deleted, and a new key is made). A key that works is kept.
+     * For a zip import, before it stages photos. A key this process holds is never replaced
+     * ([keepCached]: it is written back if its file no longer unwraps to it). Otherwise the key is
+     * replaced ONLY when it is definitely gone: `photo.key` is missing (a key is made), or the
+     * Keystore alias does not exist (the file can never be unwrapped again: it is copied to
+     * `photo.key.lost-<nowMillis>` and then atomically replaced by a new key). A key that works
+     * is kept.
+     *
+     * Every write goes through `photo.key.tmp` and an atomic rename; `photo.key` is never moved
+     * away first, and a complete `.tmp` left by an interrupted write is finished on the next load
+     * instead of a new key being made. A `.lost-` copy is skipped when one with the same bytes
+     * already exists, so repeated hiccups do not pile them up.
      *
      * Any other failure (a file that does not unwrap, an unreadable Keystore, which may be
      * transient) is tried [ATTEMPTS] times and then thrown, with nothing renamed, deleted or
@@ -59,8 +70,8 @@ class PhotoKeyStore(
             try {
                 if (!file.exists()) return replaceWithNewKey()
                 if (!wrapped.aliasExists()) {
-                    setAside(nowMillis)
-                    return replaceWithNewKey()
+                    // The old file is copied aside, never moved: photo.key is replaced atomically.
+                    return replaceWithNewKey { wrapped.copyAside(nowMillis) }
                 }
                 val working = wrapped.load()
                 if (working != null) {
@@ -83,8 +94,9 @@ class PhotoKeyStore(
     /**
      * This process already holds the working key (it decrypted with it), so it is never replaced.
      * If `photo.key` no longer unwraps to it (file gone, alias gone, damaged), the key is written
-     * back, wrapped again (a missing alias is made), and any other file there is set aside first;
-     * otherwise the next start would make a new key and every photo would become unreadable.
+     * back, wrapped again (a missing alias is made), after the file there is copied to
+     * `photo.key.lost-<nowMillis>`; otherwise the next start would make a new key and every photo
+     * would become unreadable. `photo.key` stays in place until the atomic rename.
      *
      * @throws PhotoKeyLostException if it cannot be written back (nothing on disk changed then).
      */
@@ -97,7 +109,8 @@ class PhotoKeyStore(
         try {
             if (onDisk != null && onDisk.contentEquals(key)) return
             try {
-                wrapped.save(key) { if (file.exists()) setAside(nowMillis) }
+                // Copy, never move, the old file: until the atomic rename, photo.key stays in place.
+                wrapped.save(key) { wrapped.copyAside(nowMillis) }
             } catch (e: Exception) {
                 throw PhotoKeyLostException("The photo key could not be written back", e)
             }
@@ -106,18 +119,11 @@ class PhotoKeyStore(
         }
     }
 
-    private fun setAside(nowMillis: Long) {
-        var target = File(file.parentFile, "${file.name}.lost-$nowMillis")
-        var n = 1
-        while (target.exists()) target = File(file.parentFile, "${file.name}.lost-$nowMillis-${n++}")
-        check(file.renameTo(target)) { "Could not set the photo key aside" }
-    }
-
-    private fun replaceWithNewKey() {
+    private fun replaceWithNewKey(beforeReplace: () -> Unit = {}) {
         cached?.fill(0)
         cached = null
         cached = try {
-            wrapped.create()
+            wrapped.create(beforeReplace)
         } catch (e: WrappedKeyLostException) {
             throw PhotoKeyLostException(e.message.orEmpty(), e.cause)
         }
