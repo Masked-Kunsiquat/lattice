@@ -43,9 +43,20 @@ kotlin {
 
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
+            implementation(libs.koin.compose.viewmodel)
+
+            // Photos are decrypted in memory and handed to Coil; coil-compose only, no coil-network module.
+            implementation(libs.coil.compose)
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+        jvmTest.dependencies {
+            // Headless Compose UI tests (runComposeUiTest) on the desktop JVM.
+            implementation(libs.compose.mp.ui.test)
+            implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing)
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
