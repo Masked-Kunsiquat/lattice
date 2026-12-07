@@ -55,7 +55,7 @@ class DataViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         backup = BackupRepository(db, clock)
         transfer = FakeBackupTransfer()
-        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings())
+        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
             journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))
@@ -77,6 +77,15 @@ class DataViewModelTest {
     private fun pick() = vm.importFrom { block -> block(BackupSource { -1 }) }
 
     private fun nullSink() = BackupSink { _, _, _ -> }
+
+    @Test fun unfinishedPhotoRecoveryIsShown() {
+        val pending = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { true })
+        assertEquals(
+            "Some photos are still being restored. Restart Lattice to try again.",
+            await { pending.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage,
+        )
+        assertNull(vm.state.value.photoRecoveryMessage)
+    }
 
     @Test fun exportFileNameIsAZipDatedByTheClock() {
         assertEquals("lattice-export-2026-12-04.zip", vm.exportFileName())
@@ -173,7 +182,7 @@ class DataViewModelTest {
         val p = prepared(photos = 0)
         // The count query fails: its table is gone.
         await { db.useWriterConnection { c -> c.execSQL("DROP TABLE entry_photos") } }
-        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings())
+        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
         transfer.prepareResult = DataResult.Success(p)
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)

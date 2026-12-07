@@ -70,7 +70,12 @@ data class DataUiState(
     val message: String? = null,
     val pendingImport: ImportPreview? = null,
     val imported: Boolean = false,
+    /** Set when start-up recovery left an import's photos unrestored ([PhotoRecoveryStatus]). */
+    val photoRecoveryMessage: String? = null,
 )
+
+/** Shown while an import's photos could not be put in place by start-up recovery. */
+const val PHOTO_RECOVERY_PENDING_MESSAGE = "Some photos are still being restored. Restart Lattice to try again."
 
 /** Shown when the worker cleared an unusable backup folder. */
 const val BACKUP_FOLDER_LOST_MESSAGE = "Backup folder no longer available \u2014 choose it again"
@@ -101,6 +106,7 @@ class DataViewModel(
     private val journal: JournalRepository,
     private val clock: AppClock,
     private val autoBackupSettings: AutoBackupSettings,
+    private val photoRecovery: PhotoRecoveryStatus,
 ) : ViewModel() {
     private val autoBackupError = MutableStateFlow<String?>(null)
     // Each Retry re-subscribes to the settings.
@@ -166,6 +172,21 @@ class DataViewModel(
 
     private val _state = MutableStateFlow(DataUiState())
     val state: StateFlow<DataUiState> = _state.asStateFlow()
+
+    init {
+        // An import whose photos start-up recovery could not put in place: say so, instead of
+        // letting the restart after "import complete" look like a full success.
+        viewModelScope.launch {
+            val pending = try {
+                photoRecovery.pending()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            if (pending) _state.update { it.copy(photoRecoveryMessage = PHOTO_RECOVERY_PENDING_MESSAGE) }
+        }
+    }
 
     /** The staged import behind [DataUiState.pendingImport]; discarded unless it is committed. */
     private var pending: PreparedImport? = null

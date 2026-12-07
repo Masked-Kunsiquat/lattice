@@ -61,6 +61,9 @@ fun DataScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            state.photoRecoveryMessage?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
 
             Text("Export", style = MaterialTheme.typography.titleMedium)
             Text(

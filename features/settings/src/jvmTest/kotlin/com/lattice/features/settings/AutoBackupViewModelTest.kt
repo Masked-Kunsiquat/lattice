@@ -31,7 +31,7 @@ class AutoBackupViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
         settings = FakeAutoBackupSettings()
-        vm = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings)
+        vm = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings, PhotoRecoveryStatus { false })
     }
 
     @AfterTest fun tearDown() {
@@ -102,7 +102,7 @@ class AutoBackupViewModelTest {
 
     @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
         settings.failReads = true
-        val flaky = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings)
+        val flaky = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings, PhotoRecoveryStatus { false })
         assertTrue(flaky.autoBackup.value.loadError)
         settings.failReads = false
         flaky.retryAutoBackupLoad()

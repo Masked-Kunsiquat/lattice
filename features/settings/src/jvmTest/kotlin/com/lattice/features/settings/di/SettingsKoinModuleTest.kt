@@ -16,6 +16,6 @@ import kotlin.test.Test
 class SettingsKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun settingsModuleVerifies() {
-        settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, BackupTransfer::class, JournalRepository::class, AppClock::class, AutoBackupSettings::class, ReminderSettings::class, SuggestionSettings::class, NanoInitializer::class))
+        settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, BackupTransfer::class, JournalRepository::class, AppClock::class, AutoBackupSettings::class, com.lattice.features.settings.PhotoRecoveryStatus::class, ReminderSettings::class, SuggestionSettings::class, NanoInitializer::class))
     }
 }
