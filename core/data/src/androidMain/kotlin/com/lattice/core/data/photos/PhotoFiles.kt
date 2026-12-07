@@ -5,7 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 /** The files under `root/photos`: `<name>.img` and `<name>.thumb`, each one encrypted blob. */
-class PhotoFiles(root: File, private val clock: AppClock) {
+class PhotoFiles(val root: File, private val clock: AppClock) {
     val dir: File = File(root, "photos")
 
     /** The file name (also the cipher's AAD) of [variant] of photo [name]. */

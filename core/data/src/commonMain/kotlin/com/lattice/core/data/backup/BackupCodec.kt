@@ -38,7 +38,15 @@ object BackupCodec {
      * invalid (non-positive or duplicate id, a reference to a row that is not in the file, a bad
      * date, a mood outside `[-1, 1]`, a check-in without a valence).
      */
-    fun decode(bytes: ByteArray): BackupDocument {
+    fun decode(bytes: ByteArray): BackupDocument = decode(bytes, standalone = false)
+
+    /**
+     * [decode] for a JSON file imported on its own (not from an export zip). A format 3 file is
+     * refused: its photos travel only in the zip, so importing the JSON alone would lose them.
+     */
+    fun decodeStandalone(bytes: ByteArray): BackupDocument = decode(bytes, standalone = true)
+
+    private fun decode(bytes: ByteArray, standalone: Boolean): BackupDocument {
         val text = try {
             bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
         } catch (e: CharacterCodingException) {
@@ -62,6 +70,7 @@ object BackupCodec {
             )
         }
         if (version < 1) throw BackupFormatException("This Lattice export has no valid format version.")
+        if (standalone && version >= 3) throw BackupFormatException(STANDALONE_V3)
 
         val source = when (version) {
             1 -> upgradeV2(upgradeV1(obj))
@@ -104,6 +113,8 @@ object BackupCodec {
     private val PHOTO_FILE_NAME = Regex("^[0-9a-f-]{36}$")
 
     private const val NOT_LATTICE = "This file isn't a Lattice export."
+    private const val STANDALONE_V3 =
+        "This is the backup.json from inside a Lattice export. Import the whole .zip file instead, so its photos come too."
 
     private fun damaged(detail: String): Nothing =
         throw BackupFormatException("This Lattice export is incomplete or damaged: $detail.")

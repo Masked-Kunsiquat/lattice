@@ -39,6 +39,7 @@ class PhotoKeyStore(
      * Photos encrypted with the old key stay unreadable.
      *
      * @param nowMillis from the app's `AppClock`.
+     * @throws PhotoKeyLostException if the Keystore cannot make the new key.
      */
     @Synchronized
     fun replaceUnusable(nowMillis: Long) {
@@ -61,7 +62,11 @@ class PhotoKeyStore(
             check(file.renameTo(target)) { "Could not set the photo key aside" }
         }
         wrapped.dropAliasIfUnusable()
-        cached = wrapped.create()
+        cached = try {
+            wrapped.create()
+        } catch (e: WrappedKeyLostException) {
+            throw PhotoKeyLostException(e.message.orEmpty(), e.cause)
+        }
     }
 
     companion object {
