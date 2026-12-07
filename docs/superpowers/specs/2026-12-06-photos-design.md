@@ -92,7 +92,7 @@ A new table `entry_photos`:
 - **Keeping the key out of logs:** the photo key is never logged, like the passphrase.
 - **Lost key:**
   - If `photo.key` is missing or cannot be unwrapped while the database opens fine, photos show a placeholder ("This photo can't be opened") and nothing else breaks.
-  - The key-lost "Start fresh" flow (`LostDatabaseRecovery`) also renames `photos/` and `photo.key` to `.lost-<millis>`, in the same never-delete way it treats the database.
+  - The key-lost "Start fresh" flow (`LostDatabaseRecovery`) also renames `photos/`, every import leftover beside it (`photos-import-*`, `photos-old`, `*.discard` folders, then the `photos-swap` marker) and `photo.key` to `.lost-<millis>` (with a counter if that name is taken), in the same never-delete way it treats the database, and before the database files.
 - **Shared code:**
   - `PhotoStore` is an interface in `core/data` common code: write a photo from bytes (returning `file_name`, `width`, `height`), read the full image or the thumbnail as bytes, delete by name, and list all names.
   - The Android version lives in `core/data` androidMain.
@@ -121,7 +121,7 @@ A new table `entry_photos`:
 
 ### Consistency
 
-- **Rows are the truth.** Deleting an entry cascades to its rows, and its files are deleted after the commit.
+- **Rows are the truth.** Deleting an entry cascades to its rows, and its files are deleted after the commit, and only if no row names them by then (another save may have taken one). A save whose draft has no photo list (`photos = null`) keeps the entry's photos; only a list, empty included, replaces them.
 - **Sweep:**
   - runs at app start, in the background, after the database opens;
   - deletes any photo files with no row whose file time is older than **24 hours** (so a draft open right now is not swept);
@@ -153,21 +153,24 @@ A new table `entry_photos`:
   - **a format 3 JSON on its own** (no zip) is refused, because it would lose photos.
 - **Import order, so a bad file changes nothing:**
   1. Decode and check `backup.json`.
-  2. Process and encrypt every photo into `filesDir/photos-import-<millis>/`, building the thumbnails along the way.
+  2. Process and encrypt every photo into `filesDir/photos-import-<millis>/`, building the thumbnails along the way. Each photo is staged under a **fresh random file name**, never the backup's, and the imported rows are rewritten to it, so a staged name can only reach the database through this import's transaction. (Review fix.)
   3. Run `replaceAll` (one transaction), which now includes `entry_photos`.
     4. Only if it commits, move the current `photos/` aside, move the staging folder into place, and delete the old folder.
   5. If anything fails before step 4, delete the staging folder and leave everything unchanged.
-  6. If the photo key was missing or unusable, the import makes a new key before step 2 (dropping an unusable Keystore alias, as `dropWrappingKeyIfUnusable` does for the database). The old unreadable files are replaced in step 4. (Builder's call, made in review.)
+  6. Before step 2 a zip import makes sure there is a photo key. It replaces the key only when it is definitely gone: `photo.key` is missing, or its Keystore alias does not exist (the old file is then kept as `photo.key.lost-<millis>`). A key that exists but does not unlock (possibly a transient Keystore failure) is tried three times and then the import stops with "Photos can't be unlocked right now", renaming and deleting nothing; the import never deletes a Keystore alias. The old unreadable files are replaced in step 4. (Review fix.)
 - **Interrupted import:** a marker file, `photos-swap`, naming the staging folder is written before step 3 and removed after step 4. At start-up, before the sweep, a marker means an import was interrupted. Recovery is idempotent, so a crash during recovery is fine. (Builder's call, made in review.)
-  - **Rows committed:** the set of `entry_photos` names equals the set of names in the staging folder. Recovery finishes the swap:
+  - **Rows committed:** the `entry_photos` names include at least one name in the staging folder. The staged names are fresh, so this is proof; rows added after the commit (a photo saved while the swap was pending) do not hide it. Recovery finishes the swap:
     - if `photos/` still exists, move it to `photos-old`;
-    - if the staging folder exists, move it to `photos/`;
+    - move the staging folder to `photos/`;
     - delete `photos-old`;
     - remove the marker.
-  - **Not committed:** the sets differ, so the old rows are still in place. Recovery deletes the staging folder, moves `photos-old` back to `photos/` if `photos/` is missing, and removes the marker.
-  - The comparison is made only while the staging folder exists. If it is gone, the swap was already finished, so recovery only deletes `photos-old` and removes the marker.
+  - **Not committed:** the rows hold none of the staged names (or the staging folder is empty, which proves nothing, so recovery never installs it; if such an import did commit, the old files are orphans the sweep removes). Recovery first moves `photos-old` back to `photos/` if `photos/` is missing, then deletes the staging folder, and removes the marker.
+  - The check is made only while the staging folder exists. If it is gone, recovery moves `photos-old` back to `photos/` if `photos/` is missing (an undo that stopped half-way), and otherwise deletes `photos-old`; then it removes the marker.
+  - Without a marker, a staging folder is installed only if the commit wrote its `committing` sentinel, every `.img` has its `.thumb`, and the rows hold one of its names (the marker's rename was lost); any other staging folder is deleted.
+  - After the transaction reports an error or throws, the commit asks the rows the same question: if they hold a staged name, the import succeeded even if the folder move failed (the marker stays and start-up recovery finishes it). While a marker exists, adding a photo is refused ("This photo can't be added right now.") and the automatic backup waits.
 - **A photo that can't be read at export time** (its file is missing, deleted after the snapshot, or can't be decrypted): its row is left out of the zip, so the zip always imports. Export then says "N photos couldn't be included". The automatic backup still succeeds; the Data screen shows the same note from the last run. Nothing about the photo is logged except the count. (Builder's call, made in review.)
-- **Size cap:** the 64 MB import cap applies to JSON. A zip gets a separate cap of 2 GB, checked as it streams.
+- **Size cap:** the 64 MB import cap applies to JSON. A zip gets a separate cap of 2 GB, checked as it streams. An export (manual or automatic) that would pass either cap stops with an error instead of writing a backup that could not be restored. (Review fix.)
+- **Export and import commits** take the same lock; an export first finishes a pending swap and fails while one cannot finish, so a backup never silently lacks the photos of a committed import. (Review fix.)
 - **Daylio size estimate:** 103 photos at about 300–600 KB each, after shrinking, adds roughly 30–60 MB to each backup. That is acceptable, and the retention of 7 bounds it.
 
 ### Copy
