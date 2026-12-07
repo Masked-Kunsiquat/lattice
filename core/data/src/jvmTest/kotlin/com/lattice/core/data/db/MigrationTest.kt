@@ -98,4 +98,33 @@ class MigrationTest {
             )
         }
     }
+
+    @Test
+    fun migrate2To3CreatesEntryPhotos() {
+        helper.createDatabase(2).use { c ->
+            c.execSQL(
+                "INSERT INTO entries (id, kind, occurred_at, local_date, text, created_at, updated_at) " +
+                    "VALUES (1, 'entry', 1000, '2026-01-01', 'hi', 1000, 1000)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(3, listOf(MIGRATION_2_3)).use { c ->
+            c.execSQL("PRAGMA foreign_keys = ON")
+            c.execSQL(
+                "INSERT INTO entry_photos (entry_id, file_name, position, width, height, added_at) " +
+                    "VALUES (1, 'a.jpg', 0, 640, 480, 2000)",
+            )
+            assertEquals(
+                listOf(listOf<Any?>(1L, "a.jpg", 0L, 640L, 480L, 2000L)),
+                c.rows("SELECT entry_id, file_name, position, width, height, added_at FROM entry_photos") {
+                    listOf(it.getLong(0), it.getText(1), it.getLong(2), it.getLong(3), it.getLong(4), it.getLong(5))
+                },
+            )
+            c.execSQL("DELETE FROM entries WHERE id = 1")
+            assertEquals(
+                emptyList<List<Any?>>(),
+                c.rows("SELECT id FROM entry_photos") { listOf(it.getLong(0)) },
+            )
+        }
+    }
 }

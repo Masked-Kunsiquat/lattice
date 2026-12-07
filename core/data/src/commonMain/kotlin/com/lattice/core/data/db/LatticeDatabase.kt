@@ -11,6 +11,7 @@ import com.lattice.core.data.db.dao.BackupDao
 import com.lattice.core.data.db.dao.JournalDao
 import com.lattice.core.data.db.dao.MemoryDao
 import com.lattice.core.data.db.dao.PeopleDao
+import com.lattice.core.data.db.dao.PhotoDao
 import com.lattice.core.data.db.dao.RelationshipDao
 import com.lattice.core.data.db.dao.ReminderDao
 import com.lattice.core.data.db.dao.TrackerDao
@@ -19,6 +20,7 @@ import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
+import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.GiftEntity
 import com.lattice.core.data.db.entities.PersonDateEntity
 import com.lattice.core.data.db.entities.PersonDetailEntity
@@ -37,7 +39,7 @@ import kotlinx.coroutines.IO
 /** Database file name on every platform. */
 const val LATTICE_DATABASE_NAME = "lattice.db"
 
-/** Version 1 is the baseline, version 2 adds people memory ([MIGRATION_1_2]); every schema change needs a real migration. */
+/** Version 1 is the baseline, version 2 adds people memory ([MIGRATION_1_2]), version 3 adds entry photos ([MIGRATION_2_3]); every schema change needs a real migration. */
 @Database(
     entities = [
         EntryEntity::class,
@@ -57,8 +59,9 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
         PersonLinkEntity::class,
         StayInTouchEntity::class,
         SnoozeEntity::class,
+        EntryPhotoEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -71,6 +74,7 @@ abstract class LatticeDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
     abstract fun relationshipDao(): RelationshipDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun photoDao(): PhotoDao
 
     /** Anchor for platform extensions such as Android's `getDatabase(context)`. */
     companion object
@@ -84,12 +88,12 @@ expect object LatticeDatabaseConstructor : RoomDatabaseConstructor<LatticeDataba
 
 /**
  * Applies the settings every platform shares: [Dispatchers.IO] for queries, foreign keys on at
- * every open, the migration from v1, and the tracker and people-memory seeds on create. It does
+ * every open, the migrations from v1, and the tracker and people-memory seeds on create. It does
  * NOT set a driver; each platform's builder does (bundled on JVM and iOS, SQLCipher on Android).
  */
 fun RoomDatabase.Builder<LatticeDatabase>.configureLatticeDatabase(): RoomDatabase.Builder<LatticeDatabase> =
     setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 seedTrackers(connection)

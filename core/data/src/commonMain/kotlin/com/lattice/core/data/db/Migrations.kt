@@ -58,3 +58,19 @@ internal fun seedPeopleMemory(connection: SQLiteConnection) {
         )
     }
 }
+
+/**
+ * Version 2 to 3: photos on entries (`entry_photos`). The statements are copied from
+ * `schemas/.../3.json` with the table name filled in.
+ */
+val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        V3_STATEMENTS.forEach { connection.execSQL(it) }
+    }
+}
+
+private val V3_STATEMENTS = listOf(
+    "CREATE TABLE IF NOT EXISTS `entry_photos` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `entry_id` INTEGER NOT NULL, `file_name` TEXT NOT NULL, `position` INTEGER NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `added_at` INTEGER NOT NULL, FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_entry_photos_entry_id` ON `entry_photos` (`entry_id`)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS `index_entry_photos_file_name` ON `entry_photos` (`file_name`)",
+)
