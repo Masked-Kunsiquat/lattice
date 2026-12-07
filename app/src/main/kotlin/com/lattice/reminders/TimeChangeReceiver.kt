@@ -3,6 +3,7 @@ package com.lattice.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import androidx.work.ExistingWorkPolicy
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +28,11 @@ class TimeChangeReceiver : BroadcastReceiver(), KoinComponent {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                scheduler.reschedule()
+                // At boot the queued work survives (its delay is kept) and LatticeApp has already
+                // run KEEP: REPLACE here could race an overdue run WorkManager starts at boot. A
+                // time or zone change moves the slot, so that replaces.
+                val policy = if (intent.action == Intent.ACTION_BOOT_COMPLETED) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+                scheduler.reschedule(policy)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,9 @@ interface LabelsActions {
 }
 
 class LabelsViewModel(private val relationships: RelationshipRepository) : ViewModel(), LabelsActions {
+    /** Survives a rotation, so a save that finishes after it still closes its dialog. */
+    val dialogSaves = DialogSaves()
+
     val labels: StateFlow<List<RelationshipLabel>> = relationships.labels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -74,6 +80,28 @@ private sealed interface LabelDialog {
     data class Delete(val label: RelationshipLabel) : LabelDialog
 }
 
+/** Keeps the open dialog across rotation as its kind and label id (looked up again on restore). */
+private fun labelDialogSaver(labels: List<RelationshipLabel>): Saver<LabelDialog?, Any> = Saver(
+    save = { d ->
+        when (d) {
+            null -> null
+            LabelDialog.Add -> arrayListOf<Any>("Add")
+            is LabelDialog.Rename -> arrayListOf<Any>("Rename", d.label.id)
+            is LabelDialog.Delete -> arrayListOf<Any>("Delete", d.label.id)
+        }
+    },
+    restore = { saved ->
+        val parts = saved as List<*>
+        val label = labels.firstOrNull { it.id == parts.getOrNull(1) as? Long }
+        when (parts.firstOrNull()) {
+            "Add" -> LabelDialog.Add
+            "Rename" -> label?.let { LabelDialog.Rename(it) }
+            "Delete" -> label?.let { LabelDialog.Delete(it) }
+            else -> null
+        }
+    },
+)
+
 @Composable
 fun LabelsScreen(
     onBack: () -> Unit,
@@ -82,7 +110,7 @@ fun LabelsScreen(
 ) {
     val labels by viewModel.labels.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    LabelsContent(labels, viewModel, message, viewModel::clearMessage, onBack, modifier)
+    LabelsContent(labels, viewModel, message, viewModel::clearMessage, onBack, modifier, viewModel.dialogSaves)
 }
 
 /** The relationship labels: rename any, delete custom ones (asks first), add more. */
@@ -95,9 +123,10 @@ fun LabelsContent(
     onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val snackbar = remember { SnackbarHostState() }
-    var dialog by remember { mutableStateOf<LabelDialog?>(null) }
+    var dialog by rememberSaveable(stateSaver = labelDialogSaver(labels)) { mutableStateOf<LabelDialog?>(null) }
 
     LaunchedEffect(message, dialog == null) {
         if (message != null && dialog == null) {
@@ -108,7 +137,7 @@ fun LabelsContent(
 
     // Bumped whenever a dialog opens or closes, so a save that finishes late can tell whether the
     // dialog that started it is still the one on screen.
-    var dialogToken by remember { mutableIntStateOf(0) }
+    var dialogToken by rememberSaveable { mutableIntStateOf(0) }
 
     fun open(d: LabelDialog) {
         onMessageShown()
@@ -122,15 +151,22 @@ fun LabelsContent(
         onMessageShown()
     }
 
-    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    /**
+     * Closes the dialog open right now when its save finishes; a no-op once that dialog is gone or
+     * replaced. It goes through [dialogSaves] (owned by the ViewModel), so it still reaches the
+     * dialog after a rotation rebuilt the screen.
+     */
     fun closer(): () -> Unit {
         val started = dialogToken
-        return { if (dialogToken == started) close() }
+        return { dialogSaves.finish(started) }
     }
+    CloseOnSave(dialogSaves, dialogToken) { close() }
 
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        // The app's outer Scaffold already applies the system bar insets.
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(

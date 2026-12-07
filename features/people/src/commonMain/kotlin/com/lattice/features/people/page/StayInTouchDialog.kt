@@ -14,7 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,9 +37,9 @@ internal fun StayInTouchDialog(
     onSave: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var on by remember { mutableStateOf(current != null) }
-    var weeks by remember { mutableStateOf((current?.everyWeeks ?: DEFAULT_WEEKS).toString()) }
-    var localError by remember { mutableStateOf<String?>(null) }
+    var on by rememberSaveable { mutableStateOf(current != null) }
+    var weeks by rememberSaveable { mutableStateOf((current?.everyWeeks ?: DEFAULT_WEEKS).toString()) }
+    var localError by rememberSaveable { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

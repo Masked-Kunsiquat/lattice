@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -59,6 +62,9 @@ interface CategoriesActions {
 }
 
 class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewModel(), CategoriesActions {
+    /** Survives a rotation, so a save that finishes after it still closes its dialog. */
+    val dialogSaves = DialogSaves()
+
     /** Every category, hidden ones included, in order. */
     val categories: StateFlow<List<DetailCategory>> = memory.categories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -91,6 +97,28 @@ private sealed interface CategoryDialog {
     data class Delete(val category: DetailCategory, val details: Int) : CategoryDialog
 }
 
+/** Keeps the open dialog across rotation as its kind and category id (looked up again on restore). */
+private fun categoryDialogSaver(categories: List<DetailCategory>): Saver<CategoryDialog?, Any> = Saver(
+    save = { d ->
+        when (d) {
+            null -> null
+            CategoryDialog.Add -> arrayListOf<Any>("Add")
+            is CategoryDialog.Rename -> arrayListOf<Any>("Rename", d.category.id)
+            is CategoryDialog.Delete -> arrayListOf<Any>("Delete", d.category.id, d.details)
+        }
+    },
+    restore = { saved ->
+        val parts = saved as List<*>
+        val category = categories.firstOrNull { it.id == parts.getOrNull(1) as? Long }
+        when (parts.firstOrNull()) {
+            "Add" -> CategoryDialog.Add
+            "Rename" -> category?.let { CategoryDialog.Rename(it) }
+            "Delete" -> category?.let { CategoryDialog.Delete(it, parts[2] as Int) }
+            else -> null
+        }
+    },
+)
+
 @Composable
 fun CategoriesScreen(
     onBack: () -> Unit,
@@ -99,7 +127,7 @@ fun CategoriesScreen(
 ) {
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    CategoriesContent(categories, viewModel, message, viewModel::clearMessage, onBack, modifier)
+    CategoriesContent(categories, viewModel, message, viewModel::clearMessage, onBack, modifier, viewModel.dialogSaves)
 }
 
 /**
@@ -116,10 +144,11 @@ fun CategoriesContent(
     onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var dialog by remember { mutableStateOf<CategoryDialog?>(null) }
+    var dialog by rememberSaveable(stateSaver = categoryDialogSaver(categories)) { mutableStateOf<CategoryDialog?>(null) }
 
     LaunchedEffect(message, dialog == null) {
         if (message != null && dialog == null) {
@@ -130,7 +159,7 @@ fun CategoriesContent(
 
     // Bumped every time a dialog opens or closes, so a save that finishes late can tell whether
     // the dialog that started it is still the one on screen.
-    var dialogToken by remember { mutableIntStateOf(0) }
+    var dialogToken by rememberSaveable { mutableIntStateOf(0) }
 
     fun open(next: CategoryDialog) {
         onMessageShown()
@@ -144,15 +173,22 @@ fun CategoriesContent(
         onMessageShown()
     }
 
-    /** A [close] for the dialog open right now; a no-op once that dialog is gone or replaced. */
+    /**
+     * Closes the dialog open right now when its save finishes; a no-op once that dialog is gone or
+     * replaced. It goes through [dialogSaves] (owned by the ViewModel), so it still reaches the
+     * dialog after a rotation rebuilt the screen.
+     */
     fun closer(): () -> Unit {
         val started = dialogToken
-        return { if (dialogToken == started) close() }
+        return { dialogSaves.finish(started) }
     }
+    CloseOnSave(dialogSaves, dialogToken) { close() }
 
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        // The app's outer Scaffold already applies the system bar insets.
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(

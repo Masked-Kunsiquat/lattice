@@ -5,6 +5,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import androidx.work.await
 import com.lattice.core.data.reminders.DigestRules
 import com.lattice.core.data.time.AppClock
@@ -59,7 +60,11 @@ class ReminderScheduler(
     suspend fun runDigestNow() {
         lock.withLock {
             WorkManager.getInstance(context).enqueueUniqueWork(
-                DIGEST_WORK, ExistingWorkPolicy.REPLACE, OneTimeWorkRequest.Builder(DigestWorker::class.java).build(),
+                DIGEST_WORK,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequest.Builder(DigestWorker::class.java)
+                    .setInputData(workDataOf(DigestWorker.KEY_RUN_NOW to true))
+                    .build(),
             ).await()
         }
     }

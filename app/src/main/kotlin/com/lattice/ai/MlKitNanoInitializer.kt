@@ -11,7 +11,10 @@ import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.ai.OnDeviceAiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.transform
 
 /**
  * [NanoInitializer] backed by the ML Kit GenAI Prompt API (Gemini Nano in AICore). Adapted from
@@ -53,9 +56,12 @@ class MlKitNanoInitializer(
             FeatureStatus.DOWNLOADABLE,
             FeatureStatus.DOWNLOADING -> {
                 log.d { "initNanoFlow: starting Nano model download" }
-                try {
-                    var totalDownloadBytes = 0L
-                    model().download().collect { download ->
+                var totalDownloadBytes = 0L
+                // catch() on the download flow, not try around collect: an exception from downstream
+                // (the collector) must reach it unchanged (flow exception transparency).
+                // download() itself is called upstream too, so a synchronous throw is caught the same way.
+                val progress = flow { emitAll(model().download()) }
+                    .transform { download ->
                         when (download) {
                             is DownloadStatus.DownloadStarted -> {
                                 totalDownloadBytes = download.bytesToDownload
@@ -81,11 +87,12 @@ class MlKitNanoInitializer(
                             }
                         }
                     }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    log.w { "initNanoFlow: download error ${e::class.simpleName}" }
-                    emit(NanoInitResult.Failed(e.toSetUpFragment()))
-                }
+                    .catch { e ->
+                        if (e is CancellationException || e !is Exception) throw e
+                        log.w { "initNanoFlow: download error ${e::class.simpleName}" }
+                        emit(NanoInitResult.Failed(e.toSetUpFragment()))
+                    }
+                emitAll(progress)
             }
 
             else -> {

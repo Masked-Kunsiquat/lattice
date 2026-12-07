@@ -129,6 +129,30 @@ class PersonMemoryRepositoryTest {
         assertTrue(mem().dates.size == 2)
     }
 
+    @Test fun editDateChecksHeadsUpAndYear() = runTest {
+        val id = ok(repo.addDate(sam, "Birthday", 3, 14, 1990, true, 7))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, 31))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, -1))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 0, true, 7))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 10000, true, 7))
+        val date = mem().dates.single().date
+        assertEquals(1990, date.year)
+        assertEquals(7, date.headsUpDays)
+        ok(repo.editDate(id, "Birthday", 3, 14, 9999, true, 0))
+    }
+
+    @Test fun editingSomethingMissingIsNotFound() = runTest {
+        fun notFound(result: DataResult<*>) = assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
+        notFound(repo.editDate(999, "Birthday", 3, 14, null, true, null))
+        notFound(repo.editDetail(999, "tea", notes))
+        notFound(repo.addDetail(sam, 999, "tea"))
+        val detail = ok(repo.addDetail(sam, notes, "tea"))
+        notFound(repo.editDetail(detail, "coffee", 999))
+        notFound(repo.renameCategory(999, "Food"))
+        notFound(repo.deleteCategory(999))
+        assertEquals("tea", mem().categories.flatMap { it.details }.single().text)
+    }
+
     @Test fun datesSortedByNextNullsLast() = runTest {
         ok(repo.addDate(sam, "Past", 1, 1, 2020, false, null))
         ok(repo.addDate(sam, "Later", 6, 1, null, true, null))
@@ -182,6 +206,41 @@ class PersonMemoryRepositoryTest {
         given("old", LocalDate(2024, 1, 1))
         given("new", LocalDate(2025, 1, 1))
         assertEquals(listOf("new", "old", "unknown"), mem().giftHistory.map { it.text })
+    }
+
+    @Test fun updateGiftWritesEverythingOrNothing() = runTest {
+        val id = ok(repo.addGift(sam, "Book", null))
+        ok(repo.updateGift(id, " Novel ", "Birthday", GiftStatus.GIVEN, LocalDate(2026, 11, 1), LocalDate(2026, 11, 20)))
+        val given = mem().giftHistory.single()
+        assertEquals("Novel", given.text)
+        assertEquals("Birthday", given.occasion)
+        assertEquals(LocalDate(2026, 11, 1), given.boughtOn)
+        assertEquals(LocalDate(2026, 11, 20), given.givenOn)
+        // A refused edit (blank text, or dates that do not fit) changes nothing at all.
+        assertInvalid(repo.updateGift(id, " ", null, GiftStatus.IDEA, null, null))
+        assertInvalid(repo.updateGift(id, "Comic", null, GiftStatus.BOUGHT, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)))
+        assertEquals(given, mem().giftHistory.single())
+    }
+
+    @Test fun giftDatesMustFitTheStatus() = runTest {
+        val id = ok(repo.addGift(sam, "Book", null))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), null)) // an idea has no dates
+        ok(repo.setGiftStatus(id, GiftStatus.BOUGHT))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)))
+        ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 5), LocalDate(2026, 11, 1))) // given before bought
+        ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 5)))
+    }
+
+    @Test fun addingForAMissingPersonIsNotFound() = runTest {
+        val likes = repo.categories().first().first { it.builtinKey == "likes" }.id
+        for (result in listOf(
+            repo.addDetail(999, likes, "tea"),
+            repo.addDate(999, "Birthday", 3, 9, null, true, 7),
+            repo.addGift(999, "Book", null),
+        )) {
+            assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
+        }
     }
 
     @Test fun openGiftsNewestFirst() = runTest {

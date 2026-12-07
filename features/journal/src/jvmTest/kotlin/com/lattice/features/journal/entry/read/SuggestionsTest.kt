@@ -351,6 +351,24 @@ class SuggestionsTest {
         assertEquals(SaveTarget.GiftIdea, card.chosen[sam to restored])
     }
 
+    @Test fun anEmptySearchDoesNotReplaceAWaitingSaveError() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        failInserts("person_details")
+        vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+        vm.until { it.message != null }
+        // Not shown yet when a new search comes back empty: the failure is what the user must see.
+        suggester.answer = { emptyList() }
+        vm.findDetails()
+        vm.until { it.card == SuggestionCardState.Hidden }
+        assertEquals("Couldn't save. Please try again.", vm.state.value.message)
+    }
+
     @Test fun aFailedSaveDoesNotBringBackADismissedCard() {
         val sam = create("Sam", "sam")
         val id = entry("@sam loves figs. @sam plays chess.")
@@ -398,6 +416,82 @@ class SuggestionsTest {
         val s = vm.until { it.card != SuggestionCardState.Loading }
         assertEquals(2, suggester.requests.size)
         assertEquals(SuggestionCardState.Hidden, s.card)
+        // The card said "Finding details…": an empty answer says so instead of just vanishing.
+        assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
+    }
+
+    @Test fun anEntryWithNoPeopleSaysNothingWasFound() {
+        create("Sam", "sam")
+        val id = entry("Quiet day at home.")
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
+        assertEquals(0, suggester.requests.size)
+        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+    }
+
+    @Test fun renamingSomeoneKeepsAReadyCard() {
+        create("Sam", "sam")
+        val zoe = create("Zoe", "zoe")
+        val id = entry("@sam and @zoe love figs.")
+        suggester.answer = { listOf(RawSuggestion(0, "love figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val ready = vm.ready()
+        // Same handle, new name: the people now sort the other way round, the entry is the same.
+        ok(await { people.rename(zoe, "Alex", "zoe") })
+        vm.until { s -> s.people.any { it.displayName == "Alex" } }
+        await { delay(100) }
+        val kept = vm.state.value.card as SuggestionCardState.Ready
+        assertEquals(ready.perPerson.map { it.person.id to it.items }, kept.perPerson.map { it.person.id to it.items })
+        // The kept card shows the new name.
+        assertEquals(listOf("Sam", "Alex"), kept.perPerson.map { it.person.displayName })
+    }
+
+    @Test fun aRenameDuringTheSearchShowsTheNewName() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam loves figs.")
+        val gate = CompletableDeferred<Unit>()
+        suggester.answer = { gate.await(); listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        await { while (suggester.requests.isEmpty()) delay(10) }
+        ok(await { people.rename(sam, "Alex", "sam") })
+        vm.until { s -> s.people.any { it.displayName == "Alex" } }
+        gate.complete(Unit)
+        assertEquals(listOf("Alex"), vm.ready().perPerson.map { it.person.displayName })
+    }
+
+    @Test fun aRowPutBackAfterARenameShowsTheNewName() {
+        // Two instances on one file, as in aFailedSaveOfTheLastRowDoesNotComeBackAfterTheEntryChanged:
+        // the save writes through `first` (held, then failing), the rename goes through `second`.
+        val dir = kotlin.io.path.createTempDirectory("lattice-entry").toFile().also { tempDirs += it }
+        val file = java.io.File(dir, "lattice.db")
+        val first = getDatabaseBuilder(file).build().also { fileDbs += it }
+        val firstMemory = PersonMemoryRepository(first, clock)
+        await { firstMemory.categories().first() }
+        val second = getDatabaseBuilder(file).build().also { fileDbs += it }
+        val secondJournal = JournalRepository(second, clock)
+        val secondPeople = PeopleRepository(second, secondJournal, clock)
+        val sam = ok(await { secondPeople.create("Sam", "sam") })
+        val id = ok(await { secondJournal.saveEntry(null, EntryDraft("@sam loves figs.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+        suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        val vm = newVm(journal = secondJournal, people = secondPeople, memory = firstMemory)
+        vm.openReady(id)
+        vm.findDetails()
+        val item = vm.ready().perPerson.single().items.single()
+        await { first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") } }
+
+        first.withWriterHeld {
+            vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
+            ok(await { secondPeople.rename(sam, "Alex", "sam") })
+            vm.until { s -> s.people.any { it.displayName == "Alex" } }
+        }
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals(listOf("Alex"), vm.ready().perPerson.map { it.person.displayName })
     }
 
     @Test fun leavingTheScreenCancelsTheCall() {
@@ -467,6 +561,7 @@ class SuggestionsTest {
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
         assertTrue(cards.none { it is SuggestionCardState.Ready })
         assertTrue(details(sam).isEmpty())
+        assertEquals(null, vm.state.value.message) // dropped, not "nothing found"
     }
 
     @Test fun changedEntryHidesAReadyCard() {

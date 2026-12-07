@@ -18,6 +18,10 @@ internal fun formatDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]
 /** `Dec 4`. */
 internal fun formatShortDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}"
 
+/** "Dec 4" in [today]'s year, "Dec 4, 2025" in any other year. */
+internal fun formatShortDate(date: LocalDate, today: LocalDate): String =
+    if (date.year == today.year) formatShortDate(date) else "${formatShortDate(date)}, ${date.year}"
+
 /** `(today)`, `(in 1 day)`, `(in 99 days)`. */
 internal fun formatDaysUntil(days: Int): String = when (days) {
     0 -> "(today)"

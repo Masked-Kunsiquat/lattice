@@ -59,6 +59,21 @@ class NavOptionsTest {
         assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryEditorDestination>() })
     }
 
+    @Test fun deletingFromTheEditorLeavesTheReadViewToo() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.navigate(EntryEditorDestination(5))
+        nav.onEditorDeleted(5)
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<TimelineDestination>())
+        assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryDestination>() })
+    }
+
+    @Test fun deletingFromAnEditorNotOverItsReadViewOnlyLeavesTheEditor() = withNav { nav ->
+        nav.navigate(EntryDestination(7))
+        nav.navigate(EntryEditorDestination(5))
+        nav.onEditorDeleted(5)
+        assertEquals(EntryDestination(7), nav.currentBackStackEntry!!.toRoute<EntryDestination>())
+    }
+
     @Test fun editorDoneWithoutSavingLeavesNoSuggestKey() = withNav { nav ->
         nav.navigate(EntryDestination(5))
         nav.navigate(EntryEditorDestination(5))

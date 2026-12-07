@@ -24,6 +24,7 @@ import com.lattice.features.journal.TimelineDestination
 import com.lattice.features.journal.checkInScreen
 import com.lattice.features.journal.entryEditorScreen
 import com.lattice.features.journal.entryScreen
+import com.lattice.features.journal.onEditorDeleted
 import com.lattice.features.journal.onEditorSaved
 import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
@@ -126,6 +127,7 @@ fun App(
                 entryEditorScreen(
                     onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
                     onDone = { navController.popBackStack() },
+                    onDeleted = { navController.onEditorDeleted(it) },
                 )
                 checkInScreen(onDone = { navController.popBackStack() })
                 peopleGraph(

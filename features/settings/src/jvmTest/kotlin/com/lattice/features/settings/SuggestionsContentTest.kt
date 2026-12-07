@@ -15,8 +15,10 @@ class SuggestionsContentTest {
     private class Recorder : SuggestionsActions {
         val calls = mutableListOf<Boolean>()
         var retries = 0
+        var setupRetries = 0
         override fun setEnabled(enabled: Boolean) { calls += enabled }
         override fun retryLoad() { retries++ }
+        override fun retrySetup() { setupRetries++ }
     }
 
     @Test fun switchAndStatusText() = runComposeUiTest {
@@ -26,6 +28,18 @@ class SuggestionsContentTest {
         onNodeWithText("Downloading 40%").assertExists()
         onNodeWithTag("suggestions-switch").assertIsOn().performClick()
         assertEquals(listOf(false), actions.calls)
+    }
+
+    @Test fun aFailedSetupOffersTryAgain() = runComposeUiTest {
+        val actions = Recorder()
+        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Failed("no space"), loaded = true), actions, {}) } }
+        onNodeWithTag("nano-retry").performClick()
+        assertEquals(1, actions.setupRetries)
+    }
+
+    @Test fun noRetryWhileReady() = runComposeUiTest {
+        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Ready, loaded = true), Recorder(), {}) } }
+        onNodeWithTag("nano-retry").assertDoesNotExist()
     }
 
     @Test fun noStatusWhenOff() = runComposeUiTest {

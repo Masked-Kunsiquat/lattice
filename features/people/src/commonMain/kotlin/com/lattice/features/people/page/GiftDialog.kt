@@ -18,7 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,14 +48,14 @@ internal fun GiftDialog(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var text by remember { mutableStateOf(initial?.text.orEmpty()) }
-    var occasion by remember { mutableStateOf(initial?.occasion.orEmpty()) }
-    var status by remember { mutableStateOf(initial?.status ?: GiftStatus.IDEA) }
-    var bought by remember { mutableStateOf(initial?.boughtOn?.toString().orEmpty()) }
-    var given by remember { mutableStateOf(initial?.givenOn?.toString().orEmpty()) }
-    var dateError by remember { mutableStateOf<String?>(null) }
-    var hint by remember { mutableStateOf<List<String>>(emptyList()) }
-    var confirming by remember { mutableStateOf(false) }
+    var text by rememberSaveable { mutableStateOf(initial?.text.orEmpty()) }
+    var occasion by rememberSaveable { mutableStateOf(initial?.occasion.orEmpty()) }
+    var status by rememberSaveable { mutableStateOf(initial?.status ?: GiftStatus.IDEA) }
+    var bought by rememberSaveable { mutableStateOf(initial?.boughtOn?.toString().orEmpty()) }
+    var given by rememberSaveable { mutableStateOf(initial?.givenOn?.toString().orEmpty()) }
+    var dateError by rememberSaveable { mutableStateOf<String?>(null) }
+    var hint by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
 
     if (givenBefore != null) {
         LaunchedEffect(Unit) { hint = givenBefore() }

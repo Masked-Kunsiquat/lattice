@@ -7,7 +7,8 @@ import androidx.sqlite.execSQL
 /**
  * Version 1 to 2: people memory (facts, dates, gifts, labels, links, stay in touch, snoozes).
  * The statements are copied from `schemas/.../2.json` so Room's schema validation passes; change
- * them only together with a new schema version.
+ * them only together with a new schema version. Room runs a migration inside one transaction, so
+ * a failure part-way leaves the database at version 1.
  */
 val MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {

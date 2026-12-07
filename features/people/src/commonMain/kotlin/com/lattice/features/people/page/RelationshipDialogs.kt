@@ -21,7 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,7 +42,7 @@ internal fun LabelsDialog(
     onManage: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var selected by remember { mutableStateOf(initial) }
+    var selected by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Labels") },
@@ -82,9 +82,9 @@ internal fun LinkDialog(
     onSave: (otherId: Long, otherIs: String, personIs: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var other by remember { mutableStateOf(editing?.let { it.otherId to it.otherName }) }
-    var otherIs by remember { mutableStateOf(editing?.otherIs.orEmpty()) }
-    var personIs by remember { mutableStateOf(editing?.personIs.orEmpty()) }
+    var other by rememberSaveable { mutableStateOf(editing?.let { it.otherId to it.otherName }) }
+    var otherIs by rememberSaveable { mutableStateOf(editing?.otherIs.orEmpty()) }
+    var personIs by rememberSaveable { mutableStateOf(editing?.personIs.orEmpty()) }
     val chosen = other
 
     if (chosen == null) {

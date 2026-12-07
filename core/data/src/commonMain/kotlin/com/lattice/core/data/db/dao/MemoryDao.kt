@@ -30,6 +30,9 @@ interface MemoryDao {
     @Query("SELECT * FROM detail_categories ORDER BY sort_order, id")
     suspend fun categoriesNow(): List<DetailCategoryEntity>
 
+    @Query("SELECT COUNT(*) FROM people WHERE id = :id")
+    suspend fun personExists(id: Long): Int
+
     @Query("SELECT * FROM detail_categories WHERE id = :id")
     suspend fun getCategory(id: Long): DetailCategoryEntity?
 

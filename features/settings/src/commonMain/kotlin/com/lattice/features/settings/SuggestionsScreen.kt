@@ -116,6 +116,9 @@ fun SuggestionsContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("nano-status"),
                 )
+                if (it is NanoStatus.Failed) {
+                    OutlinedButton(onClick = actions::retrySetup, modifier = Modifier.testTag("nano-retry")) { Text("Try again") }
+                }
             }
         }
     }

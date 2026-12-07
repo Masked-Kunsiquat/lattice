@@ -53,6 +53,9 @@ class PersonViewModel(
     private val reminders: ReminderRepository,
     private val clock: AppClock,
 ) : ViewModel(), PersonActions {
+    /** Survives a rotation, so a save that finishes after it still closes its dialog. */
+    val dialogSaves = DialogSaves()
+
     private val personId = MutableStateFlow<Long?>(null)
     private val _today = MutableStateFlow(clock.today())
 
@@ -223,7 +226,7 @@ class PersonViewModel(
         performAdd("Could not save.", onDone) { memoryRepo.addGift(id, text, occasion) }
     }
 
-    /** Text and occasion, then the status (which stamps dates), then both dates as the dialog shows them. */
+    /** Text, occasion, status and both dates as the dialog shows them, in one write. */
     override fun editGift(
         id: Long,
         text: String,
@@ -235,9 +238,7 @@ class PersonViewModel(
     ) = perform(
         "Could not save.",
         onDone,
-        { memoryRepo.editGift(id, text, occasion) },
-        { memoryRepo.setGiftStatus(id, status) },
-        { memoryRepo.setGiftDate(id, boughtOn, givenOn) },
+        { memoryRepo.updateGift(id, text, occasion, status, boughtOn, givenOn) },
     )
 
     override fun setGiftStatus(id: Long, status: GiftStatus) =

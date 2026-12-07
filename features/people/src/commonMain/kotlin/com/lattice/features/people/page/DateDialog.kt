@@ -21,7 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,17 +48,17 @@ internal fun DateDialog(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
-    var month by remember { mutableIntStateOf(initial?.month ?: defaultMonth) }
-    var day by remember { mutableStateOf(initial?.day?.toString().orEmpty()) }
-    var year by remember { mutableStateOf(initial?.year?.toString().orEmpty()) }
-    var yearly by remember { mutableStateOf(initial?.repeatsYearly ?: true) }
-    var headsUp by remember {
+    var label by rememberSaveable { mutableStateOf(initial?.label.orEmpty()) }
+    var month by rememberSaveable { mutableIntStateOf(initial?.month ?: defaultMonth) }
+    var day by rememberSaveable { mutableStateOf(initial?.day?.toString().orEmpty()) }
+    var year by rememberSaveable { mutableStateOf(initial?.year?.toString().orEmpty()) }
+    var yearly by rememberSaveable { mutableStateOf(initial?.repeatsYearly ?: true) }
+    var headsUp by rememberSaveable {
         mutableStateOf(if (initial != null) initial.headsUpDays?.toString().orEmpty() else DateMath.defaultHeadsUp("").toString())
     }
-    var headsUpEdited by remember { mutableStateOf(initial != null) }
-    var monthMenu by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf(false) }
+    var headsUpEdited by rememberSaveable { mutableStateOf(initial != null) }
+    var monthMenu by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
 
     fun setLabel(value: String) {
         label = value

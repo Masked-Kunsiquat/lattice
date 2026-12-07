@@ -66,7 +66,8 @@ import kotlin.time.Instant
 
 /**
  * Writes a new entry ([id] null) or edits one. [onSaved] runs after a save with the entry's id and
- * whether it was new; [onDone] runs after delete and on back. With unsaved changes, back first asks
+ * whether it was new; [onDeleted] runs after a delete, [onDone] on back (and when the entry is
+ * gone). With unsaved changes, back first asks
  * "Discard changes?".
  */
 @Composable
@@ -74,6 +75,7 @@ fun EntryEditorScreen(
     id: Long?,
     onSaved: (id: Long, wasNew: Boolean) -> Unit,
     onDone: () -> Unit,
+    onDeleted: () -> Unit = onDone,
     modifier: Modifier = Modifier,
     viewModel: EntryEditorViewModel = koinViewModel(),
 ) {
@@ -82,7 +84,8 @@ fun EntryEditorScreen(
     LaunchedEffect(state.saved, state.deleted, state.notFound) {
         val savedId = state.savedId
         when {
-            state.deleted || state.notFound -> onDone()
+            state.deleted -> onDeleted()
+            state.notFound -> onDone()
             state.saved && savedId != null -> onSaved(savedId, state.isNew)
         }
     }

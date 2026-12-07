@@ -2,6 +2,7 @@ package com.lattice.features.people.page
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,6 +73,75 @@ class PersonContentTest {
         assertEquals(listOf(42L), opened)
     }
 
+    @Test fun aSourceFromAnEarlierYearShowsTheYear() = runComposeUiTest {
+        val lastYear = LocalDate(TODAY.year - 1, 3, 9)
+        show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job", sourceEntryId = 42, sourceDate = lastYear))))))
+        onNodeWithText("from your entry · Mar 9, ${lastYear.year} ›").assertExists()
+    }
+
+    @Test fun anOpenDialogAndItsTextSurviveRecreation() = runComposeUiTest {
+        val recreation = Recreation()
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), recreation = recreation)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithTag("detail-text").performTextReplacement("New job at the bakery")
+        recreation.recreate(this)
+        onNodeWithTag("detail-text").assertTextContains("New job at the bakery")
+    }
+
+    @Test fun aSaveFinishingAfterRecreationClosesTheRestoredDialog() = runComposeUiTest {
+        val recreation = Recreation()
+        val parked = mutableListOf<() -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, recreation = recreation)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithTag("detail-text").performTextReplacement("New job at the bakery")
+        onNodeWithText("Save").performClick()
+        // Rotated while the write runs: the dialog comes back, then the write finishes.
+        recreation.recreate(this)
+        onNodeWithTag("detail-text").assertExists()
+        runOnIdle { parked.single()() }
+        onNodeWithTag("detail-text").assertDoesNotExist()
+    }
+
+    @Test fun aLateSaveDoesNotCloseALaterDialog() = runComposeUiTest {
+        val parked = mutableListOf<() -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithTag("detail-6").performClick()
+        runOnIdle { parked.single()() }
+        onNodeWithTag("detail-text").assertTextContains("Plays chess")
+    }
+
+    @Test fun savesFinishingOutOfOrderDuringRecreationStillCloseTheOpenDialog() = runComposeUiTest {
+        val recreation = Recreation()
+        val parked = mutableListOf<() -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions, recreation = recreation)
+        // Save one detail, leave its dialog, save another: both writes are still running.
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithTag("detail-6").performClick()
+        onNodeWithText("Save").performClick()
+        recreation.recreate(this)
+        onNodeWithTag("detail-text").assertTextContains("Plays chess")
+        // The open dialog's save finishes first, the older one right after, before the page looks.
+        runOnIdle {
+            parked[1]()
+            parked[0]()
+        }
+        onNodeWithTag("detail-text").assertDoesNotExist()
+    }
+
     @Test fun detailWithoutSourceShowsNoLink() = runComposeUiTest {
         show(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))))
         onNodeWithText("New job").assertExists()
@@ -140,6 +210,16 @@ class PersonContentTest {
         onNodeWithTag("date-heads-up").assertTextContains("0")
         onNodeWithText("Birthday").performClick()
         onNodeWithTag("date-heads-up").assertTextContains("3")
+    }
+
+    @Test fun anEditedHeadsUpSurvivesALabelChange() = runComposeUiTest {
+        show(state())
+        onNodeWithText("+ Add a date").performClick()
+        onNodeWithTag("date-heads-up").performTextReplacement("10")
+        onNodeWithText("Birthday").performClick()
+        onNodeWithTag("date-heads-up").assertTextContains("10")
+        onNodeWithTag("date-label").performTextReplacement("Name day")
+        onNodeWithTag("date-heads-up").assertTextContains("10")
     }
 
     private fun ComposeUiTest.onAllNodesWithTextCount(text: String): Int =

@@ -98,8 +98,19 @@ class BackupRepositoryV2Test {
     }
 
     @Test fun v1FileContainingANewTableIsRejected() {
-        val bad = v1Json.replace("\"contexts\":[]", "\"contexts\":[],\"details\":[]")
-        assertFailsWith<BackupFormatException> { BackupCodec.decode(bad.bytes()) }
+        for (key in NEW_KEYS) {
+            val bad = v1Json.replace("\"contexts\":[]", "\"contexts\":[],\"$key\":[]")
+            assertFailsWith<BackupFormatException>(key) { BackupCodec.decode(bad.bytes()) }
+        }
+    }
+
+    @Test fun aCustomCategoryNamedLikeABuiltInStaysCustom() = runTest {
+        val base = fullDoc()
+        val doc = base.copy(detailCategories = base.detailCategories + DetailCategoryRow(51, "Notes", null, 8, false))
+        doc.imported()
+        val after = backup.snapshot()
+        assertEquals(doc.undated(), after.undated())
+        assertEquals(listOf("notes"), after.detailCategories.filter { it.name == "Notes" }.mapNotNull { it.builtinKey })
     }
 
     @Test fun v2FileMissingABuiltInGetsItBack() = runTest {
@@ -114,10 +125,10 @@ class BackupRepositoryV2Test {
     }
 
     @Test fun importClearsSnoozes() = runTest {
-        f.db.backupDao().insertSnoozes(listOf(SnoozeEntity("x", "2026-12-10")))
-        assertEquals(1, f.db.backupDao().snoozes().size)
+        f.db.reminderDao().upsertSnooze(SnoozeEntity("x", "2026-12-10"))
+        assertEquals(1, f.db.reminderDao().snoozesNow().size)
         fullDoc().imported()
-        assertEquals(0, f.db.backupDao().snoozes().size)
+        assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }
 
     @Test fun rejectsBrokenV2References() = runTest {
@@ -144,8 +155,17 @@ class BackupRepositoryV2Test {
 
     @Test fun v2FileMustHaveEveryKey() = runTest {
         val json = BackupCodec.encode(fullDoc()).decodeToString()
-        val cut = json.replace(Regex(",\"stayInTouch\":\\[[^]]*]"), "")
-        assertTrue(cut != json)
-        assertFailsWith<BackupFormatException> { BackupCodec.decode(cut.bytes()) }
+        for (key in NEW_KEYS) {
+            val cut = json.replace(Regex(",\"$key\":\\[[^]]*]"), "")
+            assertTrue(cut != json, key)
+            assertFailsWith<BackupFormatException>(key) { BackupCodec.decode(cut.bytes()) }
+        }
+    }
+
+    private companion object {
+        /** The eight lists format 2 added. */
+        val NEW_KEYS = listOf(
+            "detailCategories", "details", "dates", "gifts", "relationshipLabels", "personLabels", "personLinks", "stayInTouch",
+        )
     }
 }

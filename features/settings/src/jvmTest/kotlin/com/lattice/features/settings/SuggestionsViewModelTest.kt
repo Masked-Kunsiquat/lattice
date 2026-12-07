@@ -72,6 +72,19 @@ class SuggestionsViewModelTest {
         assertEquals("Couldn't set up suggestions: no space", vm.state.value.status?.text)
     }
 
+    @Test fun tryAgainAfterAFailedSetupRunsItAgain() {
+        val vm = vm()
+        vm.setEnabled(true)
+        vm.retrySetup() // still checking: nothing to retry
+        assertEquals(1, nano.calls)
+        nano.results.tryEmit(NanoInitResult.Failed("no space"))
+        vm.retrySetup()
+        assertEquals(2, nano.calls)
+        assertEquals(NanoStatus.Checking, vm.state.value.status)
+        nano.results.tryEmit(NanoInitResult.Success(1000))
+        assertEquals("Ready", vm.state.value.status?.text)
+    }
+
     @Test fun disablingStartsNoInit() {
         val vm = vm()
         vm.setEnabled(false)

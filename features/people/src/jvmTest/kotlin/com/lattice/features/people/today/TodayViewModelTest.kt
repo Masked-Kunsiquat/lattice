@@ -1,5 +1,7 @@
 package com.lattice.features.people.today
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.reminders.dateKey
@@ -8,6 +10,10 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.FixedAppClock
+import kotlinx.datetime.TimeZone
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.reminders.DateItem
+import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.TestViewModels
 import kotlinx.coroutines.CoroutineScope
@@ -43,7 +49,7 @@ class TodayViewModelTest {
         val journal = JournalRepository(db, clock)
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
-        vm = viewModels.track(TodayViewModel(ReminderRepository(db, clock)))
+        vm = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -77,6 +83,60 @@ class TodayViewModelTest {
         vm.unsnooze(key)
         val plan = await { vm.state.first { it != null && it.snoozed.isEmpty() } }!!
         assertEquals(listOf(key), plan.items.map { it.key })
+    }
+
+    @Test fun aFailedSnoozeSaysSoAndKeepsTheRow() {
+        val key = dateKey(birthdayToday(person("Sam", "sam")))
+        await { vm.state.first { it?.items?.map { i -> i.key } == listOf(key) } }
+        // Insert and update both fail (an upsert may fall back from one to the other).
+        await {
+            db.useWriterConnection { c ->
+                c.execSQL("CREATE TRIGGER fail_snooze_insert BEFORE INSERT ON snoozes BEGIN SELECT RAISE(ABORT, 'no'); END")
+                c.execSQL("CREATE TRIGGER fail_snooze_update BEFORE UPDATE ON snoozes BEGIN SELECT RAISE(ABORT, 'no'); END")
+            }
+        }
+        vm.snooze(key, 1)
+        assertEquals("Could not snooze.", await { vm.message.first { it != null } })
+        val plan = vm.state.value!!
+        assertEquals(listOf(key), plan.items.map { it.key })
+        assertEquals(emptyList(), plan.snoozed)
+    }
+
+    @Test fun resumingOnANewDayReplans() {
+        val clock = MovableClock(Instant.parse("2026-12-04T12:00:00Z"))
+        val sam = person("Sam", "sam")
+        await { memory.addDate(sam, "Birthday", 12, 6, 1990, true, 7) }
+        val moving = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
+        moving.state.onEach { }.launchIn(scope)
+        val first = await { moving.state.first { it != null && it.items.isNotEmpty() } }!!
+        assertEquals(2, (first.items.single() as DateItem).daysUntil)
+        // The repository flow does not tick at midnight: resuming on the next day re-plans.
+        clock.now = Instant.parse("2026-12-05T08:00:00Z")
+        moving.refreshDay()
+        val next = await { moving.state.first { (it?.items?.singleOrNull() as? DateItem)?.daysUntil == 1 } }
+        assertEquals(1, (next!!.items.single() as DateItem).daysUntil)
+    }
+
+    @Test fun resumingInANewZoneReplansTheSameDay() {
+        // Stay in touch turned on at 23:30 UTC on Nov 20: that is Nov 21 in Paris.
+        val clock = MovableClock(Instant.parse("2026-11-20T23:30:00Z"))
+        val repo = ReminderRepository(db, clock)
+        val sam = person("Sam", "sam")
+        await { repo.setStayInTouch(sam, 2) }
+        clock.now = Instant.parse("2026-12-04T12:00:00Z")
+        val moving = viewModels.track(TodayViewModel(repo, clock))
+        moving.state.onEach { }.launchIn(scope)
+        // In UTC it started Nov 20, so two weeks later it is due today (Dec 4).
+        await { moving.state.first { it != null && it.items.any { item -> item is TouchItem } } }
+        // Same date in Paris, but it started Nov 21 there, so it is not due until tomorrow.
+        clock.zone = TimeZone.of("Europe/Paris")
+        moving.refreshDay()
+        await { moving.state.first { it != null && it.items.none { item -> item is TouchItem } } }
+    }
+
+    private class MovableClock(var now: Instant, var zone: TimeZone = TimeZone.UTC) : AppClock {
+        override fun now(): Instant = now
+        override fun timeZone(): TimeZone = zone
     }
 
     @Test fun deletedPersonDisappearsFromToday() {

@@ -9,9 +9,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,6 +23,9 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -52,7 +57,7 @@ internal fun NameDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by remember { mutableStateOf(initial) }
+    var name by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -71,4 +76,37 @@ internal fun NameDialog(
         confirmButton = { TextButton(onClick = { onSave(name) }, modifier = Modifier.testTag("name-save")) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * Carries "the save started from dialog N has finished" from a save to its page. The screen's
+ * ViewModel owns it, so it outlives a rotation: the rebuilt page still closes the dialog the save
+ * came from, and only while that dialog is still the one open (the page's dialog token is saveable).
+ * Every finished token is kept until the page uses it, so saves that finish out of order (or
+ * several during one rotation) are not lost; tokens only grow, so older ones never match again.
+ */
+class DialogSaves {
+    private val finished = MutableStateFlow<Set<Int>>(emptySet())
+    val done: StateFlow<Set<Int>> = finished.asStateFlow()
+
+    fun finish(token: Int) {
+        finished.update { it + token }
+    }
+
+    /** Drops [token] and every older one: they belong to dialogs that are gone. */
+    fun consumeUpTo(token: Int) {
+        finished.update { set -> set.filterTo(HashSet()) { it > token } }
+    }
+}
+
+/** Calls [close] when [saves] reports that the save from the dialog with [token] has finished. */
+@Composable
+internal fun CloseOnSave(saves: DialogSaves, token: Int, close: () -> Unit) {
+    val done by saves.done.collectAsState()
+    LaunchedEffect(done, token) {
+        if (token in done) {
+            saves.consumeUpTo(token)
+            close()
+        }
+    }
 }

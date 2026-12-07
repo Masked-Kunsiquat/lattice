@@ -49,5 +49,6 @@ fun PersonScreen(
         modifier = modifier,
         onManageLabels = onManageLabels,
         onManageCategories = onManageCategories,
+        dialogSaves = viewModel.dialogSaves,
     )
 }

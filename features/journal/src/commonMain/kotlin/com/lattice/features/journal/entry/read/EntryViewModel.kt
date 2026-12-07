@@ -148,10 +148,14 @@ private val log = Logger.withTag("EntryRead")
 /** What a Find details run depends on: the text and who is with or mentioned. */
 private data class EntryKey(val text: String, val with: List<Long>, val mentioned: List<Long>)
 
-private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }, mentioned.map { it.id })
+// Ids sorted by id: the item lists people by name, so renaming someone must not count as a change.
+private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }.sorted(), mentioned.map { it.id }.sorted())
 
 /** At most this many suggestions are kept per person. */
 private const val MAX_PER_PERSON = 3
+
+/** Shown when a search ends with nothing to suggest (no people, or no grounded answer). */
+internal const val NOTHING_FOUND = "No details found."
 
 class EntryViewModel(
     private val journal: JournalRepository,
@@ -229,7 +233,10 @@ class EntryViewModel(
                         )
                     }
                 }
-                if (item != null) dropCardIfEntryChanged(item)
+                if (item != null) {
+                    dropCardIfEntryChanged(item)
+                    renameCardPeople(item)
+                }
                 evaluateSuggest()
             }
         }
@@ -249,6 +256,27 @@ class EntryViewModel(
         findJob = null
         runKey = null
         setCard(SuggestionCardState.Hidden)
+    }
+
+    /** The entry's people as last observed, by id: the names a card shows. */
+    private var currentPeople: Map<Long, PersonRef> = emptyMap()
+
+    /** [person] under their current name (a rename after the search read them). */
+    private fun current(person: PersonRef): PersonRef = currentPeople[person.id] ?: person
+
+    /**
+     * A kept card names each person as they were when the search ran; after a rename it shows
+     * the current name. Not a new card: the generation stays, so a pending save still matches.
+     * A search still running and a row put back by a failed save take the names from
+     * [currentPeople] too.
+     */
+    private fun renameCardPeople(item: TimelineItem) {
+        currentPeople = (item.withPeople + item.mentioned).associateBy { it.id }
+        _state.update { s ->
+            val card = s.card as? SuggestionCardState.Ready ?: return@update s
+            val renamed = card.perPerson.map { group -> group.copy(person = current(group.person)) }
+            if (renamed == card.perPerson) s else s.copy(card = card.copy(perPerson = renamed))
+        }
     }
 
     private suspend fun watchNano() {
@@ -349,7 +377,13 @@ class EntryViewModel(
             val stale = journal.item(id).first()?.key() != key
             if (stale) log.d { "find details result dropped: entry changed" }
             runKey = if (stale) null else key
-            setCard(if (stale) SuggestionCardState.Hidden else card)
+            // A rename while the search ran (the stale check included): names are refreshed here,
+            // with no suspension before the card is published, so no rename can slip in between.
+            val named = if (card is SuggestionCardState.Ready) card.copy(perPerson = card.perPerson.map { it.copy(person = current(it.person)) }) else card
+            setCard(if (stale) SuggestionCardState.Hidden else named)
+            // The card showed "Finding details…": an empty answer must not just vanish.
+            // A message still waiting (a failed save, say) matters more and is not replaced.
+            if (!stale && card == SuggestionCardState.Hidden) _state.update { it.copy(message = it.message ?: NOTHING_FOUND) }
         }
     }
 
@@ -387,7 +421,9 @@ class EntryViewModel(
         }
     }
 
-    private fun restoreRow(person: PersonRef, row: GroundedSuggestion, target: SaveTarget) = _state.update { s ->
+    private fun restoreRow(saved: PersonRef, row: GroundedSuggestion, target: SaveTarget) = _state.update { s ->
+        // A rename while the write ran: the row comes back under the current name.
+        val person = current(saved)
         val ready = s.card as? SuggestionCardState.Ready
         val groups = ready?.perPerson.orEmpty()
         val merged = if (groups.any { it.person.id == person.id }) {

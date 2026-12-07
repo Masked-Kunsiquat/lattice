@@ -22,7 +22,7 @@ Debug app id: `com.lattice.debug` (separate data from the real journal). Tick ea
 - [ ] Settings > Reminders: enable the daily digest and accept the notification permission.
 - [ ] Add a date for today (heads-up 0) to a person.
 - [ ] Run the `digest_now` command below: one notification arrives; tapping it opens Today.
-- [ ] Note: `digest_now` clears today's record, so running it again sends again (debug hook). The at-most-once rule applies to the scheduled run: after the notification, leave the app alone and no second one arrives the same day.
+Note: `digest_now` clears today's record, so running it again sends again (debug hook). The at-most-once rule applies to the scheduled run, which one session can't check: it shows over a day of normal use (no second digest the same day).
 - [ ] Run `digest_now` again for a fresh notification (tapping the first one dismissed it, actions included).
 - [ ] Tap "Tomorrow" on the notification: it goes away and Today lists the item under Snoozed.
 
@@ -49,15 +49,15 @@ Debug app id: `com.lattice.debug` (separate data from the real journal). Tick ea
 
 Turn on Settings > Reminders > Daily digest and allow notifications first, and create something for today (a birthday today or within 3 days, or a due stay-in-touch).
 
-- [ ] Install: `./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk`
-- [ ] Digest now (forgets today's digest, then runs it; debug builds only): `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez digest_now true`
-- [ ] Backup now (debug): `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true`
-- [ ] Queued reminder work and next run: `adb shell dumpsys jobscheduler | grep -A3 com.lattice.debug`
-- [ ] Logs: `adb logcat -s DigestWorker CheckInReminderWorker SnoozeReceiver TimeChangeReceiver WM-WorkerWrapper`
-- [ ] Open Today: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity -a com.lattice.action.OPEN_TODAY`
-- [ ] Open check-in: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity -a com.lattice.shortcut.CHECK_IN`
-- [ ] Time zone change reschedules (watch logcat / jobscheduler): `adb shell service call alarm 3 s16 Europe/London` (or change the zone in Settings)
-- [ ] Reboot reschedules: `adb reboot`
-- [ ] Permission off, the worker skips and posts nothing: `adb shell pm revoke com.lattice.debug android.permission.POST_NOTIFICATIONS`, run `digest_now`, then `adb shell pm grant com.lattice.debug android.permission.POST_NOTIFICATIONS`
-- [ ] Check-in reminder: set its time 1-2 minutes ahead with no entry today; it arrives about then (Doze may delay it) and opens the check-in. Add an entry, set the time again: nothing arrives.
-- [ ] Snooze: one item shows "Tomorrow" and "1 week"; several show "Snooze all until tomorrow".
+- Install: `./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk`
+- Digest now (forgets today's digest, then runs it; debug builds only): `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez digest_now true`
+- Backup now (debug): `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true`
+- Queued reminder work and next run: `adb shell dumpsys jobscheduler | grep -A3 com.lattice.debug`
+- Logs: `adb logcat -s DigestWorker CheckInReminderWorker SnoozeReceiver TimeChangeReceiver WM-WorkerWrapper`
+- Open Today: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity -a com.lattice.action.OPEN_TODAY`
+- Open check-in: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity -a com.lattice.shortcut.CHECK_IN`
+- Time zone change reschedules (watch logcat / jobscheduler): change the zone in Settings (the `adb shell service call alarm …` transaction number differs between Android versions, so it is not given here)
+- Reboot reschedules: `adb reboot`
+- Permission off, the worker skips and posts nothing: `adb shell pm revoke com.lattice.debug android.permission.POST_NOTIFICATIONS`, run `digest_now`, then `adb shell pm grant com.lattice.debug android.permission.POST_NOTIFICATIONS`
+- Check-in reminder: set its time 1-2 minutes ahead with no entry today; it arrives about then (Doze may delay it) and opens the check-in. Add an entry, set the time again: nothing arrives.
+- Snooze: one item shows "Tomorrow" and "1 week"; several show "Snooze all until tomorrow".
