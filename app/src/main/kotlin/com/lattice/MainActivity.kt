@@ -18,6 +18,7 @@ import com.lattice.recovery.isUnopenableDatabase
 import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
+import com.lattice.data.PhotoPickerIo
 import com.lattice.reminders.AndroidNotificationAccess
 import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
@@ -49,11 +50,13 @@ class MainActivity : ComponentActivity() {
     // Built in onCreate: SAF launchers must be registered before the activity starts, and the
     // application context does not exist yet while fields initialise.
     private lateinit var documentIo: DocumentIo
+    private lateinit var photoPickerIo: PhotoPickerIo
     private lateinit var notificationAccess: AndroidNotificationAccess
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         documentIo = DocumentIo(this)
+        photoPickerIo = PhotoPickerIo(this)
         notificationAccess = AndroidNotificationAccess(this)
         // Only on a fresh start, so rotation doesn't re-navigate.
         if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
@@ -70,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 pendingShortcut = pendingShortcut,
                 onShortcutConsumed = { _pendingShortcut.value = null },
                 documents = documentIo.actions,
+                photoPicker = photoPickerIo.picker,
                 onImportCompleted = ::restartAfterImport,
                 notifications = notificationAccess,
             )

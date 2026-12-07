@@ -1,0 +1,101 @@
+package com.lattice.features.journal.checkin
+
+import androidx.lifecycle.SavedStateHandle
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.features.journal.TestViewModels
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CheckInPhotosTest {
+    private lateinit var db: LatticeDatabase
+    private lateinit var journal: JournalRepository
+    private lateinit var people: PeopleRepository
+    private lateinit var trackers: TrackerRepository
+    private lateinit var store: InMemoryPhotoStore
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val vms = TestViewModels()
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
+        db = inMemoryLatticeDatabase()
+        store = InMemoryPhotoStore()
+        journal = JournalRepository(db, clock, store)
+        people = PeopleRepository(db, journal, clock)
+        trackers = TrackerRepository(db)
+    }
+
+    @AfterTest fun tearDown() {
+        vms.clear(scope)
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun checkIn(handle: SavedStateHandle = SavedStateHandle()): CheckInViewModel {
+        val vm = vms.track(CheckInViewModel(journal, trackers, people, store, handle))
+        vm.state.onEach { }.launchIn(scope)
+        return vm
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun source(vararg b: Byte): suspend () -> ByteArray = { b }
+
+    @Test fun checkInSavesPhotosWithoutANote() {
+        val vm = checkIn()
+        vm.selectFace(Face.GOOD)
+        vm.addPhotos(listOf(source(1), source(2)))
+        val s = await { vm.state.first { it.photos.size == 2 && !it.addingPhotos && it.canSave } }
+        vm.save()
+        await { vm.state.first { it.saved } }
+        val stored = await { journal.timeline().first().single() }
+        assertEquals("", stored.text)
+        assertEquals(s.photos.map { it.fileName }, stored.photos.map { it.fileName })
+    }
+
+    @Test fun aRefusedPhotoShowsTheMessage() {
+        val vm = checkIn()
+        store.fail = true
+        vm.addPhotos(listOf(source(1)))
+        val s = await { vm.state.first { it.error != null } }
+        assertEquals("This photo can't be added.", s.error)
+        assertTrue(s.photos.isEmpty())
+        assertFalse(s.addingPhotos)
+    }
+
+    @Test fun photosSurviveRecreationAndRemoveWorks() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        first.addPhotos(listOf(source(1), source(2)))
+        val before = await { first.state.first { it.photos.size == 2 && !it.addingPhotos } }
+        first.removePhoto(before.photos[0].fileName)
+        await { first.state.first { it.photos.size == 1 } }
+
+        val second = checkIn(handle)
+        val after = await { second.state.first { it.photos.size == 1 } }
+        assertEquals(before.photos[1], after.photos.single())
+    }
+}

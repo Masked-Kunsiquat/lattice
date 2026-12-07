@@ -1,0 +1,101 @@
+package com.lattice.features.journal.photos
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.ui.photos.PhotoImage
+
+private val ThumbSize = 96.dp
+
+/**
+ * The editor's and check-in's photo row: thumbnails with a remove button, then "+" ("Add photos").
+ * Removing asks first and only drops the photo from the draft. [onAdd] null hides "+" (no picker on
+ * this platform); [adding] shows a spinner in its place while photos are being processed.
+ * [thumb] draws one thumbnail (a seam for tests).
+ */
+@Composable
+internal fun PhotoRow(
+    photos: List<PhotoRef>,
+    adding: Boolean,
+    onAdd: (() -> Unit)?,
+    onRemove: (fileName: String) -> Unit,
+    modifier: Modifier = Modifier,
+    thumb: @Composable (PhotoRef, Modifier) -> Unit = { photo, m ->
+        PhotoImage(photo, PhotoVariant.THUMB, "Photo", m)
+    },
+) {
+    var confirming by rememberSaveable { mutableStateOf<String?>(null) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Photos", style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            photos.forEachIndexed { index, photo ->
+                val label = "Photo ${index + 1} of ${photos.size}"
+                Box(Modifier.size(ThumbSize)) {
+                    thumb(photo, Modifier.size(ThumbSize).clip(RoundedCornerShape(8.dp)).semantics { contentDescription = label })
+                    IconButton(
+                        onClick = { confirming = photo.fileName },
+                        modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = "Remove photo ${index + 1} of ${photos.size}" },
+                    ) {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
+                            Text("\u2715", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+            if (onAdd != null) {
+                Surface(
+                    onClick = onAdd,
+                    enabled = !adding,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.size(ThumbSize).semantics { contentDescription = "Add photos" },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (adding) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        else Text("+", style = MaterialTheme.typography.headlineMedium)
+                    }
+                }
+            }
+        }
+    }
+
+    confirming?.let { name ->
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text("Remove this photo?") },
+            confirmButton = { TextButton(onClick = { confirming = null; onRemove(name) }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+        )
+    }
+}

@@ -53,6 +53,8 @@ import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.components.MoodFaces
+import com.lattice.features.journal.photos.LocalPhotoPicker
+import com.lattice.features.journal.photos.PhotoRow
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.checkin.label
 import kotlinx.datetime.LocalDate
@@ -81,6 +83,7 @@ fun EntryEditorScreen(
 ) {
     LaunchedEffect(id) { viewModel.load(id) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val picker = LocalPhotoPicker.current
     LaunchedEffect(state.saved, state.deleted, state.notFound) {
         val savedId = state.savedId
         when {
@@ -118,6 +121,8 @@ fun EntryEditorScreen(
         onMood = viewModel::setMood,
         onClearMood = viewModel::clearMood,
         onOccurredAt = viewModel::setOccurredAt,
+        onAddPhotos = picker?.let { p -> { p.pick(viewModel::addPhotos) } },
+        onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
         onDelete = viewModel::delete,
         onAddPerson = viewModel::addPerson,
@@ -136,6 +141,8 @@ internal fun EntryEditorContent(
     onMood: (Mood) -> Unit,
     onClearMood: () -> Unit,
     onOccurredAt: (Instant) -> Unit,
+    onAddPhotos: (() -> Unit)?,
+    onRemovePhoto: (String) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onAddPerson: (String, String) -> Unit,
@@ -230,6 +237,8 @@ internal fun EntryEditorContent(
                 MoodGrid(mood = state.mood, onChange = onMood)
                 Text("Across: pleasant. Up: energetic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+
+            PhotoRow(photos = state.photos, adding = state.addingPhotos, onAdd = onAddPhotos, onRemove = onRemovePhoto)
 
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 

@@ -1,6 +1,7 @@
 package com.lattice.features.journal.checkin
 
 import com.lattice.core.data.testing.InMemoryPhotoStore
+import androidx.lifecycle.SavedStateHandle
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.LatticeDatabase
@@ -49,7 +50,7 @@ class CheckInViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = CheckInViewModel(journal, trackers, people)
+        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle())
         // Keep the WhileSubscribed state flow hot.
         vm.state.onEach { }.launchIn(scope)
     }

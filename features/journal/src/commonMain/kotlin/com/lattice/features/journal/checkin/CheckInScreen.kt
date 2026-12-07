@@ -44,6 +44,8 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.MoodFaces
+import com.lattice.features.journal.photos.LocalPhotoPicker
+import com.lattice.features.journal.photos.PhotoRow
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -58,6 +60,7 @@ fun CheckInScreen(
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val picker = LocalPhotoPicker.current
 
     // Preselect the route's face once. Saved, so a recreated screen doesn't undo the user's choice.
     var appliedFace by rememberSaveable { mutableStateOf<Face?>(null) }
@@ -81,6 +84,8 @@ fun CheckInScreen(
         onToggleWith = viewModel::toggleWith,
         onMode = viewModel::setMode,
         onNote = viewModel::setNote,
+        onAddPhotos = picker?.let { p -> { p.pick(viewModel::addPhotos) } },
+        onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
         modifier = modifier,
     )
@@ -98,6 +103,8 @@ internal fun CheckInContent(
     onToggleWith: (Long) -> Unit,
     onMode: (Long, ContactMode?) -> Unit,
     onNote: (String) -> Unit,
+    onAddPhotos: (() -> Unit)?,
+    onRemovePhoto: (String) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -195,6 +202,8 @@ internal fun CheckInContent(
         } else {
             TextButton(onClick = { noteOpen = true }) { Text("Add a note") }
         }
+
+        PhotoRow(photos = state.photos, adding = state.addingPhotos, onAdd = onAddPhotos, onRemove = onRemovePhoto)
 
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
