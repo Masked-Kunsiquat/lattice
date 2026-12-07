@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,6 +21,7 @@ private val Context.autoBackupStore by preferencesDataStore(name = "auto_backup"
 private val FOLDER = stringPreferencesKey("folder_uri")
 private val LAST_BACKUP = longPreferencesKey("last_backup_ms")
 private val LOST = booleanPreferencesKey("folder_lost")
+private val LEFT_OUT = intPreferencesKey("last_photos_left_out")
 
 /**
  * [AutoBackupSettings] on Android: the folder, the last success and the "lost" flag live in a small
@@ -37,11 +39,13 @@ class BackupFolderStore(
     override val lastBackup: Flow<Instant?> = data.map { p -> p[LAST_BACKUP]?.let(Instant::fromEpochMilliseconds) }
     override val folderLost: Flow<Boolean> = data.map { it[LOST] ?: false }
 
+    override val lastPhotosLeftOut: Flow<Int> = data.map { it[LEFT_OUT] ?: 0 }
+
     override suspend fun setFolder(uri: String?) {
         val previous = folderUri.first()
         if (uri == null) {
             previous?.let(::release)
-            context.autoBackupStore.edit { it.remove(FOLDER); it.remove(LOST) }
+            context.autoBackupStore.edit { it.remove(FOLDER); it.remove(LOST); it.remove(LEFT_OUT) }
             scheduler.cancel()
             return
         }
@@ -56,9 +60,12 @@ class BackupFolderStore(
         scheduler.schedule()
     }
 
-    /** Called by the worker after a successful write. */
-    suspend fun recordSuccess(at: Instant) {
-        context.autoBackupStore.edit { it[LAST_BACKUP] = at.toEpochMilliseconds() }
+    /** Called by the worker after a successful write; [photosLeftOut] is how many photos that run could not include. */
+    suspend fun recordSuccess(at: Instant, photosLeftOut: Int) {
+        context.autoBackupStore.edit {
+            it[LAST_BACKUP] = at.toEpochMilliseconds()
+            it[LEFT_OUT] = photosLeftOut
+        }
     }
 
     /** Called by the worker when the folder is unusable: clears it, cancels the job and flags it for the Data screen. */

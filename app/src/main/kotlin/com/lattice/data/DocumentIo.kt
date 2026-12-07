@@ -4,14 +4,14 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import com.lattice.core.data.backup.BackupSink
+import com.lattice.core.data.backup.BackupSource
 import com.lattice.features.settings.DocumentActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** The largest file an import reads (a guard against picking something huge by mistake). */
-private const val MAX_IMPORT_BYTES = 64L * 1024 * 1024
-
+private const val ZIP_MIME = "application/zip"
 private const val JSON_MIME = "application/json"
 
 /**
@@ -32,7 +32,7 @@ class DocumentIo(activity: ComponentActivity) {
     private var onFolder: ((Uri) -> Unit)? = null
 
     private val createLauncher: ActivityResultLauncher<String> =
-        activity.registerForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->
+        activity.registerForActivityResult(ActivityResultContracts.CreateDocument(ZIP_MIME)) { uri ->
             val callback = onCreated
             onCreated = null
             if (uri != null) callback?.invoke(uri)
@@ -54,13 +54,14 @@ class DocumentIo(activity: ComponentActivity) {
 
     val actions = DocumentActions(
         createDocument = { suggestedName, onPicked ->
-            onCreated = { uri -> onPicked { bytes -> write(uri, bytes) } }
+            onCreated = { uri -> onPicked { block -> write(uri, block) } }
             createLauncher.launch(suggestedName)
         },
         openDocument = { onPicked ->
-            onOpened = { uri -> onPicked { read(uri) } }
-            // Some providers label JSON as text/plain or octet-stream; the codec decides what is valid.
-            openLauncher.launch(arrayOf(JSON_MIME, "text/plain", "application/octet-stream"))
+            onOpened = { uri -> onPicked { block -> read(uri, block) } }
+            // A zip export or an older JSON one. Some providers label either as text/plain or
+            // octet-stream; the importer sniffs the content and decides what is valid.
+            openLauncher.launch(arrayOf(ZIP_MIME, JSON_MIME, "text/plain", "application/octet-stream"))
         },
         // The persistable permission is taken by BackupFolderStore.setFolder, not here.
         pickFolder = { onPicked ->
@@ -69,8 +70,8 @@ class DocumentIo(activity: ComponentActivity) {
         },
     )
 
-    /** Writes [bytes] to [uri] through the content resolver, truncating whatever was there. */
-    private suspend fun write(uri: Uri, bytes: ByteArray) = withContext(Dispatchers.IO) {
+    /** Runs [block] against a sink that writes to [uri] through the content resolver, truncating whatever was there. */
+    private suspend fun write(uri: Uri, block: suspend (BackupSink) -> Unit) = withContext(Dispatchers.IO) {
         // "wt" truncates; a provider that rejects it gets "w" (CreateDocument made the file empty).
         val stream = try {
             resolver.openOutputStream(uri, "wt")
@@ -79,25 +80,16 @@ class DocumentIo(activity: ComponentActivity) {
         } catch (e: java.io.FileNotFoundException) {
             resolver.openOutputStream(uri, "w")
         } ?: throw IOException("the file could not be opened for writing")
-        stream.use { it.write(bytes); it.flush() }
+        stream.use { out ->
+            block(BackupSink { bytes, offset, length -> out.write(bytes, offset, length) })
+            out.flush()
+        }
     }
 
-    /** Reads all of [uri] through the content resolver, refusing files over [MAX_IMPORT_BYTES]. */
-    private suspend fun read(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
+    /** Runs [block] against a source that reads [uri] through the content resolver. The importer enforces the size caps. */
+    private suspend fun read(uri: Uri, block: suspend (BackupSource) -> Unit) = withContext(Dispatchers.IO) {
         val stream = resolver.openInputStream(uri)
             ?: throw IOException("the file could not be opened")
-        stream.use { input ->
-            val out = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            var total = 0L
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                total += n
-                if (total > MAX_IMPORT_BYTES) throw IOException("the file is larger than 64 MB")
-                out.write(buffer, 0, n)
-            }
-            out.toByteArray()
-        }
+        stream.use { input -> block(BackupSource { buffer -> input.read(buffer) }) }
     }
 }

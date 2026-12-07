@@ -27,6 +27,16 @@ class BackupRetentionTest {
         assertTrue("notes.txt" !in doomed && "lattice-export-2026-01-01.json" !in doomed)
     }
 
+    @Test fun retentionCountsJsonAndZipTogether() {
+        // Eight backups, old ones .json and newer ones .zip: the oldest (day 1) is deleted.
+        val names = (1..8).map { day -> backup(day).let { if (day <= 4) it else it.removeSuffix(".json") + ".zip" } }
+        assertEquals(listOf(backup(1)), filesToDelete(names))
+    }
+
+    @Test fun zipTmpFilesAreIgnored() {
+        assertTrue(filesToDelete((1..7).map(::backup) + "lattice-backup-2026-01-08.zip.tmp").isEmpty())
+    }
+
     @Test fun fewerThanKeep() {
         assertTrue(filesToDelete(listOf(1, 2, 3).map(::backup)).isEmpty())
     }
@@ -36,7 +46,7 @@ class BackupRetentionTest {
     }
 
     @Test fun backupNameForDate() {
-        assertEquals("lattice-backup-2026-12-04.json", backupFileName(kotlinx.datetime.LocalDate(2026, 12, 4)))
+        assertEquals("lattice-backup-2026-12-04.zip", backupFileName(kotlinx.datetime.LocalDate(2026, 12, 4)))
     }
 
     @Test fun neverDeletesTodaysFile() {

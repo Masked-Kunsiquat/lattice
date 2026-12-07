@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
+import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.di.allModules
 import com.lattice.reminders.ReminderNotifications
 import com.lattice.reminders.ReminderScheduler
@@ -27,6 +28,7 @@ class LatticeApp : Application() {
     private val folderStore: BackupFolderStore by inject()
     private val scheduler: BackupScheduler by inject()
     private val reminderScheduler: ReminderScheduler by inject()
+    private val photoMaintenance: PhotoMaintenance by inject()
 
     override fun onCreate() {
         super.onCreate()
@@ -41,6 +43,9 @@ class LatticeApp : Application() {
         scope.launch {
             if (folderStore.folderUri.first() != null) scheduler.schedule()
         }
+        // Finish or undo an interrupted import, then sweep photo files no row names. Imports wait
+        // for this (PhotoMaintenance.awaitReady); a failure is logged inside and releases them.
+        scope.launch { photoMaintenance.run() }
         // Make sure each enabled reminder is queued. KEEP: this process may have started just to
         // run a reminder worker, and REPLACE would cancel it. Changes reschedule on their own.
         scope.launch {
