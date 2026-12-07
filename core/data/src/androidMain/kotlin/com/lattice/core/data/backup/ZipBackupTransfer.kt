@@ -29,6 +29,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Format 3 export and import: a zip of `backup.json` and `photos/<file_name>.jpg` (each full image,
@@ -36,20 +38,25 @@ import java.util.zip.ZipOutputStream
  *
  * - **Export** streams the zip: the images first, then `backup.json`, whose `photos` list keeps
  *   only the rows whose image was written. A photo that cannot be read is left out and counted.
+ *   It runs under the commit lock, finishes a pending swap first (an error if it cannot), and
+ *   fails with [BackupTooLargeException] once the zip passes [zipCap] or `backup.json` passes
+ *   [jsonCap]: an import would refuse that file.
  * - **Import** ([prepareImport]) streams the input. A JSON file (format 1 or 2 only) stages an
- *   empty folder. A zip renews the photo key if it is unusable ([renewKeyIfUnusable]), then
- *   re-processes each listed image through [processor] (so metadata is stripped and the
- *   thumbnails are rebuilt), encrypts both encodings and writes them to a new
- *   `photos-import-<millis>` folder; the rows take their size from the processing. Nothing the
+ *   empty folder. A zip first makes sure there is a photo key ([renewKeyIfUnusable]: only a
+ *   missing key is replaced; a key that fails to unlock is an error), then re-processes each
+ *   listed image through [processor] (so metadata is stripped and the thumbnails are rebuilt),
+ *   encrypts both encodings and writes them to a new `photos-import-<millis>` folder under a
+ *   fresh random name; the rows take that name and their size from the processing. Nothing the
  *   app uses changes, and any failure deletes the staging folder.
  * - **Commit** ([commitImport]) writes the swap marker, replaces the rows in one transaction,
  *   swaps the staging folder in and removes the marker; [PhotoSwap.recover] finishes or undoes
- *   it at start-up after a crash.
+ *   it at start-up after a crash. The fresh names make the decision sound: a staged name is in
+ *   the rows only if this import's transaction committed.
  *
  * Nothing here logs a file name, document content or photo bytes.
  *
  * @param awaitReady suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`);
- *   [prepareImport] and [commitImport] call it first.
+ *   [export], [prepareImport] and [commitImport] call it first.
  * @param zipCap the most bytes read from a zip import (2 GB; smaller in tests).
  * @param jsonCap the most bytes of JSON read (a JSON file, or `backup.json` in a zip).
  */
@@ -71,11 +78,29 @@ class ZipBackupTransfer(
     private val commitLock = Mutex()
 
     override suspend fun export(sink: BackupSink): DataResult<ExportReport> = withContext(Dispatchers.IO) {
-        try {
+        awaitReady()
+        // Under the commit lock: a commit must not swap photos/ between the snapshot and the reads.
+        commitLock.withLock { exportLocked(sink) }
+    }
+
+    private suspend fun exportLocked(sink: BackupSink): DataResult<ExportReport> {
+        // A committed import whose swap is still pending has rows naming photos not yet in
+        // photos/: finish it first, or the backup would leave those photos out.
+        if (swap.hasMarker()) {
+            try {
+                withContext(NonCancellable) { swap.resolveMarker() }
+            } catch (_: Exception) {
+                // checked just below
+            }
+            if (swap.hasMarker()) return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
+        }
+        val out = SinkStream(sink, zipCap)
+        var jsonTooBig = false
+        return try {
             val doc = rows.snapshot()
             var leftOut = 0
             val kept = ArrayList<PhotoRow>(doc.photos.size)
-            ZipOutputStream(BufferedOutputStream(SinkStream(sink), BUFFER_SIZE)).use { zip ->
+            ZipOutputStream(BufferedOutputStream(out, BUFFER_SIZE)).use { zip ->
                 for (row in doc.photos) {
                     currentCoroutineContext().ensureActive()
                     val full = files.fileName(row.fileName, PhotoVariant.FULL)
@@ -98,15 +123,28 @@ class ZipBackupTransfer(
                     zip.closeEntry()
                     kept += row
                 }
+                val json = BackupCodec.encode(doc.copy(photos = kept))
+                // An import refuses a backup.json over its cap: such a backup could never be restored.
+                if (json.size > jsonCap) {
+                    jsonTooBig = true
+                    throw BackupTooLargeException(JSON_TOO_LARGE)
+                }
                 zip.putNextEntry(ZipEntry(JSON_ENTRY))
-                zip.write(BackupCodec.encode(doc.copy(photos = kept)))
+                zip.write(json)
                 zip.closeEntry()
             }
             DataResult.Success(ExportReport(photosLeftOut = leftOut))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
+            DataResult.Error(
+                when {
+                    jsonTooBig -> BackupTooLargeException(JSON_TOO_LARGE)
+                    out.exceeded -> BackupTooLargeException(ZIP_TOO_LARGE)
+                    e is AppError -> e
+                    else -> AppError.Unexpected(e)
+                },
+            )
         }
     }
 
@@ -171,10 +209,17 @@ class ZipBackupTransfer(
         }
     }
 
+    /**
+     * Stages each listed image under a FRESH random name (never the backup's name) and rewrites
+     * the rows to it. A staged name then appears in the database only if this import's
+     * transaction commits, which is what [PhotoSwap] decides recovery by.
+     */
+    @OptIn(ExperimentalUuidApi::class)
     private suspend fun stageZip(zip: ZipInputStream, staging: File): PreparedImport {
         var doc: BackupDocument? = null
         var wanted: Set<String>? = null
-        val sizes = HashMap<String, Pair<Int, Int>>() // staged name -> processed width, height
+        val sizes = HashMap<String, Pair<Int, Int>>() // backup name -> processed width, height
+        val fresh = HashMap<String, String>() // backup name -> staged (fresh) name
         val unusable = HashSet<String>() // images seen before backup.json that could not be staged
         while (true) {
             val entry = try {
@@ -191,8 +236,9 @@ class ZipBackupTransfer(
                 val decoded = BackupCodec.decode(bytes)
                 val names = decoded.photos.map { it.fileName }.toSet()
                 // Images staged before backup.json that no row lists are dropped now.
-                deleteStaged(staging, sizes.keys - names)
+                deleteStaged(staging, (sizes.keys - names).map { fresh.getValue(it) })
                 sizes.keys.retainAll(names)
+                fresh.keys.retainAll(names)
                 doc = decoded
                 wanted = names
                 continue
@@ -209,15 +255,17 @@ class ZipBackupTransfer(
                 unusable += name
                 continue
             }
-            files.write(staging, name, PhotoVariant.FULL, cipher.encrypt(processed.full, files.fileName(name, PhotoVariant.FULL)))
-            files.write(staging, name, PhotoVariant.THUMB, cipher.encrypt(processed.thumb, files.fileName(name, PhotoVariant.THUMB)))
+            val staged = Uuid.random().toString()
+            files.write(staging, staged, PhotoVariant.FULL, cipher.encrypt(processed.full, files.fileName(staged, PhotoVariant.FULL)))
+            files.write(staging, staged, PhotoVariant.THUMB, cipher.encrypt(processed.thumb, files.fileName(staged, PhotoVariant.THUMB)))
+            fresh[name] = staged
             sizes[name] = processed.width to processed.height
         }
         val document = doc ?: throw BackupFormatException(NO_JSON)
         val photos = document.photos.map { row ->
             val size = sizes[row.fileName]
                 ?: throw BackupFormatException(if (row.fileName in unusable) BAD_IMAGE else MISSING_IMAGE)
-            row.copy(width = size.first, height = size.second)
+            row.copy(fileName = fresh.getValue(row.fileName), width = size.first, height = size.second)
         }
         return PreparedImport(document.copy(photos = photos), photoCount = photos.size, stagingName = staging.name)
     }
@@ -281,15 +329,6 @@ class ZipBackupTransfer(
         } catch (e: Exception) {
             return DataResult.Error(AppError.Unexpected(e))
         }
-        val before = try {
-            rows.photoFileNames()
-        } catch (e: CancellationException) {
-            discardQuietly(staging)
-            throw e
-        } catch (e: Exception) {
-            discardQuietly(staging)
-            return DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
-        }
         val incoming = swap.stagedNames(staging)
         try {
             swap.markCommitting(staging)
@@ -318,20 +357,31 @@ class ZipBackupTransfer(
         }
 
         // An error, or a throw (cancellation included): the transaction may still have committed
-        // (an exception after the commit is reported the same way). The rows' names decide,
-        // exactly as start-up recovery would.
+        // (an exception after the commit is reported the same way). The staged names are fresh,
+        // so the rows holding any of them proves it committed, exactly as start-up recovery decides.
         val failure = (replaced as DataResult.Error).throwable
-        val resolution = withContext(NonCancellable) {
-            try {
+        val committed = withContext(NonCancellable) {
+            val resolution = try {
                 swap.resolveMarker()
             } catch (_: Exception) {
                 null // the marker stays; the next commit or start-up recovery resolves it
             }
+            // Asked again even if the swap failed: committed rows are a success whether the folder
+            // moved now or is moved by start-up recovery (the marker is kept for it).
+            val rowsNow = try {
+                rows.photoFileNames()
+            } catch (_: Exception) {
+                null
+            }
+            if (rowsNow != null) {
+                PhotoSwap.isCommitted(incoming, rowsNow)
+            } else {
+                resolution == PhotoSwap.Resolution.FINISHED && incoming.isNotEmpty()
+            }
         }
         if (failure is CancellationException) throw failure
-        // FINISHED means the rows name the staged photos. If they named the same photos before,
-        // that proves nothing, so the error stands.
-        if (resolution == PhotoSwap.Resolution.FINISHED && incoming != before) return DataResult.Success(Unit)
+        // An empty staging folder (a JSON import) proves nothing either way, so the error stands.
+        if (committed) return DataResult.Success(Unit)
         return DataResult.Error(failure as? AppError ?: AppError.Unexpected(failure))
     }
 
@@ -377,7 +427,10 @@ class ZipBackupTransfer(
         private const val UNEXPECTED_ENTRY = "This zip holds files a Lattice export never has, so it can't be imported."
         private const val MISSING_IMAGE = "This Lattice export is missing one of its photos, so it can't be imported."
         private const val BAD_IMAGE = "One of the photos in this export can't be read, so it can't be imported."
-        private const val KEY_FAILED = "Lattice couldn't prepare its photo key, so the import can't continue."
+        private const val KEY_FAILED = "Photos can't be unlocked right now, so the import can't continue. Try again."
+        private const val SWAP_PENDING = "Photos from an earlier import are still being put in place. Restart Lattice and try again"
+        private const val ZIP_TOO_LARGE = "This backup is too large to restore (over 2 GB)."
+        private const val JSON_TOO_LARGE = "This backup's journal data is too large to restore (over 64 MB)."
     }
 }
 
@@ -451,8 +504,24 @@ private class CappedInputStream(private val input: InputStream, private val cap:
     override fun close() = input.close()
 }
 
-/** A [BackupSink] as an [OutputStream]. Closing it does not close the sink. */
-private class SinkStream(private val sink: BackupSink) : OutputStream() {
-    override fun write(b: Int) = sink.write(byteArrayOf(b.toByte()), 0, 1)
-    override fun write(b: ByteArray, off: Int, len: Int) = sink.write(b, off, len)
+/**
+ * A [BackupSink] as an [OutputStream]. Closing it does not close the sink. Once a write would take
+ * the total past [cap] it writes nothing more and throws ([exceeded] is then true): an import
+ * refuses a zip over the same cap, so such a backup could never be restored.
+ */
+private class SinkStream(private val sink: BackupSink, private val cap: Long) : OutputStream() {
+    private var count = 0L
+    var exceeded = false
+        private set
+
+    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        if (exceeded || count + len > cap) {
+            exceeded = true
+            throw IOException("The export is over the import's size cap")
+        }
+        count += len
+        sink.write(b, off, len)
+    }
 }

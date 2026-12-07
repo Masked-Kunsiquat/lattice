@@ -104,6 +104,24 @@ class PhotoMaintenanceTest {
         assertTrue(failures.isEmpty())
     }
 
+    @Test fun aFailedRecoveryLeavesTheSwapPending() = runTest {
+        // An interrupted import whose rows cannot be read: the swap stays unresolved.
+        val staging = File(root, "photos-import-1").apply { mkdirs() }
+        File(staging, "$kept.img").writeBytes(byteArrayOf(1))
+        File(staging, "$kept.thumb").writeBytes(byteArrayOf(1))
+        swap.writeMarker(staging.name)
+        names = { throw IllegalStateException("db closed") }
+        val m = maintenance()
+        m.run()
+        m.awaitReady()
+        assertTrue(m.hasPendingSwap())
+
+        names = { setOf(kept) }
+        val healthy = maintenance()
+        healthy.run()
+        assertFalse(healthy.hasPendingSwap())
+    }
+
     @Test fun runsOncePerProcess() = runTest {
         val m = maintenance()
         m.run()

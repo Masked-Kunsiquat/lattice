@@ -1,0 +1,39 @@
+package com.lattice.core.data.photos
+
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class AndroidPhotoStoreTest {
+    private val root: File = Files.createTempDirectory("store-test").toFile()
+    private val files = PhotoFiles(root, FixedAppClock(Instant.parse("2026-12-06T12:00:00Z")))
+    private val cipher = PhotoCipher { ByteArray(32) { it.toByte() } }
+    private val processor = PhotoProcessor { src -> ProcessedPhoto(src, src, 4, 3) }
+    private var pending = false
+    private val store = AndroidPhotoStore(files, cipher, processor, awaitReady = {}, hasPendingSwap = { pending })
+
+    @AfterTest fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    @Test fun addIsRefusedWhileAnImportSwapIsPending() = runTest {
+        pending = true
+        val error = assertIs<DataResult.Error>(store.add(byteArrayOf(1, 2, 3)))
+        val invalid = assertIs<AppError.ValidationError.InvalidInput>(error.throwable)
+        assertEquals("This photo can't be added right now.", invalid.message)
+        assertTrue(files.dir.list().orEmpty().isEmpty())
+
+        pending = false
+        val stored = assertIs<DataResult.Success<StoredPhoto>>(store.add(byteArrayOf(1, 2, 3))).data
+        assertEquals(setOf("${stored.fileName}.img", "${stored.fileName}.thumb"), files.dir.list().orEmpty().toSet())
+    }
+}

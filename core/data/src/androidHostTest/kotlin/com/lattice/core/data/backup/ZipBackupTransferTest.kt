@@ -9,6 +9,7 @@ import com.lattice.core.data.photos.ProcessedPhoto
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
@@ -38,6 +39,9 @@ class ZipBackupTransferTest {
     private var renewCalls = 0
     private var readyCalls = 0
 
+    /** Runs inside `awaitReady`: a test can hold an import there. */
+    private var readyHook: suspend () -> Unit = {}
+
     private val A = "00000000-0000-0000-0000-00000000000a"
     private val B = "00000000-0000-0000-0000-00000000000b"
     private val C = "00000000-0000-0000-0000-00000000000c"
@@ -65,7 +69,7 @@ class ZipBackupTransferTest {
         renewKeyIfUnusable = { renewCalls++ },
         swap = swap,
         clock = clock,
-        awaitReady = { readyCalls++ },
+        awaitReady = { readyCalls++; readyHook() },
         zipCap = zipCap,
         jsonCap = jsonCap,
     )
@@ -104,6 +108,9 @@ class ZipBackupTransferTest {
         files.write(files.dir, name, PhotoVariant.FULL, cipher.encrypt(plain, files.fileName(name, PhotoVariant.FULL)))
         files.write(files.dir, name, PhotoVariant.THUMB, cipher.encrypt(plain, files.fileName(name, PhotoVariant.THUMB)))
     }
+
+    /** The file name the rows now give photo row [id]: an import stages every image under a fresh name. */
+    private fun nameOf(id: Long): String = rows.doc.photos.single { it.id == id }.fileName
 
     private fun readStored(name: String): ByteArray? =
         files.readBlob(name, PhotoVariant.FULL)?.let { cipher.decrypt(it, files.fileName(name, PhotoVariant.FULL)) }
@@ -181,14 +188,21 @@ class ZipBackupTransferTest {
 
         importBytes(bytes)
 
-        assertEquals(original.photos.map { it.copy(width = 640, height = 480) }, rows.doc.photos)
+        // Every image gets a fresh name; the rows follow it.
+        val newA = nameOf(1)
+        val newB = nameOf(2)
+        assertTrue(newA !in setOf(A, B, C) && newB !in setOf(A, B, C) && newA != newB)
+        assertEquals(
+            original.photos.map { it.copy(fileName = nameOf(it.id), width = 640, height = 480) },
+            rows.doc.photos,
+        )
         assertEquals(original.entries, rows.doc.entries)
-        assertContentEquals(image(A), readStored(A))
-        assertContentEquals(image(B), readStored(B))
-        val thumb = files.readBlob(A, PhotoVariant.THUMB)
+        assertContentEquals(image(A), readStored(newA))
+        assertContentEquals(image(B), readStored(newB))
+        val thumb = files.readBlob(newA, PhotoVariant.THUMB)
         assertNotNull(thumb)
-        assertContentEquals(image(A), cipher.decrypt(thumb, files.fileName(A, PhotoVariant.THUMB)))
-        assertNull(files.readBlob(C, PhotoVariant.FULL))
+        assertContentEquals(image(A), cipher.decrypt(thumb, files.fileName(newA, PhotoVariant.THUMB)))
+        assertEquals(setOf("$newA.img", "$newA.thumb", "$newB.img", "$newB.thumb"), files.dir.list().orEmpty().toSet())
         assertFalse(File(root, "photos-swap").exists())
         assertFalse(File(root, "photos-old").exists())
         assertNoStaging()
@@ -207,16 +221,44 @@ class ZipBackupTransferTest {
         assertFalse("photos/$B.jpg" in entries)
 
         importBytes(bytes)
-        assertEquals(listOf(A), rows.doc.photos.map { it.fileName })
+        assertEquals(1, rows.doc.photos.size)
+        assertContentEquals(image(A), readStored(nameOf(1)))
     }
 
     @Test
     fun importWaitsForStartUpMaintenance() = runTest {
-        val (bytes, _) = exportBytes()
+        store(A)
+        val before = document(listOf(row(1, A)))
+        rows.doc = before
+        val bytes = zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B))
         val t = transfer()
-        val prepared = prepare(t, bytes)
-        assertEquals(1, readyCalls)
-        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+
+        // Prepare is held at the gate: nothing is staged yet.
+        var reached = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        readyHook = { reached.complete(Unit); gate.await() }
+        val preparing = async(kotlinx.coroutines.Dispatchers.Default) { t.prepareImport(source(bytes)) }
+        reached.await()
+        assertNoStaging()
+        assertFalse(preparing.isCompleted)
+        gate.complete(Unit)
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(preparing.await()).data
+        val staging = File(root, assertNotNull(prepared.stagingName))
+        assertTrue(staging.isDirectory)
+
+        // Commit is held at its own gate: no marker, no row change, the staging is untouched.
+        reached = kotlinx.coroutines.CompletableDeferred()
+        gate = kotlinx.coroutines.CompletableDeferred()
+        val committing = async(kotlinx.coroutines.Dispatchers.Default) { t.commitImport(prepared) }
+        reached.await()
+        assertFalse(committing.isCompleted)
+        assertEquals(before, rows.doc)
+        assertFalse(File(root, "photos-swap").exists())
+        assertTrue(staging.isDirectory)
+        assertContentEquals(image(A), readStored(A))
+        gate.complete(Unit)
+        assertIs<DataResult.Success<Unit>>(committing.await())
+        assertContentEquals(image(B), readStored(nameOf(1)))
         assertEquals(2, readyCalls)
     }
 
@@ -260,10 +302,11 @@ class ZipBackupTransferTest {
         val t = transfer()
         val prepared = assertIs<DataResult.Success<PreparedImport>>(t.prepareImport(source(bytes))).data
         assertEquals(1, prepared.photoCount)
+        val fresh = prepared.document.photos.single().fileName
         val staged = File(root, assertNotNull(prepared.stagingName)).list().orEmpty().toSet()
-        assertEquals(setOf("$A.img", "$A.thumb"), staged)
+        assertEquals(setOf("$fresh.img", "$fresh.thumb"), staged)
         assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
-        assertEquals(setOf("$A.img", "$A.thumb"), files.dir.list().orEmpty().toSet())
+        assertEquals(setOf("$fresh.img", "$fresh.thumb"), files.dir.list().orEmpty().toSet())
     }
 
     @Test
@@ -336,8 +379,7 @@ class ZipBackupTransferTest {
         val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
         rows.applyThenFail = true
         assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
-        assertEquals(listOf(B), rows.doc.photos.map { it.fileName })
-        assertContentEquals(image(B), readStored(B))
+        assertContentEquals(image(B), readStored(nameOf(1)))
         assertNull(files.readBlob(A, PhotoVariant.FULL))
         assertNoStaging()
         assertFalse(File(root, "photos-swap").exists())
@@ -358,14 +400,14 @@ class ZipBackupTransferTest {
         // A second import cannot overwrite the pending marker while the swap still fails.
         val second = prepare(t, zip("backup.json" to json(document(listOf(row(1, C)))), "photos/$C.jpg" to image(C)))
         assertIs<DataResult.Error>(t.commitImport(second))
-        assertEquals(listOf(B), rows.doc.photos.map { it.fileName })
+        assertEquals(first.document.photos, rows.doc.photos)
         assertTrue(File(root, assertNotNull(first.stagingName)).isDirectory, "the first import's photos are kept")
         assertFalse(File(root, assertNotNull(second.stagingName)).exists())
 
         // Start-up recovery finishes the first import.
         blockPhotosMove = false
         swap.recover()
-        assertContentEquals(image(B), readStored(B))
+        assertContentEquals(image(B), readStored(nameOf(1)))
         assertFalse(File(root, "photos-swap").exists())
         assertFalse(File(root, "photos-old").exists())
         assertNoStaging()
@@ -377,10 +419,11 @@ class ZipBackupTransferTest {
         rows.doc = document(listOf(row(1, A)))
         val t = transfer()
         val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
-        // The rows change but an error is reported, and the swap cannot finish: the marker stays.
+        // The rows change but an error is reported, and the swap cannot finish: the rows were
+        // replaced, so it is a success; the marker stays for start-up recovery.
         rows.applyThenFail = true
         blockPhotosMove = true
-        assertIs<DataResult.Error>(t.commitImport(prepared))
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
         assertTrue(File(root, "photos-swap").exists())
         val staging = File(root, assertNotNull(prepared.stagingName))
 
@@ -392,8 +435,9 @@ class ZipBackupTransferTest {
 
         blockPhotosMove = false
         swap.recover()
-        assertContentEquals(image(B), readStored(B))
-        assertEquals(setOf("$B.img", "$B.thumb"), files.dir.list().orEmpty().toSet())
+        val fresh = nameOf(1)
+        assertContentEquals(image(B), readStored(fresh))
+        assertEquals(setOf("$fresh.img", "$fresh.thumb"), files.dir.list().orEmpty().toSet())
         assertFalse(File(root, "photos-swap").exists())
         assertNoStaging()
     }
@@ -409,8 +453,9 @@ class ZipBackupTransferTest {
         blockPhotosMove = false
         val second = prepare(t, zip("backup.json" to json(document(listOf(row(1, C)))), "photos/$C.jpg" to image(C)))
         assertIs<DataResult.Success<Unit>>(t.commitImport(second))
-        assertEquals(listOf(C), rows.doc.photos.map { it.fileName })
-        assertEquals(setOf("$C.img", "$C.thumb"), files.dir.list().orEmpty().toSet())
+        val fresh = nameOf(1)
+        assertContentEquals(image(C), readStored(fresh))
+        assertEquals(setOf("$fresh.img", "$fresh.thumb"), files.dir.list().orEmpty().toSet())
         assertNoStaging()
         assertFalse(File(root, "photos-swap").exists())
     }
@@ -490,6 +535,88 @@ class ZipBackupTransferTest {
         release.countDown()
         job.join()
         assertNoStaging()
+    }
+
+    @Test
+    fun aRolledBackImportNeverInstallsItsPhotosEvenUnderTheLiveNames() = runTest {
+        // The backup reuses the live name A with other bytes; the transaction rolls back.
+        store(A)
+        val before = document(listOf(row(1, A)))
+        rows.doc = before
+        val t = transfer()
+        val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, A)))), "photos/$A.jpg" to "other".encodeToByteArray()))
+        rows.failReplace = true
+        assertIs<DataResult.Error>(t.commitImport(prepared))
+        assertEquals(before, rows.doc)
+        assertContentEquals(image(A), readStored(A))
+        assertEquals(setOf("$A.img", "$A.thumb"), files.dir.list().orEmpty().toSet())
+        assertNoStaging()
+        assertFalse(File(root, "photos-swap").exists())
+    }
+
+    @Test
+    fun aCommittedImportWhoseSwapFailsSucceedsAndRecoveryInstallsIt() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        rows.applyThenFail = true
+        blockPhotosMove = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+        assertTrue(File(root, "photos-swap").exists())
+        assertTrue(File(root, assertNotNull(prepared.stagingName)).isDirectory)
+
+        blockPhotosMove = false
+        swap.recover()
+        assertContentEquals(image(B), readStored(nameOf(1)))
+        assertNull(files.readBlob(A, PhotoVariant.FULL))
+        assertFalse(File(root, "photos-swap").exists())
+        assertNoStaging()
+    }
+
+    @Test
+    fun exportFinishesAPendingSwapFirst() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        blockPhotosMove = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+        blockPhotosMove = false
+
+        val (bytes, report) = exportBytes(t)
+        assertEquals(0, report.photosLeftOut)
+        assertContentEquals(image(B), zipEntries(bytes)["photos/${nameOf(1)}.jpg"])
+        assertFalse(File(root, "photos-swap").exists())
+    }
+
+    @Test
+    fun exportFailsWhileASwapCannotFinish() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        blockPhotosMove = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+
+        val out = ByteArrayOutputStream()
+        assertIs<DataResult.Error>(t.export { b, o, l -> out.write(b, o, l) })
+        assertEquals(0, out.size())
+        assertTrue(File(root, "photos-swap").exists())
+    }
+
+    @Test
+    fun exportOverTheRestoreCapFails() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val small = transfer(zipCap = 200)
+        val error = assertIs<DataResult.Error>(small.export { _, _, _ -> })
+        assertIs<BackupTooLargeException>(error.throwable)
+        // backup.json over the JSON cap is refused too.
+        val tinyJson = transfer(jsonCap = 10)
+        assertIs<BackupTooLargeException>(assertIs<DataResult.Error>(tinyJson.export { _, _, _ -> }).throwable)
+        // At a cap it fits, it succeeds.
+        exportBytes(transfer(zipCap = 1_000_000))
     }
 
     private suspend fun prepare(t: ZipBackupTransfer, bytes: ByteArray): PreparedImport =

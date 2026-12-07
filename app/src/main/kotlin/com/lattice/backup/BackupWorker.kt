@@ -8,6 +8,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.lattice.core.data.backup.BackupSink
+import com.lattice.core.data.backup.BackupTooLargeException
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.core.data.time.AppClock
@@ -34,6 +35,9 @@ private const val MAX_ATTEMPTS = 3
  *   FileNotFoundException), the folder is cleared and the work cancelled; the result is still
  *   success so WorkManager does not retry. The Data screen then tells the user to choose again.
  * - Other failures (disk full, provider hiccup) retry a few times, then wait for the next day.
+ * - While an import's photo swap is unresolved ([PhotoMaintenance.hasPendingSwap]) it writes
+ *   nothing and retries. A backup too large to restore ([BackupTooLargeException]) fails the run;
+ *   neither records a success.
  * - [BackupFolderStore.recordSuccess] runs only after the write and retention succeeded, with how
  *   many photos the export had to leave out (shown on the Data screen).
  */
@@ -53,6 +57,12 @@ class BackupWorker(
         return try {
             // A worker can start the process: let start-up recovery finish before reading photo files.
             maintenance.awaitReady()
+            // An import's swap that recovery could not finish: the rows name photos that are not in
+            // photos/ yet. Write nothing and record nothing; try again later.
+            if (maintenance.hasPendingSwap()) {
+                Log.w(TAG, "an import's photo swap is still pending; backup deferred")
+                return Result.retry()
+            }
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
                     .writeBackup(backupFileName(clock.today())) { sink -> exportTo(sink) }
@@ -65,6 +75,10 @@ class BackupWorker(
             failed(e)
         } catch (e: FileNotFoundException) {
             failed(e)
+        } catch (e: BackupTooLargeException) {
+            // An import would refuse this backup; retrying cannot shrink it. Nothing is recorded.
+            Log.w(TAG, "backup is too large to restore; not written")
+            Result.failure()
         } catch (e: Exception) {
             Log.w(TAG, "backup failed (attempt ${runAttemptCount + 1})", e)
             if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.success()

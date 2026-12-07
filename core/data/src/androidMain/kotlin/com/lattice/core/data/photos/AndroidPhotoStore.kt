@@ -23,12 +23,18 @@ class AndroidPhotoStore(
     private val processor: PhotoProcessor,
     /** Suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`). */
     private val awaitReady: suspend () -> Unit = {},
+    /**
+     * True while an import's swap marker exists (an import is committing, or recovery could not
+     * finish it): a photo written into `photos/` then could be moved away with the old folder.
+     */
+    private val hasPendingSwap: () -> Boolean = { false },
 ) : PhotoStore {
 
     @OptIn(ExperimentalUuidApi::class)
     override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> =
         withContext(Dispatchers.IO) {
             awaitReady()
+            if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD_NOW))
             val refused = DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD))
             if (bytes.size > MAX_SOURCE_BYTES) return@withContext refused
             val name = Uuid.random().toString()
@@ -67,5 +73,6 @@ class AndroidPhotoStore(
     private companion object {
         const val MAX_SOURCE_BYTES = 50 * 1024 * 1024
         const val CANT_ADD = "This photo can't be added."
+        const val CANT_ADD_NOW = "This photo can't be added right now."
     }
 }

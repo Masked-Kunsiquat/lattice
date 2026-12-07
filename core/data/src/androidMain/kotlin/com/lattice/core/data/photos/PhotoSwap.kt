@@ -17,7 +17,12 @@ import java.nio.file.StandardOpenOption
  * - `<name>.discard/`: a folder being deleted. It is renamed first, so a half-deleted folder
  *   never looks like a staging folder or like `photos-old`.
  *
- * [rowNames] are the `entry_photos` file names in the database. Nothing here logs a file name.
+ * [rowNames] are the `entry_photos` file names in the database. An import stages every image
+ * under a fresh random name, so a staged name can only be in the rows if that import's
+ * transaction committed: **committed if and only if the rows hold at least one staged name**.
+ * Rows added later (a photo saved while a swap was pending) do not hide that. An empty staging
+ * folder proves nothing, so it is never installed by recovery; the old files it would have
+ * replaced are then orphans that [PhotoFiles.sweep] removes. Nothing here logs a file name.
  * Every step checks its result and throws [IOException] when a rename or delete fails. [root] is
  * fsynced after the marker is written and after the folder moves, so a power cut cannot keep
  * the database's commit but lose a rename it depends on.
@@ -38,10 +43,10 @@ class PhotoSwap internal constructor(
         /** There was no marker. */
         NONE,
 
-        /** The rows named the staged photos: they are now in `photos/`. */
+        /** The rows held a staged name: the staged photos are now in `photos/`. */
         FINISHED,
 
-        /** The rows did not: the staging folder is gone and `photos/` is the old one. */
+        /** They did not (or nothing was staged): the staging folder is gone and `photos/` is the old one. */
         UNDONE,
     }
 
@@ -99,8 +104,8 @@ class PhotoSwap internal constructor(
      * At start-up, before any sweep and before any import can start: finishes or undoes an
      * interrupted import ([resolveMarker]), then tidies what no marker covers. A `photos-old`
      * goes back to `photos/` if that is missing and is deleted otherwise. A staging folder that a
-     * commit marked (`committing`), that is complete (every `.img` has its `.thumb`) and whose
-     * non-empty photo names are exactly the rows' is swapped in: the rows were committed but the
+     * commit marked (`committing`), that is complete (every `.img` has its `.thumb`) and that
+     * holds a name the rows hold ([isCommitted]) is swapped in: the rows were committed but the
      * marker was lost. Any other staging folder is deleted (a crash while staging leaves
      * one). Safe to run again after a crash at any point, including inside itself.
      */
@@ -118,15 +123,17 @@ class PhotoSwap internal constructor(
     }
 
     /**
-     * If the marker exists, finishes the swap (the rows name exactly the staged photos) or undoes
-     * it (they do not), then removes the marker. Without a marker it does nothing. Idempotent.
+     * If the marker exists, finishes the swap (the import committed: [isCommitted]) or undoes it
+     * (it did not, or its staging folder is empty), then removes the marker. Without a marker it
+     * does nothing. Idempotent.
      */
     suspend fun resolveMarker(): Resolution {
         if (!marker.exists()) return Resolution.NONE
         val staging = readMarker()?.let { File(root, it) }
         val resolution: Resolution
         if (staging != null && staging.isDirectory) {
-            if (rowNames() == stagedNames(staging)) {
+            val staged = stagedNames(staging)
+            if (staged.isNotEmpty() && isCommitted(staged, rowNames())) {
                 // The rows were replaced: finish the swap.
                 swap(staging)
                 resolution = Resolution.FINISHED
@@ -180,7 +187,7 @@ class PhotoSwap internal constructor(
                     // Adopt only what a commit marked and wrote completely, and the rows name.
                     val names = stagedNames(dir)
                     val adoptable = File(dir, COMMITTING).isFile && isComplete(dir) && names.isNotEmpty() &&
-                        names == (rows ?: rowNames().also { rows = it })
+                        isCommitted(names, rows ?: rowNames().also { rows = it })
                     if (adoptable) swap(dir) else discard(dir)
                 }
             }
@@ -220,6 +227,12 @@ class PhotoSwap internal constructor(
         private val STAGING_NAME = Regex("photos-import-[0-9]+(-[0-9]+)?")
 
         fun isStagingName(name: String) = STAGING_NAME.matches(name)
+
+        /**
+         * Whether an import whose staging folder holds [staged] committed, given the rows' names:
+         * its names are fresh, so any of them in the rows proves it. An empty set proves nothing.
+         */
+        fun isCommitted(staged: Set<String>, rows: Set<String>): Boolean = staged.any { it in rows }
 
         /** Renames [dir] to `<name>.discard`, then deletes it. A missing [dir] is fine. */
         fun discard(dir: File) {

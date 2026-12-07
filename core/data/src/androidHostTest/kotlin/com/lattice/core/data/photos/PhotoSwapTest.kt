@@ -122,15 +122,51 @@ class PhotoSwapTest {
     }
 
     @Test
-    fun recoveryWithAnEmptyImportFinishesTheSwap() = runTest {
-        // A v2 import: the rows have no photos, the staging folder is empty.
+    fun recoveryNeverInstallsAnEmptyStaging() = runTest {
+        // A v2 import: the staging folder is empty, so nothing proves the rows were replaced.
+        // photos/ stays; if the rows were replaced, its files are orphans the sweep removes.
         fill(photos, O)
         staging.mkdirs()
         swap.writeMarker(STAGING)
         rowNames = emptySet()
         recoverTwice()
-        assertEquals(emptySet(), names(photos))
+        assertOldState()
+    }
+
+    @Test
+    fun rowsAddedWhileTheSwapWasPendingStillFinishIt() = runTest {
+        // The rows were replaced, then a photo row was added before recovery ran: the staged
+        // (fresh, never reused) names are still in the rows, so the import committed.
+        fill(photos, O)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N, X)
+        recoverTwice()
+        assertNewState()
+    }
+
+    @Test
+    fun stagedNamesTheRowsDoNotHoldAreUndoneEvenIfTheLivePhotosShareThem() = runTest {
+        // A rolled-back import must never install its files, whatever their names.
+        fill(photos, O)
+        File(photos, "$O.img").writeText("live")
+        fill(staging, O)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(X)
+        recoverTwice()
+        assertEquals("live", File(photos, "$O.img").readText())
         assertDone()
+    }
+
+    @Test
+    fun anUnmarkedCommittedStagingIsAdoptedWhenTheRowsHoldMoreNames() = runTest {
+        fill(photos, O)
+        fill(staging, N)
+        swap.markCommitting(staging)
+        rowNames = setOf(N, X)
+        swap.recover()
+        swap.recover()
+        assertNewState()
     }
 
     @Test

@@ -12,6 +12,12 @@ fun interface BackupSource {
     fun read(buffer: ByteArray): Int
 }
 
+/**
+ * An export that would be larger than an import accepts (the zip or its `backup.json` is over its
+ * cap). Its message is fit to show the user. Retrying cannot help.
+ */
+class BackupTooLargeException(message: String) : Exception(message)
+
 /** The result of an export: [photosLeftOut] photos could not be read, so their rows were left out. */
 data class ExportReport(val photosLeftOut: Int)
 
@@ -31,7 +37,10 @@ interface BackupRows {
 
 /** Export and import of the whole journal with its photos (format 3: a zip). */
 interface BackupTransfer {
-    /** Streams the export to [sink]. Photos that cannot be read are left out and counted. */
+    /**
+     * Streams the export to [sink]. Photos that cannot be read are left out and counted. An export
+     * an import would refuse as too large fails with [BackupTooLargeException].
+     */
     suspend fun export(sink: BackupSink): DataResult<ExportReport>
 
     /**
@@ -41,7 +50,12 @@ interface BackupTransfer {
      */
     suspend fun prepareImport(source: BackupSource): DataResult<PreparedImport>
 
-    /** Replaces every row and every photo with [prepared]'s. A failure before the swap changes nothing. */
+    /**
+     * Replaces every row and every photo with [prepared]'s. Success means the rows were replaced;
+     * the photos are in place now or are put in place by start-up recovery, so the caller must
+     * restart the app. An error means the rows were not replaced (or that could not be proven, for
+     * an import that brings no photos) and the current photos are kept.
+     */
     suspend fun commitImport(prepared: PreparedImport): DataResult<Unit>
 
     /**
