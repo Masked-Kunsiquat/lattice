@@ -47,6 +47,19 @@ class PhotoSwap internal constructor(
 
     fun hasMarker(): Boolean = marker.exists()
 
+    /** The staging folder the marker names, or null without a (valid) marker. */
+    fun markedStagingName(): String? = if (marker.exists()) readMarker() else null
+
+    /**
+     * Writes the `committing` sentinel into [staging], durably. A commit does it just before
+     * [writeMarker]; preparing never does. Only a folder with it may be adopted without a marker.
+     */
+    fun markCommitting(staging: File) {
+        FileOutputStream(File(staging, COMMITTING)).use { it.fd.sync() }
+        syncDir(staging)
+        syncRoot()
+    }
+
     /** Records, durably, that the import staged in [stagingName] is about to replace the rows. */
     fun writeMarker(stagingName: String) {
         require(isStagingName(stagingName)) { "Not a staging folder name" }
@@ -78,15 +91,17 @@ class PhotoSwap internal constructor(
         }
         rename(staging, photos)
         syncRoot()
+        File(photos, COMMITTING).delete() // the sentinel's job ends here; a leftover one is harmless
         discard(old)
     }
 
     /**
      * At start-up, before any sweep and before any import can start: finishes or undoes an
      * interrupted import ([resolveMarker]), then tidies what no marker covers. A `photos-old`
-     * goes back to `photos/` if that is missing and is deleted otherwise. A staging folder whose
-     * (non-empty) photo names are exactly the rows' is swapped in: the rows were committed but
-     * the marker was lost. Any other staging folder is deleted (a crash while staging leaves
+     * goes back to `photos/` if that is missing and is deleted otherwise. A staging folder that a
+     * commit marked (`committing`), that is complete (every `.img` has its `.thumb`) and whose
+     * non-empty photo names are exactly the rows' is swapped in: the rows were committed but the
+     * marker was lost. Any other staging folder is deleted (a crash while staging leaves
      * one). Safe to run again after a crash at any point, including inside itself.
      */
     suspend fun recover() {
@@ -162,12 +177,22 @@ class PhotoSwap internal constructor(
             when {
                 dir.name.endsWith(DISCARD) -> if (!dir.deleteRecursively()) throw IOException("Could not delete a folder")
                 isStagingName(dir.name) -> {
+                    // Adopt only what a commit marked and wrote completely, and the rows name.
                     val names = stagedNames(dir)
-                    val current = rows ?: rowNames().also { rows = it }
-                    if (names.isNotEmpty() && names == current) swap(dir) else discard(dir)
+                    val adoptable = File(dir, COMMITTING).isFile && isComplete(dir) && names.isNotEmpty() &&
+                        names == (rows ?: rowNames().also { rows = it })
+                    if (adoptable) swap(dir) else discard(dir)
                 }
             }
         }
+    }
+
+    /** Every photo in [staging] has both its `.img` and its `.thumb`. */
+    private fun isComplete(staging: File): Boolean {
+        val list = staging.list().orEmpty()
+        val full = list.filter { it.endsWith(".img") }.map { it.removeSuffix(".img") }.toSet()
+        val thumb = list.filter { it.endsWith(".thumb") }.map { it.removeSuffix(".thumb") }.toSet()
+        return full == thumb
     }
 
     private fun rename(from: File, to: File) {
@@ -175,9 +200,11 @@ class PhotoSwap internal constructor(
     }
 
     /** Makes the renames in [root] durable. Hosts that cannot fsync a folder (Windows) skip it. */
-    private fun syncRoot() {
+    private fun syncRoot() = syncDir(root)
+
+    private fun syncDir(dir: File) {
         try {
-            FileChannel.open(root.toPath(), StandardOpenOption.READ).use { it.force(true) }
+            FileChannel.open(dir.toPath(), StandardOpenOption.READ).use { it.force(true) }
         } catch (_: Exception) {
             // best effort: not every file system lets a folder be opened or forced
         }
@@ -189,6 +216,7 @@ class PhotoSwap internal constructor(
         const val MARKER = "photos-swap"
         const val STAGING_PREFIX = "photos-import-"
         private const val DISCARD = ".discard"
+        private const val COMMITTING = "committing"
         private val STAGING_NAME = Regex("photos-import-[0-9]+(-[0-9]+)?")
 
         fun isStagingName(name: String) = STAGING_NAME.matches(name)

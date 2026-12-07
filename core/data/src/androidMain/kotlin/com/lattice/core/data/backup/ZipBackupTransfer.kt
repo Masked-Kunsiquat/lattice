@@ -130,9 +130,7 @@ class ZipBackupTransfer(
                 DataResult.Error(
                     when {
                         counted.exceeded -> BackupFormatException(TOO_BIG, e)
-                        // ZipInputStream throws IllegalArgumentException for a malformed entry name.
-                        e is ZipException || e is EOFException || e is IllegalArgumentException ->
-                            BackupFormatException(DAMAGED_ZIP, e)
+                        e is ZipException || e is EOFException -> BackupFormatException(DAMAGED_ZIP, e)
                         e is AppError -> e
                         else -> AppError.Unexpected(e)
                     },
@@ -175,7 +173,12 @@ class ZipBackupTransfer(
         val sizes = HashMap<String, Pair<Int, Int>>() // staged name -> processed width, height
         val unusable = HashSet<String>() // images seen before backup.json that could not be staged
         while (true) {
-            val entry = zip.nextEntry ?: break
+            val entry = try {
+                zip.nextEntry
+            } catch (e: IllegalArgumentException) {
+                // ZipInputStream's answer to a malformed entry name.
+                throw BackupFormatException(DAMAGED_ZIP, e)
+            } ?: break
             currentCoroutineContext().ensureActive()
             val path = entry.name
             if (path == JSON_ENTRY && !entry.isDirectory) {
@@ -256,7 +259,12 @@ class ZipBackupTransfer(
             // checked just below
         }
         if (swap.hasMarker()) {
-            prepared.stagingName?.takeIf { PhotoSwap.isStagingName(it) }?.let { discardQuietly(File(root, it)) }
+            // Never the folder the marker names: committed rows may name its photos (a retry of
+            // the same import after an error that kept the marker).
+            val marked = swap.markedStagingName()
+            prepared.stagingName
+                ?.takeIf { PhotoSwap.isStagingName(it) && marked != null && it != marked }
+                ?.let { discardQuietly(File(root, it)) }
             return DataResult.Error(AppError.Unexpected(IllegalStateException("An earlier import is not finished")))
         }
 
@@ -279,6 +287,7 @@ class ZipBackupTransfer(
         }
         val incoming = swap.stagedNames(staging)
         try {
+            swap.markCommitting(staging)
             swap.writeMarker(staging.name)
         } catch (e: Exception) {
             discardQuietly(staging)
@@ -296,7 +305,7 @@ class ZipBackupTransfer(
                 try {
                     swap.swap(staging)
                     swap.clearMarker()
-                } catch (_: IOException) {
+                } catch (_: Exception) {
                     // The marker stays: the next commit or start-up recovery finishes the swap.
                 }
             }
@@ -324,7 +333,13 @@ class ZipBackupTransfer(
     override suspend fun discard(prepared: PreparedImport) {
         val name = prepared.stagingName ?: return
         if (!PhotoSwap.isStagingName(name)) return
-        withContext(Dispatchers.IO) { discardQuietly(File(root, name)) }
+        withContext(Dispatchers.IO) {
+            commitLock.withLock {
+                // A pending marker's folder belongs to recovery, not to this caller.
+                if (swap.hasMarker() && swap.markedStagingName().let { it == null || it == name }) return@withLock
+                discardQuietly(File(root, name))
+            }
+        }
     }
 
     private fun discardQuietly(dir: File) {

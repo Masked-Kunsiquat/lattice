@@ -360,6 +360,33 @@ class ZipBackupTransferTest {
     }
 
     @Test
+    fun aRetryOrDiscardNeverDeletesTheMarkedStaging() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val t = transfer()
+        val prepared = prepare(t, zip("backup.json" to json(document(listOf(row(1, B)))), "photos/$B.jpg" to image(B)))
+        // The rows change but an error is reported, and the swap cannot finish: the marker stays.
+        rows.applyThenFail = true
+        blockPhotosMove = true
+        assertIs<DataResult.Error>(t.commitImport(prepared))
+        assertTrue(File(root, "photos-swap").exists())
+        val staging = File(root, assertNotNull(prepared.stagingName))
+
+        rows.applyThenFail = false
+        assertIs<DataResult.Error>(t.commitImport(prepared)) // retry
+        assertTrue(staging.isDirectory)
+        t.discard(prepared)
+        assertTrue(staging.isDirectory)
+
+        blockPhotosMove = false
+        swap.recover()
+        assertContentEquals(image(B), readStored(B))
+        assertEquals(setOf("$B.img", "$B.thumb"), files.dir.list().orEmpty().toSet())
+        assertFalse(File(root, "photos-swap").exists())
+        assertNoStaging()
+    }
+
+    @Test
     fun aPendingMarkerIsResolvedBeforeTheNextCommit() = runTest {
         store(A)
         rows.doc = document(listOf(row(1, A)))

@@ -44,6 +44,9 @@ interface BackupTransfer {
     /** Replaces every row and every photo with [prepared]'s. A failure before the swap changes nothing. */
     suspend fun commitImport(prepared: PreparedImport): DataResult<Unit>
 
-    /** Deletes what [prepareImport] staged. */
+    /**
+     * Deletes what [prepareImport] staged. Only for a [PreparedImport] that was never committed:
+     * it does nothing to the folder a pending swap marker names (an interrupted commit's photos).
+     */
     suspend fun discard(prepared: PreparedImport)
 }

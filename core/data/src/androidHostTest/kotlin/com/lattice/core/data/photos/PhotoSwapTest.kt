@@ -157,10 +157,36 @@ class PhotoSwapTest {
         // The rows were committed but the marker's rename was lost (a power cut).
         fill(photos, O)
         fill(staging, N)
+        swap.markCommitting(staging)
         rowNames = setOf(N)
         swap.recover()
         swap.recover()
         assertNewState()
+    }
+
+    @Test
+    fun aHalfStagedFolderIsNotAdopted() = runTest {
+        // A crash while staging (or committing): an .img without its .thumb.
+        fill(photos, O)
+        fill(staging, N)
+        File(staging, "$X.img").writeText("img $X")
+        swap.markCommitting(staging)
+        rowNames = setOf(N, X)
+        swap.recover()
+        assertOldState()
+    }
+
+    @Test
+    fun aStagingFolderNoCommitMarkedIsNotAdopted() = runTest {
+        // Complete and matching the rows (a backup of this same journal) but never committed:
+        // the app was killed at the confirmation.
+        fill(photos, N)
+        File(photos, "$N.img").writeText("live")
+        fill(staging, N)
+        rowNames = setOf(N)
+        swap.recover()
+        assertEquals("live", File(photos, "$N.img").readText())
+        assertDone()
     }
 
     @Test
@@ -203,6 +229,7 @@ class PhotoSwapTest {
     private companion object {
         const val O = "00000000-0000-0000-0000-000000000001"
         const val N = "00000000-0000-0000-0000-000000000002"
+        const val X = "00000000-0000-0000-0000-000000000003"
         const val STAGING = "photos-import-1765022400000"
     }
 }
