@@ -36,18 +36,28 @@ internal class WrappedKeyFile(
     fun create(): ByteArray {
         val key = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
         try {
-            val blob = wrap(key)
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            FileOutputStream(tmp).use { out ->
-                out.write(blob)
-                out.fd.sync()
-            }
-            check(tmp.renameTo(file)) { persistFailure }
+            save(key)
         } catch (e: Throwable) {
             key.fill(0)
             throw e
         }
         return key
+    }
+
+    /**
+     * Wraps [key] (making the Keystore key if it is missing) and writes it to a `.tmp` sibling;
+     * only then runs [beforeReplace] and renames the `.tmp` over [file]. A failure to wrap or
+     * write changes nothing. [key] is not zeroed.
+     */
+    fun save(key: ByteArray, beforeReplace: () -> Unit = {}) {
+        val blob = wrap(key)
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        FileOutputStream(tmp).use { out ->
+            out.write(blob)
+            out.fd.sync()
+        }
+        beforeReplace()
+        check(tmp.renameTo(file)) { persistFailure }
     }
 
     /**

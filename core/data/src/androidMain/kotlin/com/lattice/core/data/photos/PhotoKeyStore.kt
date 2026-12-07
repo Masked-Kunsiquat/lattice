@@ -49,6 +49,10 @@ class PhotoKeyStore(
      */
     @Synchronized
     fun replaceUnusable(nowMillis: Long) {
+        cached?.let { key ->
+            keepCached(key, nowMillis)
+            return
+        }
         var failure: Throwable? = null
         for (attempt in 0 until ATTEMPTS) {
             if (attempt > 0) Thread.sleep(RETRY_PAUSE_MS)
@@ -74,6 +78,32 @@ class PhotoKeyStore(
             }
         }
         throw PhotoKeyLostException("The photo key exists but cannot be unlocked", failure)
+    }
+
+    /**
+     * This process already holds the working key (it decrypted with it), so it is never replaced.
+     * If `photo.key` no longer unwraps to it (file gone, alias gone, damaged), the key is written
+     * back, wrapped again (a missing alias is made), and any other file there is set aside first;
+     * otherwise the next start would make a new key and every photo would become unreadable.
+     *
+     * @throws PhotoKeyLostException if it cannot be written back (nothing on disk changed then).
+     */
+    private fun keepCached(key: ByteArray, nowMillis: Long) {
+        val onDisk = try {
+            wrapped.load()
+        } catch (_: Exception) {
+            null
+        }
+        try {
+            if (onDisk != null && onDisk.contentEquals(key)) return
+            try {
+                wrapped.save(key) { if (file.exists()) setAside(nowMillis) }
+            } catch (e: Exception) {
+                throw PhotoKeyLostException("The photo key could not be written back", e)
+            }
+        } finally {
+            onDisk?.fill(0)
+        }
     }
 
     private fun setAside(nowMillis: Long) {

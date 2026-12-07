@@ -68,11 +68,12 @@ class PhotoKeyStoreTest {
 
     @Test
     fun replaceUnusableMakesANewKeyWhenTheKeystoreAliasIsGone() {
-        val s = store()
-        val old = s.bytes()
+        val old = store().bytes()
         val oldFile = file.readBytes()
         keyStore().deleteEntry(alias)
         assertFailsWith<PhotoKeyLostException> { store().bytes() }
+        // A new process: no key held in memory, so the lost key is replaced.
+        val s = store()
         s.replaceUnusable(77L)
         val fresh = store().bytes()
         assertNotNull(fresh)
@@ -101,6 +102,34 @@ class PhotoKeyStoreTest {
         assertContentEquals(corrupt, file.readBytes())
         assertTrue(lostFiles().isEmpty())
         assertTrue(keyStore().containsAlias(alias), "the Keystore alias is kept")
+    }
+
+    @Test
+    fun aCachedKeyIsKeptAndPersistedWhenItsFileGoesAway() {
+        val s = store()
+        val key = s.bytes()
+        val cipher = PhotoCipher(s)
+        val blob = cipher.encrypt("photo".encodeToByteArray(), "a.img")
+        file.delete()
+        s.replaceUnusable(77L)
+        assertContentEquals("photo".encodeToByteArray(), cipher.decrypt(blob, "a.img"))
+        // Written back: a new process (a new store) reads the same key, so the photos stay readable.
+        assertContentEquals(key, store().bytes())
+        assertContentEquals("photo".encodeToByteArray(), PhotoCipher(store()).decrypt(blob, "a.img"))
+        assertTrue(lostFiles().isEmpty())
+    }
+
+    @Test
+    fun aCachedKeyIsKeptAndRewrappedWhenItsAliasGoesAway() {
+        val s = store()
+        val key = s.bytes()
+        val blob = PhotoCipher(s).encrypt("photo".encodeToByteArray(), "a.img")
+        val oldFile = file.readBytes()
+        keyStore().deleteEntry(alias)
+        s.replaceUnusable(77L)
+        assertContentEquals(key, store().bytes())
+        assertContentEquals("photo".encodeToByteArray(), PhotoCipher(store()).decrypt(blob, "a.img"))
+        assertContentEquals(oldFile, File(file.parentFile, "photo-test.key.lost-77").readBytes())
     }
 
     @Test
