@@ -8,7 +8,8 @@ import java.io.File
 /**
  * The photo key: 32 random bytes wrapped by Keystore AES-GCM alias `lattice_photo_wrap`, in
  * `noBackupFilesDir/photo.key`. Created on first use. A file that exists but cannot be unwrapped
- * throws [PhotoKeyLostException] and is never replaced here; only [replaceUnusable] does that.
+ * throws [PhotoKeyLostException] and is never replaced here; only [replaceUnusable] replaces a
+ * key, and only one that is definitely gone (missing file or missing Keystore alias).
  * [bytes] returns a fresh copy each call (the cipher zeroes it). The key is never logged.
  */
 class PhotoKeyStore(
@@ -33,35 +34,58 @@ class PhotoKeyStore(
     }
 
     /**
-     * For import after a lost key. Does nothing if the key still works (the failure was transient).
-     * Otherwise sets the unreadable `photo.key` aside as `photo.key.lost-<nowMillis>` (never
-     * overwritten or deleted), drops the Keystore alias only if it is unusable, and makes a new key.
-     * Photos encrypted with the old key stay unreadable.
+     * For a zip import, before it stages photos. Replaces the key ONLY when it is definitely gone:
+     * `photo.key` is missing (a key is made), or the Keystore alias does not exist (the file can
+     * never be unwrapped again: it is set aside as `photo.key.lost-<nowMillis>`, never overwritten
+     * or deleted, and a new key is made). A key that works is kept.
+     *
+     * Any other failure (a file that does not unwrap, an unreadable Keystore, which may be
+     * transient) is tried [ATTEMPTS] times and then thrown, with nothing renamed, deleted or
+     * created: a working key must never be set aside because the Keystore hiccuped. The Keystore
+     * alias is never deleted here.
      *
      * @param nowMillis from the app's `AppClock`.
-     * @throws PhotoKeyLostException if the Keystore cannot make the new key.
+     * @throws PhotoKeyLostException if the key exists but cannot be unlocked, or a new key cannot be made.
      */
     @Synchronized
     fun replaceUnusable(nowMillis: Long) {
-        try {
-            val working = wrapped.load()
-            if (working != null) {
-                cached?.fill(0)
-                cached = working
-                return
+        var failure: Throwable? = null
+        for (attempt in 0 until ATTEMPTS) {
+            if (attempt > 0) Thread.sleep(RETRY_PAUSE_MS)
+            try {
+                if (!file.exists()) return replaceWithNewKey()
+                if (!wrapped.aliasExists()) {
+                    setAside(nowMillis)
+                    return replaceWithNewKey()
+                }
+                val working = wrapped.load()
+                if (working != null) {
+                    cached?.fill(0)
+                    cached = working
+                    return
+                }
+                return replaceWithNewKey() // the file went away since the check above
+            } catch (e: WrappedKeyLostException) {
+                failure = e
+            } catch (e: java.security.GeneralSecurityException) {
+                failure = e
+            } catch (e: java.io.IOException) {
+                failure = e
             }
-        } catch (_: WrappedKeyLostException) {
-            // fall through: the key is unusable
         }
+        throw PhotoKeyLostException("The photo key exists but cannot be unlocked", failure)
+    }
+
+    private fun setAside(nowMillis: Long) {
+        var target = File(file.parentFile, "${file.name}.lost-$nowMillis")
+        var n = 1
+        while (target.exists()) target = File(file.parentFile, "${file.name}.lost-$nowMillis-${n++}")
+        check(file.renameTo(target)) { "Could not set the photo key aside" }
+    }
+
+    private fun replaceWithNewKey() {
         cached?.fill(0)
         cached = null
-        if (file.exists()) {
-            var target = File(file.parentFile, "${file.name}.lost-$nowMillis")
-            var n = 1
-            while (target.exists()) target = File(file.parentFile, "${file.name}.lost-$nowMillis-${n++}")
-            check(file.renameTo(target)) { "Could not set the photo key aside" }
-        }
-        wrapped.dropAliasIfUnusable()
         cached = try {
             wrapped.create()
         } catch (e: WrappedKeyLostException) {
@@ -72,6 +96,8 @@ class PhotoKeyStore(
     companion object {
         const val KEY_ALIAS = "lattice_photo_wrap"
         private const val KEY_FILE_NAME = "photo.key"
+        private const val ATTEMPTS = 3
+        private const val RETRY_PAUSE_MS = 100L
 
         /** `noBackupFilesDir/photo.key`. */
         fun keyFile(context: Context): File = File(context.applicationContext.noBackupFilesDir, KEY_FILE_NAME)

@@ -50,8 +50,13 @@ internal class WrappedKeyFile(
         return key
     }
 
-    /** Deletes the wrapping key only if it cannot be read or cannot encrypt; see [dropAliasIfUnusable]. */
-    fun dropAliasIfUnusable() = dropAliasIfUnusable(alias)
+    /**
+     * Whether the Keystore holds [alias]. False only when the alias is definitely absent.
+     *
+     * @throws java.security.GeneralSecurityException or [IOException] if the Keystore cannot be
+     * loaded or read (possibly transient; never read as "absent").
+     */
+    fun aliasExists(): Boolean = androidKeyStore().containsAlias(alias)
 
     private fun wrap(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)

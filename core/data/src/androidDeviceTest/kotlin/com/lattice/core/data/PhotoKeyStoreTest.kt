@@ -25,11 +25,19 @@ class PhotoKeyStoreTest {
 
     private fun store() = PhotoKeyStore(context, file, alias)
 
+    private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    /** Test files only: `photo-test.key`, its `.tmp` and every `photo-test.key.lost-*` archive. */
     private fun resetAll() {
         file.delete()
         File(context.noBackupFilesDir, "photo-test.key.tmp").delete()
-        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(alias)
+        context.noBackupFilesDir.listFiles().orEmpty()
+            .filter { it.name.startsWith("photo-test.key.lost-") }
+            .forEach { it.delete() }
+        keyStore().deleteEntry(alias)
     }
+
+    private fun lostFiles() = context.noBackupFilesDir.list().orEmpty().filter { it.startsWith("photo-test.key.lost-") }
 
     @Before fun clean() = resetAll()
 
@@ -59,10 +67,11 @@ class PhotoKeyStoreTest {
     }
 
     @Test
-    fun replaceUnusableMakesANewKey() {
+    fun replaceUnusableMakesANewKeyWhenTheKeystoreAliasIsGone() {
         val s = store()
         val old = s.bytes()
-        file.writeBytes(byteArrayOf(9, 9, 9))
+        val oldFile = file.readBytes()
+        keyStore().deleteEntry(alias)
         assertFailsWith<PhotoKeyLostException> { store().bytes() }
         s.replaceUnusable(77L)
         val fresh = store().bytes()
@@ -70,8 +79,28 @@ class PhotoKeyStoreTest {
         assertEquals(32, fresh.size)
         assertTrue(!old.contentEquals(fresh))
         assertContentEquals(fresh, s.bytes())
-        assertContentEquals(byteArrayOf(9, 9, 9), File(file.parentFile, "photo-test.key.lost-77").readBytes())
-        File(file.parentFile, "photo-test.key.lost-77").delete()
+        assertContentEquals(oldFile, File(file.parentFile, "photo-test.key.lost-77").readBytes())
+    }
+
+    @Test
+    fun replaceUnusableMakesAKeyWhenTheFileIsMissing() {
+        store().replaceUnusable(77L)
+        assertTrue(file.exists())
+        assertEquals(32, store().bytes().size)
+        assertTrue(lostFiles().isEmpty())
+    }
+
+    @Test
+    fun aKeyThatFailsToUnlockIsNeverReplaced() {
+        // The alias exists, but the file does not unwrap (the same path as a transient Keystore
+        // failure): an error, with nothing renamed, deleted or created.
+        store().bytes()
+        val corrupt = byteArrayOf(1, 2, 3, 4, 5)
+        file.writeBytes(corrupt)
+        assertFailsWith<PhotoKeyLostException> { store().replaceUnusable(77L) }
+        assertContentEquals(corrupt, file.readBytes())
+        assertTrue(lostFiles().isEmpty())
+        assertTrue(keyStore().containsAlias(alias), "the Keystore alias is kept")
     }
 
     @Test
