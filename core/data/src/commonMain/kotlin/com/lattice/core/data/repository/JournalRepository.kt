@@ -152,9 +152,11 @@ class JournalRepository(
 
     /**
      * Replaces [entryId]'s photo rows with [refs] in order and returns the file names that are no
-     * longer referenced by it. Call it inside a write transaction; delete the files after commit.
+     * longer referenced by it. Null [refs] keeps the current rows (a text-only edit) and returns
+     * nothing. Call it inside a write transaction; delete the files after commit.
      */
-    private suspend fun replacePhotos(entryId: Long, refs: List<PhotoRef>, nowMs: Long): List<String> {
+    private suspend fun replacePhotos(entryId: Long, refs: List<PhotoRef>?, nowMs: Long): List<String> {
+        if (refs == null) return emptyList()
         val before = photoDao.forEntry(entryId).map { it.fileName }
         photoDao.deleteForEntry(entryId)
         if (refs.isNotEmpty()) {
@@ -168,11 +170,18 @@ class JournalRepository(
         return before.filter { it !in kept }
     }
 
-    /** Runs after a commit: a failing delete must not turn a saved change into an error. */
+    /**
+     * Runs after a commit: a failing delete must not turn a saved change into an error. Deletes
+     * only the files no row references NOW: another save that committed meanwhile may have taken
+     * one of [names] (asked again just before deleting; a failed lookup deletes nothing).
+     */
     private suspend fun deleteFilesQuietly(names: List<String>) {
         if (names.isEmpty()) return
         try {
-            photoStore.delete(names)
+            val referenced = photoDao.allFileNames().toHashSet()
+            val unreferenced = names.filter { it !in referenced }
+            if (unreferenced.isEmpty()) return
+            photoStore.delete(unreferenced)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

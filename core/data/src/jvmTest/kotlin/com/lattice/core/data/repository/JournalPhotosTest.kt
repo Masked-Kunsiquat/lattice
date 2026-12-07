@@ -35,6 +35,28 @@ class JournalPhotosTest {
         assertEquals(listOf("b"), journal.item(id).first()!!.photos.map { it.fileName })
     }
 
+    @Test fun aTextOnlyEditKeepsThePhotos() = runTest {
+        val id = ok(journal.saveEntry(null, draft("a", "b")))
+        // A draft without a photo list (photos = null) keeps the entry's photos and their files.
+        ok(journal.saveEntry(id, EntryDraft("edited", null, NOON)))
+        val item = journal.item(id).first()!!
+        assertEquals("edited", item.text)
+        assertEquals(listOf("a", "b"), item.photos.map { it.fileName })
+        assertTrue(store.deleted.isEmpty())
+    }
+
+    @Test fun anEmptyPhotoListRemovesEveryPhoto() = runTest {
+        val id = ok(journal.saveEntry(null, draft("a", "b")))
+        ok(journal.saveEntry(id, draft()))
+        assertTrue(journal.item(id).first()!!.photos.isEmpty())
+        assertEquals(setOf("a", "b"), store.deleted.toSet())
+    }
+
+    @Test fun aCheckInWithoutAPhotoListHasNoPhotos() = runTest {
+        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, 0.0), emptyList(), emptyList(), "n")))
+        assertTrue(journal.item(id).first()!!.photos.isEmpty())
+    }
+
     @Test fun deletingAnEntryDeletesItsPhotoFilesAfterCommit() = runTest {
         val id = ok(journal.saveEntry(null, draft("a", "b")))
         ok(journal.delete(id))
