@@ -1,6 +1,8 @@
 package com.lattice.core.data.photos
 
 import com.lattice.core.data.time.AppClock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -27,6 +29,10 @@ import java.nio.file.StandardOpenOption
  * Every step checks its result and throws [IOException] when a rename or delete fails. [root] is
  * fsynced after the marker is written and after the folder moves, so a power cut cannot keep
  * the database's commit but lose a rename it depends on.
+ *
+ * Only [swap] holds [PhotoFolderLock]. [recover] and the undo paths of [resolveMarker] move
+ * folders without it: they run before start-up readiness lets [AndroidPhotoStore.add] in, or
+ * while the marker or `photos-old/` makes its check under the lock refuse.
  */
 class PhotoSwap internal constructor(
     private val root: File,
@@ -67,6 +73,9 @@ class PhotoSwap internal constructor(
         marker.exists() || old.exists() ||
             root.listFiles().orEmpty().any { it.isDirectory && isStagingName(it.name) && File(it, COMMITTING).isFile }
 
+    /** Whether [staging] carries the `committing` sentinel: a commit has started with it. */
+    fun isCommitting(staging: File): Boolean = File(staging, COMMITTING).isFile
+
     /** The staging folder the marker names, or null without a (valid) marker. */
     fun markedStagingName(): String? = if (marker.exists()) readMarker() else null
 
@@ -105,12 +114,15 @@ class PhotoSwap internal constructor(
 
     /**
      * Moves `photos/` to `photos-old/`, [staging] to `photos/`, moves back any file of
-     * `photos-old/` the rows still hold ([keepRowFiles]), then deletes `photos-old/`.
+     * `photos-old/` the rows still hold ([keepRowFiles]), then deletes `photos-old/`. Holds
+     * [PhotoFolderLock] throughout, so [AndroidPhotoStore.add] never writes into a folder that is
+     * being moved, nor recreates `photos/` between the two renames.
      */
-    suspend fun swap(staging: File) {
+    suspend fun swap(staging: File) = PhotoFolderLock.mutex.withLock {
         if (photos.exists()) {
-            // Only a leftover can be here, and only an already-discarded one: a photos-old that
-            // recovery could not resolve counts as pending, and commit refuses while it exists.
+            // A photos-old here is an earlier attempt's (a retry from [resolveMarker] after
+            // installing the staging failed): keep what it still needs before deleting it.
+            keepRowFiles()
             discard(old)
             rename(photos, old)
         }
@@ -299,4 +311,12 @@ class PhotoSwap internal constructor(
             if (!target.deleteRecursively()) throw IOException("Could not delete a folder")
         }
     }
+}
+
+/**
+ * One per process: held by [PhotoSwap.swap] while it moves the photo folders, and by
+ * [AndroidPhotoStore.add] while it checks for a pending swap and writes a new photo's files.
+ */
+internal object PhotoFolderLock {
+    val mutex = Mutex()
 }

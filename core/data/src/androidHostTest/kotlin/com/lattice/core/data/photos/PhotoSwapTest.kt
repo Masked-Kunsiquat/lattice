@@ -181,6 +181,23 @@ class PhotoSwapTest {
     }
 
     @Test
+    fun aRetriedSwapKeepsRecentPhotosFromAnEarlierPhotosOld() = runTest {
+        // The first swap moved photos/ (O, and D just added unsaved) to photos-old, then an add
+        // recreated photos/ with R, so installing the staging failed. The retry must not delete
+        // photos-old before keeping D (and R).
+        fill(old, O)
+        fill(old, D, ageHours = 1)
+        fill(photos, R, ageHours = 0)
+        fill(staging, N)
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N)
+        recoverTwice()
+        assertEquals(setOf("$N.img", "$N.thumb", "$D.img", "$D.thumb", "$R.img", "$R.thumb"), names(photos))
+        assertEquals("img $D", File(photos, "$D.img").readText())
+        assertDone()
+    }
+
+    @Test
     fun aPhotoHalfMovedByAnEarlierPassKeepsItsOtherFile() = runTest {
         // An earlier pass moved D's recent .img back into photos/ and stopped before its .thumb,
         // whose own time is older than the grace period. D is unsaved (no row): decided per photo.
@@ -345,6 +362,7 @@ class PhotoSwapTest {
         const val N = "00000000-0000-0000-0000-000000000002"
         const val X = "00000000-0000-0000-0000-000000000003"
         const val D = "00000000-0000-0000-0000-000000000004"
+        const val R = "00000000-0000-0000-0000-000000000005"
         const val STAGING = "photos-import-1765022400000"
     }
 }

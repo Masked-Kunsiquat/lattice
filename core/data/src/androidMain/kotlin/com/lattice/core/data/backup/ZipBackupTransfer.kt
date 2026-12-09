@@ -326,6 +326,12 @@ class ZipBackupTransfer(
         // could not install): a new swap would discard photos-old without keepRowFiles. Refuse;
         // the next start retries recovery. This import's own staging has no sentinel yet.
         if (swap.hasPendingSwap()) {
+            // This import's own staging, if no commit ever started with it, is deleted: the caller
+            // has already let go of it. Never a folder the marker names or one with the sentinel.
+            val marked = swap.markedStagingName()
+            prepared.stagingName
+                ?.takeIf { PhotoSwap.isStagingName(it) && it != marked && !swap.isCommitting(File(root, it)) }
+                ?.let { discardQuietly(File(root, it)) }
             return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
         }
 

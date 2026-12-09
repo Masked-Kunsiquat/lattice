@@ -4,6 +4,7 @@ import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -46,9 +47,14 @@ class AndroidPhotoStore(
                 } ?: return@withContext refused
                 val full = cipher.encrypt(processed.full, files.fileName(name, PhotoVariant.FULL))
                 val thumb = cipher.encrypt(processed.thumb, files.fileName(name, PhotoVariant.THUMB))
-                files.dir.mkdirs()
-                files.write(files.dir, name, PhotoVariant.FULL, full)
-                files.write(files.dir, name, PhotoVariant.THUMB, thumb)
+                // Checked again under the folder lock: a swap that started while this photo was
+                // being processed has written its marker, and must not see photos/ recreated.
+                PhotoFolderLock.mutex.withLock {
+                    if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD_NOW))
+                    files.dir.mkdirs()
+                    files.write(files.dir, name, PhotoVariant.FULL, full)
+                    files.write(files.dir, name, PhotoVariant.THUMB, thumb)
+                }
                 DataResult.Success(StoredPhoto(name, processed.width, processed.height))
             } catch (e: CancellationException) {
                 files.delete(listOf(name))

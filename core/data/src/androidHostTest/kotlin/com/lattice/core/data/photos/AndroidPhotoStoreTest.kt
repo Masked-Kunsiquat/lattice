@@ -36,4 +36,15 @@ class AndroidPhotoStoreTest {
         val stored = assertIs<DataResult.Success<StoredPhoto>>(store.add(byteArrayOf(1, 2, 3))).data
         assertEquals(setOf("${stored.fileName}.img", "${stored.fileName}.thumb"), files.dir.list().orEmpty().toSet())
     }
+
+    @Test fun aSwapThatStartsWhileAPhotoIsProcessedStopsTheWrite() = runTest {
+        // The first check passes; an import writes its marker while the photo is being processed.
+        val racing = AndroidPhotoStore(
+            files, cipher,
+            PhotoProcessor { src -> pending = true; ProcessedPhoto(src, src, 4, 3) },
+            awaitReady = {}, hasPendingSwap = { pending },
+        )
+        assertIs<DataResult.Error>(racing.add(byteArrayOf(1, 2, 3)))
+        assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty(), "nothing written into photos/")
+    }
 }

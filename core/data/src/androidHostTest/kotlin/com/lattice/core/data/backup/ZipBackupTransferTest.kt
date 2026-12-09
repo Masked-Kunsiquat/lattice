@@ -748,6 +748,7 @@ class ZipBackupTransferTest {
         assertIs<DataResult.Error>(t.commitImport(prepared))
         assertEquals(before, rows.doc) // rows untouched
         assertTrue(old.isDirectory) // the stuck photos are not discarded
+        assertNoStaging() // this import's never-committed staging is not left behind
 
         blockPhotosMove = false
         swap.recover()
