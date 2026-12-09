@@ -18,12 +18,17 @@ class PhotoKeyStore internal constructor(
     context: Context,
     private val file: File,
     private val alias: String,
+    keyLookup: ((String) -> java.security.Key?)? = null,
     move: (File, File) -> Boolean,
 ) : PhotoKey {
     constructor(context: Context, file: File = keyFile(context), alias: String = KEY_ALIAS) :
-        this(context, file, alias, { from, to -> from.renameTo(to) })
+        this(context, file, alias, move = { from, to -> from.renameTo(to) })
 
-    private val wrapped = WrappedKeyFile(file, alias, move = move, recoverTmp = true)
+    private val wrapped = if (keyLookup == null) {
+        WrappedKeyFile(file, alias, move = move, recoverTmp = true)
+    } else {
+        WrappedKeyFile(file, alias, move = move, recoverTmp = true, keyLookup = keyLookup)
+    }
     // Cached so every thumbnail decrypt does not unwrap through the Keystore; bytes() hands out copies.
     private var cached: ByteArray? = null
 
@@ -98,7 +103,7 @@ class PhotoKeyStore internal constructor(
                 failure = e
             }
         }
-        throw PhotoKeyLostException("The photo key exists but cannot be unlocked", failure)
+        throw PhotoKeyLostException("The photo key cannot be unlocked or made right now", failure)
     }
 
     /**
@@ -151,14 +156,14 @@ class PhotoKeyStore internal constructor(
         throw PhotoKeyLostException("The photo key can't be checked right now", failure)
     }
 
+    /**
+     * Makes and caches a new key. A failure is thrown as is, so [replaceUnusable] retries it
+     * (a Keystore hiccup while making the key) and translates it only after the last attempt.
+     */
     private fun replaceWithNewKey(beforeReplace: () -> Unit = {}) {
+        val key = wrapped.create(beforeReplace)
         cached?.fill(0)
-        cached = null
-        cached = try {
-            wrapped.create(beforeReplace)
-        } catch (e: WrappedKeyLostException) {
-            throw PhotoKeyLostException(e.message.orEmpty(), e.cause)
-        }
+        cached = key
     }
 
     companion object {

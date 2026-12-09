@@ -32,6 +32,11 @@ internal class WrappedKeyFile(
      * makes the write refuse, and only a broken one is set aside (`.stale-N`).
      */
     private val recoverTmp: Boolean = false,
+    /**
+     * Reads the Keystore entry for an alias: null only when it is confirmed absent; a failure
+     * throws. Injectable for tests.
+     */
+    private val keyLookup: (String) -> java.security.Key? = { androidKeyStore().getKey(it, null) },
 ) {
     private val tmp = File(file.parentFile, "${file.name}.tmp")
 
@@ -174,12 +179,14 @@ internal class WrappedKeyFile(
     }
 
     /**
-     * Whether the Keystore holds [alias]. False only when the alias is definitely absent.
+     * Whether the Keystore holds [alias]. False only when the alias is confirmed absent: the entry
+     * lookup returned nothing. Not `containsAlias`, which can return false when the Keystore's
+     * metadata lookup fails (seen on Android 14).
      *
      * @throws java.security.GeneralSecurityException or [IOException] if the Keystore cannot be
      * loaded or read (possibly transient; never read as "absent").
      */
-    fun aliasExists(): Boolean = androidKeyStore().containsAlias(alias)
+    fun aliasExists(): Boolean = keyLookup(alias) != null
 
     private fun wrap(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -221,7 +228,7 @@ internal class WrappedKeyFile(
 
     /** Decrypt path: never generates a key. A Keystore that refuses to hand it back means it is lost. */
     private fun existingWrappingKey(): SecretKey? = try {
-        androidKeyStore().getKey(alias, null) as? SecretKey
+        keyLookup(alias) as? SecretKey
     } catch (e: GeneralSecurityException) {
         throw WrappedKeyLostException("Keystore key cannot be read", e)
     } catch (e: IOException) {

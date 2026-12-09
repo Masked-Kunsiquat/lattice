@@ -37,9 +37,11 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.security.KeyStore
+import java.security.KeyStoreException
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -273,6 +275,43 @@ class PhotoKeyStoreTest {
         assertContentEquals(fileBefore, file.readBytes())
         assertTrue(lostFiles().isEmpty())
         assertTrue(!File(file.parentFile, "photo-test.key.tmp").exists())
+    }
+
+    @Test
+    fun aliasExistsTellsAConfirmedAbsenceFromALookupFailure() {
+        store().bytes()
+        assertTrue(WrappedKeyFile(file, alias).aliasExists())
+        assertFalse(WrappedKeyFile(file, alias, keyLookup = { null }).aliasExists())
+        // A failed lookup is never read as "absent" (containsAlias can return false on failure).
+        assertFailsWith<KeyStoreException> {
+            WrappedKeyFile(file, alias, keyLookup = { throw KeyStoreException("metadata lookup failed") }).aliasExists()
+        }
+    }
+
+    @Test
+    fun aKeystoreLookupFailureNeverReplacesTheKey() {
+        val key = store().bytes()
+        val fileBefore = file.readBytes()
+        val failing = PhotoKeyStore(context, file, alias, keyLookup = { throw KeyStoreException("metadata lookup failed") }) { from, to ->
+            from.renameTo(to)
+        }
+        assertFailsWith<PhotoKeyLostException> { failing.replaceUnusable(77L) }
+        assertContentEquals(fileBefore, file.readBytes())
+        assertTrue(lostFiles().isEmpty())
+        assertContentEquals(key, store().bytes())
+    }
+
+    @Test
+    fun aTransientFailureWhileMakingANewKeyIsRetried() {
+        var failures = 1
+        val lookup: (String) -> java.security.Key? = { a ->
+            if (failures-- > 0) throw KeyStoreException("busy")
+            keyStore().getKey(a, null)
+        }
+        val flaky = PhotoKeyStore(context, file, alias, keyLookup = lookup) { from, to -> from.renameTo(to) }
+        flaky.replaceUnusable(77L) // no photo.key yet: a key is made on the second attempt
+        assertTrue(file.exists())
+        assertContentEquals(flaky.bytes(), store().bytes())
     }
 
     // --- the real transfer: an import that stops before commit leaves the key alone ---
