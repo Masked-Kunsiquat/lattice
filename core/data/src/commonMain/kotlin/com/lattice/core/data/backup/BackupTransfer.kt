@@ -51,9 +51,10 @@ interface BackupTransfer {
     suspend fun prepareImport(source: BackupSource): DataResult<PreparedImport>
 
     /**
-     * Replaces every row and every photo with [prepared]'s. Success means the rows were replaced;
-     * the photos are in place now or are put in place by start-up recovery, so the caller must
-     * restart the app. An error means the rows were not replaced (or that could not be proven, for
+     * Replaces every row and every photo with [prepared]'s. Success means the rows were replaced,
+     * so the caller must restart the app. The photos are in place now, or start-up recovery tries
+     * to put them in place; while it cannot, the swap stays pending (photos cannot be added and an
+     * export fails) and the app says so. An error means the rows were not replaced (or that could not be proven, for
      * an import that brings no photos) and the current photos are kept.
      */
     suspend fun commitImport(prepared: PreparedImport): DataResult<Unit>

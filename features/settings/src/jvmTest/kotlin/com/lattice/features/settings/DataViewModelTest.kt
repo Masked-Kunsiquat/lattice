@@ -174,6 +174,28 @@ class DataViewModelTest {
         assertTrue(transfer.discarded.isEmpty())
     }
 
+    @Test fun aCompletedImportSaysSo() {
+        transfer.prepareResult = DataResult.Success(prepared())
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        assertEquals("Import complete", await { vm.state.first { it.imported } }.importedMessage)
+    }
+
+    @Test fun anImportWhosePhotosAreStillBeingRestoredSaysSo() {
+        var pending = false
+        val model = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
+        transfer.prepareResult = DataResult.Success(prepared())
+        model.importFrom { block -> block(BackupSource { -1 }) }
+        await { model.state.first { it.pendingImport != null } }
+        pending = true // the commit succeeded but its swap is still pending
+        model.confirmImport()
+        assertEquals(
+            "Import complete. Some photos are still being restored; Lattice will finish when it restarts.",
+            await { model.state.first { it.imported } }.importedMessage,
+        )
+    }
+
     @Test fun importOfAPhotolessBackupWarnsAboutRemoval() {
         await { journal.saveEntry(null, EntryDraft("pics", null, clock.now(), listOf(PhotoRef("a", 10, 10), PhotoRef("b", 10, 10)))) }
         transfer.prepareResult = DataResult.Success(prepared(photos = 0))

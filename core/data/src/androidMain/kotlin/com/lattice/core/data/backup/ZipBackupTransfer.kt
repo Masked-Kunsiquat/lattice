@@ -49,8 +49,9 @@ import kotlin.uuid.Uuid
  *   fresh random name; the rows take that name and their size from the processing. Nothing the
  *   app uses changes, and any failure deletes the staging folder.
  * - **Commit** ([commitImport]) writes the swap marker, replaces the rows in one transaction,
- *   swaps the staging folder in and removes the marker; [PhotoSwap.recover] finishes or undoes
- *   it at start-up after a crash. The fresh names make the decision sound: a staged name is in
+ *   swaps the staging folder in and removes the marker; after a crash or a failed swap,
+ *   [PhotoSwap.recover] tries to finish or undo it at start-up, and while it cannot the swap
+ *   stays pending ([PhotoSwap.hasPendingSwap]) and the app says so. The fresh names make the decision sound: a staged name is in
  *   the rows only if this import's transaction committed.
  *
  * Nothing here logs a file name, document content or photo bytes.

@@ -70,9 +70,20 @@ data class DataUiState(
     val message: String? = null,
     val pendingImport: ImportPreview? = null,
     val imported: Boolean = false,
+    /** What the restart dialog says once [imported] is set ([IMPORT_COMPLETE_MESSAGE] or [IMPORT_PHOTOS_PENDING_MESSAGE]). */
+    val importedMessage: String? = null,
     /** Set when start-up recovery left an import's photos unrestored ([PhotoRecoveryStatus]). */
     val photoRecoveryMessage: String? = null,
 )
+
+/** The restart dialog after an import whose photos are in place. */
+const val IMPORT_COMPLETE_MESSAGE = "Import complete"
+
+/** The restart dialog's text under the [IMPORT_COMPLETE_MESSAGE] title when the photos are still pending. */
+const val IMPORT_PHOTOS_PENDING_DETAIL = "Some photos are still being restored; Lattice will finish when it restarts."
+
+/** The restart dialog after an import whose rows were replaced but whose photo swap is still pending. */
+const val IMPORT_PHOTOS_PENDING_MESSAGE = "$IMPORT_COMPLETE_MESSAGE. $IMPORT_PHOTOS_PENDING_DETAIL"
 
 /** Shown while an import's photos could not be put in place by start-up recovery. */
 const val PHOTO_RECOVERY_PENDING_MESSAGE = "Some photos are still being restored. Restart Lattice to try again."
@@ -308,7 +319,18 @@ class DataViewModel(
         viewModelScope.launch {
             // From here the transfer owns the staging: a failed commit cleans up after itself.
             when (val result = transfer.commitImport(prepared)) {
-                is DataResult.Success -> _state.update { it.copy(busy = false, imported = true) }
+                is DataResult.Success -> {
+                    // The rows are replaced; the photos may still wait for start-up recovery.
+                    val photosPending = try {
+                        photoRecovery.pending()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        false
+                    }
+                    val message = if (photosPending) IMPORT_PHOTOS_PENDING_MESSAGE else IMPORT_COMPLETE_MESSAGE
+                    _state.update { it.copy(busy = false, imported = true, importedMessage = message) }
+                }
                 is DataResult.Error -> _state.update {
                     it.copy(
                         busy = false,

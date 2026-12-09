@@ -167,8 +167,16 @@ fun DataScreen(
     if (state.imported) {
         AlertDialog(
             onDismissRequest = { /* must restart: nothing may keep the old data */ },
-            title = { Text("Import complete") },
-            text = { Text("Lattice will restart to load the imported data.") },
+            title = { Text(IMPORT_COMPLETE_MESSAGE) },
+            text = {
+                Text(
+                    if (state.importedMessage == IMPORT_PHOTOS_PENDING_MESSAGE) {
+                        IMPORT_PHOTOS_PENDING_DETAIL
+                    } else {
+                        "Lattice will restart to load the imported data."
+                    },
+                )
+            },
             confirmButton = { TextButton(onClick = onImportCompleted) { Text("Restart") } },
         )
     }

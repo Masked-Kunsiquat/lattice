@@ -36,6 +36,7 @@ import com.lattice.features.people.TodayDestination
 import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
 import com.lattice.features.settings.NotificationAccess
+import com.lattice.features.settings.PhotoRecoveryNoticeDialog
 import com.lattice.features.settings.SettingsDestination
 import com.lattice.features.settings.settingsGraph
 import androidx.navigation.NavOptions
@@ -71,6 +72,9 @@ fun App(
             }
             onShortcutConsumed()
         }
+
+        // Start-up photo recovery that could not finish an import is said once, on any screen.
+        PhotoRecoveryNoticeDialog()
 
         val backStack by navController.currentBackStackEntryAsState()
         val destination = backStack?.destination
