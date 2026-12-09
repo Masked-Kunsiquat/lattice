@@ -191,7 +191,7 @@ class DataViewModelTest {
         pending = true // the commit succeeded but its swap is still pending
         model.confirmImport()
         assertEquals(
-            "Import complete. Some photos are still being restored; Lattice will finish when it restarts.",
+            "Import complete. Some photos are still being restored; Lattice will try again when it restarts.",
             await { model.state.first { it.imported } }.importedMessage,
         )
     }

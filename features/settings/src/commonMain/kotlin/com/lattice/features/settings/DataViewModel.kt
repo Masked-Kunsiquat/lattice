@@ -80,7 +80,7 @@ data class DataUiState(
 const val IMPORT_COMPLETE_MESSAGE = "Import complete"
 
 /** The restart dialog's text under the [IMPORT_COMPLETE_MESSAGE] title when the photos are still pending. */
-const val IMPORT_PHOTOS_PENDING_DETAIL = "Some photos are still being restored; Lattice will finish when it restarts."
+const val IMPORT_PHOTOS_PENDING_DETAIL = "Some photos are still being restored; Lattice will try again when it restarts."
 
 /** The restart dialog after an import whose rows were replaced but whose photo swap is still pending. */
 const val IMPORT_PHOTOS_PENDING_MESSAGE = "$IMPORT_COMPLETE_MESSAGE. $IMPORT_PHOTOS_PENDING_DETAIL"
