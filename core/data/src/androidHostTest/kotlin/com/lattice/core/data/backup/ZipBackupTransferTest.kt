@@ -89,10 +89,20 @@ class ZipBackupTransferTest {
 
         /** The rows change, then an error is reported (an exception after the commit). */
         var applyThenFail = false
+
+        /** Like BackupRepository.replaceAll: a built-in the file lacks is put back after the inserts. */
+        var restoreBuiltIns = false
         override suspend fun snapshot() = doc
         override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> {
             if (failReplace) return DataResult.Error(AppError.DatabaseError.ConstraintViolation("no"))
-            this.doc = doc
+            this.doc = if (restoreBuiltIns && doc.detailCategories.none { it.builtinKey == "notes" }) {
+                doc.copy(
+                    detailCategories = doc.detailCategories + DetailCategoryRow(900, "Notes", "notes", 0, false),
+                    relationshipLabels = doc.relationshipLabels + RelationshipLabelRow(901, "Family", "family", 0),
+                )
+            } else {
+                doc
+            }
             if (applyThenFail) return DataResult.Error(AppError.DatabaseError.QueryError(IllegalStateException("after commit")))
             return DataResult.Success(Unit)
         }
@@ -631,6 +641,36 @@ class ZipBackupTransferTest {
         assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
         assertTrue(rows.doc.photos.isEmpty())
         assertFalse(File(root, "photos-swap").exists())
+        assertNoStaging()
+    }
+
+    @Test
+    fun aPhotoFreeImportMissingBuiltInsWhoseRowsCommittedBeforeAnErrorSucceeds() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        rows.restoreBuiltIns = true
+        val t = transfer()
+        val prepared = prepare(t, v2Json())
+        rows.applyThenFail = true
+        assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
+        assertTrue(rows.doc.photos.isEmpty())
+        assertNoStaging()
+    }
+
+    @Test
+    fun aPhotoFreeImportMissingBuiltInsThatRolledBackFails() = runTest {
+        store(A)
+        val before = document(listOf(row(1, A))).copy(
+            detailCategories = listOf(DetailCategoryRow(900, "Notes", "notes", 0, false)),
+        )
+        rows.doc = before
+        rows.restoreBuiltIns = true
+        val t = transfer()
+        val prepared = prepare(t, v2Json())
+        rows.failReplace = true
+        assertIs<DataResult.Error>(t.commitImport(prepared))
+        assertEquals(before, rows.doc)
+        assertContentEquals(image(A), readStored(A))
         assertNoStaging()
     }
 

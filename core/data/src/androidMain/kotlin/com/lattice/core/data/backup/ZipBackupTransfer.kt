@@ -383,7 +383,7 @@ class ZipBackupTransfer(
             // Equal rows mean the transaction committed (or the journal already held exactly
             // this, which is the same outcome). The old photo files are then orphans the sweep removes.
             byNames || try {
-                sameRows(rows.snapshot(), prepared.document)
+                importApplied(rows.snapshot(), prepared.document)
             } catch (_: Exception) {
                 false
             }
@@ -440,20 +440,6 @@ class ZipBackupTransfer(
         private const val ZIP_TOO_LARGE = "This backup is too large to restore (over 2 GB)"
         private const val JSON_TOO_LARGE = "This backup's journal data is too large to restore (over 64 MB)"
     }
-}
-
-/**
- * Whether [a] and [b] hold the same rows in every table, in any order. The document's own
- * fields (app, format version, export time) are ignored.
- */
-internal fun sameRows(a: BackupDocument, b: BackupDocument): Boolean {
-    fun BackupDocument.tables(): List<Set<Any>> = listOf(
-        entries.toSet(), trackers.toSet(), trackerEvents.toSet(), people.toSet(), personHandles.toSet(),
-        contacts.toSet(), mentions.toSet(), contexts.toSet(), detailCategories.toSet(), details.toSet(),
-        dates.toSet(), gifts.toSet(), relationshipLabels.toSet(), personLabels.toSet(), personLinks.toSet(),
-        stayInTouch.toSet(), photos.toSet(),
-    )
-    return a.tables() == b.tables()
 }
 
 /** Reads up to [cap] bytes to the end; null if there are more. */
