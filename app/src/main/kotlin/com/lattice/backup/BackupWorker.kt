@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 private const val TAG = "BackupWorker"
 private const val MAX_ATTEMPTS = 3
@@ -29,8 +31,9 @@ private const val MAX_ATTEMPTS = 3
  * but the newest 7 backups (`.json` files from older versions count with the `.zip` ones).
  *
  * - The file is written under `<name>.tmp` first and renamed when complete, so a failure never
- *   leaves half a backup under the real name. A provider that cannot rename gets the bytes written
- *   straight to the final name instead (the .tmp is removed). `.tmp` files are ignored by retention.
+ *   leaves half a backup under the real name. A provider that cannot rename gets the completed
+ *   `.tmp` copied into the final name (the export runs once; the `.tmp` is removed only after the
+ *   copy succeeded). `.tmp` files are ignored by retention.
  * - If the persisted permission is gone, or the folder is missing or refuses us (SecurityException,
  *   FileNotFoundException), the folder is cleared and the work cancelled; the result is still
  *   success so WorkManager does not retry. The Data screen then tells the user to choose again.
@@ -121,7 +124,8 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
      * Writes [finalName] (via a .tmp name) by running [export] against the file's stream, then
      * applies retention. Returns what [export] returned (the photos left out). A failure before the
      * file is in place throws; retention is best-effort and only logged, since the backup itself
-     * succeeded. The fallback for a provider that cannot rename runs [export] a second time.
+     * succeeded. For a provider that cannot rename, the completed `.tmp` is copied into the final
+     * file ([copyCompletedBackup]); [export] runs once.
      */
     suspend fun writeBackup(finalName: String, export: suspend (BackupSink) -> Int): Int {
         var leftOut = 0
@@ -134,6 +138,7 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         // rename "x.json.tmp" to "x.json.tmp.json".
         val tmp = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", tmpName)
             ?: throw IOException("could not create the backup file")
+        var tmpComplete = false
         try {
             leftOut = write(tmp, export)
             // Replace the same day's file: remove it only now that the new one is complete.
@@ -146,21 +151,25 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
                 null
             }
             if (renamed == null) {
-                // The provider cannot rename: write the final file directly, then drop the .tmp.
-                val target = DocumentsContract.createDocument(resolver, parent, "application/zip", finalName)
-                    ?: throw IOException("could not create the backup file")
-                try {
-                    leftOut = write(target, export)
-                } catch (e: Exception) {
-                    // A partial write would leave half a backup under the real name, which the
-                    // class contract forbids: remove it too (the outer catch drops the .tmp).
-                    runCatching { DocumentsContract.deleteDocument(resolver, target) }
-                    throw e
-                }
-                delete(tmp)
+                // The provider cannot rename: copy the completed .tmp into the final file (never a
+                // second export: its left-out count and contents stay this run's). The .tmp is
+                // deleted only after the copy succeeded.
+                tmpComplete = true
+                copyCompletedBackup(
+                    openSource = { resolver.openInputStream(tmp) ?: throw IOException("the backup file could not be read") },
+                    createTarget = {
+                        DocumentsContract.createDocument(resolver, parent, "application/zip", finalName)
+                            ?: throw IOException("could not create the backup file")
+                    },
+                    openTarget = ::openForWriting,
+                    deleteTarget = { runCatching { DocumentsContract.deleteDocument(resolver, it) } },
+                    deleteSource = { delete(tmp) },
+                )
             }
         } catch (e: Exception) {
-            runCatching { DocumentsContract.deleteDocument(resolver, tmp) }
+            // A completed .tmp the copy could not replace is kept: it may be the only full backup
+            // (the next run deletes it before writing a new one).
+            if (!tmpComplete) runCatching { DocumentsContract.deleteDocument(resolver, tmp) }
             throw e
         }
 
@@ -176,12 +185,14 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         return leftOut
     }
 
+    private fun openForWriting(uri: Uri): OutputStream = try {
+        resolver.openOutputStream(uri, "wt")
+    } catch (e: IllegalArgumentException) {
+        resolver.openOutputStream(uri, "w")
+    } ?: throw IOException("the backup file could not be opened for writing")
+
     private suspend fun write(uri: Uri, export: suspend (BackupSink) -> Int): Int {
-        val stream = try {
-            resolver.openOutputStream(uri, "wt")
-        } catch (e: IllegalArgumentException) {
-            resolver.openOutputStream(uri, "w")
-        } ?: throw IOException("the backup file could not be opened for writing")
+        val stream = openForWriting(uri)
         return stream.use { out ->
             val result = export(BackupSink { bytes, offset, length -> out.write(bytes, offset, length) })
             out.flush()
@@ -218,4 +229,32 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
             }
         }
     }
+}
+
+/**
+ * Copies a completed backup ([openSource], the `.tmp`) into a new final file, for a provider that
+ * cannot rename. A failed copy deletes the partial final file and keeps the source, which may be
+ * the only complete backup; the source is deleted only after the copy succeeded.
+ */
+internal fun <T> copyCompletedBackup(
+    openSource: () -> InputStream,
+    createTarget: () -> T,
+    openTarget: (T) -> OutputStream,
+    deleteTarget: (T) -> Unit,
+    deleteSource: () -> Unit,
+) {
+    openSource().use { input ->
+        val target = createTarget()
+        try {
+            openTarget(target).use { out ->
+                input.copyTo(out)
+                out.flush()
+            }
+        } catch (e: Exception) {
+            // Half a backup must never stay under the real name.
+            deleteTarget(target)
+            throw e
+        }
+    }
+    deleteSource()
 }
