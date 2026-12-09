@@ -2,7 +2,33 @@ package com.lattice.core.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import android.graphics.Bitmap
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import com.lattice.core.data.backup.BackupCodec
+import com.lattice.core.data.backup.BackupDocument
+import com.lattice.core.data.backup.BackupRows
+import com.lattice.core.data.backup.BackupSource
+import com.lattice.core.data.backup.EntryRow
+import com.lattice.core.data.backup.PhotoRow
+import com.lattice.core.data.backup.PreparedImport
+import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.WrappedKeyFile
+import com.lattice.core.data.photos.BitmapPhotoProcessor
+import com.lattice.core.data.photos.PhotoFiles
+import com.lattice.core.data.photos.PhotoSwap
+import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.crypto.KeyGenerator
+import kotlin.test.assertIs
+import kotlin.time.Instant
 import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoKeyLostException
 import com.lattice.core.data.photos.PhotoKeyStore
@@ -221,5 +247,139 @@ class PhotoKeyStoreTest {
         assertContentEquals(before, store().bytes())
         assertContentEquals(fileBefore, file.readBytes())
         assertTrue(!File(file.parentFile, "photo-test.key.lost-77").exists())
+    }
+
+    /** Puts an encrypt-only AES key under [alias]: decrypting fails in `cipher.init`, a non-broken failure. */
+    private fun encryptOnlyAlias() {
+        keyStore().deleteEntry(alias)
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
+            )
+        }.generateKey()
+    }
+
+    @Test
+    fun aNonBrokenFailureNeverWritesTheCachedKeyBack() {
+        val s = store()
+        s.bytes()
+        val fileBefore = file.readBytes()
+        encryptOnlyAlias()
+        assertFailsWith<PhotoKeyLostException> { s.replaceUnusable(77L) }
+        assertContentEquals(fileBefore, file.readBytes())
+        assertTrue(lostFiles().isEmpty())
+        assertTrue(!File(file.parentFile, "photo-test.key.tmp").exists())
+    }
+
+    // --- the real transfer: an import that stops before commit leaves the key alone ---
+
+    private class Rows : BackupRows {
+        var doc = document(emptyList())
+        override suspend fun snapshot() = doc
+        override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = error("not committed here")
+        override suspend fun photoFileNames() = doc.photos.map { it.fileName }.toSet()
+    }
+
+    private fun jpeg(): ByteArray {
+        val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(0xFF3366CC.toInt())
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            for ((name, bytes) in entries) {
+                z.putNextEntry(ZipEntry(name))
+                z.write(bytes)
+                z.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun source(bytes: ByteArray): BackupSource {
+        val input = ByteArrayInputStream(bytes)
+        return BackupSource { buffer -> input.read(buffer) }
+    }
+
+    @Test
+    fun aRefusedAndADiscardedZipImportLeaveThePhotoKeyAlone() = runBlocking {
+        val root = File(context.cacheDir, "photo-key-import-test").apply { deleteRecursively(); mkdirs() }
+        try {
+            val clock = FixedAppClock(Instant.parse("2026-12-09T12:00:00Z"))
+            val keys = store()
+            val cipher = PhotoCipher(keys)
+            val files = PhotoFiles(root, clock)
+            val rows = Rows()
+            val transfer = ZipBackupTransfer(
+                rows = rows,
+                files = files,
+                cipher = cipher,
+                processor = BitmapPhotoProcessor(),
+                renewKeyIfUnusable = { keys.replaceUnusable(clock.now().toEpochMilliseconds()) },
+                swap = PhotoSwap(root, clock) { rows.photoFileNames() },
+                clock = clock,
+                awaitReady = {},
+            )
+            // A stored photo, encrypted with the key as the app does.
+            val name = "00000000-0000-0000-0000-0000000000aa"
+            val plain = jpeg()
+            files.write(files.dir, name, PhotoVariant.FULL, cipher.encrypt(plain, files.fileName(name, PhotoVariant.FULL)))
+            rows.doc = document(listOf(photoRow(name)))
+            val keyFile = file.readBytes()
+
+            // A zip whose image does not decode is refused.
+            val incoming = "00000000-0000-0000-0000-0000000000bb"
+            val doc = BackupCodec.encode(document(listOf(photoRow(incoming))))
+            val refused = transfer.prepareImport(source(zip("photos/$incoming.jpg" to byteArrayOf(1, 2, 3), "backup.json" to doc)))
+            assertIs<DataResult.Error>(refused)
+
+            // A good zip is staged, then discarded.
+            val prepared = assertIs<DataResult.Success<PreparedImport>>(
+                transfer.prepareImport(source(zip("photos/$incoming.jpg" to jpeg(), "backup.json" to doc))),
+            ).data
+            transfer.discard(prepared)
+
+            assertContentEquals(keyFile, file.readBytes())
+            assertTrue(lostFiles().isEmpty())
+            val blob = assertNotNull(files.readBlob(name, PhotoVariant.FULL))
+            assertContentEquals(plain, PhotoCipher(store()).decrypt(blob, files.fileName(name, PhotoVariant.FULL)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private companion object {
+        private fun photoRow(name: String) =
+            PhotoRow(id = 1, entryId = 1, fileName = name, position = 0, width = 64, height = 48, addedAt = 5)
+
+        private fun document(photos: List<PhotoRow>) = BackupDocument(
+            exportedAt = Instant.fromEpochMilliseconds(1_000),
+            entries = listOf(EntryRow(1, EntryKind.ENTRY, 1_000, "2026-12-06", null, null, "x", 1_000, 1_000)),
+            trackers = emptyList(),
+            trackerEvents = emptyList(),
+            people = emptyList(),
+            personHandles = emptyList(),
+            contacts = emptyList(),
+            mentions = emptyList(),
+            contexts = emptyList(),
+            detailCategories = emptyList(),
+            details = emptyList(),
+            dates = emptyList(),
+            gifts = emptyList(),
+            relationshipLabels = emptyList(),
+            personLabels = emptyList(),
+            personLinks = emptyList(),
+            stayInTouch = emptyList(),
+            photos = photos,
+        )
     }
 }

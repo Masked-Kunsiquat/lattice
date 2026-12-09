@@ -41,7 +41,8 @@ class PhotoKeyStore internal constructor(
 
     /**
      * For a zip import, before it stages photos. A key this process holds is never replaced
-     * ([keepCached]: it is written back if its file no longer unwraps to it). Otherwise the key is
+     * ([keepCached]: it is written back only if its file is definitely lost, never after a
+     * possibly transient Keystore failure). Otherwise the key is
      * replaced ONLY when it is definitely gone: `photo.key` is missing (a key is made), or the
      * Keystore alias does not exist (the file can never be unwrapped again: it is copied to
      * `photo.key.lost-<nowMillis>` and then atomically replaced by a new key). A key that works
@@ -102,30 +103,52 @@ class PhotoKeyStore internal constructor(
 
     /**
      * This process already holds the working key (it decrypted with it), so it is never replaced.
-     * If `photo.key` no longer unwraps to it (file gone, alias gone, damaged), the key is written
+     * If `photo.key` definitely no longer unwraps to it (the file is gone, its Keystore alias is
+     * gone, it is corrupt or fails its GCM check, or it holds another key), the key is written
      * back, wrapped again (a missing alias is made), after the file there is copied to
      * `photo.key.lost-<nowMillis>`; otherwise the next start would make a new key and every photo
      * would become unreadable. `photo.key` stays in place until the atomic rename.
      *
-     * @throws PhotoKeyLostException if it cannot be written back (nothing on disk changed then).
+     * A failure that may be transient (the Keystore cannot be read or loaded, or its key cannot be
+     * used right now) is tried [ATTEMPTS] times like the rest of [replaceUnusable] and then thrown,
+     * with nothing written.
+     *
+     * @throws PhotoKeyLostException if the file cannot be checked or the key cannot be written
+     * back (nothing on disk changed then).
      */
     private fun keepCached(key: ByteArray, nowMillis: Long) {
-        val onDisk = try {
-            wrapped.load()
-        } catch (_: Exception) {
-            null
-        }
-        try {
-            if (onDisk != null && onDisk.contentEquals(key)) return
-            try {
-                // Copy, never move, the old file: until the atomic rename, photo.key stays in place.
-                wrapped.save(key) { wrapped.copyAside(nowMillis) }
-            } catch (e: Exception) {
-                throw PhotoKeyLostException("The photo key could not be written back", e)
+        var failure: Throwable? = null
+        for (attempt in 0 until ATTEMPTS) {
+            if (attempt > 0) Thread.sleep(RETRY_PAUSE_MS)
+            val onDisk = try {
+                wrapped.load() // null: the file is missing
+            } catch (e: WrappedKeyLostException) {
+                if (!e.broken) {
+                    failure = e
+                    continue
+                }
+                null // corrupt, alias gone or fails its GCM check: definitely lost
+            } catch (e: java.security.GeneralSecurityException) {
+                failure = e
+                continue
+            } catch (e: java.io.IOException) {
+                failure = e
+                continue
             }
-        } finally {
-            onDisk?.fill(0)
+            try {
+                if (onDisk != null && onDisk.contentEquals(key)) return
+                try {
+                    // Copy, never move, the old file: until the atomic rename, photo.key stays in place.
+                    wrapped.save(key) { wrapped.copyAside(nowMillis) }
+                } catch (e: Exception) {
+                    throw PhotoKeyLostException("The photo key could not be written back", e)
+                }
+                return
+            } finally {
+                onDisk?.fill(0)
+            }
         }
+        throw PhotoKeyLostException("The photo key can't be checked right now", failure)
     }
 
     private fun replaceWithNewKey(beforeReplace: () -> Unit = {}) {
