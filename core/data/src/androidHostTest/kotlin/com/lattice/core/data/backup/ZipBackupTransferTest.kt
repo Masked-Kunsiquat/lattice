@@ -731,6 +731,29 @@ class ZipBackupTransferTest {
         exportBytes()
     }
 
+    @Test
+    fun aPhotosOldThatRecoveryCannotMoveBackBlocksACommit() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val (backup, _) = exportBytes()
+        val t = transfer()
+        val prepared = prepare(t, backup)
+        val old = File(root, "photos-old")
+        assertTrue(files.dir.renameTo(old))
+        blockPhotosMove = true
+        kotlin.test.assertFailsWith<java.io.IOException> { swap.recover() }
+        assertTrue(swap.hasPendingSwap())
+        val before = rows.doc
+
+        assertIs<DataResult.Error>(t.commitImport(prepared))
+        assertEquals(before, rows.doc) // rows untouched
+        assertTrue(old.isDirectory) // the stuck photos are not discarded
+
+        blockPhotosMove = false
+        swap.recover()
+        assertContentEquals(image(A), readStored(A))
+    }
+
     private suspend fun prepare(t: ZipBackupTransfer, bytes: ByteArray): PreparedImport =
         assertIs<DataResult.Success<PreparedImport>>(t.prepareImport(source(bytes))).data
 

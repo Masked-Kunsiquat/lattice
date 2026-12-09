@@ -322,6 +322,12 @@ class ZipBackupTransfer(
                 ?.let { discardQuietly(File(root, it)) }
             return DataResult.Error(AppError.Unexpected(IllegalStateException("An earlier import is not finished")))
         }
+        // Start-up recovery left something unresolved (a stuck photos-old, or committed staging it
+        // could not install): a new swap would discard photos-old without keepRowFiles. Refuse;
+        // the next start retries recovery. This import's own staging has no sentinel yet.
+        if (swap.hasPendingSwap()) {
+            return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
+        }
 
         val staging = try {
             prepared.stagingName?.let { name ->

@@ -109,7 +109,9 @@ class PhotoSwap internal constructor(
      */
     suspend fun swap(staging: File) {
         if (photos.exists()) {
-            discard(old) // only a stale leftover can be here: the live photos are still in photos/
+            // Only a leftover can be here, and only an already-discarded one: a photos-old that
+            // recovery could not resolve counts as pending, and commit refuses while it exists.
+            discard(old)
             rename(photos, old)
         }
         rename(staging, photos)
