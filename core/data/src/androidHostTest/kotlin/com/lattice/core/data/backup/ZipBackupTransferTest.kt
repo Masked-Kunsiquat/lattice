@@ -710,6 +710,27 @@ class ZipBackupTransferTest {
         assertContentEquals(image(B), readStored(fresh))
     }
 
+    @Test
+    fun aPhotosOldThatRecoveryCannotMoveBackBlocksExport() = runTest {
+        // No marker: an undo stopped after photos/ went to photos-old, and recovery cannot move it back.
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val old = File(root, "photos-old")
+        assertTrue(files.dir.renameTo(old))
+        blockPhotosMove = true
+        kotlin.test.assertFailsWith<java.io.IOException> { swap.recover() }
+        assertTrue(swap.hasPendingSwap())
+        val out = ByteArrayOutputStream()
+        assertIs<DataResult.Error>(transfer().export { b, o, l -> out.write(b, o, l) })
+        assertEquals(0, out.size())
+
+        blockPhotosMove = false
+        swap.recover()
+        assertFalse(swap.hasPendingSwap())
+        assertContentEquals(image(A), readStored(A))
+        exportBytes()
+    }
+
     private suspend fun prepare(t: ZipBackupTransfer, bytes: ByteArray): PreparedImport =
         assertIs<DataResult.Success<PreparedImport>>(t.prepareImport(source(bytes))).data
 
