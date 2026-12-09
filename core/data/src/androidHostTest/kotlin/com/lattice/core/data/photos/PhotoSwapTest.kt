@@ -181,6 +181,37 @@ class PhotoSwapTest {
     }
 
     @Test
+    fun aPhotoHalfMovedByAnEarlierPassKeepsItsOtherFile() = runTest {
+        // An earlier pass moved D's recent .img back into photos/ and stopped before its .thumb,
+        // whose own time is older than the grace period. D is unsaved (no row): decided per photo.
+        fill(photos, N)
+        fill(old, O)
+        val at = clock.now().toEpochMilliseconds()
+        File(photos, "$D.img").apply { writeText("img $D"); setLastModified(at - 3600_000) }
+        File(old, "$D.thumb").apply { writeText("thumb $D"); setLastModified(at - 48 * 3600_000L) }
+        swap.writeMarker(STAGING) // staging already gone: the swap finished
+        rowNames = setOf(N)
+        recoverTwice()
+        assertEquals(setOf("$N.img", "$N.thumb", "$D.img", "$D.thumb"), names(photos))
+        assertDone()
+    }
+
+    @Test
+    fun aPhotoIsRecentIfEitherOfItsFilesIs() = runTest {
+        // Both of D's files are still in photos-old; only the .img is recent.
+        fill(photos, N)
+        val at = clock.now().toEpochMilliseconds()
+        old.mkdirs()
+        File(old, "$D.img").apply { writeText("img $D"); setLastModified(at - 3600_000) }
+        File(old, "$D.thumb").apply { writeText("thumb $D"); setLastModified(at - 48 * 3600_000L) }
+        swap.writeMarker(STAGING)
+        rowNames = setOf(N)
+        recoverTwice()
+        assertEquals(setOf("$N.img", "$N.thumb", "$D.img", "$D.thumb"), names(photos))
+        assertDone()
+    }
+
+    @Test
     fun aDirectSwapKeepsFilesTheRowsStillHold() = runTest {
         fill(photos, O)
         fill(photos, X)

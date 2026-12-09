@@ -45,17 +45,23 @@ class PhotoFiles(val root: File, private val clock: AppClock) {
 
     /**
      * Deletes photo files whose name no row references and that are older than 24 h, and stray
-     * `.tmp` files older than 24 h. Younger files may belong to a photo that is still being saved.
+     * `.tmp` files older than 24 h. Decided per photo (base name): if any file of a photo is
+     * younger, none of its files is deleted, since it may belong to a photo that is still being
+     * saved (a photo's `.img` and `.thumb` can carry different times).
      */
     fun sweep(referenced: Set<String>) {
         val cutoff = clock.now().toEpochMilliseconds() - SWEEP_GRACE_MS
         val all = dir.listFiles() ?: return
+        val recent = all.filter { it.isFile && it.lastModified() >= cutoff }.mapTo(HashSet()) { it.name.substringBefore('.') }
         for (file in all) {
             if (!file.isFile || file.lastModified() >= cutoff) continue
             val n = file.name
-            val strayTmp = n.endsWith(TMP)
             val base = n.substringBefore('.')
-            if (strayTmp || base !in referenced) file.delete()
+            if (n.endsWith(TMP)) {
+                file.delete()
+            } else if (base !in referenced && base !in recent) {
+                file.delete()
+            }
         }
     }
 

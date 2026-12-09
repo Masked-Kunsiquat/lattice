@@ -121,12 +121,15 @@ class PhotoSwap internal constructor(
 
     /**
      * Before `photos-old/` is deleted at the end of a finished swap: moves into `photos/` every
-     * `.img`/`.thumb` of `photos-old/` that `photos/` lacks and whose photo either the rows hold
-     * (a photo saved while the swap was pending) or was written within [PhotoFiles.SWEEP_GRACE_MS]
-     * by [clock] (a photo added in an editor and not saved yet; if it is never saved, the sweep
-     * removes it later, as for any unsaved photo). Renames only, before anything is deleted, so a
-     * crash here leaves the rest in `photos-old/` for the next run. The rows are read only when an
-     * older file needs them; if they cannot be read this throws and `photos-old/` is kept.
+     * `.img`/`.thumb` of `photos-old/` that `photos/` lacks, deciding per photo (base name), never
+     * per file. A photo is kept when the rows hold it (a photo saved while the swap was pending),
+     * when any of its files was written within [PhotoFiles.SWEEP_GRACE_MS] by [clock] (a photo
+     * added in an editor and not saved yet; if it is never saved, the sweep removes it later), or
+     * when one of its files is already in `photos/` (an earlier, interrupted pass moved it: its
+     * sibling follows, whatever the sibling's own time). Staged names are fresh, so a name in both
+     * folders can only have come from `photos-old/`. Renames only, before anything is deleted, so
+     * a crash here leaves the rest in `photos-old/` for the next run. The rows are read only when
+     * an older photo needs them; if they cannot be read this throws and `photos-old/` is kept.
      */
     private suspend fun keepRowFiles() {
         if (!old.isDirectory || !photos.isDirectory) return
@@ -135,17 +138,14 @@ class PhotoSwap internal constructor(
             .filter { it.isFile && (it.name.endsWith(".img") || it.name.endsWith(".thumb")) && it.name !in installed }
         if (candidates.isEmpty()) return
         val cutoff = clock.now().toEpochMilliseconds() - PhotoFiles.SWEEP_GRACE_MS
-        // Decided per photo name, moved per file: a photo counts as recent if any of its files is,
-        // and is held if its name is in the rows. That assumes a photo's `.img` and `.thumb` live in
-        // the same folder: true, since staging folders are installed only when complete (every
-        // `.img` has its `.thumb`) and the store writes both into photos/. A lone file is still
-        // judged by its own name, so nothing the rows hold is ever left behind.
+        val installedBases = installed.mapTo(HashSet()) { it.substringBefore('.') }
         val recent = candidates.filter { it.lastModified() >= cutoff }.mapTo(HashSet()) { it.name.substringBefore('.') }
         var held: Set<String>? = null
         var moved = false
         for (file in candidates) {
             val base = file.name.substringBefore('.')
-            if (base !in recent && base !in (held ?: rowNames().also { held = it })) continue
+            val keep = base in recent || base in installedBases || base in (held ?: rowNames().also { held = it })
+            if (!keep) continue
             rename(file, File(photos, file.name))
             moved = true
         }

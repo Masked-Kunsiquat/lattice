@@ -57,6 +57,16 @@ class PhotoFilesTest {
     }
 
     @Test
+    fun sweepDecidesPerPhotoSoARecentFileKeepsItsSibling() {
+        // An unsaved photo whose .img is recent but whose .thumb is older than the grace period.
+        val img = put(D, 1)
+        val thumb = put(D, 25, "thumb")
+        files.sweep(emptySet())
+        assertTrue(img.exists())
+        assertTrue(thumb.exists())
+    }
+
+    @Test
     fun sweepBoundaryIs24Hours() {
         val exact = put(OLD, 24)
         val over = put(FRESH, 24)
