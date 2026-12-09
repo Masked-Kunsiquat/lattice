@@ -2,6 +2,7 @@ package com.lattice.core.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.lattice.core.data.db.WrappedKeyFile
 import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoKeyLostException
 import com.lattice.core.data.photos.PhotoKeyStore
@@ -167,6 +168,35 @@ class PhotoKeyStoreTest {
         val next = store()
         assertContentEquals(key, next.bytes())
         assertContentEquals("photo".encodeToByteArray(), PhotoCipher(next).decrypt(blob, "a.img"))
+    }
+
+    @Test
+    fun anImportAfterACrashedWriteBackFinishesItInsteadOfMintingAKey() {
+        val s = failingStore()
+        val key = s.bytes()
+        val blob = PhotoCipher(s).encrypt("photo".encodeToByteArray(), "a.img")
+        file.delete()
+        failFinalRename = true
+        assertFailsWith<PhotoKeyLostException> { s.replaceUnusable(77L) }
+        failFinalRename = false
+        // A new process whose first photo work is a zip import: replaceUnusable before any bytes().
+        val next = store()
+        next.replaceUnusable(78L)
+        assertContentEquals(key, next.bytes())
+        assertContentEquals("photo".encodeToByteArray(), PhotoCipher(next).decrypt(blob, "a.img"))
+        assertTrue(context.noBackupFilesDir.list().orEmpty().none { it.startsWith("photo-test.key.tmp.stale") })
+    }
+
+    @Test
+    fun aWriteNeverSetsAsideATmpThatUnwraps() {
+        val key = store().bytes()
+        val tmp = File(file.parentFile, "photo-test.key.tmp")
+        file.copyTo(tmp)
+        val wrapped = WrappedKeyFile(file, alias, recoverTmp = true)
+        assertFailsWith<IllegalStateException> { wrapped.create() }
+        assertTrue(tmp.exists(), "the complete .tmp is kept")
+        assertTrue(context.noBackupFilesDir.list().orEmpty().none { it.startsWith("photo-test.key.tmp.stale") })
+        assertContentEquals(key, store().bytes())
     }
 
     @Test

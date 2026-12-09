@@ -35,9 +35,11 @@ internal class WrappedKeyFile(
     private val tmp = File(file.parentFile, "${file.name}.tmp")
 
     /**
-     * The key, or null if [file] does not exist. A fresh array each call.
+     * The key, or null if [file] does not exist. A fresh array each call. With [recoverTmp], an
+     * interrupted write is finished first ([finishInterruptedWrite]), which may replace [file];
+     * otherwise [file] is never touched.
      *
-     * @throws WrappedKeyLostException if the file exists but cannot be unwrapped. The file is never touched.
+     * @throws WrappedKeyLostException if the file exists but cannot be unwrapped.
      */
     fun load(): ByteArray? {
         if (recoverTmp) finishInterruptedWrite()?.let { return it }
@@ -45,22 +47,31 @@ internal class WrappedKeyFile(
     }
 
     /**
-     * A `.tmp` that unwraps while [file] is missing or does not unwrap: a write that stopped before
-     * its final rename (a crash, or a refused rename). [file] is copied aside ([copyAside]), then
-     * the `.tmp` replaces it and its key is returned. Null if there is nothing to finish. A `.tmp`
-     * that does not unwrap, or one that [file] already matches, is left to [save].
+     * A `.tmp` that unwraps while [file] is missing or broken ([WrappedKeyLostException.broken]:
+     * corrupt, its Keystore key gone, or its decryption failed): a write that stopped before its
+     * final rename (a crash, or a refused rename). [file] is copied aside ([copyAside]), then the
+     * `.tmp` replaces it and its key is returned. Returns [file]'s key if [file] works (it wins).
+     * Null if there is no `.tmp`, the `.tmp` is broken, or [recoverTmp] is off.
+     *
+     * @throws WrappedKeyLostException if the Keystore cannot be read or loaded (possibly
+     * transient): nothing is decided or changed then.
      */
-    private fun finishInterruptedWrite(): ByteArray? {
-        if (!tmp.exists()) return null
+    fun finishInterruptedWrite(): ByteArray? {
+        if (!recoverTmp || !tmp.exists()) return null
         val fromTmp = try {
             unwrap(tmp.readBytes())
-        } catch (_: WrappedKeyLostException) {
-            return null
+        } catch (e: WrappedKeyLostException) {
+            if (e.broken) return null
+            throw e
         }
         val current = if (file.exists()) {
             try {
                 unwrap(file.readBytes())
-            } catch (_: WrappedKeyLostException) {
+            } catch (e: WrappedKeyLostException) {
+                if (!e.broken) {
+                    fromTmp.fill(0)
+                    throw e
+                }
                 null
             }
         } else {
@@ -75,6 +86,7 @@ internal class WrappedKeyFile(
         try {
             copyAside(file.lastModified())
             check(move(tmp, file)) { persistFailure }
+            syncDir()
         } catch (e: Throwable) {
             fromTmp.fill(0)
             throw e
@@ -104,7 +116,16 @@ internal class WrappedKeyFile(
     fun save(key: ByteArray, beforeReplace: () -> Unit = {}) {
         val blob = wrap(key)
         if (recoverTmp && tmp.exists()) {
-            // Never overwrite a .tmp: it may be the only complete copy of a key.
+            // Never overwrite a .tmp, and never set aside one that unwraps: it may be the only
+            // complete copy of the key. Only a broken one goes aside.
+            val usable = try {
+                unwrap(tmp.readBytes()).fill(0)
+                true
+            } catch (e: WrappedKeyLostException) {
+                if (!e.broken) throw e
+                false
+            }
+            check(!usable) { "An unfinished key write must be finished first" }
             var stale = File(tmp.parentFile, "${tmp.name}.stale-1")
             var n = 2
             while (stale.exists()) stale = File(tmp.parentFile, "${tmp.name}.stale-${n++}")
@@ -116,6 +137,7 @@ internal class WrappedKeyFile(
         }
         beforeReplace()
         check(move(tmp, file)) { persistFailure }
+        syncDir()
     }
 
     /**
@@ -137,6 +159,17 @@ internal class WrappedKeyFile(
             out.write(bytes)
             out.fd.sync()
         }
+        syncDir()
+    }
+
+    /** Makes renames and new files in [file]'s folder durable; best effort (some hosts refuse). */
+    private fun syncDir() {
+        val dir = file.parentFile ?: return
+        try {
+            java.nio.channels.FileChannel.open(dir.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
+        } catch (_: Exception) {
+            // not every file system lets a folder be opened or forced
+        }
     }
 
     /**
@@ -157,19 +190,26 @@ internal class WrappedKeyFile(
 
     private fun unwrap(blob: ByteArray): ByteArray {
         try {
-            if (blob.isEmpty()) throw WrappedKeyLostException("key file corrupt")
+            if (blob.isEmpty()) throw WrappedKeyLostException("key file corrupt", broken = true)
             val ivLen = blob[0].toInt()
             if (ivLen != GCM_IV_BYTES || blob.size < 1 + ivLen + TAG_BITS / 8) {
-                throw WrappedKeyLostException("key file corrupt")
+                throw WrappedKeyLostException("key file corrupt", broken = true)
             }
             val iv = blob.copyOfRange(1, 1 + ivLen)
             val ct = blob.copyOfRange(1 + ivLen, blob.size)
             val key = existingWrappingKey()
-                ?: throw WrappedKeyLostException("Keystore key is gone", keystoreKeyGone = true)
+                ?: throw WrappedKeyLostException("Keystore key is gone", keystoreKeyGone = true, broken = true)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             try {
                 cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            } catch (e: GeneralSecurityException) {
+                throw WrappedKeyLostException("Keystore key cannot be used", e)
+            }
+            try {
                 return cipher.doFinal(ct)
+            } catch (e: javax.crypto.AEADBadTagException) {
+                // The tag does not match: this file was not wrapped by this key (or is damaged).
+                throw WrappedKeyLostException("key file cannot be decrypted with the Keystore key", e, broken = true)
             } catch (e: GeneralSecurityException) {
                 throw WrappedKeyLostException("key file cannot be decrypted with the Keystore key", e)
             }
@@ -237,4 +277,10 @@ internal class WrappedKeyLostException(
     cause: Throwable? = null,
     /** The Keystore wrapping key is missing (as opposed to a corrupt file or an unreadable Keystore). */
     val keystoreKeyGone: Boolean = false,
+    /**
+     * The file itself can never be unwrapped: corrupt, its Keystore key gone, or its decryption
+     * failed (GCM tag mismatch). False when the Keystore could not be read or loaded, which may be
+     * transient.
+     */
+    val broken: Boolean = false,
 ) : IllegalStateException(message, cause)

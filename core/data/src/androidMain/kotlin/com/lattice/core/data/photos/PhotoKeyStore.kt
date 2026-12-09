@@ -8,8 +8,10 @@ import java.io.File
 /**
  * The photo key: 32 random bytes wrapped by Keystore AES-GCM alias `lattice_photo_wrap`, in
  * `noBackupFilesDir/photo.key`. Created on first use. A file that exists but cannot be unwrapped
- * throws [PhotoKeyLostException] and is never replaced here; only [replaceUnusable] replaces a
- * key, and only one that is definitely gone (missing file or missing Keystore alias).
+ * throws [PhotoKeyLostException]; [bytes] never makes a new key over it. [bytes] and
+ * [replaceUnusable] first finish an interrupted write (a complete `photo.key.tmp`), which can
+ * replace a missing or broken `photo.key` with the key it held. Only [replaceUnusable] makes a
+ * new key over an existing file, and only when its Keystore alias is gone.
  * [bytes] returns a fresh copy each call (the cipher zeroes it). The key is never logged.
  */
 class PhotoKeyStore internal constructor(
@@ -68,6 +70,13 @@ class PhotoKeyStore internal constructor(
         for (attempt in 0 until ATTEMPTS) {
             if (attempt > 0) Thread.sleep(RETRY_PAUSE_MS)
             try {
+                // An interrupted write (a complete .tmp) is finished first, exactly as bytes()
+                // would: a missing photo.key must not be read as "make a new key" while it exists.
+                wrapped.finishInterruptedWrite()?.let { recovered ->
+                    cached?.fill(0)
+                    cached = recovered
+                    return
+                }
                 if (!file.exists()) return replaceWithNewKey()
                 if (!wrapped.aliasExists()) {
                     // The old file is copied aside, never moved: photo.key is replaced atomically.
