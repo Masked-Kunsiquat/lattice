@@ -16,7 +16,7 @@ shared/       KMP/CMP root: App()
 core/ai/      KMP: Nano types copied from hangr, DetailSuggester contract, DetailPrompt, grounding (no Compose, no Android APIs)
 core/data/    KMP: AppClock, DataResult, AppError, Room, export/import, photo storage, Koin data module (dataModule = commonDataModule + androidDataModule)
 core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule, MoodFaces
-features/journal/  KMP/CMP: TimelineDestination (start) + TimelineScreen, EntryEditorDestination + editor (token highlighting, mood grid), EntryDestination (read view: people rows, "Find details" suggestions card), CheckInDestination + screen, journalModule
+features/journal/  KMP/CMP: TimelineDestination (start) + TimelineScreen, EntryEditorDestination + editor (token highlighting, mood grid), EntryDestination (read view: people rows, "Find details" suggestions card, 3-column photo grid), PhotoViewerDestination (pager, pinch zoom, no share action), CheckInDestination + screen, journalModule
 features/people/   KMP/CMP: PeopleDestination + PersonDestination, people list, person page (With and Mentioned tabs plus the people-memory sections), add/edit dialog, CategoriesDestination + LabelsDestination (management screens), TodayDestination (digest items, Snoozed), peopleModule
 features/settings/ KMP/CMP: SettingsDestination (tab) + TrackerBoardDestination (board editor) + RemindersDestination (digest and check-in reminders) + SuggestionsDestination (Nano toggle and status) + DataDestination (export/import), DocumentActions, settingsModule
 ```

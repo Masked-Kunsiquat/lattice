@@ -52,6 +52,9 @@ import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.entry.highlightTokens
 import com.lattice.features.journal.entry.rememberTokenColors
+import com.lattice.features.journal.photos.PhotoGrid
+import com.lattice.features.journal.photos.PhotoSlot
+import com.lattice.features.journal.photos.ThumbnailSlot
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -59,7 +62,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /**
  * The read view of entry [id]. [suggest] comes from the route; [suggestAgain] is set by the editor
  * after an edit is saved and cleared through [onSuggestAgainHandled]. Leaves via [onBack] when the
- * entry is gone (deleted in the editor).
+ * entry is gone (deleted in the editor). [onOpenPhoto] opens the viewer at a photo's index.
  */
 @Composable
 fun EntryScreen(
@@ -69,6 +72,7 @@ fun EntryScreen(
     onSuggestAgainHandled: () -> Unit,
     onEdit: () -> Unit,
     onOpenPerson: (Long) -> Unit,
+    onOpenPhoto: (index: Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: EntryViewModel = koinViewModel(),
@@ -98,6 +102,7 @@ fun EntryScreen(
         onBack = onBack,
         onEdit = onEdit,
         onOpenPerson = onOpenPerson,
+        onOpenPhoto = onOpenPhoto,
         onSaveTo = viewModel::saveTo,
         onFindDetails = viewModel::findDetails,
         onMessageShown = viewModel::messageShown,
@@ -114,8 +119,9 @@ fun EntryScreen(
 }
 
 /**
- * The entry, read-only: time, mood, trackers, people, then the text as sentences. Long-press a
- * sentence to select it and offer "Save to…"; ✎ opens the editor.
+ * The entry, read-only: time, mood, trackers, people, then the text as sentences and the photos
+ * (three to a row; a tap calls [onOpenPhoto]). Long-press a sentence to select it and offer
+ * "Save to…"; ✎ opens the editor. [photo] draws one thumbnail (a seam for tests).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -129,6 +135,8 @@ internal fun EntryContent(
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
     cardActions: SuggestionCardActions = SuggestionCardActions({ _, _, _, _ -> }, { _, _ -> }, {}, {}),
+    onOpenPhoto: (index: Int) -> Unit = {},
+    photo: PhotoSlot = ThumbnailSlot,
 ) {
     var selected by rememberSaveable(state.entry?.text) { mutableStateOf<Int?>(null) }
     var saving by rememberSaveable { mutableStateOf<String?>(null) }
@@ -233,6 +241,7 @@ internal fun EntryContent(
                     )
                 }
             }
+            PhotoGrid(entry.photos, onOpenPhoto, photo)
         }
     }
 

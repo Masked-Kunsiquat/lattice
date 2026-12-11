@@ -13,6 +13,8 @@ import com.lattice.core.data.mood.Face
 import com.lattice.features.journal.checkin.CheckInScreen
 import com.lattice.features.journal.entry.EntryEditorScreen
 import com.lattice.features.journal.entry.read.EntryScreen
+import com.lattice.features.journal.photos.PhotoViewerDestination
+import com.lattice.features.journal.photos.PhotoViewerScreen
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
 
@@ -104,8 +106,16 @@ fun NavGraphBuilder.entryEditorScreen(
     }
 }
 
-/** The read view; [onEdit] opens the editor for the entry, [onOpenPerson] a person's page. */
-fun NavGraphBuilder.entryScreen(onEdit: (Long) -> Unit, onOpenPerson: (Long) -> Unit, onBack: () -> Unit) {
+/**
+ * The read view; [onEdit] opens the editor for the entry, [onOpenPerson] a person's page,
+ * [onOpenPhoto] the photo viewer at one of the entry's photos.
+ */
+fun NavGraphBuilder.entryScreen(
+    onEdit: (Long) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+    onOpenPhoto: (entryId: Long, index: Int) -> Unit,
+    onBack: () -> Unit,
+) {
     composable<EntryDestination> { entry ->
         val route = entry.toRoute<EntryDestination>()
         // Set by the editor after an edit is saved: run Find details once, then clear it.
@@ -117,8 +127,17 @@ fun NavGraphBuilder.entryScreen(onEdit: (Long) -> Unit, onOpenPerson: (Long) -> 
             onSuggestAgainHandled = { entry.savedStateHandle[SUGGEST_KEY] = false },
             onEdit = { onEdit(route.id) },
             onOpenPerson = onOpenPerson,
+            onOpenPhoto = { onOpenPhoto(route.id, it) },
             onBack = onBack,
         )
+    }
+}
+
+/** The full-screen photo viewer ([PhotoViewerDestination]); [onBack] leaves it. */
+fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
+    composable<PhotoViewerDestination> { entry ->
+        val route = entry.toRoute<PhotoViewerDestination>()
+        PhotoViewerScreen(entryId = route.entryId, index = route.index, onBack = onBack)
     }
 }
 
