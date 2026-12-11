@@ -34,9 +34,14 @@ reviews:
         committed under core/data/schemas/. Committed schema files are never edited.
         Changing an entity also means changing its backup row DTO (core/data .../backup) and, if the
         meaning changes, bumping BACKUP_FORMAT_VERSION while still importing older versions.
+        Exception: before release (no users), the database and backup format were reset once to
+        version 1 on 2026-12-11 (PR #34), dropping every migration and older format. The rules above
+        apply from that version 1 on.
     - path: "core/data/schemas/**"
       instructions: |
         Exported Room schemas. An existing version's file must never change; only new versions are added.
+        Exception: the one-time pre-release reset to version 1 (2026-12-11, PR #34) replaced 1.json and
+        removed 2.json and 3.json. From then on, 1.json is never edited.
     - path: "app/src/main/AndroidManifest.xml"
       instructions: |
         There must be no INTERNET permission, and android:allowBackup must stay "false". Backup and
