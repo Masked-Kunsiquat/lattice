@@ -20,7 +20,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EntryKind
@@ -57,9 +59,9 @@ class PhotoDisplayTest {
         photos = photos,
     )
 
-    /** Stands in for PhotoImage (no Koin, no Coil): a box carrying the description. */
-    private val fake: @Composable (PhotoRef, String, Modifier) -> Unit = { _, description, m ->
-        Box(m.size(40.dp).semantics { contentDescription = description })
+    /** Stands in for PhotoImage (no Koin, no Coil): a box carrying the description, if any. */
+    private val fake: @Composable (PhotoRef, String?, Modifier) -> Unit = { _, description, m ->
+        Box(m.size(40.dp).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier))
     }
 
     @Composable
@@ -98,16 +100,29 @@ class PhotoDisplayTest {
         setContent { Timeline(photos(5)) }
         (0..2).forEach { onNodeWithTag("timeline-photo-$it", useUnmergedTree = true).assertExists() }
         onNodeWithTag("timeline-photo-3", useUnmergedTree = true).assertDoesNotExist()
-        onNodeWithText("+2").assertExists()
-        onNodeWithContentDescription("Photo 1 of 5").assertExists()
-        onNodeWithContentDescription("Photo 3 of 5").assertExists()
+        onNodeWithTag("timeline-photo-more", useUnmergedTree = true).assertExists()
+        assertEquals("+2", morePhotosLabel(5))
+    }
+
+    // TalkBack reads the merged row: one "N photos", never each thumbnail or the "+N".
+    @Test fun timelineReadsOnePhotoCount() = runComposeUiTest {
+        setContent { Timeline(photos(5)) }
+        onNodeWithContentDescription("5 photos").assertExists()
+        onNodeWithContentDescription("Photo", substring = true).assertDoesNotExist()
+        onNodeWithContentDescription("Photo", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("+2").assertDoesNotExist()
+    }
+
+    @Test fun timelineSaysOnePhoto() = runComposeUiTest {
+        setContent { Timeline(photos(1)) }
+        onNodeWithContentDescription("1 photo").assertExists()
     }
 
     @Test fun timelineShowsNoCountForThree() = runComposeUiTest {
         setContent { Timeline(photos(3)) }
         (0..2).forEach { onNodeWithTag("timeline-photo-$it", useUnmergedTree = true).assertExists() }
         onNodeWithTag("timeline-photo-3", useUnmergedTree = true).assertDoesNotExist()
-        onNodeWithText("+", substring = true).assertDoesNotExist()
+        onNodeWithTag("timeline-photo-more", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun readViewShowsAllPhotos() = runComposeUiTest {
@@ -142,6 +157,26 @@ class PhotoDisplayTest {
         onNodeWithTag("photo-viewer-pager").performTouchInput { swipeLeft() }
         waitForIdle()
         onNodeWithContentDescription("Photo 3 of 5").assertIsDisplayed()
+    }
+
+    @Test fun aZoomedPhotoBlocksSwipingUntilItLeaves() = runComposeUiTest {
+        var shown by mutableStateOf(photos(5))
+        setContent { LatticeTheme { PhotoViewerContent(shown, initialIndex = 1, onBack = {}, image = fake) } }
+        onNodeWithTag("photo-viewer-pager").performTouchInput {
+            pinch(center - Offset(20f, 0f), center - Offset(150f, 0f), center + Offset(20f, 0f), center + Offset(150f, 0f))
+        }
+        waitForIdle()
+        onNodeWithTag("photo-viewer-pager").performTouchInput { swipeLeft() }
+        waitForIdle()
+        // Zoomed: the drag pans the photo instead of changing page.
+        onNodeWithContentDescription("Photo 2 of 5").assertIsDisplayed()
+
+        // The zoomed photo goes away (its page leaves composition): swiping works again.
+        shown = shown.filterNot { it.fileName == "p1" }
+        waitForIdle()
+        onNodeWithTag("photo-viewer-pager").performTouchInput { swipeLeft() }
+        waitForIdle()
+        onNodeWithContentDescription("Photo 3 of 4").assertIsDisplayed()
     }
 
     @Test fun viewerHasNoShareAction() = runComposeUiTest {

@@ -26,7 +26,8 @@ import com.lattice.features.journal.checkInScreen
 import com.lattice.features.journal.entryEditorScreen
 import com.lattice.features.journal.entryScreen
 import com.lattice.features.journal.photoViewerScreen
-import com.lattice.features.journal.photos.PhotoViewerDestination
+import com.lattice.features.journal.leavePhotoViewer
+import com.lattice.features.journal.openPhotoViewer
 import com.lattice.features.journal.onEditorDeleted
 import com.lattice.features.journal.onEditorSaved
 import com.lattice.features.journal.photos.LocalPhotoPicker
@@ -132,10 +133,10 @@ fun App(
                     entryScreen(
                         onEdit = { navController.navigate(EntryEditorDestination(it)) },
                         onOpenPerson = { navController.navigate(PersonDestination(it)) },
-                        onOpenPhoto = { id, index -> navController.navigate(PhotoViewerDestination(id, index)) },
+                        onOpenPhoto = { id, index -> navController.openPhotoViewer(id, index) },
                         onBack = { navController.popBackStack() },
                     )
-                    photoViewerScreen(onBack = { navController.popBackStack() })
+                    photoViewerScreen(onBack = { navController.leavePhotoViewer() })
                     // A new entry replaces the editor with its read view (suggest on); an edit returns
                     // to the read view and flags it to suggest once. Delete or back without saving pops.
                     entryEditorScreen(

@@ -17,7 +17,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,8 +107,9 @@ internal fun PhotoViewerContent(
     image: PhotoSlot = { photo, description, m -> PhotoImage(photo, PhotoVariant.FULL, description, m, contentScale = ContentScale.Fit) },
 ) {
     val pager = rememberPagerState(initialPage = initialIndex.coerceIn(0, (photos.size - 1).coerceAtLeast(0))) { photos.size }
-    // Swiping to another photo is off while the current one is zoomed, so a pan moves the photo.
-    var zoomed by remember { mutableStateOf(false) }
+    // The page whose photo is zoomed, if any. Swiping is off while it is the current page, so a pan
+    // moves the photo; a page that leaves composition (or zooms out) clears it, so swiping never stays off.
+    var zoomedPage by remember { mutableStateOf<Int?>(null) }
     Scaffold(
         modifier = modifier,
         containerColor = Color.Black,
@@ -124,14 +127,16 @@ internal fun PhotoViewerContent(
     ) { padding ->
         HorizontalPager(
             state = pager,
-            userScrollEnabled = !zoomed,
+            userScrollEnabled = zoomedPage == null || zoomedPage != pager.currentPage,
             key = { photos[it].fileName },
             modifier = Modifier.padding(padding).fillMaxSize().testTag("photo-viewer-pager"),
         ) { page ->
             ZoomablePhoto(
                 photo = photos[page],
                 description = photoLabel(page, photos.size),
-                onZoomed = { if (page == pager.currentPage) zoomed = it },
+                onZoomed = { isZoomed ->
+                    if (isZoomed) zoomedPage = page else if (zoomedPage == page) zoomedPage = null
+                },
                 image = image,
             )
         }
@@ -153,7 +158,9 @@ private fun ZoomablePhoto(photo: PhotoRef, description: String, onZoomed: (Boole
         offset = Offset(next.x.coerceIn(-maxX, maxX), next.y.coerceIn(-maxY, maxY))
     }
     val isZoomed = scale > 1f
-    LaunchedEffect(isZoomed) { onZoomed(isZoomed) }
+    val currentOnZoomed by rememberUpdatedState(onZoomed)
+    LaunchedEffect(isZoomed) { currentOnZoomed(isZoomed) }
+    DisposableEffect(Unit) { onDispose { currentOnZoomed(false) } }
     Box(
         Modifier
             .fillMaxSize()

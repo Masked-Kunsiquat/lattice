@@ -1,6 +1,7 @@
 package com.lattice.features.journal
 
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -127,13 +128,33 @@ fun NavGraphBuilder.entryScreen(
             onSuggestAgainHandled = { entry.savedStateHandle[SUGGEST_KEY] = false },
             onEdit = { onEdit(route.id) },
             onOpenPerson = onOpenPerson,
-            onOpenPhoto = { onOpenPhoto(route.id, it) },
+            // A double tap on a photo must not open a second viewer: the first tap's navigation
+            // takes the read view out of RESUMED at once, so the second is dropped.
+            onOpenPhoto = resumedOnly(entry.lifecycle) { index: Int -> onOpenPhoto(route.id, index) },
             onBack = onBack,
         )
     }
 }
 
-/** The full-screen photo viewer ([PhotoViewerDestination]); [onBack] leaves it. */
+/** Opens the photo viewer at photo [index] of entry [entryId]; single-top, so it never stacks on itself. */
+fun NavController.openPhotoViewer(entryId: Long, index: Int) {
+    navigate(PhotoViewerDestination(entryId, index)) { launchSingleTop = true }
+}
+
+/**
+ * Leaves the photo viewer: pops back to just below it. Safe to call twice (its Back and its
+ * "entry gone" exit can both fire): once it is off the stack this does nothing.
+ */
+fun NavController.leavePhotoViewer() {
+    popBackStack<PhotoViewerDestination>(inclusive = true)
+}
+
+/** [block], but only while [lifecycle] is RESUMED: a tap on a screen that is already leaving is dropped. */
+internal fun <T> resumedOnly(lifecycle: Lifecycle, block: (T) -> Unit): (T) -> Unit = { value ->
+    if (lifecycle.currentState == Lifecycle.State.RESUMED) block(value)
+}
+
+/** The full-screen photo viewer ([PhotoViewerDestination]); [onBack] leaves it (use [leavePhotoViewer]). */
 fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
     composable<PhotoViewerDestination> { entry ->
         val route = entry.toRoute<PhotoViewerDestination>()

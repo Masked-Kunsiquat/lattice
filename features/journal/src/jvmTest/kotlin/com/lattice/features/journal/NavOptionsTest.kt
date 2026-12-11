@@ -8,6 +8,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import com.lattice.features.journal.photos.PhotoViewerDestination
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,6 +37,7 @@ class NavOptionsTest {
                 composable<TimelineDestination> {}
                 composable<EntryEditorDestination> {}
                 composable<EntryDestination> {}
+                composable<PhotoViewerDestination> {}
             }
         }
         runOnIdle { block(nav) }
@@ -86,5 +91,35 @@ class NavOptionsTest {
         // not be the route's `suggest`, or a new entry's route flag would also count as an edit save.
         nav.navigate(EntryDestination(5, suggest = true))
         assertFalse(nav.currentBackStackEntry!!.savedStateHandle.get<Boolean>(SUGGEST_KEY) == true)
+    }
+
+    @Test fun openingThePhotoViewerTwiceStacksOne() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openPhotoViewer(5, 1)
+        nav.openPhotoViewer(5, 2)
+        assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<PhotoViewerDestination>() })
+    }
+
+    @Test fun leavingThePhotoViewerTwicePopsOnlyIt() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openPhotoViewer(5, 0)
+        // The viewer's own Back and its "entry gone" exit can both fire.
+        nav.leavePhotoViewer()
+        nav.leavePhotoViewer()
+        assertEquals(EntryDestination(5), nav.currentBackStackEntry!!.toRoute<EntryDestination>())
+    }
+
+    @Test fun aTapCountsOnlyWhileTheReadViewIsResumed() {
+        val owner = object : LifecycleOwner {
+            val registry = LifecycleRegistry.createUnsafe(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+        owner.registry.currentState = Lifecycle.State.RESUMED
+        val opened = mutableListOf<Int>()
+        val tap = resumedOnly(owner.lifecycle) { i: Int -> opened += i; owner.registry.currentState = Lifecycle.State.STARTED }
+        tap(1)
+        // The first tap navigated away (the read view is no longer resumed): a quick second tap is dropped.
+        tap(2)
+        assertEquals(listOf(1), opened)
     }
 }

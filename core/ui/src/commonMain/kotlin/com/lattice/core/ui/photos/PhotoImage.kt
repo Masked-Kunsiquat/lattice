@@ -19,12 +19,15 @@ import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import org.koin.compose.koinInject
 
-/** A stored photo, decrypted in memory. Shows "This photo can't be opened" when it cannot be read or decoded. */
+/**
+ * A stored photo, decrypted in memory. Shows "This photo can't be opened" when it cannot be read or
+ * decoded. A null [contentDescription] leaves it to the parent (a row that describes its photos at once).
+ */
 @Composable
 fun PhotoImage(
     photo: PhotoRef,
     variant: PhotoVariant,
-    contentDescription: String,
+    contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     imageLoader: ImageLoader = koinInject(),

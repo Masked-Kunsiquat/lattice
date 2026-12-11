@@ -16,13 +16,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.photos.PhotoImage
 
-/** Draws one photo with its content description; a seam so tests need neither Koin nor Coil. */
-internal typealias PhotoSlot = @Composable (photo: PhotoRef, contentDescription: String, modifier: Modifier) -> Unit
+/** Draws one photo with its content description (null: none of its own); a seam so tests need neither Koin nor Coil. */
+internal typealias PhotoSlot = @Composable (photo: PhotoRef, contentDescription: String?, modifier: Modifier) -> Unit
 
 /** The content description of photo [index] (0-based) of [count]. */
 internal fun photoLabel(index: Int, count: Int): String = "Photo ${index + 1} of $count"
@@ -35,23 +39,37 @@ internal val ThumbnailSlot: PhotoSlot = { photo, description, modifier ->
 /** How many thumbnails the timeline shows before "+N". */
 internal const val TIMELINE_PHOTOS = 3
 
+/** "+N" after the timeline's thumbnails, for an entry with [count] photos. */
+internal fun morePhotosLabel(count: Int): String = "+${count - TIMELINE_PHOTOS}"
+
+/** What the timeline row says about its photos: "1 photo", "N photos". */
+internal fun photoCountLabel(count: Int): String = if (count == 1) "1 photo" else "$count photos"
+
 private val TimelineThumb = 64.dp
 
-/** The timeline's photos: up to three small square thumbnails, then "+N" for the rest. */
+/**
+ * The timeline's photos: up to three small square thumbnails, then "+N" for the rest. The row is
+ * part of the entry's one clickable item, so TalkBack hears a single "N photos", not each
+ * thumbnail and the "+N".
+ */
 @Composable
 internal fun TimelinePhotos(photos: List<PhotoRef>, photo: PhotoSlot = ThumbnailSlot) {
     if (photos.isEmpty()) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.semantics { contentDescription = photoCountLabel(photos.size) },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         photos.take(TIMELINE_PHOTOS).forEachIndexed { i, p ->
-            photo(
-                p,
-                photoLabel(i, photos.size),
-                Modifier.size(TimelineThumb).clip(RoundedCornerShape(8.dp)).testTag("timeline-photo-$i"),
-            )
+            photo(p, null, Modifier.size(TimelineThumb).clip(RoundedCornerShape(8.dp)).testTag("timeline-photo-$i"))
         }
-        val more = photos.size - TIMELINE_PHOTOS
-        if (more > 0) {
-            Text("+$more", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (photos.size > TIMELINE_PHOTOS) {
+            Text(
+                morePhotosLabel(photos.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clearAndSetSemantics { testTag = "timeline-photo-more" },
+            )
         }
     }
 }
