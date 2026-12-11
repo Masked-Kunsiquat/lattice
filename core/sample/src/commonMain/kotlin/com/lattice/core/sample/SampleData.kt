@@ -20,7 +20,9 @@ import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.getOrThrow
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -45,6 +47,9 @@ sealed interface SampleDataResult {
  * the same repositories the app uses (a [SeedClock] moved to each moment stands in for the real one).
  * [image] makes the bytes of the photo with that index; a photo the store refuses is left out.
  * Throws on any other failed save. Every name and text here is invented.
+ *
+ * Once it starts writing it runs to the end even if the caller is cancelled: a half-written seed
+ * would leave people behind, and every later run would then refuse.
  */
 suspend fun seedSampleData(
     db: LatticeDatabase,
@@ -59,7 +64,9 @@ suspend fun seedSampleData(
     val journal = JournalRepository(db, clock, photoStore)
     val people = PeopleRepository(db, journal, clock)
     if (journal.timeline().first().isNotEmpty() || people.people().first().isNotEmpty()) return SampleDataResult.Refused
-    return Seeder(db, photoStore, clock, journal, people, now, zone, image, Random(seed), days).run()
+    return withContext(NonCancellable) {
+        Seeder(db, photoStore, clock, journal, people, now, zone, image, Random(seed), days).run()
+    }
 }
 
 private class Seeder(
@@ -126,8 +133,9 @@ private class Seeder(
             memory.addDetail(p.id, categories.getValue(fact.first).id, fact.second).getOrThrow()
         }
 
+        // A leap year, so a run four days before Feb 29 still makes a valid date.
         val soon = today.plus(DatePeriod(days = 4))
-        memory.addDate(cast[0].id, "Birthday", soon.month.ordinal + 1, soon.day, 1961, repeatsYearly = true, headsUpDays = 7).getOrThrow()
+        memory.addDate(cast[0].id, "Birthday", soon.month.ordinal + 1, soon.day, 1960, repeatsYearly = true, headsUpDays = 7).getOrThrow()
         memory.addDate(cast[1].id, "Birthday", 3, 14, null, repeatsYearly = true, headsUpDays = 3).getOrThrow()
         memory.addDate(cast[3].id, "Wedding anniversary", 9, 2, 2019, repeatsYearly = true, headsUpDays = null).getOrThrow()
 

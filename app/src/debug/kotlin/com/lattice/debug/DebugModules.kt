@@ -46,7 +46,7 @@ private class AndroidSampleDataHook(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "sample data failed: ${e::class.simpleName}")
-            SampleDataOutcome("Sample data failed", added = false)
+            SampleDataOutcome("Sample data failed: clear the app's data, then try again", added = false)
         }
     }
 

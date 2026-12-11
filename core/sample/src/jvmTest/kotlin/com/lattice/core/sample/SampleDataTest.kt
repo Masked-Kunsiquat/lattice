@@ -11,6 +11,9 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -144,6 +147,37 @@ class SampleDataTest {
         assertEquals(2, count(db, "SELECT COUNT(*) FROM stay_in_touch"))
         assertTrue(count(db, "SELECT COUNT(*) FROM relationship_labels WHERE builtin_key IS NULL") >= 1)
         assertTrue(count(db, "SELECT COUNT(*) FROM person_details") >= 6)
+    }
+
+    @Test fun aRunFourDaysBeforeALeapDayFinishes() {
+        val leapEve = Instant.parse("2028-02-25T18:00:00Z")
+        val result = runBlocking { seedSampleData(db(), InMemoryPhotoStore(), leapEve, zone, image = { byteArrayOf(it.toByte(), 1, 2) }) }
+        assertIs<SampleDataResult.Added>(result)
+    }
+
+    /** Holds the first photo until [gate] opens, so the test can cancel the seed mid-run. */
+    private class Gated(val gate: CompletableDeferred<Unit>, val started: CompletableDeferred<Unit>) : PhotoStore by InMemoryPhotoStore() {
+        private val inner = InMemoryPhotoStore()
+        override suspend fun add(bytes: ByteArray): DataResult<com.lattice.core.data.photos.StoredPhoto> {
+            started.complete(Unit)
+            gate.await()
+            return inner.add(bytes)
+        }
+    }
+
+    @Test fun aCancelledSeedStillFinishes() {
+        val full = assertIs<SampleDataResult.Added>(seed(db()))
+        val db = db()
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        runBlocking {
+            val job = launch(Dispatchers.Default) { seedSampleData(db, Gated(gate, started), now, zone, image = { byteArrayOf(it.toByte(), 1, 2) }) }
+            started.await()
+            job.cancel()
+            gate.complete(Unit)
+            job.join()
+        }
+        assertEquals((full.entries + full.checkIns), entries(db).size)
     }
 
     private fun LocalDate.plusDays(n: Int): LocalDate = this.minus(DatePeriod(days = -n))
