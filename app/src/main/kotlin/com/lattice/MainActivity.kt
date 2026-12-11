@@ -18,6 +18,8 @@ import com.lattice.recovery.isUnopenableDatabase
 import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
+import com.lattice.debug.SampleDataHook
+import android.widget.Toast
 import com.lattice.data.PhotoPickerIo
 import com.lattice.reminders.AndroidNotificationAccess
 import com.lattice.reminders.ReminderScheduler
@@ -26,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
+import org.koin.android.ext.android.getKoin
 import com.lattice.shared.App
 import com.lattice.shared.AppShortcut
 import com.lattice.shared.ShortcutRequest
@@ -143,6 +146,8 @@ class MainActivity : ComponentActivity() {
      * - `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once.
      * - `... --ez digest_now true` forgets today's digest and runs the digest worker now (it still
      *   needs the digest on, notifications allowed and something to say).
+     * - `... --ez sample_data true` fills an empty journal with 8 weeks of invented history, then
+     *   restarts; on a journal with any entry or person it only says so.
      */
     private fun runDebugHooks(intent: Intent) {
         if (!BuildConfig.DEBUG) return
@@ -155,6 +160,17 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 store.clearLastDigestOn()
                 scheduler.runDigestNow()
+            }
+        }
+        if (intent.getBooleanExtra("sample_data", false)) {
+            val hook = getKoin().getOrNull<SampleDataHook>() ?: return
+            lifecycleScope.launch {
+                val outcome = hook.run()
+                Toast.makeText(this@MainActivity, outcome.message, Toast.LENGTH_LONG).show()
+                if (outcome.added) {
+                    LatticeDatabase.closeAndReset()
+                    restartProcess()
+                }
             }
         }
     }

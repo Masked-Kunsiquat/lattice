@@ -191,7 +191,7 @@ private class Seeder(
             val with = if (slot == Slot.EVENING && company != null) {
                 listOf(WithPerson(company.id, ContactMode.entries[random.nextInt(ContactMode.entries.size)]))
             } else emptyList()
-            val note = if (random.nextDouble() < 0.3) CHECK_IN_NOTES[random.nextInt(CHECK_IN_NOTES.size)] else ""
+            val note = if (random.nextDouble() < 0.3) CHECK_IN_NOTES.getValue(slot).let { it[random.nextInt(it.size)] } else ""
             writes += time to { t ->
                 clock.set(t)
                 journal.saveCheckIn(CheckInDraft(mood, taps, with, note)).getOrThrow()
@@ -257,9 +257,10 @@ private class Seeder(
             Triple("Gus Lindqvist", "gus", 0.0),
         )
 
-        val CHECK_IN_NOTES = listOf(
-            "Slow start", "Good focus this morning", "Tired after lunch", "Quiet evening",
-            "Busy day", "Felt rested", "Headache in the afternoon", "Nice weather",
+        val CHECK_IN_NOTES = mapOf(
+            Slot.MORNING to listOf("Slow start", "Good focus this morning", "Felt rested", "Groggy"),
+            Slot.MIDDAY to listOf("Tired after lunch", "Busy day", "Headache in the afternoon", "Nice weather"),
+            Slot.EVENING to listOf("Quiet evening", "Long day", "Winding down", "Good dinner"),
         )
 
         val ENTRY_TEMPLATES = listOf(

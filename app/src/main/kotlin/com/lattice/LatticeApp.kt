@@ -5,6 +5,7 @@ import android.util.Log
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.core.data.photos.PhotoMaintenance
+import com.lattice.debug.debugModules
 import com.lattice.di.allModules
 import com.lattice.reminders.ReminderNotifications
 import com.lattice.reminders.ReminderScheduler
@@ -35,7 +36,7 @@ class LatticeApp : Application() {
         startKoin {
             androidContext(this@LatticeApp)
             workManagerFactory()
-            modules(allModules)
+            modules(allModules + debugModules)
         }
         ReminderNotifications.ensureChannels(this)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
