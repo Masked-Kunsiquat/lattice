@@ -120,7 +120,11 @@ class EntryEditorViewModel(
         viewModelScope.launch {
             val item = journal.item(id).first()
             // Photos staged before a recreation win over the saved ones (they hold the user's unsaved changes).
-            val staged = restoreStaged(savedState.get<List<String>>(STAGED_PHOTOS_KEY), photoStore)
+            val staged = restoreStaged(
+                savedState.get<List<String>>(STAGED_PHOTOS_KEY),
+                photoStore,
+                kept = item?.photos.orEmpty().mapTo(HashSet()) { it.fileName },
+            )
             _state.update {
                 if (item == null) {
                     it.copy(loaded = true, notFound = true, zone = clock.timeZone())

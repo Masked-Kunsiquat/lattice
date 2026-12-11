@@ -66,6 +66,8 @@ class CheckInViewModel(
             viewModelScope.launch {
                 val staged = restoreStaged(saved, photoStore) ?: return@launch
                 form.update { it.copy(photos = it.photos.mergeRestored(staged)) }
+                // Saved again, like the editor: a second recreation keeps the merged list.
+                savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
             }
         }
     }

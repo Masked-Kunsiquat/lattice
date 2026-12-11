@@ -17,9 +17,15 @@ internal fun List<PhotoRef>.toSaved(): ArrayList<String> =
 
 /**
  * Rebuilds the rows from [saved], keeping only photos the store can still read (a file swept or
- * removed meanwhile is dropped). Null when nothing was saved.
+ * removed meanwhile is dropped). A name in [kept] (the entry's own saved photos) is never checked:
+ * a read can fail for a moment (Keystore), and dropping one would delete its files on the next save.
+ * Null when nothing was saved.
  */
-internal suspend fun restoreStaged(saved: List<String>?, store: PhotoStore): List<PhotoRef>? {
+internal suspend fun restoreStaged(
+    saved: List<String>?,
+    store: PhotoStore,
+    kept: Set<String> = emptySet(),
+): List<PhotoRef>? {
     if (saved == null) return null
     return saved.mapNotNull { entry ->
         val parts = entry.split('|', limit = 3)
@@ -27,7 +33,7 @@ internal suspend fun restoreStaged(saved: List<String>?, store: PhotoStore): Lis
         val height = parts.getOrNull(1)?.toIntOrNull()
         val name = parts.getOrNull(2)
         if (width == null || height == null || name.isNullOrEmpty()) return@mapNotNull null
-        if (store.read(name, PhotoVariant.THUMB) == null) null else PhotoRef(name, width, height)
+        if (name !in kept && store.read(name, PhotoVariant.THUMB) == null) null else PhotoRef(name, width, height)
     }
 }
 

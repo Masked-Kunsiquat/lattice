@@ -9,6 +9,7 @@ import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import com.lattice.features.journal.photos.toSaved
 import kotlinx.coroutines.CompletableDeferred
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.TestViewModels
@@ -221,6 +222,33 @@ class EntryEditorPhotosTest {
         await { edit.state.first { it.saved } }
         val stored = await { journal.item(id).first { it?.text == "after" } }!!
         assertEquals(photos, stored.photos)
+        assertTrue(store.deleted.isEmpty())
+    }
+
+    /** A store whose reads all fail, like a Keystore that is briefly unavailable. */
+    private class FailingReads(private val inner: PhotoStore) : PhotoStore by inner {
+        override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? = null
+    }
+
+    @Test fun aRestoreNeverDropsPhotosTheEntryAlreadyHolds() {
+        val seed = editor()
+        seed.load(null)
+        await { seed.state.first { it.loaded } }
+        seed.addPhotos(listOf(source(1), source(2)))
+        val photos = await { seed.state.first { it.photos.size == 2 && !it.addingPhotos } }.photos
+        seed.save()
+        val id = await { seed.state.first { it.savedId != null } }.savedId!!
+
+        // Recreated with the entry's photos staged, while no file can be read back.
+        val handle = SavedStateHandle(mapOf(STAGED_PHOTOS_KEY to photos.toSaved()))
+        val edit = editor(handle, FailingReads(store))
+        edit.load(id)
+        val restored = await { edit.state.first { it.loaded } }
+        assertEquals(photos, restored.photos)
+        edit.setText("after")
+        edit.save()
+        await { edit.state.first { it.saved } }
+        assertEquals(photos, await { journal.item(id).first { it?.text == "after" } }!!.photos)
         assertTrue(store.deleted.isEmpty())
     }
 }

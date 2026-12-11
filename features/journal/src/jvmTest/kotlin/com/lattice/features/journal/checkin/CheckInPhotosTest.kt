@@ -10,6 +10,8 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.TestViewModels
+import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import com.lattice.features.journal.photos.toSaved
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -98,4 +100,20 @@ class CheckInPhotosTest {
         val after = await { second.state.first { it.photos.size == 1 } }
         assertEquals(before.photos[1], after.photos.single())
     }
+
+    @Test fun aRestoreSavesTheMergedListAgain() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        first.addPhotos(listOf(source(1)))
+        val kept = await { first.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+        // A second staged name whose file is gone (swept) is dropped by the restore.
+        handle[STAGED_PHOTOS_KEY] = ArrayList(handle.get<List<String>>(STAGED_PHOTOS_KEY)!! + "1|1|gone")
+
+        val second = checkIn(handle)
+        await { second.state.first { it.photos == listOf(kept) } }
+        val saved = await { snapshotFlow(handle).first { it.size == 1 } }
+        assertEquals(listOf(kept).toSaved(), saved)
+    }
+
+    private fun snapshotFlow(handle: SavedStateHandle) = handle.getStateFlow<List<String>>(STAGED_PHOTOS_KEY, emptyList())
 }
