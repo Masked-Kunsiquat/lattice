@@ -23,7 +23,7 @@
 ## Review Focus
 
 1. A non-zip file picked for import (an old `.json`, a `.txt`, random bytes) must be refused with a plain message, and must leave no staging folder behind. The test is in Task 2.
-2. A zip whose `backup.json` says format 2 or 3 must be refused before any photo is staged. Test in Task 2.
+2. A zip whose `backup.json` says format 2 or 3 must be refused, with nothing staged left behind and nothing changed. Exports write `backup.json` last, so its photos are processed before the refusal. Test in Task 2.
 3. A zip export with no photos must still import and replace the rows, and must clear existing photos. This used to be covered by the v2 JSON tests, which Task 2 rewrites as zips.
 4. A new install must still seed every tracker, category and label. Test in Task 1.
 5. The Room schema export must produce exactly one `1.json`, with no stale `2.json` or `3.json` left beside it. Checked by the file listing in Task 1.
@@ -88,7 +88,7 @@
 
 - [ ] **Step 1: Write the failing tests.**
   - `ZipBackupTransferTest.aFileThatIsNotAZipIsRefused`: for each of `json(document(emptyList()))`, `"hello".encodeToByteArray()` and `byteArrayOf()`, the result is `DataResult.Error` holding a `BackupFormatException` whose message is `NOT_A_BACKUP`. Also `assertNoStaging()` and `renewCalls == 0`.
-  - `ZipBackupTransferTest.aZipOfAnOlderFormatIsRefusedBeforeStaging`: a zip of a `backup.json` whose `formatVersion` is rewritten to `3`, with `photos/$A.jpg` placed before it, is refused. Assert `assertNoStaging()`.
+  - `ZipBackupTransferTest.aZipOfAnOlderFormatIsRefusedAndLeavesNothing`: a zip of a `backup.json` whose `formatVersion` is rewritten to `3`, with `photos/$A.jpg` placed before it, is refused. Assert `assertNoStaging()`.
   - `BackupCodecTest.onlyFormatOneIsRead`:
     - `formatVersion` 0 gives "no valid format version";
     - 2 gives a message containing "newer version";
