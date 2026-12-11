@@ -1,0 +1,150 @@
+package com.lattice.core.sample
+
+import androidx.room.useReaderConnection
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.toLocalDateTime
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+class SampleDataTest {
+    private val now = Instant.parse("2026-12-11T06:00:00Z")
+    private val zone = TimeZone.of("America/Chicago")
+    private val today = now.toLocalDateTime(zone).date
+    private val dbs = mutableListOf<LatticeDatabase>()
+
+    @AfterTest fun tearDown() = dbs.forEach { it.close() }
+
+    private fun db() = inMemoryLatticeDatabase().also { dbs += it }
+
+    private fun seed(db: LatticeDatabase, store: PhotoStore = InMemoryPhotoStore()) = runBlocking {
+        seedSampleData(db, store, now, zone, image = { byteArrayOf(it.toByte(), 1, 2) })
+    }
+
+    private data class Row(val id: Long, val kind: String, val occurredAt: Long, val localDate: String, val valence: Double?, val energy: Double?, val text: String)
+
+    private fun entries(db: LatticeDatabase): List<Row> = runBlocking {
+        db.useReaderConnection { c ->
+            c.usePrepared("SELECT id, kind, occurred_at, local_date, valence, energy, text FROM entries ORDER BY occurred_at, id") { s ->
+                buildList {
+                    while (s.step()) add(
+                        Row(
+                            s.getLong(0), s.getText(1), s.getLong(2), s.getText(3),
+                            if (s.isNull(4)) null else s.getDouble(4), if (s.isNull(5)) null else s.getDouble(5), s.getText(6),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun count(db: LatticeDatabase, sql: String): Long = runBlocking {
+        db.useReaderConnection { c -> c.usePrepared(sql) { it.step(); it.getLong(0) } }
+    }
+
+    @Test fun fillsEightWeeks() {
+        val db = db()
+        val added = assertIs<SampleDataResult.Added>(seed(db))
+        assertTrue(added.entries >= 20, "entries ${added.entries}")
+        assertTrue(added.checkIns >= 56, "check-ins ${added.checkIns}")
+        assertTrue(added.people >= 6, "people ${added.people}")
+        assertTrue(added.photos >= 12, "photos ${added.photos}")
+        val rows = entries(db)
+        assertEquals(added.entries + added.checkIns, rows.size)
+        val dates = rows.map { LocalDate.parse(it.localDate) }
+        assertEquals(today.minus(DatePeriod(days = 55)), dates.min())
+        assertEquals(today, dates.max())
+        for (r in rows) {
+            assertEquals(Instant.fromEpochMilliseconds(r.occurredAt).toLocalDateTime(zone).date.toString(), r.localDate)
+            assertTrue(r.occurredAt <= now.toEpochMilliseconds(), "future row at ${r.occurredAt}")
+        }
+    }
+
+    @Test fun backdatesCheckIns() {
+        val db = db()
+        seed(db)
+        val days = entries(db).filter { it.kind == "checkin" }.map { it.localDate }.toSet()
+        assertTrue(days.size >= 40, "check-in days ${days.size}")
+    }
+
+    @Test fun mentionsAreNotContact() {
+        val db = db()
+        seed(db)
+        val mentionedOnly = count(
+            db,
+            "SELECT COUNT(*) FROM entries e WHERE e.kind = 'entry' AND e.text LIKE '%@%' " +
+                "AND EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id) " +
+                "AND NOT EXISTS (SELECT 1 FROM entry_contacts c WHERE c.entry_id = e.id)",
+        )
+        assertTrue(mentionedOnly > 0)
+        assertEquals(0, count(db, "SELECT COUNT(*) FROM entry_contacts c JOIN entries e ON e.id = c.entry_id WHERE e.kind = 'entry'"))
+        assertTrue(count(db, "SELECT COUNT(*) FROM entry_contacts") > 0)
+    }
+
+    @Test fun sameSeedSameJournal() {
+        val a = db().also { seed(it) }
+        val b = db().also { seed(it) }
+        assertEquals(entries(a).map { it.copy(id = 0) }, entries(b).map { it.copy(id = 0) })
+    }
+
+    @Test fun refusesWhenNotEmpty() {
+        val db = db()
+        runBlocking {
+            JournalRepository(db, FixedAppClock(now, zone), InMemoryPhotoStore())
+                .saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), ""))
+        }
+        assertIs<SampleDataResult.Refused>(seed(db))
+        assertEquals(1, entries(db).size)
+    }
+
+    /** Refuses the first image the seeder offers (its bytes start with 0). */
+    private class RefuseFirst(private val inner: InMemoryPhotoStore = InMemoryPhotoStore()) : PhotoStore by inner {
+        override suspend fun add(bytes: ByteArray): DataResult<com.lattice.core.data.photos.StoredPhoto> =
+            if (bytes[0] == 0.toByte()) DataResult.Error(AppError.ValidationError.InvalidInput("This photo can't be added.")) else inner.add(bytes)
+    }
+
+    @Test fun aRefusedPhotoIsSkipped() {
+        val full = assertIs<SampleDataResult.Added>(seed(db()))
+        val db = db()
+        val partial = assertIs<SampleDataResult.Added>(seed(db, RefuseFirst()))
+        assertEquals(full.photos - 1, partial.photos)
+        assertEquals(full.entries, partial.entries)
+        assertEquals(partial.photos.toLong(), count(db, "SELECT COUNT(*) FROM entry_photos"))
+    }
+
+    @Test fun memoryIsFilled() {
+        val db = db()
+        seed(db)
+        val soon = (3..5).map { today.plusDays(it) }
+        val dates = runBlocking {
+            db.useReaderConnection { c ->
+                c.usePrepared("SELECT month, day FROM person_dates") { s -> buildList { while (s.step()) add(s.getLong(0).toInt() to s.getLong(1).toInt()) } }
+            }
+        }
+        assertTrue(dates.any { (m, d) -> soon.any { it.month.ordinal + 1 == m && it.day == d } }, "no date 3-5 days ahead: $dates")
+        assertTrue(count(db, "SELECT COUNT(DISTINCT status) FROM gifts") >= 2)
+        assertTrue(count(db, "SELECT COUNT(*) FROM person_links") >= 1)
+        assertEquals(2, count(db, "SELECT COUNT(*) FROM stay_in_touch"))
+        assertTrue(count(db, "SELECT COUNT(*) FROM relationship_labels WHERE builtin_key IS NULL") >= 1)
+        assertTrue(count(db, "SELECT COUNT(*) FROM person_details") >= 6)
+    }
+
+    private fun LocalDate.plusDays(n: Int): LocalDate = this.minus(DatePeriod(days = -n))
+}

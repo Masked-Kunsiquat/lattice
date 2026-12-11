@@ -15,6 +15,7 @@ app/          Android start-up: LatticeApp (startKoin), MainActivity, di/AppKoin
 shared/       KMP/CMP root: App()
 core/ai/      KMP: Nano types copied from hangr, DetailSuggester contract, DetailPrompt, grounding (no Compose, no Android APIs)
 core/data/    KMP: AppClock, DataResult, AppError, Room, export/import, photo storage, Koin data module (dataModule = commonDataModule + androidDataModule)
+core/sample/  KMP: debug-only sample-data seeder (seedSampleData, SeedClock): 8 weeks of invented history through the real repositories; app depends on it with debugImplementation only
 core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule, MoodFaces, photos/PhotoImage (Coil, decrypting fetcher, memory cache only)
 features/journal/  KMP/CMP: TimelineDestination (start) + TimelineScreen, EntryEditorDestination + editor (token highlighting, mood grid), EntryDestination (read view: people rows, "Find details" suggestions card, 3-column photo grid), PhotoViewerDestination (pager, pinch zoom, no share action), CheckInDestination + screen, photos/ (PhotoPicker, PhotoRow, PhotoThumbnails, PhotoViewer), journalModule
 features/people/   KMP/CMP: PeopleDestination + PersonDestination, people list, person page (With and Mentioned tabs plus the people-memory sections), add/edit dialog, CategoriesDestination + LabelsDestination (management screens), TodayDestination (digest items, Snoozed), peopleModule
@@ -54,7 +55,7 @@ Files live in `filesDir/photos/<file_name>.img` (full) and `<file_name>.thumb` (
 Run before each PR:
 
 ```bash
-./gradlew test :core:data:testAndroidHostTest :core:ai:jvmTest :core:ai:compileCommonMainKotlinMetadata :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
+./gradlew test :core:data:testAndroidHostTest :core:ai:jvmTest :core:ai:compileCommonMainKotlinMetadata :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:sample:jvmTest :core:sample:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
 ```
 
 Then check that the debug APK requests no network permission (no output and exit 0 expected; it fails if the APK or aapt2 is missing; CI's `build` job runs the same check; the subshell keeps `set -e` out of your shell):

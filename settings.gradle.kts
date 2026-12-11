@@ -22,6 +22,7 @@ rootProject.name = "Lattice"
 include(":app")
 include(":core:ai")
 include(":core:data")
+include(":core:sample")
 include(":core:ui")
 include(":features:journal")
 include(":features:people")
