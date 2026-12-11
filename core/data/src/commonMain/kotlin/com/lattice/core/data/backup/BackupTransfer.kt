@@ -35,7 +35,7 @@ interface BackupRows {
     suspend fun photoFileNames(): Set<String>
 }
 
-/** Export and import of the whole journal with its photos (format 3: a zip). */
+/** Export and import of the whole journal with its photos (a zip). */
 interface BackupTransfer {
     /**
      * Streams the export to [sink]. Photos that cannot be read are left out and counted. An export

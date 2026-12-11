@@ -5,16 +5,19 @@ import com.lattice.core.data.db.entities.SnoozeEntity
 import com.lattice.core.data.repository.NOON
 import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-class BackupRepositoryV2Test {
+class BackupRepositoryTest {
     private lateinit var f: RepoFixture
     private lateinit var backup: BackupRepository
 
@@ -30,11 +33,7 @@ class BackupRepositoryV2Test {
     private fun BackupDocument.undated() = copy(exportedAt = Instant.DISTANT_PAST)
     private fun String.bytes() = encodeToByteArray()
 
-    private val v1Json = """{"app":"lattice","formatVersion":1,"exportedAt":1000,"entries":[],"trackers":[],
-        |"trackerEvents":[],"people":[{"id":1,"displayName":"Sam","createdAt":5,"archived":false}],
-        |"personHandles":[{"handle":"sam","personId":1,"isPrimary":true}],"contacts":[],"mentions":[],"contexts":[]}""".trimMargin()
-
-    /** A valid v2 document with one row in every new table, built on the seeded built-ins. */
+    /** A valid document with one row in every people-memory table, built on the seeded built-ins. */
     private suspend fun fullDoc(): BackupDocument {
         val base = backup.snapshot()
         return base.copy(
@@ -53,15 +52,25 @@ class BackupRepositoryV2Test {
         )
     }
 
+    private val nameA = "11111111-2222-3333-4444-555555555555"
+    private val nameB = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+
+    private fun photo(id: Long, entryId: Long = 1, fileName: String = nameA, position: Int = 0) =
+        PhotoRow(id, entryId, fileName, position, 640, 480, 100 + id)
+
+    private suspend fun docWith(vararg photos: PhotoRow): BackupDocument = backup.snapshot().copy(
+        entries = listOf(EntryRow(1, EntryKind.ENTRY, 10, "2026-12-04", null, null, "hi", 10, 10)),
+        trackers = emptyList(), trackerEvents = emptyList(), people = emptyList(), personHandles = emptyList(),
+        contacts = emptyList(), mentions = emptyList(), contexts = emptyList(), details = emptyList(), dates = emptyList(),
+        gifts = emptyList(), personLabels = emptyList(), personLinks = emptyList(), stayInTouch = emptyList(),
+        photos = photos.toList(),
+    )
+
     private suspend fun BackupDocument.imported() {
         ok(backup.replaceAll(BackupCodec.decode(BackupCodec.encode(this))))
     }
 
-    @Test fun exportsFormat3() = runTest {
-        assertEquals(3, backup.snapshot().formatVersion)
-    }
-
-    @Test fun roundTripsEveryV2Table() = runTest {
+    @Test fun roundTripsEveryTable() = runTest {
         val doc = fullDoc()
         doc.imported()
         val after = backup.snapshot()
@@ -77,33 +86,6 @@ class BackupRepositoryV2Test {
         }
     }
 
-    @Test fun importsV1FileWithEmptyNewTables() = runTest {
-        val doc = BackupCodec.decode(v1Json.bytes())
-        assertTrue(
-            doc.detailCategories.isEmpty() && doc.details.isEmpty() && doc.dates.isEmpty() && doc.gifts.isEmpty() &&
-                doc.relationshipLabels.isEmpty() && doc.personLabels.isEmpty() && doc.personLinks.isEmpty() && doc.stayInTouch.isEmpty(),
-        )
-        ok(backup.replaceAll(doc))
-        val after = backup.snapshot()
-        assertEquals(listOf("notes", "likes", "dislikes"), after.detailCategories.map { it.builtinKey })
-        assertEquals(listOf("family", "friend", "work"), after.relationshipLabels.map { it.builtinKey })
-        assertEquals(listOf(0, 1, 2), after.detailCategories.map { it.sortOrder })
-    }
-
-    @Test fun upgradedV1DocumentReEncodesAndDecodes() = runTest {
-        val doc = BackupCodec.decode(v1Json.bytes())
-        assertEquals(3, doc.formatVersion)
-        val again = BackupCodec.decode(BackupCodec.encode(doc))
-        assertEquals(doc, again)
-    }
-
-    @Test fun v1FileContainingANewTableIsRejected() {
-        for (key in NEW_KEYS) {
-            val bad = v1Json.replace("\"contexts\":[]", "\"contexts\":[],\"$key\":[]")
-            assertFailsWith<BackupFormatException>(key) { BackupCodec.decode(bad.bytes()) }
-        }
-    }
-
     @Test fun aCustomCategoryNamedLikeABuiltInStaysCustom() = runTest {
         val base = fullDoc()
         val doc = base.copy(detailCategories = base.detailCategories + DetailCategoryRow(51, "Notes", null, 8, false))
@@ -113,7 +95,7 @@ class BackupRepositoryV2Test {
         assertEquals(listOf("notes"), after.detailCategories.filter { it.name == "Notes" }.mapNotNull { it.builtinKey })
     }
 
-    @Test fun v2FileMissingABuiltInGetsItBack() = runTest {
+    @Test fun aFileMissingABuiltInGetsItBack() = runTest {
         val base = fullDoc()
         val doc = base.copy(detailCategories = base.detailCategories.filter { it.builtinKey != "dislikes" })
         doc.imported()
@@ -131,7 +113,7 @@ class BackupRepositoryV2Test {
         assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }
 
-    @Test fun rejectsBrokenV2References() = runTest {
+    @Test fun rejectsBrokenReferences() = runTest {
         val good = fullDoc()
         val d = good.details.single()
         val cases = mapOf(
@@ -153,7 +135,7 @@ class BackupRepositoryV2Test {
         assertFailsWith<BackupFormatException>("status") { BackupCodec.decode(badStatus.bytes()) }
     }
 
-    @Test fun v2FileMustHaveEveryKey() = runTest {
+    @Test fun aFileMustHaveEveryKey() = runTest {
         val json = BackupCodec.encode(fullDoc()).decodeToString()
         for (key in NEW_KEYS) {
             val cut = json.replace(Regex(",\"$key\":\\[[^]]*]"), "")
@@ -162,10 +144,69 @@ class BackupRepositoryV2Test {
         }
     }
 
+    @Test fun roundTripsPhotos() = runTest {
+        val doc = docWith(photo(1), photo(2, fileName = nameB, position = 1))
+        val decoded = BackupCodec.decode(BackupCodec.encode(doc))
+        assertEquals(doc, decoded)
+        ok(backup.replaceAll(decoded))
+        assertEquals(doc.undated(), backup.snapshot().undated())
+        assertEquals(2, backup.snapshot().photos.size)
+    }
+
+    @Test fun photoForMissingEntryIsRefused() = runTest {
+        assertFailsWith<BackupFormatException> { BackupCodec.decode(BackupCodec.encode(docWith(photo(1, entryId = 99)))) }
+    }
+
+    @Test fun badFileNameIsRefused() = runTest {
+        for (name in listOf("../x", "", nameB.uppercase(), nameA + "0", "11111111-2222-3333-4444-55555555555/")) {
+            assertFailsWith<BackupFormatException>(name) {
+                BackupCodec.decode(BackupCodec.encode(docWith(photo(1, fileName = name))))
+            }
+        }
+    }
+
+    @Test fun duplicateFileNameIsRefused() = runTest {
+        assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(BackupCodec.encode(docWith(photo(1), photo(2, position = 1))))
+        }
+    }
+
+    @Test fun badNumbersAreRefused() = runTest {
+        val cases = listOf(
+            listOf(photo(0)),
+            listOf(photo(1), photo(1, fileName = nameB)),
+            listOf(photo(1, position = -1)),
+            listOf(photo(1).copy(width = 0)),
+            listOf(photo(1).copy(height = -5)),
+        )
+        for (c in cases) {
+            assertFailsWith<BackupFormatException>(c.toString()) { BackupCodec.decode(BackupCodec.encode(docWith(*c.toTypedArray()))) }
+        }
+    }
+
+    @Test fun replaceAllReplacesPhotos() = runTest {
+        ok(backup.replaceAll(docWith(photo(1))))
+        assertEquals(listOf(nameA), f.db.photoDao().all().map { it.fileName })
+        ok(backup.replaceAll(docWith(photo(7, fileName = nameB))))
+        assertEquals(listOf(nameB), f.db.photoDao().all().map { it.fileName })
+        assertEquals(listOf(7L), backup.snapshot().photos.map { it.id })
+    }
+
+    @Test fun aBadPhotoRowChangesNothing() = runTest {
+        ok(backup.replaceAll(docWith(photo(1))))
+        val before = backup.snapshot()
+        // Bypasses the codec: the database must still refuse a duplicate file name and roll back.
+        val bad = docWith(photo(2, fileName = nameB), photo(3, fileName = nameB, position = 1))
+        assertIs<DataResult.Error>(backup.replaceAll(bad))
+        assertEquals(before.undated(), backup.snapshot().undated())
+        assertEquals(listOf(nameA), f.db.photoDao().all().map { it.fileName })
+    }
+
     private companion object {
-        /** The eight lists format 2 added. */
+        /** The people-memory lists and photos: each is required. */
         val NEW_KEYS = listOf(
             "detailCategories", "details", "dates", "gifts", "relationshipLabels", "personLabels", "personLinks", "stayInTouch",
+            "photos",
         )
     }
 }

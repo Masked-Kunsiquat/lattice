@@ -39,7 +39,7 @@ import kotlinx.coroutines.IO
 /** Database file name on every platform. */
 const val LATTICE_DATABASE_NAME = "lattice.db"
 
-/** Version 1 is the baseline, version 2 adds people memory ([MIGRATION_1_2]), version 3 adds entry photos ([MIGRATION_2_3]); every schema change needs a real migration. */
+/** Version 1 is the baseline (flattened before release); every later schema change needs a real migration from it and a new committed schema file. */
 @Database(
     entities = [
         EntryEntity::class,
@@ -61,7 +61,7 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
         SnoozeEntity::class,
         EntryPhotoEntity::class,
     ],
-    version = 3,
+    version = 1,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -88,12 +88,11 @@ expect object LatticeDatabaseConstructor : RoomDatabaseConstructor<LatticeDataba
 
 /**
  * Applies the settings every platform shares: [Dispatchers.IO] for queries, foreign keys on at
- * every open, the migrations from v1, and the tracker and people-memory seeds on create. It does
+ * every open, and the tracker and people-memory seeds on create. It does
  * NOT set a driver; each platform's builder does (bundled on JVM and iOS, SQLCipher on Android).
  */
 fun RoomDatabase.Builder<LatticeDatabase>.configureLatticeDatabase(): RoomDatabase.Builder<LatticeDatabase> =
     setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 seedTrackers(connection)
@@ -134,6 +133,26 @@ private fun seedTrackers(connection: SQLiteConnection) {
         connection.execSQL(
             "INSERT INTO trackers (tag, label, emoji, kind, unit, on_board, board_order, archived) " +
                 "VALUES ('${t.tag}', '${t.label}', '${t.emoji}', '${t.kind}', $unit, 1, $index, 0)",
+        )
+    }
+}
+
+/** The built-in fact categories as (builtin_key, default name), in sort order. */
+internal val BUILTIN_CATEGORIES = listOf("notes" to "Notes", "likes" to "Likes", "dislikes" to "Dislikes")
+
+/** The built-in relationship labels as (builtin_key, default name), in sort order. */
+internal val BUILTIN_LABELS = listOf("family" to "Family", "friend" to "Friend", "work" to "Work")
+
+/** The built-in fact categories and relationship labels, seeded on create. */
+internal fun seedPeopleMemory(connection: SQLiteConnection) {
+    BUILTIN_CATEGORIES.forEachIndexed { index, (key, name) ->
+        connection.execSQL(
+            "INSERT INTO detail_categories (name, builtin_key, sort_order, hidden) VALUES ('$name', '$key', $index, 0)",
+        )
+    }
+    BUILTIN_LABELS.forEachIndexed { index, (key, name) ->
+        connection.execSQL(
+            "INSERT INTO relationship_labels (name, builtin_key, sort_order) VALUES ('$name', '$key', $index)",
         )
     }
 }

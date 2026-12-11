@@ -36,11 +36,12 @@ import kotlin.time.Instant
 /** The value of [BackupDocument.app] in every Lattice export. */
 const val BACKUP_APP = "lattice"
 
-/** The newest [BackupDocument.formatVersion] this build reads and the one it writes. */
-const val BACKUP_FORMAT_VERSION = 3
+/** The only [BackupDocument.formatVersion] this build reads, and the one it writes. */
+const val BACKUP_FORMAT_VERSION = 1
 
 /**
- * The whole database as one JSON document (the export file, `lattice-export-<yyyy-MM-dd>.json`).
+ * The whole database as one JSON document: `backup.json` inside the export zip, next to the
+ * `photos/` images.
  *
  * **Encoding rule: every value is written exactly as the database stores it.**
  * - Instants (`occurredAt`, `createdAt`, `updatedAt` and [exportedAt]) are epoch milliseconds
@@ -68,7 +69,7 @@ data class BackupDocument(
     val contacts: List<ContactRow>,
     val mentions: List<MentionRow>,
     val contexts: List<ContextRow>,
-    // Format 2 (people memory). Snoozes are not exported: they refer to ids and expire anyway.
+    // People memory. Snoozes are not exported: they refer to ids and expire anyway.
     val detailCategories: List<DetailCategoryRow>,
     val details: List<PersonDetailRow>,
     val dates: List<PersonDateRow>,
@@ -77,7 +78,7 @@ data class BackupDocument(
     val personLabels: List<PersonLabelRow>,
     val personLinks: List<PersonLinkRow>,
     val stayInTouch: List<StayInTouchRow>,
-    // Format 3: photo rows only. The image files travel in the export archive, not in this JSON.
+    // Photo rows only. The image files travel in the export archive, not in this JSON.
     val photos: List<PhotoRow>,
 )
 

@@ -86,7 +86,7 @@ fun DataScreen(
 
             Text("Import", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             Text(
-                "Replaces everything in Lattice with the contents of a Lattice export file (a zip, or an older JSON file). You'll be asked to confirm first.",
+                "Replaces everything in Lattice with the contents of a Lattice export file (a .zip). You'll be asked to confirm first.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedButton(

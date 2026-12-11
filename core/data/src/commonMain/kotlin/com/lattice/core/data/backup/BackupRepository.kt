@@ -98,7 +98,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
     /** Every `entry_photos` file name: the rows' side of the import swap's recovery check. */
     override suspend fun photoFileNames(): Set<String> = db.photoDao().allFileNames().toSet()
 
-    /** A file may lack a built-in (a v1 file, or one edited by hand): put it back after the others. */
+    /** A file may lack a built-in (one edited by hand): put it back after the others. */
     private suspend fun restoreMissingBuiltIns() {
         val haveCategories = dao.categoryBuiltinKeys().toSet()
         var order = dao.nextCategorySortOrder()
