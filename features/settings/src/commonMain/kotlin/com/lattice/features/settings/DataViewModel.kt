@@ -254,7 +254,7 @@ class DataViewModel(
         viewModelScope.launch {
             val previous = pending
             pending = null
-            if (previous != null) transfer.discard(previous)
+            if (previous != null) discardQuietly(previous)
             var result: DataResult<PreparedImport>? = null
             try {
                 read { source -> result = transfer.prepareImport(source) }
@@ -308,7 +308,23 @@ class DataViewModel(
     private suspend fun discardStaged(result: DataResult<PreparedImport>?) {
         val prepared = (result as? DataResult.Success)?.data ?: return
         if (pending === prepared) pending = null
-        withContext(NonCancellable) { transfer.discard(prepared) }
+        discardQuietly(prepared)
+    }
+
+    /**
+     * Discards [prepared] even if the caller is being cancelled, and never throws: a staging folder
+     * that cannot be deleted is left for the sweep, and the screen must not stay busy because of it.
+     */
+    private suspend fun discardQuietly(prepared: PreparedImport) {
+        withContext(NonCancellable) {
+            try {
+                transfer.discard(prepared)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Left for the sweep; nothing about the import is shown or logged.
+            }
+        }
     }
 
     /** Replaces everything with the pending file; its photos swap in with the rows. */
@@ -347,7 +363,7 @@ class DataViewModel(
         val prepared = pending
         pending = null
         _state.update { it.copy(pendingImport = null) }
-        if (prepared != null) viewModelScope.launch { withContext(NonCancellable) { transfer.discard(prepared) } }
+        if (prepared != null) viewModelScope.launch { discardQuietly(prepared) }
     }
 
     @OptIn(DelicateCoroutinesApi::class)
@@ -355,7 +371,7 @@ class DataViewModel(
         // viewModelScope is already cancelled: a staged, never-committed import must still be deleted.
         pending?.let { prepared ->
             pending = null
-            GlobalScope.launch(Dispatchers.Default) { transfer.discard(prepared) }
+            GlobalScope.launch(Dispatchers.Default) { discardQuietly(prepared) }
         }
     }
 }

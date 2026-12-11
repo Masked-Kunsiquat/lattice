@@ -11,11 +11,27 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.features.settings.AutoBackupSettings
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
+import com.lattice.features.settings.PhotoRecoveryNotice
+import kotlinx.coroutines.runBlocking
+import org.koin.dsl.koinApplication
 import kotlin.test.Test
+import kotlin.test.assertFalse
 
 class SettingsKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun settingsModuleVerifies() {
         settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, BackupTransfer::class, JournalRepository::class, AppClock::class, AutoBackupSettings::class, com.lattice.features.settings.PhotoRecoveryStatus::class, ReminderSettings::class, SuggestionSettings::class, NanoInitializer::class))
+    }
+
+    /** A host without the Android binding (another platform, a Compose test of App()) still gets the notice. */
+    @Test fun theRecoveryNoticeResolvesWithoutAStatusBinding() {
+        val app = koinApplication { modules(settingsModule) }
+        try {
+            val notice = app.koin.get<PhotoRecoveryNotice>()
+            runBlocking { notice.check() }
+            assertFalse(notice.visible.value)
+        } finally {
+            app.close()
+        }
     }
 }

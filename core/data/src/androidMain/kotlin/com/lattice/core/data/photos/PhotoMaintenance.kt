@@ -20,6 +20,12 @@ import kotlinx.coroutines.withContext
  * and releases [awaitReady] all the same; the sweep is skipped, since it must never run against
  * an unresolved swap. Nothing here logs a file name; the default [onFailure] logs the exception
  * type only.
+ *
+ * A cancelled [run] (the process scope going away) also releases [awaitReady], on purpose: callers
+ * must never hang on it. It is not retried in this process, and that is safe: an unresolved swap
+ * still shows as [hasPendingSwap], which every caller checks itself (a commit refuses, an export
+ * finishes the swap first or fails, adding a photo refuses), and the sweep just waits for the next
+ * start.
  */
 class PhotoMaintenance(
     private val swap: PhotoSwap,
@@ -44,7 +50,7 @@ class PhotoMaintenance(
             } catch (e: Throwable) {
                 onFailure(e)
             } finally {
-                // Success, failure or cancellation: never leave an import waiting forever.
+                // Success, failure or cancellation: never leave an import waiting forever (see the class doc).
                 ready.complete(Unit)
             }
         }
