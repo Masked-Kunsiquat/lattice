@@ -47,4 +47,24 @@ class AndroidPhotoStoreTest {
         assertIs<DataResult.Error>(racing.add(byteArrayOf(1, 2, 3)))
         assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty(), "nothing written into photos/")
     }
+
+    @Test fun aReadWaitsForStartUpRecovery() = runTest {
+        val stored = assertIs<DataResult.Success<StoredPhoto>>(store.add(byteArrayOf(1, 2, 3))).data
+        // Recovery has moved photos/ aside and puts it back before it reports ready.
+        val aside = File(root, "photos-old")
+        assertTrue(files.dir.renameTo(aside))
+        val recovering = AndroidPhotoStore(
+            files, cipher, processor,
+            awaitReady = { assertTrue(aside.renameTo(files.dir)) },
+        )
+        assertTrue(recovering.read(stored.fileName, PhotoVariant.THUMB)!!.contentEquals(byteArrayOf(1, 2, 3)))
+    }
+
+    @Test fun aFileThatCannotBeDecryptedStillExists() = runTest {
+        val stored = assertIs<DataResult.Success<StoredPhoto>>(store.add(byteArrayOf(1, 2, 3))).data
+        val otherKey = AndroidPhotoStore(files, PhotoCipher { ByteArray(32) { 7 } }, processor)
+        assertEquals(null, otherKey.read(stored.fileName, PhotoVariant.THUMB))
+        assertTrue(otherKey.exists(stored.fileName))
+        assertTrue(!otherKey.exists("00000000-0000-0000-0000-000000000000"))
+    }
 }

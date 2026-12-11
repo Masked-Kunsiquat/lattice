@@ -151,11 +151,10 @@ private fun ZoomablePhoto(photo: PhotoRef, description: String, onZoomed: (Boole
     val transform = rememberTransformableState { _, zoomChange, panChange, _ ->
         // Zooms about the page centre (the centroid is not used).
         scale = (scale * zoomChange).coerceIn(1f, MAX_ZOOM)
-        // Keep the zoomed photo covering the page: pan no further than the overflow on each side.
-        val maxX = size.width * (scale - 1f) / 2f
-        val maxY = size.height * (scale - 1f) / 2f
+        // Pan no further than the zoomed photo overflows the page on each side.
+        val max = panLimit(size, photo.width, photo.height, scale)
         val next = offset + panChange
-        offset = Offset(next.x.coerceIn(-maxX, maxX), next.y.coerceIn(-maxY, maxY))
+        offset = Offset(next.x.coerceIn(-max.x, max.x), next.y.coerceIn(-max.y, max.y))
     }
     val isZoomed = scale > 1f
     val currentOnZoomed by rememberUpdatedState(onZoomed)
@@ -180,4 +179,23 @@ private fun ZoomablePhoto(photo: PhotoRef, description: String, onZoomed: (Boole
             },
         )
     }
+}
+
+/**
+ * How far a photo shown with `ContentScale.Fit` on a [page] can pan each way at [scale]: half of
+ * what the zoomed, fitted photo overflows the page by, and 0 on an axis it does not overflow (it
+ * stays centred). An unknown photo size counts as filling the page.
+ */
+internal fun panLimit(page: IntSize, photoWidth: Int, photoHeight: Int, scale: Float): Offset {
+    if (page.width <= 0 || page.height <= 0) return Offset.Zero
+    val (fittedW, fittedH) = if (photoWidth <= 0 || photoHeight <= 0) {
+        page.width.toFloat() to page.height.toFloat()
+    } else {
+        val fit = minOf(page.width.toFloat() / photoWidth, page.height.toFloat() / photoHeight)
+        photoWidth * fit to photoHeight * fit
+    }
+    return Offset(
+        ((fittedW * scale - page.width) / 2f).coerceAtLeast(0f),
+        ((fittedH * scale - page.height) / 2f).coerceAtLeast(0f),
+    )
 }

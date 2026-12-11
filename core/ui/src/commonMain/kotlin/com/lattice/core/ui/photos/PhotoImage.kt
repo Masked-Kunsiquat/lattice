@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -19,9 +21,15 @@ import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import org.koin.compose.koinInject
 
+/** Shown, and announced, in place of a photo that cannot be read or decoded. */
+const val PHOTO_UNAVAILABLE = "This photo can't be opened"
+
 /**
- * A stored photo, decrypted in memory. Shows "This photo can't be opened" when it cannot be read or
- * decoded. A null [contentDescription] leaves it to the parent (a row that describes its photos at once).
+ * A stored photo, decrypted in memory. Shows [PHOTO_UNAVAILABLE] when it cannot be read or decoded.
+ *
+ * [contentDescription] is announced in both states (with [PHOTO_UNAVAILABLE] after it when the photo
+ * failed). Pass null only under a parent that describes its photos itself (the timeline's "N photos"
+ * row): the photo then exposes nothing to accessibility, the error text included.
  */
 @Composable
 fun PhotoImage(
@@ -35,9 +43,13 @@ fun PhotoImage(
     val source = remember(photo.fileName, variant) { PhotoSource(photo.fileName, variant) }
     var failed by remember(source) { mutableStateOf(false) }
     if (failed) {
-        Box(modifier, contentAlignment = Alignment.Center) {
+        val label = contentDescription?.let { "$it. $PHOTO_UNAVAILABLE" }
+        Box(
+            modifier.clearAndSetSemantics { if (label != null) this.contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
-                "This photo can't be opened",
+                PHOTO_UNAVAILABLE,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

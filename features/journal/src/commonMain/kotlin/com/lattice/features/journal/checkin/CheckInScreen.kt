@@ -206,7 +206,7 @@ internal fun CheckInContent(
             TextButton(onClick = { noteOpen = true }) { Text("Add a note") }
         }
 
-        PhotoRow(photos = state.photos, adding = state.addingPhotos, onAdd = onAddPhotos, onRemove = onRemovePhoto)
+        PhotoRow(photos = state.photos, adding = state.addingPhotos, enabled = state.photosEditable, onAdd = onAddPhotos, onRemove = onRemovePhoto)
 
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 

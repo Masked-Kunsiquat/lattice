@@ -48,6 +48,8 @@ internal fun PhotoRow(
     onAdd: (() -> Unit)?,
     onRemove: (fileName: String) -> Unit,
     modifier: Modifier = Modifier,
+    /** False while a save runs: no photo can be added or removed. */
+    enabled: Boolean = true,
     thumb: @Composable (PhotoRef, Modifier) -> Unit = { photo, m ->
         PhotoImage(photo, PhotoVariant.THUMB, "Photo", m)
     },
@@ -67,6 +69,7 @@ internal fun PhotoRow(
                     thumb(photo, Modifier.size(ThumbSize).clip(RoundedCornerShape(8.dp)).semantics { contentDescription = label })
                     IconButton(
                         onClick = { confirming = photo.fileName },
+                        enabled = enabled,
                         modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = "Remove photo ${index + 1} of ${photos.size}" },
                     ) {
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
@@ -78,7 +81,7 @@ internal fun PhotoRow(
             if (onAdd != null) {
                 Surface(
                     onClick = onAdd,
-                    enabled = !adding,
+                    enabled = enabled && !adding,
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.size(ThumbSize).semantics { contentDescription = "Add photos" },

@@ -18,6 +18,7 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
+import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
 import com.lattice.features.journal.photos.mergeRestored
 import com.lattice.features.journal.photos.restoreStaged
@@ -42,10 +43,14 @@ private data class Form(
     val note: String = "",
     val photos: List<PhotoRef> = emptyList(),
     val addingPhotos: Boolean = false,
+    /** True while photos staged before a recreation are being checked and put back. */
+    val restoringPhotos: Boolean = false,
     val saving: Boolean = false,
     val saved: Boolean = false,
     val error: String? = null,
-)
+) {
+    val canSave: Boolean get() = face != null && !saving && !saved && !addingPhotos && !restoringPhotos
+}
 
 private const val RECENT_PEOPLE = 8
 
@@ -59,15 +64,24 @@ class CheckInViewModel(
 
     private val form = MutableStateFlow(Form())
 
+    /** Picks waiting for the restore or for the batch before them. */
+    private val queuedPhotos = mutableListOf<suspend () -> ByteArray>()
+
     init {
         // After a recreation, the photos staged so far come back from the saved state.
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY)
         if (saved != null) {
+            form.update { it.copy(restoringPhotos = true) }
             viewModelScope.launch {
-                val staged = restoreStaged(saved, photoStore) ?: return@launch
-                form.update { it.copy(photos = it.photos.mergeRestored(staged)) }
-                // Saved again, like the editor: a second recreation keeps the merged list.
-                savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
+                try {
+                    val staged = restoreStaged(saved, photoStore) ?: return@launch
+                    form.update { it.copy(photos = it.photos.mergeRestored(staged)) }
+                    // Saved again, like the editor: a second recreation keeps the merged list.
+                    savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
+                } finally {
+                    form.update { it.copy(restoringPhotos = false) }
+                }
+                stageQueuedPhotos()
             }
         }
     }
@@ -104,8 +118,9 @@ class CheckInViewModel(
             allPeople = all,
             note = f.note,
             photos = f.photos,
-            addingPhotos = f.addingPhotos,
-            canSave = f.face != null && !f.saving && !f.addingPhotos,
+            addingPhotos = f.addingPhotos || f.restoringPhotos,
+            photosEditable = !f.saving && !f.saved,
+            canSave = f.canSave,
             saved = f.saved,
             error = f.error,
         )
@@ -149,9 +164,27 @@ class CheckInViewModel(
 
     fun setNote(note: String) = form.update { it.copy(note = note) }
 
-    /** Stores each picked photo and appends it to the draft. A refused or unreadable one shows [PHOTO_ADD_ERROR]; the rest still go in. */
+    /**
+     * Stores each picked photo and appends it to the draft, in the order picked. Picks that arrive
+     * during the restore, or while a batch is stored, wait their turn. A refused or unreadable one
+     * shows [PHOTO_ADD_ERROR]; the rest still go in. During a save none are added.
+     */
     fun addPhotos(sources: List<suspend () -> ByteArray>) {
-        if (sources.isEmpty() || form.value.addingPhotos) return
+        if (sources.isEmpty()) return
+        val f = form.value
+        if (f.saving || f.saved) {
+            form.update { it.copy(error = PHOTO_SAVING_ERROR) }
+            return
+        }
+        queuedPhotos += sources
+        stageQueuedPhotos()
+    }
+
+    private fun stageQueuedPhotos() {
+        val f = form.value
+        if (queuedPhotos.isEmpty() || f.saving || f.saved || f.restoringPhotos || f.addingPhotos) return
+        val sources = queuedPhotos.toList()
+        queuedPhotos.clear()
         form.update { it.copy(addingPhotos = true, error = null) }
         viewModelScope.launch {
             val batch = try {
@@ -168,11 +201,13 @@ class CheckInViewModel(
                 )
             }
             savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
+            stageQueuedPhotos()
         }
     }
 
-    /** Drops the photo from the draft; its file is left for the start-up sweep. */
+    /** Drops the photo from the draft; its file is left for the start-up sweep. Ignored during a save. */
     fun removePhoto(fileName: String) {
+        if (form.value.saving || form.value.saved) return
         form.update { f -> f.copy(photos = f.photos.filterNot { it.fileName == fileName }) }
         savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
     }
@@ -180,7 +215,7 @@ class CheckInViewModel(
     fun save() {
         val f = form.value
         val face = f.face ?: return
-        if (f.saving || f.saved) return
+        if (!f.canSave) return
         form.update { it.copy(saving = true, error = null) }
         val draft = CheckInDraft(
             mood = Mood(face.valence, f.energy?.energy),

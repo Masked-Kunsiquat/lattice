@@ -1,8 +1,16 @@
 package com.lattice.core.ui.photos
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.v2.runComposeUiTest
 import coil3.PlatformContext
 import coil3.request.ErrorResult
@@ -32,17 +40,40 @@ class PhotoImageTest {
         return out.toByteArray()
     }
 
-    @Test fun missingPhotoShowsPlaceholder() = runComposeUiTest {
+    @Test fun missingPhotoShowsPlaceholderAndKeepsItsLabel() = runComposeUiTest {
         val loader = createPhotoImageLoader(PlatformContext.INSTANCE, InMemoryPhotoStore())
         setContent {
             LatticeTheme {
-                PhotoImage(PhotoRef("gone", 10, 10), PhotoVariant.THUMB, "A photo", imageLoader = loader)
+                PhotoImage(PhotoRef("gone", 10, 10), PhotoVariant.THUMB, "Photo 1 of 2", imageLoader = loader)
             }
         }
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithText("This photo can't be opened").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithContentDescription("Photo 1 of 2. $PHOTO_UNAVAILABLE").fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("This photo can't be opened").assertExists()
+        // What accessibility reads (the merged tree): the error text is not announced on its own.
+        onNodeWithText(PHOTO_UNAVAILABLE).assertDoesNotExist()
+    }
+
+    @Test fun aFailedPhotoWithoutALabelAnnouncesNothing() = runComposeUiTest {
+        val loader = createPhotoImageLoader(PlatformContext.INSTANCE, InMemoryPhotoStore())
+        setContent {
+            LatticeTheme {
+                Column {
+                    // The labelled one shows when the failure has been drawn.
+                    PhotoImage(PhotoRef("gone", 10, 10), PhotoVariant.THUMB, "Photo", imageLoader = loader)
+                    Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "2 photos" }) {
+                        PhotoImage(PhotoRef("gone", 10, 10), PhotoVariant.THUMB, null, imageLoader = loader)
+                    }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithContentDescription("Photo. $PHOTO_UNAVAILABLE").fetchSemanticsNodes().isNotEmpty()
+        }
+        waitForIdle()
+        // What accessibility reads (the merged tree): the error text is not announced on its own.
+        onNodeWithText(PHOTO_UNAVAILABLE).assertDoesNotExist()
+        onNodeWithContentDescription("2 photos").assert(hasText(PHOTO_UNAVAILABLE).not())
     }
 
     @Test fun loaderHasNoDiskCache() {

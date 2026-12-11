@@ -9,6 +9,9 @@ import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
+import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.photos.toSaved
 import kotlinx.coroutines.CompletableDeferred
 import com.lattice.core.data.time.FixedAppClock
@@ -175,33 +178,98 @@ class EntryEditorPhotosTest {
         assertTrue(again.state.value.photos.isEmpty())
     }
 
-    /** [store], except that reads wait for [gate]: a restore stays in flight until it opens. */
-    private class GatedReads(private val inner: PhotoStore, val gate: CompletableDeferred<Unit>) : PhotoStore by inner {
-        override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? {
+    /** [store], except that file checks wait for [gate]: a restore stays in flight until it opens. */
+    private class GatedExists(private val inner: PhotoStore, val gate: CompletableDeferred<Unit>) : PhotoStore by inner {
+        override suspend fun exists(fileName: String): Boolean {
             gate.await()
-            return inner.read(fileName, variant)
+            return inner.exists(fileName)
         }
     }
 
-    @Test fun aPhotoAddedWhileRestoringIsKept() {
-        val handle = SavedStateHandle()
-        val first = editor(handle)
-        first.load(null)
-        await { first.state.first { it.loaded } }
-        first.addPhotos(listOf(source(1)))
-        val restored = await { first.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+    /** A draft whose staged photos are [names] (sized 100 x 80, like the in-memory store's). */
+    private fun stagedHandle(vararg names: String) =
+        SavedStateHandle(mapOf(STAGED_PHOTOS_KEY to names.map { PhotoRef(it, 100, 80) }.toSaved()))
 
-        val gated = GatedReads(store, CompletableDeferred())
-        val second = editor(handle, gated)
-        second.load(null)
-        await { second.state.first { it.loaded } }
-        // Added while the restore is still checking the staged file.
-        second.addPhotos(listOf(source(2)))
-        val added = await { second.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+    private fun stored(b: Byte): PhotoRef = await {
+        val p = (store.add(byteArrayOf(b)) as DataResult.Success).data
+        PhotoRef(p.fileName, p.width, p.height)
+    }
+
+    @Test fun aPhotoPickedWhileRestoringGoesAfterTheRestoredOnes() {
+        val restored = stored(1)
+        val gated = GatedExists(store, CompletableDeferred())
+        val vm = editor(stagedHandle(restored.fileName), gated)
+        vm.load(null)
+        await { vm.state.first { it.loaded && it.restoringPhotos } }
+        vm.addPhotos(listOf(source(2)))
+        // It waits for the restore: nothing is stored yet, and Save stays off.
+        vm.setText("text")
+        assertTrue(vm.state.value.photos.isEmpty())
+        assertFalse(vm.state.value.canSave)
+        vm.save()
+        assertFalse(vm.state.value.saving)
+
         gated.gate.complete(Unit)
-        val merged = await { second.state.first { it.photos.size == 2 } }
-        assertEquals(setOf(restored, added), merged.photos.toSet())
-        assertEquals(2, handle.get<List<String>>(STAGED_PHOTOS_KEY)!!.size)
+        val done = await { vm.state.first { it.photos.size == 2 && !it.addingPhotos && !it.restoringPhotos } }
+        assertEquals(restored, done.photos.first())
+        assertTrue(done.canSave)
+    }
+
+    @Test fun aPhotoPickedBeforeTheEntryLoadsIsKept() {
+        val seed = editor()
+        seed.load(null)
+        await { seed.state.first { it.loaded } }
+        seed.addPhotos(listOf(source(1)))
+        val saved = await { seed.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+        seed.save()
+        val id = await { seed.state.first { it.savedId != null } }.savedId!!
+
+        // Recreated with one more staged photo; the load stays in flight on its file check.
+        val staged = stored(2)
+        val gated = GatedExists(store, CompletableDeferred())
+        val vm = editor(stagedHandle(saved.fileName, staged.fileName), gated)
+        vm.load(id)
+        vm.addPhotos(listOf(source(3)))
+        assertFalse(vm.state.value.loaded)
+        gated.gate.complete(Unit)
+        val done = await { vm.state.first { it.photos.size == 3 && !it.addingPhotos } }
+        assertEquals(listOf(saved, staged), done.photos.take(2))
+    }
+
+    @Test fun aRestoreKeepsAStagedPhotoThatCannotBeReadForNow() {
+        val staged = stored(1)
+        val vm = editor(stagedHandle(staged.fileName), FailingReads(store))
+        vm.load(null)
+        val done = await { vm.state.first { it.loaded && !it.restoringPhotos } }
+        assertEquals(listOf(staged), done.photos)
+    }
+
+    @Test fun picksDuringABatchAreAddedAfterIt() {
+        val vm = editor()
+        vm.load(null)
+        await { vm.state.first { it.loaded } }
+        val slow = CompletableDeferred<Unit>()
+        vm.addPhotos(listOf({ slow.await(); byteArrayOf(1) }))
+        vm.addPhotos(listOf(source(2)))
+        slow.complete(Unit)
+        val done = await { vm.state.first { it.photos.size == 2 && !it.addingPhotos } }
+        assertEquals(listOf(1.toByte(), 2.toByte()), done.photos.map { await { store.read(it.fileName, PhotoVariant.THUMB) }!!.single() })
+    }
+
+    @Test fun photosCannotChangeOnceSaved() {
+        val vm = editor()
+        vm.load(null)
+        await { vm.state.first { it.loaded } }
+        vm.addPhotos(listOf(source(1)))
+        val photo = await { vm.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+        vm.save()
+        await { vm.state.first { it.saved } }
+        vm.addPhotos(listOf(source(2)))
+        vm.removePhoto(photo.fileName)
+        val after = vm.state.value
+        assertEquals(listOf(photo), after.photos)
+        assertEquals(PHOTO_SAVING_ERROR, after.error)
+        assertFalse(after.photosEditable)
     }
 
     @Test fun editingOnlyTheTextKeepsThePhotos() {

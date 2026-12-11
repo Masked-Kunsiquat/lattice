@@ -241,7 +241,13 @@ internal fun EntryEditorContent(
                 Text("Across: pleasant. Up: energetic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            PhotoRow(photos = state.photos, adding = state.addingPhotos, onAdd = onAddPhotos, onRemove = onRemovePhoto)
+            PhotoRow(
+                photos = state.photos,
+                adding = state.addingPhotos || state.restoringPhotos,
+                enabled = state.photosEditable,
+                onAdd = onAddPhotos,
+                onRemove = onRemovePhoto,
+            )
 
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 

@@ -11,6 +11,9 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
+import com.lattice.core.data.photos.PhotoStore
+import kotlinx.coroutines.CompletableDeferred
 import com.lattice.features.journal.photos.toSaved
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -116,4 +119,51 @@ class CheckInPhotosTest {
     }
 
     private fun snapshotFlow(handle: SavedStateHandle) = handle.getStateFlow<List<String>>(STAGED_PHOTOS_KEY, emptyList())
+
+    /** [store], except that file checks wait for [gate]. */
+    private class GatedExists(private val inner: PhotoStore, val gate: CompletableDeferred<Unit>) : PhotoStore by inner {
+        override suspend fun exists(fileName: String): Boolean {
+            gate.await()
+            return inner.exists(fileName)
+        }
+    }
+
+    @Test fun aCheckInWaitsForItsRestoredPhotosBeforeSaving() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        first.addPhotos(listOf(source(1)))
+        val restored = await { first.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+
+        val gated = GatedExists(store, CompletableDeferred())
+        val second = vms.track(CheckInViewModel(journal, trackers, people, gated, handle))
+        second.state.onEach { }.launchIn(scope)
+        second.selectFace(Face.GOOD)
+        second.addPhotos(listOf(source(2)))
+        val waiting = await { second.state.first { it.face == Face.GOOD } }
+        assertFalse(waiting.canSave)
+        assertTrue(waiting.photos.isEmpty())
+        second.save()
+
+        gated.gate.complete(Unit)
+        val done = await { second.state.first { it.photos.size == 2 && it.canSave } }
+        assertEquals(restored, done.photos.first())
+        second.save()
+        await { second.state.first { it.saved } }
+        assertEquals(done.photos, await { journal.timeline().first().single() }.photos)
+    }
+
+    @Test fun photosCannotChangeOnceSaved() {
+        val vm = checkIn()
+        vm.selectFace(Face.GOOD)
+        vm.addPhotos(listOf(source(1)))
+        val photo = await { vm.state.first { it.photos.size == 1 && it.canSave } }.photos.single()
+        vm.save()
+        await { vm.state.first { it.saved } }
+        vm.addPhotos(listOf(source(2)))
+        vm.removePhoto(photo.fileName)
+        val after = await { vm.state.first { it.error != null } }
+        assertEquals(listOf(photo), after.photos)
+        assertEquals(PHOTO_SAVING_ERROR, after.error)
+        assertFalse(after.photosEditable)
+    }
 }

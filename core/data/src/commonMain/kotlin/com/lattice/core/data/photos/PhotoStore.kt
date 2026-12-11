@@ -15,6 +15,12 @@ interface PhotoStore {
     /** Plain bytes, or null when the file is missing or cannot be decrypted. */
     suspend fun read(fileName: String, variant: PhotoVariant): ByteArray?
 
+    /**
+     * True when either file of the photo is on disk, whether or not it can be decrypted right now
+     * (a read can fail for a moment, a Keystore error; that is no reason to forget the photo).
+     */
+    suspend fun exists(fileName: String): Boolean
+
     /** Deletes both files of each name; missing files are ignored. */
     suspend fun delete(fileNames: Collection<String>)
 }

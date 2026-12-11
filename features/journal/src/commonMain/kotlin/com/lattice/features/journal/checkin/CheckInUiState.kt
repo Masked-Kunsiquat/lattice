@@ -37,8 +37,10 @@ data class CheckInUiState(
     val people: List<PersonChip> = emptyList(),
     val note: String = "",
     val photos: List<PhotoRef> = emptyList(),
-    /** True while picked photos are being read and stored. */
+    /** True while picked photos are being read and stored, or staged ones put back. */
     val addingPhotos: Boolean = false,
+    /** Photos can be added or removed (no save is running). */
+    val photosEditable: Boolean = true,
     val canSave: Boolean = false,
     val saved: Boolean = false,
     /** Every non-archived person, for the "more" list. */
