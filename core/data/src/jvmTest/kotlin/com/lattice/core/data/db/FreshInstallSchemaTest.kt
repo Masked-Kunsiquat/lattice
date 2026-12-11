@@ -160,4 +160,10 @@ class FreshInstallSchemaTest {
         assertEquals(3L, count("detail_categories"))
         assertEquals(3L, count("relationship_labels"))
     }
+
+    @Test
+    fun databaseIsVersionOne() = runBlocking {
+        val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
+        assertEquals(1L, version)
+    }
 }
