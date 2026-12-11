@@ -18,6 +18,7 @@ import com.lattice.recovery.isUnopenableDatabase
 import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
+import com.lattice.debug.SampleDataHook
 import com.lattice.data.PhotoPickerIo
 import com.lattice.reminders.AndroidNotificationAccess
 import com.lattice.reminders.ReminderScheduler
@@ -26,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
+import org.koin.android.ext.android.getKoin
 import com.lattice.shared.App
 import com.lattice.shared.AppShortcut
 import com.lattice.shared.ShortcutRequest
@@ -143,6 +145,8 @@ class MainActivity : ComponentActivity() {
      * - `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once.
      * - `... --ez digest_now true` forgets today's digest and runs the digest worker now (it still
      *   needs the digest on, notifications allowed and something to say).
+     * - `... --ez sample_data true` fills an empty journal with 8 weeks of invented history, then
+     *   restarts; on a journal with any entry or person it only says so.
      */
     private fun runDebugHooks(intent: Intent) {
         if (!BuildConfig.DEBUG) return
@@ -157,6 +161,9 @@ class MainActivity : ComponentActivity() {
                 scheduler.runDigestNow()
             }
         }
+        if (intent.getBooleanExtra("sample_data", false)) {
+            getKoin().getOrNull<SampleDataHook>()?.start()
+        }
     }
 
     /**
@@ -170,17 +177,19 @@ class MainActivity : ComponentActivity() {
         restartProcess()
     }
 
-    /** Relaunches the app in a fresh task and kills this process: the next one builds a new database instance and Koin graph. */
-    private fun restartProcess() {
-        val relaunch = packageManager.getLaunchIntentForPackage(packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        if (relaunch != null) startActivity(relaunch)
-        android.os.Process.killProcess(android.os.Process.myPid())
-    }
+    private fun restartProcess() = restartProcess(this)
 
     private fun Intent.toShortcut(): ShortcutRequest? = when (action) {
         ACTION_CHECK_IN -> ShortcutRequest(AppShortcut.CHECK_IN)
         ACTION_OPEN_TODAY -> ShortcutRequest(AppShortcut.TODAY)
         else -> null
     }
+}
+
+/** Relaunches the app in a fresh task and kills this process: the next one builds a new database instance and Koin graph. */
+internal fun restartProcess(context: android.content.Context) {
+    val relaunch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    if (relaunch != null) context.startActivity(relaunch)
+    android.os.Process.killProcess(android.os.Process.myPid())
 }

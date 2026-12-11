@@ -126,6 +126,9 @@ dependencies {
     // Generates the GenerableProvider for the @Generable structured-output class (ai/NanoDetailReply).
     ksp(libs.mlkit.genai.schema.compiler)
 
+    // Debug builds only: the sample-data seeder (debug/DebugModules.kt). Release never contains it.
+    debugImplementation(project(":core:sample"))
+
     testImplementation(libs.junit)
     testImplementation(platform(libs.koin.bom))
     testImplementation(libs.koin.test.junit4)
