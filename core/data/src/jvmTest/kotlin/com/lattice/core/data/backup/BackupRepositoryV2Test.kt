@@ -57,8 +57,8 @@ class BackupRepositoryV2Test {
         ok(backup.replaceAll(BackupCodec.decode(BackupCodec.encode(this))))
     }
 
-    @Test fun exportsFormat2() = runTest {
-        assertEquals(2, backup.snapshot().formatVersion)
+    @Test fun exportsFormat3() = runTest {
+        assertEquals(3, backup.snapshot().formatVersion)
     }
 
     @Test fun roundTripsEveryV2Table() = runTest {
@@ -92,7 +92,7 @@ class BackupRepositoryV2Test {
 
     @Test fun upgradedV1DocumentReEncodesAndDecodes() = runTest {
         val doc = BackupCodec.decode(v1Json.bytes())
-        assertEquals(2, doc.formatVersion)
+        assertEquals(3, doc.formatVersion)
         val again = BackupCodec.decode(BackupCodec.encode(doc))
         assertEquals(doc, again)
     }

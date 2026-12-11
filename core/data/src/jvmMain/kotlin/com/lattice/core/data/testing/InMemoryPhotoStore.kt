@@ -1,0 +1,39 @@
+package com.lattice.core.data.testing
+
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.photos.StoredPhoto
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import java.util.UUID
+
+/** A [PhotoStore] that keeps bytes in a map. [deleted] records every name passed to [delete]. */
+class InMemoryPhotoStore : PhotoStore {
+    private val files = LinkedHashMap<String, ByteArray>()
+    private val deletedNames = mutableListOf<String>()
+
+    /** When true, [add] fails with the same error a real store gives for an unusable photo. */
+    var fail: Boolean = false
+
+    /** Runs at the start of [delete] (a test can hold a delete there). */
+    var deleteHook: (suspend () -> Unit)? = null
+
+    val deleted: List<String> get() = deletedNames.toList()
+
+    override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> {
+        if (fail) return DataResult.Error(AppError.ValidationError.InvalidInput("This photo can't be added."))
+        val name = UUID.randomUUID().toString()
+        files[name] = bytes
+        return DataResult.Success(StoredPhoto(name, 100, 80))
+    }
+
+    override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? = files[fileName]
+
+    override suspend fun delete(fileNames: Collection<String>) {
+        deleteHook?.invoke()
+        for (name in fileNames) {
+            files.remove(name)
+            deletedNames += name
+        }
+    }
+}

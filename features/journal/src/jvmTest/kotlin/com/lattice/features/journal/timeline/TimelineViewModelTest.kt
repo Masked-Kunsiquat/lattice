@@ -1,5 +1,6 @@
 package com.lattice.features.journal.timeline
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Face
@@ -36,7 +37,7 @@ class TimelineViewModelTest {
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))
+        journal = JournalRepository(db, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")), InMemoryPhotoStore())
         vm = TimelineViewModel(journal, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))
         vm.state.onEach { }.launchIn(scope)
     }

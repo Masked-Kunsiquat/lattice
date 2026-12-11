@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
@@ -156,7 +157,7 @@ class PeopleRepositoryTest {
         val alId = ok(people.create("Al", "al"))
         val zedId = ok(people.create("Zed", "zed"))
         // Jo seen yesterday, Sam today, Al and Zed never.
-        val yesterday = JournalRepository(f.db, FixedAppClock(NOON - 24.hours))
+        val yesterday = JournalRepository(f.db, FixedAppClock(NOON - 24.hours), InMemoryPhotoStore())
         ok(yesterday.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(joId, null)), "")))
         ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "")))
         val list = people.people().first()
@@ -177,7 +178,7 @@ class PeopleRepositoryTest {
     }
 
     @Test fun pageLastWithIsLatestContact() = runTest {
-        val yesterday = JournalRepository(f.db, FixedAppClock(NOON - 24.hours))
+        val yesterday = JournalRepository(f.db, FixedAppClock(NOON - 24.hours), InMemoryPhotoStore())
         ok(yesterday.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "")))
         ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "")))
         val page = people.page(samId).first()!!

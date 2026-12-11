@@ -1,6 +1,7 @@
 package com.lattice.core.data.di
 
 import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
@@ -9,12 +10,13 @@ import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
+import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
 /**
  * Platform-neutral data-layer definitions. A platform module is loaded alongside it and binds
- * `LatticeDatabase` (Android: `androidDataModule`).
+ * `LatticeDatabase` and `PhotoStore` (Android: `androidDataModule`).
  */
 val commonDataModule = module {
     single<AppClock> { SystemAppClock }
@@ -24,5 +26,5 @@ val commonDataModule = module {
     singleOf(::PersonMemoryRepository)
     singleOf(::RelationshipRepository)
     singleOf(::ReminderRepository)
-    singleOf(::BackupRepository)
+    singleOf(::BackupRepository) { bind<BackupRows>() }
 }

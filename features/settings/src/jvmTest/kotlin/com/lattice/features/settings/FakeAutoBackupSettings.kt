@@ -11,6 +11,7 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     private val folder = MutableStateFlow<String?>(null)
     private val last = MutableStateFlow<Instant?>(null)
     private val lost = MutableStateFlow(false)
+    private val leftOut = MutableStateFlow(0)
     var failNextSet: Exception? = null
     val setCalls = mutableListOf<String?>()
 
@@ -26,6 +27,8 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     override val lastBackup: Flow<Instant?> get() = read(last)
     override val folderLost: Flow<Boolean> get() = read(lost)
 
+    override val lastPhotosLeftOut: Flow<Int> get() = read(leftOut)
+
     override suspend fun setFolder(uri: String?) {
         failNextSet?.let { failNextSet = null; throw it }
         setCalls += uri
@@ -34,5 +37,6 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     }
 
     fun simulateLost() { folder.value = null; lost.value = true }
+    fun simulateLeftOut(count: Int) { leftOut.value = count }
     fun simulateBackup(at: Instant) { last.value = at }
 }

@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
@@ -71,8 +72,8 @@ class JournalRepositoryTest {
     @Test fun localDateIsFixedAtWriteTime() = runTest {
         // 2026-12-05T03:30Z written in America/Chicago is 2026-12-04
         val at = Instant.parse("2026-12-05T03:30:00Z")
-        val chicagoJournal = JournalRepository(f.db, FixedAppClock(at, TimeZone.of("America/Chicago")))
-        val utcJournal = JournalRepository(f.db, FixedAppClock(at, TimeZone.UTC))
+        val chicagoJournal = JournalRepository(f.db, FixedAppClock(at, TimeZone.of("America/Chicago")), InMemoryPhotoStore())
+        val utcJournal = JournalRepository(f.db, FixedAppClock(at, TimeZone.UTC), InMemoryPhotoStore())
         val draft = CheckInDraft(Mood(0.0, null), emptyList(), emptyList(), "")
         val id = (chicagoJournal.saveCheckIn(draft) as DataResult.Success).data
         assertEquals(LocalDate(2026, 12, 4), utcJournal.item(id).first()!!.localDate) // same db, UTC clock
@@ -139,10 +140,10 @@ class JournalRepositoryTest {
     @Test fun editKeepsStoredLocalDateWhenOccurredAtUnchanged() = runTest {
         // Written in UTC at 03:30Z on the 5th: local date 2026-12-05.
         val at = Instant.parse("2026-12-05T03:30:00Z")
-        val utc = JournalRepository(f.db, FixedAppClock(at, TimeZone.UTC))
+        val utc = JournalRepository(f.db, FixedAppClock(at, TimeZone.UTC), InMemoryPhotoStore())
         val id = ok(utc.saveEntry(null, EntryDraft("x", null, at)))
         // Edited after moving to Chicago: the same instant there is the 4th, but the date must not shift.
-        val chicago = JournalRepository(f.db, FixedAppClock(at, TimeZone.of("America/Chicago")))
+        val chicago = JournalRepository(f.db, FixedAppClock(at, TimeZone.of("America/Chicago")), InMemoryPhotoStore())
         chicago.saveEntry(id, EntryDraft("x edited", null, at))
         assertEquals(LocalDate(2026, 12, 5), chicago.item(id).first()!!.localDate)
     }

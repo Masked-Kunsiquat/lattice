@@ -2,14 +2,20 @@ package com.lattice.features.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lattice.core.data.backup.BackupCodec
-import com.lattice.core.data.backup.BackupDocument
 import com.lattice.core.data.backup.BackupFormatException
-import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.backup.BackupSink
+import com.lattice.core.data.backup.BackupSource
+import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.backup.PreparedImport
+import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,12 +30,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/** The counts an import confirmation shows: what the file holds, which replaces everything. */
-data class ImportPreview(val entries: Int, val people: Int, val trackers: Int) {
+/**
+ * The counts an import confirmation shows: what the file holds, which replaces everything.
+ * [photosRemoved] is how many photos the import deletes because the file brings none;
+ * [photoCountUnknown] is set when the file has no photos and the current count could not be read.
+ */
+data class ImportPreview(
+    val entries: Int,
+    val people: Int,
+    val trackers: Int,
+    val photosRemoved: Int = 0,
+    val photoCountUnknown: Boolean = false,
+) {
     val question: String get() = "Replace everything with: $entries entries, $people people, $trackers trackers?"
+
+    /** Shown when the file has no photos and some exist now; null otherwise. */
+    val photoWarning: String?
+        get() = if (photosRemoved > 0) {
+            "This backup has no photos: your $photosRemoved ${if (photosRemoved == 1) "photo" else "photos"} will be removed."
+        } else if (photoCountUnknown) {
+            "This backup has no photos: your photos will be removed."
+        } else {
+            null
+        }
 }
+
+/** "N photos couldn't be included" (singular for 1). */
+internal fun photosLeftOutText(count: Int): String =
+    "$count ${if (count == 1) "photo" else "photos"} couldn't be included"
 
 /**
  * [message] is the last outcome to show (export done or failed, a refused file, a failed import).
@@ -41,7 +70,23 @@ data class DataUiState(
     val message: String? = null,
     val pendingImport: ImportPreview? = null,
     val imported: Boolean = false,
+    /** What the restart dialog says once [imported] is set ([IMPORT_COMPLETE_MESSAGE] or [IMPORT_PHOTOS_PENDING_MESSAGE]). */
+    val importedMessage: String? = null,
+    /** Set when start-up recovery left an import's photos unrestored ([PhotoRecoveryStatus]). */
+    val photoRecoveryMessage: String? = null,
 )
+
+/** The restart dialog after an import whose photos are in place. */
+const val IMPORT_COMPLETE_MESSAGE = "Import complete"
+
+/** The restart dialog's text under the [IMPORT_COMPLETE_MESSAGE] title when the photos are still pending. */
+const val IMPORT_PHOTOS_PENDING_DETAIL = "Some photos are still being restored; Lattice will try again when it restarts."
+
+/** The restart dialog after an import whose rows were replaced but whose photo swap is still pending. */
+const val IMPORT_PHOTOS_PENDING_MESSAGE = "$IMPORT_COMPLETE_MESSAGE. $IMPORT_PHOTOS_PENDING_DETAIL"
+
+/** Shown while an import's photos could not be put in place by start-up recovery. */
+const val PHOTO_RECOVERY_PENDING_MESSAGE = "Some photos are still being restored. Restart Lattice to try again."
 
 /** Shown when the worker cleared an unusable backup folder. */
 const val BACKUP_FOLDER_LOST_MESSAGE = "Backup folder no longer available \u2014 choose it again"
@@ -53,31 +98,42 @@ data class AutoBackupUiState(
     /** [lastBackup] as `yyyy-MM-dd HH:mm` in the clock's zone. */
     val lastBackupText: String? = null,
     val folderLost: Boolean = false,
+    /** How many photos the last automatic backup left out. */
+    val photosLeftOut: Int = 0,
     val error: String? = null,
     /** The settings could not be read: the section shows a message and Retry, not the folder buttons. */
     val loadError: Boolean = false,
 ) {
     /** Set only while the folder is off because it was lost, not because the user cleared it. */
+    val leftOutMessage: String? get() = if (photosLeftOut > 0) photosLeftOutText(photosLeftOut) else null
+
     val lostMessage: String? get() = if (folderLost && folderUri == null) BACKUP_FOLDER_LOST_MESSAGE else null
 }
 
 /** Export and import of the whole journal, and the automatic backup folder. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DataViewModel(
-    private val backup: BackupRepository,
+    private val transfer: BackupTransfer,
+    private val journal: JournalRepository,
     private val clock: AppClock,
     private val autoBackupSettings: AutoBackupSettings,
+    private val photoRecovery: PhotoRecoveryStatus,
 ) : ViewModel() {
     private val autoBackupError = MutableStateFlow<String?>(null)
     // Each Retry re-subscribes to the settings.
     private val autoBackupAttempt = MutableStateFlow(0)
 
-    private data class StoredBackup(val folder: String?, val last: Instant?, val lost: Boolean)
+    private data class StoredBackup(val folder: String?, val last: Instant?, val lost: Boolean, val leftOut: Int)
 
     /** The stored settings; null when they could not be read (never defaults: those would read as "off"). */
     private val storedBackup: Flow<StoredBackup?> = autoBackupAttempt.flatMapLatest {
-        combine(autoBackupSettings.folderUri, autoBackupSettings.lastBackup, autoBackupSettings.folderLost) { folder, last, lost ->
-            StoredBackup(folder, last, lost) as StoredBackup?
+        combine(
+            autoBackupSettings.folderUri,
+            autoBackupSettings.lastBackup,
+            autoBackupSettings.folderLost,
+            autoBackupSettings.lastPhotosLeftOut,
+        ) { folder, last, lost, leftOut ->
+            StoredBackup(folder, last, lost, leftOut) as StoredBackup?
         }.catch { e ->
             if (e is CancellationException) throw e
             emit(null)
@@ -88,7 +144,7 @@ class DataViewModel(
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
-            AutoBackupUiState(stored.folder, stored.last, stored.last?.let(::formatInstant), stored.lost, error)
+            AutoBackupUiState(stored.folder, stored.last, stored.last?.let(::formatInstant), stored.lost, stored.leftOut, error)
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
 
@@ -128,82 +184,153 @@ class DataViewModel(
     private val _state = MutableStateFlow(DataUiState())
     val state: StateFlow<DataUiState> = _state.asStateFlow()
 
-    /** The decoded file behind [DataUiState.pendingImport]. */
-    private var pendingDoc: BackupDocument? = null
+    init {
+        refreshPhotoRecovery()
+    }
 
-    /** `lattice-export-<yyyy-MM-dd>.json`, dated by [AppClock.today]. */
-    fun exportFileName(): String = "lattice-export-${clock.today()}.json"
+    /**
+     * Asks again whether an import's photos are still unrestored ([PhotoRecoveryStatus]); the Data
+     * screen calls it each time it resumes. Says so instead of letting the restart after "import
+     * complete" look like a full success, and clears the note once the photos are in place.
+     */
+    fun refreshPhotoRecovery() {
+        viewModelScope.launch {
+            val pending = try {
+                photoRecovery.pending()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            _state.update { it.copy(photoRecoveryMessage = if (pending) PHOTO_RECOVERY_PENDING_MESSAGE else null) }
+        }
+    }
+
+    /** The staged import behind [DataUiState.pendingImport]; discarded unless it is committed. */
+    private var pending: PreparedImport? = null
+
+    /** `lattice-export-<yyyy-MM-dd>.zip`, dated by [AppClock.today]. */
+    fun exportFileName(): String = "lattice-export-${clock.today()}.zip"
 
     fun clearMessage() {
         _state.update { it.copy(message = null) }
     }
 
-    /** Takes a consistent snapshot, encodes it and hands the bytes to [write] (the chosen file). */
-    fun export(write: suspend (ByteArray) -> Unit) {
+    /**
+     * Streams the export into the chosen file: [write] opens it and runs the block with its sink.
+     * Photos that could not be read are left out and reported.
+     */
+    fun export(write: suspend (suspend (BackupSink) -> Unit) -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
             val message = try {
-                val doc = backup.snapshot()
-                val bytes = withContext(Dispatchers.Default) { BackupCodec.encode(doc) }
-                write(bytes)
-                "Exported ${doc.entries.size} entries, ${doc.people.size} people, ${doc.trackers.size} trackers."
+                var leftOut = 0
+                write { sink ->
+                    when (val result = transfer.export(sink)) {
+                        is DataResult.Success -> leftOut = result.data.photosLeftOut
+                        is DataResult.Error -> throw result.throwable
+                        DataResult.Loading -> Unit
+                    }
+                }
+                if (leftOut > 0) "Export saved. ${photosLeftOutText(leftOut)}." else "Export saved."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                "Export failed: ${e.message ?: "unknown error"}. Nothing was written."
+                "Export failed: ${e.rootMessage("unknown error")}. Nothing was written."
             }
             _state.update { it.copy(busy = false, message = message) }
         }
     }
 
-    /** Reads the picked file with [read], then continues as [import]. */
-    fun importFrom(read: suspend () -> ByteArray) {
+    /**
+     * Reads and checks the picked file ([read] opens it and runs the block with its source),
+     * staging any photos. A refused file sets [DataUiState.message] to the reason and changes
+     * nothing; a good one sets [DataUiState.pendingImport] and waits for [confirmImport].
+     */
+    fun importFrom(read: suspend (suspend (BackupSource) -> Unit) -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null) }
         viewModelScope.launch {
-            val bytes = try {
-                read()
+            val previous = pending
+            pending = null
+            if (previous != null) transfer.discard(previous)
+            var result: DataResult<PreparedImport>? = null
+            try {
+                read { source -> result = transfer.prepareImport(source) }
             } catch (e: CancellationException) {
+                discardStaged(result)
                 throw e
             } catch (e: Exception) {
+                // The file was staged but closing or reading it failed afterwards: nothing may keep it.
+                discardStaged(result)
                 _state.update { it.copy(busy = false, message = "Could not read the file: ${e.message ?: "unknown error"}. Nothing was changed.") }
                 return@launch
             }
-            decode(bytes)
-        }
-    }
-
-    /**
-     * Decodes [bytes]. A refused file sets [DataUiState.message] to the reason and changes
-     * nothing; a good one sets [DataUiState.pendingImport] and waits for [confirmImport].
-     */
-    fun import(bytes: ByteArray) {
-        _state.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch { decode(bytes) }
-    }
-
-    private suspend fun decode(bytes: ByteArray) {
-        try {
-            val doc = withContext(Dispatchers.Default) { BackupCodec.decode(bytes) }
-            pendingDoc = doc
-            _state.update {
-                it.copy(busy = false, pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size))
+            when (val r = result) {
+                is DataResult.Success -> {
+                    val prepared = r.data
+                    pending = prepared
+                    var removed = 0
+                    var unknown = false
+                    if (prepared.photoCount == 0) {
+                        val count = try {
+                            journal.photoCount()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            DataResult.Error(e)
+                        }
+                        when (count) {
+                            is DataResult.Success -> removed = count.data
+                            else -> unknown = true
+                        }
+                    }
+                    val doc = prepared.document
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed, unknown),
+                        )
+                    }
+                }
+                is DataResult.Error -> {
+                    val e = r.throwable
+                    val text = if (e is BackupFormatException) e.reason else "Could not read the file: ${e.rootMessage()}."
+                    _state.update { it.copy(busy = false, pendingImport = null, message = "$text Nothing was changed.") }
+                }
+                else -> _state.update { it.copy(busy = false, message = "Could not read the file. Nothing was changed.") }
             }
-        } catch (e: BackupFormatException) {
-            pendingDoc = null
-            _state.update { it.copy(busy = false, pendingImport = null, message = "${e.reason} Nothing was changed.") }
         }
     }
 
-    /** Replaces everything with the pending file, in one transaction. */
+    /** Deletes what a successful [BackupTransfer.prepareImport] staged, even if the caller is being cancelled. */
+    private suspend fun discardStaged(result: DataResult<PreparedImport>?) {
+        val prepared = (result as? DataResult.Success)?.data ?: return
+        if (pending === prepared) pending = null
+        withContext(NonCancellable) { transfer.discard(prepared) }
+    }
+
+    /** Replaces everything with the pending file; its photos swap in with the rows. */
     fun confirmImport() {
-        val doc = pendingDoc ?: return
-        pendingDoc = null
+        val prepared = pending ?: return
+        pending = null
         _state.update { it.copy(busy = true, pendingImport = null, message = null) }
         viewModelScope.launch {
-            when (val result = backup.replaceAll(doc)) {
-                is DataResult.Success -> _state.update { it.copy(busy = false, imported = true) }
+            // From here the transfer owns the staging: a failed commit cleans up after itself.
+            when (val result = transfer.commitImport(prepared)) {
+                is DataResult.Success -> {
+                    // The rows are replaced; the photos may still wait for start-up recovery.
+                    val photosPending = try {
+                        photoRecovery.pending()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        false
+                    }
+                    val message = if (photosPending) IMPORT_PHOTOS_PENDING_MESSAGE else IMPORT_COMPLETE_MESSAGE
+                    _state.update { it.copy(busy = false, imported = true, importedMessage = message) }
+                }
                 is DataResult.Error -> _state.update {
                     it.copy(
                         busy = false,
@@ -215,14 +342,27 @@ class DataViewModel(
         }
     }
 
+    /** Drops the pending import and deletes what it staged, even if the screen goes away meanwhile. */
     fun cancelImport() {
-        pendingDoc = null
+        val prepared = pending
+        pending = null
         _state.update { it.copy(pendingImport = null) }
+        if (prepared != null) viewModelScope.launch { withContext(NonCancellable) { transfer.discard(prepared) } }
+    }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    override fun onCleared() {
+        // viewModelScope is already cancelled: a staged, never-committed import must still be deleted.
+        pending?.let { prepared ->
+            pending = null
+            GlobalScope.launch(Dispatchers.Default) { transfer.discard(prepared) }
+        }
     }
 }
 
-private fun Throwable.rootMessage(): String {
+/** The deepest cause's message: wrappers such as `AppError.Unexpected` carry none of their own. */
+private fun Throwable.rootMessage(fallback: String = "database error"): String {
     var t: Throwable = this
     while (t.cause != null && t.cause !== t) t = t.cause!!
-    return t.message ?: "database error"
+    return t.message ?: fallback
 }

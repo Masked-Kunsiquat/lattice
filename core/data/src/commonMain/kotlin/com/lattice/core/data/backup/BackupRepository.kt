@@ -12,14 +12,14 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 
 /** Export ([snapshot]) and import ([replaceAll]) of the whole database. */
-class BackupRepository(private val db: LatticeDatabase, private val clock: AppClock) {
+class BackupRepository(private val db: LatticeDatabase, private val clock: AppClock) : BackupRows {
     private val dao = db.backupDao()
 
     /**
      * Every row of every table, read in one read transaction so the export is consistent, stamped
      * with [AppClock.now]. Rows are in primary-key order.
      */
-    suspend fun snapshot(): BackupDocument = db.readTransaction {
+    override suspend fun snapshot(): BackupDocument = db.readTransaction {
         BackupDocument(
             exportedAt = clock.now(),
             entries = dao.entries().map { it.toRow() },
@@ -38,6 +38,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             personLabels = dao.personLabels().map { it.toRow() },
             personLinks = dao.personLinks().map { it.toRow() },
             stayInTouch = dao.stayInTouch().map { it.toRow() },
+            photos = dao.photos().map { it.toRow() },
         )
     }
 
@@ -52,8 +53,9 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
      * least that id, and the deletes never lower it, so later inserts get ids past every imported
      * one.
      */
-    suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = dataCall {
+    override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = dataCall {
         db.writeTransaction {
+            dao.deletePhotos()
             dao.deleteSnoozes() // keyed by ids that are about to be replaced; not exported
             dao.deleteStayInTouch()
             dao.deletePersonLinks()
@@ -73,6 +75,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.deleteEntries()
 
             dao.insertEntries(doc.entries.map { it.toEntity() })
+            dao.insertPhotos(doc.photos.map { it.toEntity() })
             dao.insertTrackers(doc.trackers.map { it.toEntity() })
             dao.insertTrackerEvents(doc.trackerEvents.map { it.toEntity() })
             dao.insertPeople(doc.people.map { it.toEntity() })
@@ -91,6 +94,9 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             restoreMissingBuiltIns()
         }
     }
+
+    /** Every `entry_photos` file name: the rows' side of the import swap's recovery check. */
+    override suspend fun photoFileNames(): Set<String> = db.photoDao().allFileNames().toSet()
 
     /** A file may lack a built-in (a v1 file, or one edited by hand): put it back after the others. */
     private suspend fun restoreMissingBuiltIns() {

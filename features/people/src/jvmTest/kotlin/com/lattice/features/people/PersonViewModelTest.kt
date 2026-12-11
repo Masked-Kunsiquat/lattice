@@ -1,5 +1,6 @@
 package com.lattice.features.people
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.db.testing.withWriterHeld
@@ -50,7 +51,7 @@ class PersonViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, clock)
+        journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
         relationships = RelationshipRepository(db)

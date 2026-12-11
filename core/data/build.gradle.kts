@@ -79,6 +79,12 @@ kotlin {
             // SQLCipher: Room's openHelperFactory path (SupportSQLite compat mode) encrypts the file.
             implementation(libs.sqlcipher.android)
             implementation(libs.androidx.sqlite)
+            // EXIF orientation for photo processing.
+            implementation(libs.androidx.exifinterface)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.test.ext.junit)

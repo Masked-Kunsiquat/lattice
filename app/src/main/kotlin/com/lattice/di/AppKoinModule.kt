@@ -9,6 +9,8 @@ import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupWorker
 import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.features.settings.PhotoRecoveryStatus
+import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.ai.MlKitDetailSuggester
 import com.lattice.ai.MlKitNanoInitializer
 import com.lattice.core.ai.DetailSuggester
@@ -35,6 +37,14 @@ val appModule = module {
     singleOf(::BackupScheduler)
     singleOf(::BackupFolderStore) { bind<AutoBackupSettings>() }
     workerOf(::BackupWorker)
+    // The Data screen's "photos are still being restored" note: asked after start-up recovery ran.
+    single<PhotoRecoveryStatus> {
+        val maintenance = get<PhotoMaintenance>()
+        PhotoRecoveryStatus {
+            maintenance.awaitReady()
+            maintenance.hasPendingSwap()
+        }
+    }
     // The scheduler is injected lazily: it needs the store, and the store's setters reschedule.
     single { ReminderStore(androidContext(), inject<ReminderScheduler>()) } withOptions {
         bind<ReminderSettings>()

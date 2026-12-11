@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -51,7 +52,7 @@ class ReminderRepositoryTest {
         assertEquals(LocalDate(2026, 12, 19), view.dueOn)
     }
 
-    private fun FixedClockRepo(at: Instant) = JournalRepository(f.db, com.lattice.core.data.time.FixedAppClock(at))
+    private fun FixedClockRepo(at: Instant) = JournalRepository(f.db, com.lattice.core.data.time.FixedAppClock(at), InMemoryPhotoStore())
 
     @Test fun stayInTouchOffReturnsNull() = runTest {
         assertNull(repo.stayInTouch(sam).first())

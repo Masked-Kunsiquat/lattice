@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry.read
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.ai.GIFT_IDEA
@@ -69,7 +70,7 @@ class SuggestionsTest {
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, clock)
+        journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
     }
@@ -474,7 +475,7 @@ class SuggestionsTest {
         val firstMemory = PersonMemoryRepository(first, clock)
         await { firstMemory.categories().first() }
         val second = getDatabaseBuilder(file).build().also { fileDbs += it }
-        val secondJournal = JournalRepository(second, clock)
+        val secondJournal = JournalRepository(second, clock, InMemoryPhotoStore())
         val secondPeople = PeopleRepository(second, secondJournal, clock)
         val sam = ok(await { secondPeople.create("Sam", "sam") })
         val id = ok(await { secondJournal.saveEntry(null, EntryDraft("@sam loves figs.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
@@ -732,7 +733,7 @@ class SuggestionsTest {
         val firstMemory = PersonMemoryRepository(first, clock)
         await { firstMemory.categories().first() } // created and seeded before the second opens
         val second = getDatabaseBuilder(file).build().also { fileDbs += it }
-        val secondJournal = JournalRepository(second, clock)
+        val secondJournal = JournalRepository(second, clock, InMemoryPhotoStore())
         val secondPeople = PeopleRepository(second, secondJournal, clock)
         val sam = ok(await { secondPeople.create("Sam", "sam") })
         val id = ok(await { secondJournal.saveEntry(null, EntryDraft("@sam loves figs.", null, Instant.parse("2026-12-04T09:00:00Z"))) })

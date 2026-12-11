@@ -1,0 +1,20 @@
+package com.lattice.core.data.photos
+
+import com.lattice.core.data.util.DataResult
+
+/** A photo written by [PhotoStore.add]: its file name (no path) and the stored pixel size. */
+data class StoredPhoto(val fileName: String, val width: Int, val height: Int)
+
+enum class PhotoVariant { FULL, THUMB }
+
+/** Where photo files live. Platform code implements it; the repository only knows file names. */
+interface PhotoStore {
+    /** Orients, shrinks, strips, encrypts and writes [bytes] as a new unreferenced photo. InvalidInput("This photo can't be added.") when too big or undecodable. */
+    suspend fun add(bytes: ByteArray): DataResult<StoredPhoto>
+
+    /** Plain bytes, or null when the file is missing or cannot be decrypted. */
+    suspend fun read(fileName: String, variant: PhotoVariant): ByteArray?
+
+    /** Deletes both files of each name; missing files are ignored. */
+    suspend fun delete(fileNames: Collection<String>)
+}

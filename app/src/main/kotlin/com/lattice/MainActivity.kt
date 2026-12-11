@@ -10,6 +10,7 @@ import com.lattice.core.data.db.DatabaseKeyStore
 import com.lattice.core.data.db.LATTICE_DATABASE_NAME
 import com.lattice.core.data.db.checkOpens
 import com.lattice.core.data.db.closeAndReset
+import com.lattice.core.data.photos.PhotoKeyStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.recovery.KeyLostScreen
 import com.lattice.recovery.LostDatabaseRecovery
@@ -21,6 +22,7 @@ import com.lattice.reminders.AndroidNotificationAccess
 import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import com.lattice.shared.App
@@ -108,9 +110,19 @@ class MainActivity : ComponentActivity() {
     private fun startFresh(): Boolean {
         return try {
             LatticeDatabase.closeAndReset()
-            LostDatabaseRecovery(dropUnusableWrappingKey = DatabaseKeyStore::dropWrappingKeyIfUnusable).startFresh(
+            LostDatabaseRecovery(
+                dropUnusableWrappingKey = {
+                    // Independent: one failing must not skip the other.
+                    runCatching { DatabaseKeyStore.dropWrappingKeyIfUnusable() }
+                        .onFailure { Log.w(TAG, "could not check the database wrapping key", it) }
+                    runCatching { PhotoKeyStore.dropWrappingKeyIfUnusable() }
+                        .onFailure { Log.w(TAG, "could not check the photo wrapping key", it) }
+                },
+            ).startFresh(
                 dbFile = getDatabasePath(LATTICE_DATABASE_NAME),
                 keyFile = DatabaseKeyStore.keyFile(this),
+                photoDir = File(filesDir, "photos"),
+                photoKeyFile = PhotoKeyStore.keyFile(this),
                 nowMillis = get<AppClock>().now().toEpochMilliseconds(),
             )
             restartProcess()

@@ -9,8 +9,11 @@ import com.lattice.core.data.mood.Mood
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
-/** A new check-in: the mood, the board taps, the explicit "with" people and an optional note. */
-data class CheckInDraft(val mood: Mood, val taps: List<TrackerTap>, val with: List<WithPerson>, val note: String)
+/**
+ * A new check-in: the mood, the board taps, the explicit "with" people and an optional note.
+ * [photos] null means none (a new check-in has no current photos to keep).
+ */
+data class CheckInDraft(val mood: Mood, val taps: List<TrackerTap>, val with: List<WithPerson>, val note: String, val photos: List<PhotoRef>? = null)
 
 /** One tap on a board tracker; [value] is null for toggles. */
 data class TrackerTap(val trackerId: Long, val value: Double?)
@@ -18,11 +21,17 @@ data class TrackerTap(val trackerId: Long, val value: Double?)
 /** An explicit "with" tap: the only thing that writes contact. */
 data class WithPerson(val personId: Long, val mode: ContactMode?)
 
-/** A long entry, or an edit of any entry's text (check-ins keep their mood, taps and contacts). */
-data class EntryDraft(val text: String, val mood: Mood?, val occurredAt: Instant)
+/**
+ * A long entry, or an edit of any entry's text (check-ins keep their mood, taps and contacts).
+ * [photos] null keeps the entry's current photos untouched; a list (empty included) replaces them.
+ */
+data class EntryDraft(val text: String, val mood: Mood?, val occurredAt: Instant, val photos: List<PhotoRef>? = null)
 
 /** A tracker event as shown on an entry. */
 data class TrackerUse(val trackerId: Long, val tag: String, val emoji: String, val value: Double?, val source: EventSource)
+
+/** A photo on an entry: its file name in the photo store and its stored size. */
+data class PhotoRef(val fileName: String, val width: Int, val height: Int)
 
 data class PersonRef(val id: Long, val displayName: String)
 
@@ -37,6 +46,7 @@ data class TimelineItem(
     val trackers: List<TrackerUse>,
     val withPeople: List<PersonRef>,
     val mentioned: List<PersonRef>,
+    val photos: List<PhotoRef> = emptyList(),
 )
 
 /**

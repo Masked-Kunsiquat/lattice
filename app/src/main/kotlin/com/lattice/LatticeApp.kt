@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
+import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.di.allModules
 import com.lattice.reminders.ReminderNotifications
 import com.lattice.reminders.ReminderScheduler
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.koin.workManagerFactory
@@ -40,6 +42,19 @@ class LatticeApp : Application() {
         // If a backup folder is set, make sure the daily job is queued (a no-op when it already is).
         scope.launch {
             if (folderStore.folderUri.first() != null) scheduler.schedule()
+        }
+        // Finish or undo an interrupted import, then sweep photo files no row names. Imports wait
+        // for this (PhotoMaintenance.awaitReady); a failure is logged inside and releases them.
+        // The lookup is resolved here, inside the guard, and the database opens inside run(): a lost
+        // database key must reach MainActivity's recovery screen, not kill the process.
+        scope.launch {
+            try {
+                get<PhotoMaintenance>().run()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.w("LatticeApp", "photo maintenance failed: ${e::class.java.simpleName}")
+            }
         }
         // Make sure each enabled reminder is queued. KEEP: this process may have started just to
         // run a reminder worker, and REPLACE would cancel it. Changes reschedule on their own.

@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.inMemoryTestDb
 import com.lattice.core.data.time.FixedAppClock
@@ -20,7 +21,7 @@ fun <T> ok(result: DataResult<T>): T = when (result) {
 /** A fresh in-memory database with all three repositories on a [FixedAppClock] at [NOON]. */
 class RepoFixture(val clock: FixedAppClock = FixedAppClock(NOON)) {
     val db: LatticeDatabase = inMemoryTestDb()
-    val journal = JournalRepository(db, clock)
+    val journal = JournalRepository(db, clock, InMemoryPhotoStore())
     val people = PeopleRepository(db, journal, clock)
     val trackers = TrackerRepository(db)
     val memory = PersonMemoryRepository(db, clock)

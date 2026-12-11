@@ -1,5 +1,6 @@
 package com.lattice.features.journal.checkin
 
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.LatticeDatabase
@@ -45,7 +46,7 @@ class CheckInViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, clock)
+        journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
         vm = CheckInViewModel(journal, trackers, people)
