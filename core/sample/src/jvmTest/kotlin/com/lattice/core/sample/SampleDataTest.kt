@@ -7,6 +7,7 @@ import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
@@ -147,6 +148,14 @@ class SampleDataTest {
         assertEquals(2, count(db, "SELECT COUNT(*) FROM stay_in_touch"))
         assertTrue(count(db, "SELECT COUNT(*) FROM relationship_labels WHERE builtin_key IS NULL") >= 1)
         assertTrue(count(db, "SELECT COUNT(*) FROM person_details") >= 6)
+    }
+
+    @Test fun anExistingClimbingLabelIsReused() {
+        val db = db()
+        runBlocking { RelationshipRepository(db).addLabel("climbing") }
+        assertIs<SampleDataResult.Added>(seed(db))
+        assertEquals(1, count(db, "SELECT COUNT(*) FROM relationship_labels WHERE name = 'climbing' COLLATE NOCASE"))
+        assertTrue(count(db, "SELECT COUNT(*) FROM person_labels pl JOIN relationship_labels l ON l.id = pl.label_id WHERE l.name = 'climbing'") >= 1)
     }
 
     @Test fun aRunFourDaysBeforeALeapDayFinishes() {

@@ -39,7 +39,7 @@ Every smoke test starts from an empty debug install, and the flatten (PR #34) wi
   - **Entries:** a few a week, with @mentions (a mention is never contact), `+context` words, `#tracker` tokens and some mood. About 12 carry 1–3 photos.
   - **Photos:** generated on the device with `Bitmap` and `Canvas` (gradients and shapes), compressed to JPEG and passed to `PhotoStore.add`.
   - **Patterns:** more sleep goes with higher valence, exercise days with higher energy, and contact with some people with better mood. Each pattern sits on top of random noise.
-- **Determinism:** one `Random(seed)` drives every choice, with dates relative to "today". The same seed and the same day give the same journal.
+- **Determinism:** one `Random(seed)` drives every choice, with dates relative to "today". The same `now`, zone, seed and starting state give the same journal (a later time on the same day can include more of today's writes).
 - **Errors:** a failed save stops the run. The hook shows a short toast ("Sample data failed" or "Sample data added: N entries") and logs only the counts and the exception type. A partial run is left in place and the user clears the app's data, which is acceptable for a debug tool.
 - **Docs:** CLAUDE.md lists the new debug hook beside the other two.
 

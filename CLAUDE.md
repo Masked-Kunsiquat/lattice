@@ -48,7 +48,7 @@ Files live in `filesDir/photos/<file_name>.img` (full) and `<file_name>.thumb` (
 
 ## Sample data (debug)
 
-`adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez sample_data true` fills an empty debug journal with 8 weeks of invented history through the real repositories (`core/sample`: `seedSampleData` on a `SeedClock`; photos are drawn in `app/src/debug/.../DebugModules.kt`), then restarts the process. It refuses (a toast, nothing written) when any entry or person exists: to re-seed, clear the app's data. `core/sample` is a `debugImplementation` dependency; `app/src/release` binds an empty `debugModules`, so a release build has no seeder code. The same seed and day give the same journal.
+`adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez sample_data true` fills an empty debug journal with 8 weeks of invented history through the real repositories (`core/sample`: `seedSampleData` on a `SeedClock`; photos are drawn in `app/src/debug/.../DebugModules.kt`), then restarts the process. It refuses (a toast, nothing written) when any entry or person exists: to re-seed, clear the app's data. `core/sample` is a `debugImplementation` dependency; `app/src/release` binds an empty `debugModules`, so a release build has no seeder code. The journal is repeatable for the same `now`, time zone, seed and starting state (the seeder's defaults: an empty journal with the 12 seeded trackers).
 
 ## Suggestions (Gemini Nano)
 

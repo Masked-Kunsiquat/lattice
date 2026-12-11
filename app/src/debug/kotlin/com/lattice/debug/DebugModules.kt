@@ -6,8 +6,12 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.content.Context
 import android.util.Log
+import android.widget.Toast
+import com.lattice.restartProcess
 import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.closeAndReset
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.sample.SampleDataResult
@@ -15,40 +19,62 @@ import com.lattice.core.sample.seedSampleData
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /** Debug builds: the sample-data hook. */
 val debugModules: List<Module> = listOf(
     module {
-        single<SampleDataHook> { AndroidSampleDataHook(get(), get(), get()) }
+        single<SampleDataHook> { AndroidSampleDataHook(androidContext(), get(), get(), get()) }
     },
 )
 
 private class AndroidSampleDataHook(
+    private val app: Context,
     private val db: LatticeDatabase,
     private val photoStore: PhotoStore,
     private val clock: AppClock,
 ) : SampleDataHook {
-    override suspend fun run(): SampleDataOutcome = withContext(Dispatchers.IO) {
+    /** Outlives any activity: the seed, its toast and the restart all happen here. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun start() {
+        scope.launch {
+            val outcome = seed()
+            withContext(Dispatchers.Main) { Toast.makeText(app, outcome.message, Toast.LENGTH_LONG).show() }
+            if (outcome.added) {
+                delay(1500) // long enough to read the toast
+                LatticeDatabase.closeAndReset()
+                restartProcess(app)
+            }
+        }
+    }
+
+    private suspend fun seed(): Outcome =
         try {
             when (val r = seedSampleData(db, photoStore, clock.now(), clock.timeZone(), ::drawPhoto)) {
                 is SampleDataResult.Added -> {
                     Log.i(TAG, "sample data: ${r.entries} entries, ${r.checkIns} check-ins, ${r.people} people, ${r.photos} photos")
-                    SampleDataOutcome("Sample data added: ${r.entries} entries, ${r.checkIns} check-ins", added = true)
+                    Outcome("Sample data added: ${r.entries} entries, ${r.checkIns} check-ins", added = true)
                 }
                 SampleDataResult.Refused ->
-                    SampleDataOutcome("Sample data needs an empty journal: clear the app's data first", added = false)
+                    Outcome("Sample data needs an empty journal: clear the app's data first", added = false)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "sample data failed: ${e::class.simpleName}")
-            SampleDataOutcome("Sample data failed: clear the app's data, then try again", added = false)
+            Outcome("Sample data failed: clear the app's data, then try again", added = false)
         }
-    }
+
+    private data class Outcome(val message: String, val added: Boolean)
 
     private companion object {
         const val TAG = "SampleData"

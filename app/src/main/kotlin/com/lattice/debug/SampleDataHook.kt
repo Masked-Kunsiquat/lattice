@@ -6,9 +6,10 @@ package com.lattice.debug
  * and no seeder code.
  */
 fun interface SampleDataHook {
-    /** Seeds and returns the outcome; [SampleDataOutcome.added] tells the caller to restart. */
-    suspend fun run(): SampleDataOutcome
+    /**
+     * Starts seeding in a process-wide scope, so recreating or finishing the activity cannot cut
+     * it short or lose its result; when done it shows a toast and, if data was added, restarts the
+     * process. Returns at once.
+     */
+    fun start()
 }
-
-/** The toast text, and whether data was written (the process then restarts to show it). */
-data class SampleDataOutcome(val message: String, val added: Boolean)

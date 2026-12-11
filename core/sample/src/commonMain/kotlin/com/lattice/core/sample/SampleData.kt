@@ -113,8 +113,11 @@ private class Seeder(
     }
 
     private suspend fun addMemory(cast: List<Person>) {
-        val labels = relationships.labels().first().associateBy { it.builtinKey }
-        val climbing = relationships.addLabel("Climbing").getOrThrow()
+        val all = relationships.labels().first()
+        val labels = all.associateBy { it.builtinKey }
+        // An empty journal can still hold labels the user made: reuse one with this name.
+        val climbing = all.firstOrNull { it.name.trim().equals("Climbing", ignoreCase = true) }?.id
+            ?: relationships.addLabel("Climbing").getOrThrow()
         val labelPlan = listOf(
             setOf(labels.getValue("family").id), setOf(labels.getValue("friend").id, climbing),
             setOf(labels.getValue("work").id), setOf(labels.getValue("friend").id),

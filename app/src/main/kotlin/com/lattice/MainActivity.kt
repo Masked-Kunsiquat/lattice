@@ -19,7 +19,6 @@ import android.util.Log
 import com.lattice.backup.BackupScheduler
 import com.lattice.data.DocumentIo
 import com.lattice.debug.SampleDataHook
-import android.widget.Toast
 import com.lattice.data.PhotoPickerIo
 import com.lattice.reminders.AndroidNotificationAccess
 import com.lattice.reminders.ReminderScheduler
@@ -163,15 +162,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (intent.getBooleanExtra("sample_data", false)) {
-            val hook = getKoin().getOrNull<SampleDataHook>() ?: return
-            lifecycleScope.launch {
-                val outcome = hook.run()
-                Toast.makeText(this@MainActivity, outcome.message, Toast.LENGTH_LONG).show()
-                if (outcome.added) {
-                    LatticeDatabase.closeAndReset()
-                    restartProcess()
-                }
-            }
+            getKoin().getOrNull<SampleDataHook>()?.start()
         }
     }
 
@@ -186,17 +177,19 @@ class MainActivity : ComponentActivity() {
         restartProcess()
     }
 
-    /** Relaunches the app in a fresh task and kills this process: the next one builds a new database instance and Koin graph. */
-    private fun restartProcess() {
-        val relaunch = packageManager.getLaunchIntentForPackage(packageName)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        if (relaunch != null) startActivity(relaunch)
-        android.os.Process.killProcess(android.os.Process.myPid())
-    }
+    private fun restartProcess() = restartProcess(this)
 
     private fun Intent.toShortcut(): ShortcutRequest? = when (action) {
         ACTION_CHECK_IN -> ShortcutRequest(AppShortcut.CHECK_IN)
         ACTION_OPEN_TODAY -> ShortcutRequest(AppShortcut.TODAY)
         else -> null
     }
+}
+
+/** Relaunches the app in a fresh task and kills this process: the next one builds a new database instance and Koin graph. */
+internal fun restartProcess(context: android.content.Context) {
+    val relaunch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    if (relaunch != null) context.startActivity(relaunch)
+    android.os.Process.killProcess(android.os.Process.myPid())
 }
