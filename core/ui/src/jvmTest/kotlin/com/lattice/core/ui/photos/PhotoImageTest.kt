@@ -20,6 +20,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import coil3.decode.DataSource
 
 @OptIn(ExperimentalTestApi::class)
 class PhotoImageTest {
@@ -53,9 +56,18 @@ class PhotoImageTest {
         val loader = createPhotoImageLoader(PlatformContext.INSTANCE, store)
         val result = loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(PhotoSource(name, PhotoVariant.FULL)).build())
         assertIs<SuccessResult>(result)
+        // Decrypted in memory: never reported as read from disk.
+        assertEquals(DataSource.MEMORY, result.dataSource)
         val missing = loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(PhotoSource("nope", PhotoVariant.FULL)).build())
         assertIs<ErrorResult>(missing)
         assertIs<PhotoUnavailableException>(missing.throwable)
+    }
+
+    @Test fun memoryCacheIsBounded() {
+        val loader = createPhotoImageLoader(PlatformContext.INSTANCE, InMemoryPhotoStore())
+        val cache = assertNotNull(loader.memoryCache)
+        assertTrue(cache.maxSize > 0)
+        assertTrue(cache.maxSize <= (Runtime.getRuntime().maxMemory() * PHOTO_MEMORY_CACHE_PERCENT).toLong() + 1, "max ${cache.maxSize}")
     }
 
     @Test fun memoryCacheKeyIsNameAndVariant() {
