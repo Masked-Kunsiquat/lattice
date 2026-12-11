@@ -1,6 +1,7 @@
 package com.lattice.features.journal
 
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -13,6 +14,8 @@ import com.lattice.core.data.mood.Face
 import com.lattice.features.journal.checkin.CheckInScreen
 import com.lattice.features.journal.entry.EntryEditorScreen
 import com.lattice.features.journal.entry.read.EntryScreen
+import com.lattice.features.journal.photos.PhotoViewerDestination
+import com.lattice.features.journal.photos.PhotoViewerScreen
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
 
@@ -104,8 +107,16 @@ fun NavGraphBuilder.entryEditorScreen(
     }
 }
 
-/** The read view; [onEdit] opens the editor for the entry, [onOpenPerson] a person's page. */
-fun NavGraphBuilder.entryScreen(onEdit: (Long) -> Unit, onOpenPerson: (Long) -> Unit, onBack: () -> Unit) {
+/**
+ * The read view; [onEdit] opens the editor for the entry, [onOpenPerson] a person's page,
+ * [onOpenPhoto] the photo viewer at one of the entry's photos.
+ */
+fun NavGraphBuilder.entryScreen(
+    onEdit: (Long) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+    onOpenPhoto: (entryId: Long, index: Int) -> Unit,
+    onBack: () -> Unit,
+) {
     composable<EntryDestination> { entry ->
         val route = entry.toRoute<EntryDestination>()
         // Set by the editor after an edit is saved: run Find details once, then clear it.
@@ -117,8 +128,37 @@ fun NavGraphBuilder.entryScreen(onEdit: (Long) -> Unit, onOpenPerson: (Long) -> 
             onSuggestAgainHandled = { entry.savedStateHandle[SUGGEST_KEY] = false },
             onEdit = { onEdit(route.id) },
             onOpenPerson = onOpenPerson,
+            // A double tap on a photo must not open a second viewer: the first tap's navigation
+            // takes the read view out of RESUMED at once, so the second is dropped.
+            onOpenPhoto = resumedOnly(entry.lifecycle) { index: Int -> onOpenPhoto(route.id, index) },
             onBack = onBack,
         )
+    }
+}
+
+/** Opens the photo viewer at photo [index] of entry [entryId]; single-top, so it never stacks on itself. */
+fun NavController.openPhotoViewer(entryId: Long, index: Int) {
+    navigate(PhotoViewerDestination(entryId, index)) { launchSingleTop = true }
+}
+
+/**
+ * Leaves the photo viewer: pops back to just below it. Safe to call twice (its Back and its
+ * "entry gone" exit can both fire): once it is off the stack this does nothing.
+ */
+fun NavController.leavePhotoViewer() {
+    popBackStack<PhotoViewerDestination>(inclusive = true)
+}
+
+/** [block], but only while [lifecycle] is RESUMED: a tap on a screen that is already leaving is dropped. */
+internal fun <T> resumedOnly(lifecycle: Lifecycle, block: (T) -> Unit): (T) -> Unit = { value ->
+    if (lifecycle.currentState == Lifecycle.State.RESUMED) block(value)
+}
+
+/** The full-screen photo viewer ([PhotoViewerDestination]); [onBack] leaves it (use [leavePhotoViewer]). */
+fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
+    composable<PhotoViewerDestination> { entry ->
+        val route = entry.toRoute<PhotoViewerDestination>()
+        PhotoViewerScreen(entryId = route.entryId, index = route.index, onBack = onBack)
     }
 }
 

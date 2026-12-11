@@ -289,6 +289,24 @@ class DataViewModelTest {
         assertEquals(listOf(first), transfer.discarded)
     }
 
+    @Test fun aFailingDiscardNeverLeavesTheScreenBusy() {
+        val first = prepared(staging = "photos-import-1")
+        transfer.prepareResult = DataResult.Success(first)
+        pick()
+        await { vm.state.first { it.pendingImport != null && !it.busy } }
+        transfer.discardFailure = java.io.IOException("cannot delete")
+        transfer.prepareResult = DataResult.Success(prepared(staging = "photos-import-2"))
+        pick()
+        val s = await { vm.state.first { !it.busy } }
+        assertNotNull(s.pendingImport)
+
+        // A read that fails after staging discards what it staged; that discard fails too.
+        vm.cancelImport()
+        vm.importFrom { block -> block(BackupSource { -1 }); throw java.io.IOException("close failed") }
+        val after = await { vm.state.first { !it.busy && it.message != null } }
+        assertTrue(after.message!!.startsWith("Could not read the file"), after.message)
+    }
+
     @Test fun aSecondPickDiscardsTheFirstStaging() {
         val first = prepared(staging = "photos-import-1")
         transfer.prepareResult = DataResult.Success(first)

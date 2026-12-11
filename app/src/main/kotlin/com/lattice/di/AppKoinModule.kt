@@ -10,6 +10,7 @@ import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupWorker
 import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.PhotoRecoveryStatus
+import com.lattice.features.journal.photos.PickedPhotoInbox
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.ai.MlKitDetailSuggester
 import com.lattice.ai.MlKitNanoInitializer
@@ -53,6 +54,8 @@ val appModule = module {
     singleOf(::ReminderScheduler)
     workerOf(::DigestWorker)
     workerOf(::CheckInReminderWorker)
+    // Photos picked while the activity was being recreated wait here for the screen (one per process).
+    single { PickedPhotoInbox() }
     // Gemini Nano via ML Kit (AICore). The client is created on first use, not here.
     single<NanoInitializer> { MlKitNanoInitializer() }
     single<DetailSuggester> { MlKitDetailSuggester() }

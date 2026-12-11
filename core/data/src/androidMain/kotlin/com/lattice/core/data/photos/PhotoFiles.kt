@@ -36,6 +36,10 @@ class PhotoFiles(val root: File, private val clock: AppClock) {
             null
         }
 
+    /** True when either file of photo [name] is in [dir]. */
+    fun exists(name: String): Boolean =
+        isPhotoName(name) && PhotoVariant.entries.any { File(dir, fileName(name, it)).isFile }
+
     fun delete(names: Collection<String>) {
         for (name in names) {
             if (!isPhotoName(name)) continue

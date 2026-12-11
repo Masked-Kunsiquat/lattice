@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry
 
+import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -49,7 +50,7 @@ class EntryEditorViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = EntryEditorViewModel(journal, people, clock)
+        vm = EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle())
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -292,7 +293,7 @@ class EntryEditorViewModelTest {
         assertEquals(id, s.savedId)
         assertTrue(s.isNew)
 
-        val edit = EntryEditorViewModel(journal, people, FixedAppClock(now))
+        val edit = EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle())
         edit.load(id)
         await { edit.state.first { it.loaded } }
         edit.setText("second")

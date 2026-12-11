@@ -67,8 +67,16 @@ class AndroidPhotoStore(
 
     override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? =
         withContext(Dispatchers.IO) {
+            // After an interrupted swap, photos/ may be missing until start-up recovery puts it back.
+            awaitReady()
             val blob = files.readBlob(fileName, variant) ?: return@withContext null
             cipher.decrypt(blob, files.fileName(fileName, variant))
+        }
+
+    override suspend fun exists(fileName: String): Boolean =
+        withContext(Dispatchers.IO) {
+            awaitReady()
+            files.exists(fileName)
         }
 
     override suspend fun delete(fileNames: Collection<String>) {

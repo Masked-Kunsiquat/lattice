@@ -1,6 +1,12 @@
 package com.lattice.core.ui.di
 
+import coil3.ImageLoader
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.ui.photos.coilPlatformContext
+import com.lattice.core.ui.photos.createPhotoImageLoader
 import org.koin.dsl.module
 
-/** UI-layer definitions. Empty until a feature needs a shared UI dependency. */
-val uiModule = module { }
+/** UI-layer definitions: the single photo [ImageLoader] (memory cache only, decrypts through [PhotoStore]). */
+val uiModule = module {
+    single<ImageLoader> { createPhotoImageLoader(coilPlatformContext(), get<PhotoStore>()) }
+}

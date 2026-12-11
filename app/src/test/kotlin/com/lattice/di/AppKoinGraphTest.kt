@@ -21,13 +21,35 @@ import org.koin.core.annotation.KoinInternalApi
 import org.junit.Test
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.test.verify.definition
+import org.koin.test.verify.injectedParameters
 import org.koin.test.verify.verify
+import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.photos.PhotoFiles
+import com.lattice.core.data.photos.PhotoKeyStore
+import com.lattice.core.data.photos.PhotoSwap
+import java.io.File
 
 class AppKoinGraphTest {
-    /** File, String and the function types are constructor parameters of the photo classes that the definitions supply (a lambda or a default); SavedStateHandle is supplied by Koin's ViewModel factory at creation, not by a definition. */
+    /**
+     * Only what is supplied at runtime is whitelisted for every definition: the Android Context,
+     * WorkManager's WorkerParameters and the ViewModel factory's SavedStateHandle. The File, String
+     * and function parameters of the photo classes are declared per class: their definitions pass
+     * them (a path, a lambda or a default), so a new class needing one still fails here.
+     * (A suspend lambda compiles to Function1: it takes the continuation.)
+     */
     @OptIn(org.koin.core.annotation.KoinExperimentalAPI::class)
     @Test fun everyModuleVerifies() {
-        module { includes(allModules) }.verify(extraTypes = listOf(Context::class, WorkerParameters::class, SavedStateHandle::class, java.io.File::class, String::class, Function1::class, Function0::class))
+        module { includes(allModules) }.verify(
+            extraTypes = listOf(Context::class, WorkerParameters::class, SavedStateHandle::class),
+            injections = injectedParameters(
+                definition<PhotoFiles>(File::class),
+                definition<PhotoSwap>(File::class, Function1::class),
+                definition<PhotoKeyStore>(File::class, String::class),
+                definition<PhotoMaintenance>(Function1::class),
+                definition<ZipBackupTransfer>(Function0::class, Function1::class),
+            ),
+        )
     }
 
     /** The photo and backup-transfer bindings are declared (verify() above checks their dependencies resolve). */

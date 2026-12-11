@@ -29,6 +29,8 @@ class InMemoryPhotoStore : PhotoStore {
 
     override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? = files[fileName]
 
+    override suspend fun exists(fileName: String): Boolean = fileName in files
+
     override suspend fun delete(fileNames: Collection<String>) {
         deleteHook?.invoke()
         for (name in fileNames) {

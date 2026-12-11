@@ -30,6 +30,9 @@ import com.lattice.core.ui.components.emoji
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.entry.formatTime
+import com.lattice.features.journal.photos.PhotoSlot
+import com.lattice.features.journal.photos.ThumbnailSlot
+import com.lattice.features.journal.photos.TimelinePhotos
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -56,6 +59,7 @@ internal fun TimelineContent(
     onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    photo: PhotoSlot = ThumbnailSlot,
 ) {
     Scaffold(
         modifier = modifier,
@@ -89,7 +93,7 @@ internal fun TimelineContent(
             state.days.forEach { day ->
                 item(key = "day-${day.date}") { DayHeader(day, today) }
                 items(day.items, key = { it.id }) { item ->
-                    ItemRow(item, state, onClick = { onOpen(item.id) })
+                    ItemRow(item, state, photo, onClick = { onOpen(item.id) })
                 }
             }
         }
@@ -113,7 +117,7 @@ private fun DayHeader(day: DaySection, today: LocalDate) {
 }
 
 @Composable
-private fun ItemRow(item: TimelineItem, state: TimelineUiState, onClick: () -> Unit) {
+private fun ItemRow(item: TimelineItem, state: TimelineUiState, photo: PhotoSlot, onClick: () -> Unit) {
     val time = item.occurredAt.toLocalDateTime(state.zone).time
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
@@ -127,6 +131,7 @@ private fun ItemRow(item: TimelineItem, state: TimelineUiState, onClick: () -> U
         if (item.text.isNotBlank()) {
             Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 4)
         }
+        TimelinePhotos(item.photos, photo)
         val extras = buildList {
             item.trackers.forEach { t -> add(buildString { append(t.emoji).append(' ').append(t.tag); t.value?.let { append(' ').append(formatValue(it)) } }) }
             if (item.withPeople.isNotEmpty()) add("with " + item.withPeople.joinToString { it.displayName })

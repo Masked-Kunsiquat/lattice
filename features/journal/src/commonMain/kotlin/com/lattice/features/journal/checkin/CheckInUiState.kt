@@ -4,6 +4,7 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.model.PhotoRef
 
 /**
  * One tracker on the board with its current tap state. [count] is meaningful for COUNT,
@@ -35,6 +36,11 @@ data class CheckInUiState(
     /** The 8 most recent non-archived people, plus any selected person beyond them. */
     val people: List<PersonChip> = emptyList(),
     val note: String = "",
+    val photos: List<PhotoRef> = emptyList(),
+    /** True while picked photos are being read and stored, or staged ones put back. */
+    val addingPhotos: Boolean = false,
+    /** Photos can be added or removed (no save is running). */
+    val photosEditable: Boolean = true,
     val canSave: Boolean = false,
     val saved: Boolean = false,
     /** Every non-archived person, for the "more" list. */
