@@ -128,7 +128,7 @@ class PhotoSwapTest {
 
     @Test
     fun recoveryNeverInstallsAnEmptyStaging() = runTest {
-        // A v2 import: the staging folder is empty, so nothing proves the rows were replaced.
+        // An import without photos: the staging folder is empty, so nothing proves the rows were replaced.
         // photos/ stays; if the rows were replaced, its files are orphans the sweep removes.
         fill(photos, O)
         staging.mkdirs()

@@ -329,24 +329,37 @@ class ZipBackupTransferTest {
     }
 
     @Test
-    fun v3JsonAloneIsRefused() = runTest {
-        assertRefused(transfer().prepareImport(source(json(document(emptyList())))))
+    fun aFileThatIsNotAZipIsRefused() = runTest {
+        for (bytes in listOf(json(document(emptyList())), "hello".encodeToByteArray(), byteArrayOf())) {
+            val error = assertIs<DataResult.Error>(transfer().prepareImport(source(bytes)))
+            assertEquals(
+                "This file isn't a Lattice backup. Choose a Lattice export (.zip).",
+                assertIs<BackupFormatException>(error.throwable).message,
+            )
+            assertNoStaging()
+        }
         assertEquals(0, renewCalls)
     }
 
     @Test
-    fun v2JsonImportRemovesPhotos() = runTest {
+    fun aZipOfAnOlderFormatIsRefusedBeforeStaging() = runTest {
+        val old = json(document(listOf(row(1, A)))).decodeToString()
+            .replace("\"formatVersion\":$BACKUP_FORMAT_VERSION", "\"formatVersion\":3").encodeToByteArray()
+        assertRefused(transfer().prepareImport(source(zip("photos/$A.jpg" to image(A), "backup.json" to old))))
+    }
+
+    @Test
+    fun anExportWithoutPhotosRemovesPhotos() = runTest {
         store(A)
         rows.doc = document(listOf(row(1, A)))
-        val v2 = v2Json()
         val t = transfer()
-        val prepared = assertIs<DataResult.Success<PreparedImport>>(t.prepareImport(source(v2))).data
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(t.prepareImport(source(noPhotosZip()))).data
         assertEquals(0, prepared.photoCount)
         assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
         assertTrue(rows.doc.photos.isEmpty())
         assertTrue(files.dir.list().orEmpty().isEmpty())
         assertNoStaging()
-        assertEquals(0, renewCalls) // a JSON import writes no photo, so it leaves the key alone
+        assertEquals(1, renewCalls) // every zip import makes sure a photo key exists first
         assertFalse(File(root, "photos-swap").exists())
     }
 
@@ -473,13 +486,12 @@ class ZipBackupTransferTest {
     }
 
     @Test
-    fun jsonOverItsCapIsRefused() = runTest {
-        val v2 = v2Json()
-        assertRefused(transfer(jsonCap = v2.size - 1L).prepareImport(source(v2)))
-        val atCap = transfer(jsonCap = v2.size.toLong())
-        atCap.discard(prepare(atCap, v2))
-        val inZip = zip("backup.json" to json(document(emptyList())))
-        assertRefused(transfer(jsonCap = 10).prepareImport(source(inZip)))
+    fun backupJsonOverItsCapIsRefused() = runTest {
+        val doc = json(document(emptyList()))
+        val inZip = noPhotosZip()
+        assertRefused(transfer(jsonCap = doc.size - 1L).prepareImport(source(inZip)))
+        val atCap = transfer(jsonCap = doc.size.toLong())
+        atCap.discard(prepare(atCap, inZip))
     }
 
     @Test
@@ -636,7 +648,7 @@ class ZipBackupTransferTest {
         store(A)
         rows.doc = document(listOf(row(1, A)))
         val t = transfer()
-        val prepared = prepare(t, v2Json())
+        val prepared = prepare(t, noPhotosZip())
         rows.applyThenFail = true
         assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
         assertTrue(rows.doc.photos.isEmpty())
@@ -650,7 +662,7 @@ class ZipBackupTransferTest {
         rows.doc = document(listOf(row(1, A)))
         rows.restoreBuiltIns = true
         val t = transfer()
-        val prepared = prepare(t, v2Json())
+        val prepared = prepare(t, noPhotosZip())
         rows.applyThenFail = true
         assertIs<DataResult.Success<Unit>>(t.commitImport(prepared))
         assertTrue(rows.doc.photos.isEmpty())
@@ -666,7 +678,7 @@ class ZipBackupTransferTest {
         rows.doc = before
         rows.restoreBuiltIns = true
         val t = transfer()
-        val prepared = prepare(t, v2Json())
+        val prepared = prepare(t, noPhotosZip())
         rows.failReplace = true
         assertIs<DataResult.Error>(t.commitImport(prepared))
         assertEquals(before, rows.doc)
@@ -680,7 +692,7 @@ class ZipBackupTransferTest {
         val before = document(listOf(row(1, A)))
         rows.doc = before
         val t = transfer()
-        val prepared = prepare(t, v2Json())
+        val prepared = prepare(t, noPhotosZip())
         rows.failReplace = true
         assertIs<DataResult.Error>(t.commitImport(prepared))
         assertEquals(before, rows.doc)
@@ -779,13 +791,8 @@ class ZipBackupTransferTest {
         return -1
     }
 
-    /** A format 2 export: no `photos` list. */
-    private fun v2Json(): ByteArray {
-        val text = json(document(emptyList())).decodeToString()
-            .replace("\"formatVersion\":3", "\"formatVersion\":2")
-            .replace(",\"photos\":[]", "")
-        return text.encodeToByteArray()
-    }
+    /** An export with no photos: only `backup.json`. */
+    private fun noPhotosZip(doc: BackupDocument = document(emptyList())): ByteArray = zip("backup.json" to json(doc))
 
     companion object {
         fun document(photos: List<PhotoRow>) = BackupDocument(

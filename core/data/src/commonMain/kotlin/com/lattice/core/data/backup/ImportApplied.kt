@@ -6,7 +6,7 @@ import com.lattice.core.data.db.BUILTIN_LABELS
 /**
  * Whether [snapshot] is what [BackupRepository.replaceAll] leaves after importing [doc]: every row
  * of [doc] is in [snapshot], and every row of [snapshot] that [doc] lacks is a built-in category or
- * label that replaceAll restored because [doc] has none with its `builtin_key` (a v1 file, or one
+ * label that replaceAll restored because [doc] has none with its `builtin_key` (a file
  * edited by hand). Every other table must hold exactly [doc]'s rows. The document's own fields
  * (app, format version, export time) are ignored; snoozes are in neither.
  *

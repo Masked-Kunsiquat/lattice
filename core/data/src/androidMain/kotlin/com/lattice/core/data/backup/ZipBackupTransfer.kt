@@ -33,7 +33,7 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
- * Format 3 export and import: a zip of `backup.json` and `photos/<file_name>.jpg` (each full image,
+ * Export and import (format [BACKUP_FORMAT_VERSION]): a zip of `backup.json` and `photos/<file_name>.jpg` (each full image,
  * decrypted). It uses no `android.*` API, so host tests run it against a temp folder.
  *
  * - **Export** streams the zip: the images first, then `backup.json`, whose `photos` list keeps
@@ -41,8 +41,8 @@ import kotlin.uuid.Uuid
  *   It runs under the commit lock, finishes a pending swap first (an error if it cannot), and
  *   fails with [BackupTooLargeException] once the zip passes [zipCap] or `backup.json` passes
  *   [jsonCap]: an import would refuse that file.
- * - **Import** ([prepareImport]) streams the input. A JSON file (format 1 or 2 only) stages an
- *   empty folder. A zip first makes sure there is a photo key ([renewKeyIfUnusable]: only a
+ * - **Import** ([prepareImport]) streams the input, which must be a zip: anything else is refused
+ *   with [NOT_A_BACKUP] and nothing is staged. It first makes sure there is a photo key ([renewKeyIfUnusable]: only a
  *   missing key is replaced; a key that fails to unlock is an error), then re-processes each
  *   listed image through [processor] (so metadata is stripped and the thumbnails are rebuilt),
  *   encrypts both encodings and writes them to a new `photos-import-<millis>` folder under a
@@ -59,7 +59,7 @@ import kotlin.uuid.Uuid
  * @param awaitReady suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`);
  *   [export], [prepareImport] and [commitImport] call it first.
  * @param zipCap the most bytes read from a zip import (2 GB; smaller in tests).
- * @param jsonCap the most bytes of JSON read (a JSON file, or `backup.json` in a zip).
+ * @param jsonCap the most bytes of `backup.json` read.
  */
 class ZipBackupTransfer(
     private val rows: BackupRows,
@@ -165,7 +165,8 @@ class ZipBackupTransfer(
                 }
                 if (n > 0) input.unread(head, 0, n)
                 val isZip = n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
-                DataResult.Success(if (isZip) prepareZip(input) else prepareJson(input))
+                if (!isZip) throw BackupFormatException(NOT_A_BACKUP)
+                DataResult.Success(prepareZip(input))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: BackupFormatException) {
@@ -181,16 +182,6 @@ class ZipBackupTransfer(
                 )
             }
         }
-
-    /** A format 1 or 2 JSON file: the import keeps no photos, so it stages an empty folder. */
-    private fun prepareJson(input: InputStream): PreparedImport {
-        val bytes = input.readCapped(jsonCap) ?: throw BackupFormatException(TOO_BIG)
-        val doc = BackupCodec.decodeStandalone(bytes)
-        // No key renewal here: this import writes no photo, and a transient unwrap failure must
-        // not set a working photo.key aside for an import the user may still cancel.
-        val staging = newStagingDir()
-        return PreparedImport(doc, photoCount = 0, stagingName = staging.name)
-    }
 
     private suspend fun prepareZip(input: InputStream): PreparedImport {
         try {
@@ -442,6 +433,8 @@ class ZipBackupTransfer(
         private val PHOTO_ENTRY =
             Regex("photos/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.jpg")
 
+        /** Refusal for anything that is not a zip (an old JSON export, a text file, empty bytes). */
+        const val NOT_A_BACKUP = "This file isn't a Lattice backup. Choose a Lattice export (.zip)."
         private const val TOO_BIG = "This file is too large to be a Lattice export."
         private const val DAMAGED_ZIP = "This zip file is damaged, so it can't be imported."
         private const val NO_JSON = "This zip has no backup.json, so it isn't a Lattice export."

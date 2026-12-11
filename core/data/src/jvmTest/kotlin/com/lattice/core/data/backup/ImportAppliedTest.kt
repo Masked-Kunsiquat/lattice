@@ -26,7 +26,7 @@ class ImportAppliedTest {
 
     private val entry = EntryRow(7, EntryKind.ENTRY, 10, "2026-12-04", null, null, "imported", 10, 10)
 
-    /** A file that lacks every built-in category and label (a v1 file, or one edited by hand). */
+    /** A file that lacks every built-in category and label (one edited by hand). */
     private suspend fun docWithoutBuiltIns(): BackupDocument {
         val base = backup.snapshot()
         return base.copy(

@@ -5,7 +5,6 @@ import com.lattice.core.data.reminders.DateMath
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -32,21 +31,13 @@ object BackupCodec {
         json.encodeToString(BackupDocument.serializer(), doc).encodeToByteArray()
 
     /**
-     * Parses an export. Throws [BackupFormatException], and nothing else, when the bytes are not
-     * UTF-8 JSON, `app` is not `"lattice"`, `formatVersion` is newer than [BACKUP_FORMAT_VERSION]
-     * (or not a positive integer), a field is missing, unknown or of the wrong type, or a row is
-     * invalid (non-positive or duplicate id, a reference to a row that is not in the file, a bad
-     * date, a mood outside `[-1, 1]`, a check-in without a valence).
+     * Parses an export's `backup.json`. Throws [BackupFormatException], and nothing else, when the
+     * bytes are not UTF-8 JSON, `app` is not `"lattice"`, `formatVersion` is not
+     * [BACKUP_FORMAT_VERSION] (a higher one asks for an update), a field is missing, unknown or of
+     * the wrong type, or a row is invalid (non-positive or duplicate id, a reference to a row that
+     * is not in the file, a bad date, a mood outside `[-1, 1]`, a check-in without a valence).
      */
-    fun decode(bytes: ByteArray): BackupDocument = decode(bytes, standalone = false)
-
-    /**
-     * [decode] for a JSON file imported on its own (not from an export zip). A format 3 file is
-     * refused: its photos travel only in the zip, so importing the JSON alone would lose them.
-     */
-    fun decodeStandalone(bytes: ByteArray): BackupDocument = decode(bytes, standalone = true)
-
-    private fun decode(bytes: ByteArray, standalone: Boolean): BackupDocument {
+    fun decode(bytes: ByteArray): BackupDocument {
         val text = try {
             bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
         } catch (e: CharacterCodingException) {
@@ -63,22 +54,15 @@ object BackupCodec {
         val app = (obj["app"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         if (app != BACKUP_APP) throw BackupFormatException(NOT_LATTICE)
         val version = (obj["formatVersion"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-            ?: throw BackupFormatException("This Lattice export has no valid format version.")
+            ?: throw BackupFormatException(NO_VERSION)
         if (version > BACKUP_FORMAT_VERSION) {
             throw BackupFormatException(
                 "This export was made by a newer version of Lattice (format $version). Update Lattice to import it.",
             )
         }
-        if (version < 1) throw BackupFormatException("This Lattice export has no valid format version.")
-        if (standalone && version >= 3) throw BackupFormatException(STANDALONE_V3)
-
-        val source = when (version) {
-            1 -> upgradeV2(upgradeV1(obj))
-            2 -> upgradeV2(obj)
-            else -> obj
-        }
+        if (version != BACKUP_FORMAT_VERSION) throw BackupFormatException(NO_VERSION)
         val doc = try {
-            json.decodeFromJsonElement(BackupDocument.serializer(), source)
+            json.decodeFromJsonElement(BackupDocument.serializer(), obj)
         } catch (e: SerializationException) {
             throw BackupFormatException("This Lattice export is incomplete or damaged: ${e.message?.lineSequence()?.first()}", e)
         } catch (e: IllegalArgumentException) {
@@ -88,33 +72,10 @@ object BackupCodec {
         return doc
     }
 
-    private val V2_KEYS = listOf(
-        "detailCategories", "details", "dates", "gifts",
-        "relationshipLabels", "personLabels", "personLinks", "stayInTouch",
-    )
-
-    /** A format 1 file predates the people-memory tables: it must not carry them, and gets them empty. */
-    private fun upgradeV1(obj: JsonObject): JsonObject {
-        if (V2_KEYS.any { it in obj }) damaged("a format 1 file contains people-memory tables")
-        return JsonObject(
-            obj + V2_KEYS.associateWith { JsonArray(emptyList()) } +
-                ("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION)),
-        )
-    }
-
-    /** A format 2 file predates photos: it must not carry them, and gets them empty. */
-    private fun upgradeV2(obj: JsonObject): JsonObject {
-        if ("photos" in obj) damaged("a format ${(obj["formatVersion"] as? JsonPrimitive)?.content ?: 2} file contains photos")
-        return JsonObject(
-            obj + ("photos" to JsonArray(emptyList())) + ("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION)),
-        )
-    }
-
     private val PHOTO_FILE_NAME = Regex("^[0-9a-f-]{36}$")
 
     private const val NOT_LATTICE = "This file isn't a Lattice export."
-    private const val STANDALONE_V3 =
-        "This is the backup.json from inside a Lattice export. Import the whole .zip file instead, so its photos come too."
+    private const val NO_VERSION = "This Lattice export has no valid format version."
 
     private fun damaged(detail: String): Nothing =
         throw BackupFormatException("This Lattice export is incomplete or damaged: $detail.")

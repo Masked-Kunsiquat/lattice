@@ -14,7 +14,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 private const val ZIP_MIME = "application/zip"
-private const val JSON_MIME = "application/json"
 
 /**
  * The Storage Access Framework pickers behind [DocumentActions]: `CreateDocument` for export and
@@ -61,9 +60,8 @@ class DocumentIo(activity: ComponentActivity) {
         },
         openDocument = { onPicked ->
             onOpened = { uri -> onPicked { block -> read(uri, block) } }
-            // A zip export or an older JSON one. Some providers label either as text/plain or
-            // octet-stream; the importer sniffs the content and decides what is valid.
-            openLauncher.launch(arrayOf(ZIP_MIME, JSON_MIME, "text/plain", "application/octet-stream"))
+            // A zip export. Some providers label it octet-stream; the importer checks the content.
+            openLauncher.launch(arrayOf(ZIP_MIME, "application/octet-stream"))
         },
         // The persistable permission is taken by BackupFolderStore.setFolder, not here.
         pickFolder = { onPicked ->

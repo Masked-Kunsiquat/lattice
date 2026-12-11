@@ -91,10 +91,20 @@ class BackupCodecTest {
     @Test fun rejectsFutureVersionWithoutTouchingData() = runTest {
         val before = backup.snapshot()
         val json = BackupCodec.encode(before).decodeToString()
-        assertTrue("\"formatVersion\":3" in json)
-        val bytes = json.replace("\"formatVersion\":3", "\"formatVersion\":4").bytes()
+        assertTrue("\"formatVersion\":1" in json)
+        val bytes = json.replace("\"formatVersion\":1", "\"formatVersion\":2").bytes()
         assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
         assertEquals(before.entries, backup.snapshot().entries)
+    }
+
+    @Test fun onlyFormatOneIsRead() = runTest {
+        val json = BackupCodec.encode(backup.snapshot()).decodeToString()
+        val current = "\"formatVersion\":$BACKUP_FORMAT_VERSION"
+        assertTrue(current in json)
+        fun message(text: String) = assertFailsWith<BackupFormatException> { BackupCodec.decode(text.bytes()) }.message.orEmpty()
+        assertEquals("This Lattice export has no valid format version.", message(json.replace(current, "\"formatVersion\":0")))
+        assertTrue("newer version" in message(json.replace(current, "\"formatVersion\":2")))
+        assertTrue("incomplete or damaged" in message(json.replace(",\"photos\":[]", "")))
     }
 
     @Test fun rejectsOtherApp() = runTest {
@@ -164,7 +174,7 @@ class BackupCodecTest {
 
     @Test fun encodesDatabaseValues() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
-        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":3,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
+        assertTrue(json.startsWith("{\"app\":\"lattice\",\"formatVersion\":1,\"exportedAt\":${NOON.toEpochMilliseconds()}"), json.take(80))
         assertTrue("\"kind\":\"checkin\"" in json)
         assertTrue("\"mode\":\"in_person\"" in json)
         assertTrue("\"localDate\":\"2026-12-04\"" in json)
@@ -187,7 +197,7 @@ class BackupCodecTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val cases = listOf(
             json.replace("\"app\":\"lattice\",", ""),
-            json.replace("\"formatVersion\":3,", ""),
+            json.replace("\"formatVersion\":1,", ""),
             json.replace(Regex("\"exportedAt\":\\d+,"), ""),
             json.replace(Regex(",\"contexts\":\\[[^]]*]"), ""),
             json.replaceFirst(Regex("\"localDate\":\"[^\"]*\","), ""),
@@ -202,8 +212,8 @@ class BackupCodecTest {
     @Test fun rejectsBadValues() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val cases = listOf(
-            json.replace("\"formatVersion\":3", "\"formatVersion\":0"),
-            json.replace("\"formatVersion\":3", "\"formatVersion\":\"1\""),
+            json.replace("\"formatVersion\":1", "\"formatVersion\":0"),
+            json.replace("\"formatVersion\":1", "\"formatVersion\":\"1\""),
             json.replace("\"kind\":\"checkin\"", "\"kind\":\"dream\""),
             json.replace("{\"app\":\"lattice\",", "{\"app\":\"lattice\",\"extra\":1,"),
             json.replaceFirst(Regex("\"id\":\\d+"), "\"id\":0"),
@@ -252,7 +262,7 @@ class BackupCodecTest {
 
     @Test fun rejectsForeignJsonWithLatticeReason() {
         val e = assertFailsWith<BackupFormatException> {
-            BackupCodec.decode("{\"formatVersion\":3,\"items\":[]}".bytes())
+            BackupCodec.decode("{\"formatVersion\":1,\"items\":[]}".bytes())
         }
         assertTrue("Lattice" in e.reason, e.reason)
     }
