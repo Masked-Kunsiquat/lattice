@@ -45,6 +45,7 @@ import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.features.journal.photos.LocalPhotoPicker
+import com.lattice.features.journal.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -61,6 +62,8 @@ fun CheckInScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker = LocalPhotoPicker.current
+    // Picked photos come back here, even after the activity was recreated with the picker open.
+    ReceivePickedPhotos(picker, viewModel::addPhotos)
 
     // Preselect the route's face once. Saved, so a recreated screen doesn't undo the user's choice.
     var appliedFace by rememberSaveable { mutableStateOf<Face?>(null) }
@@ -84,7 +87,7 @@ fun CheckInScreen(
         onToggleWith = viewModel::toggleWith,
         onMode = viewModel::setMode,
         onNote = viewModel::setNote,
-        onAddPhotos = picker?.let { p -> { p.pick(viewModel::addPhotos) } },
+        onAddPhotos = picker?.let { p -> { p.pick() } },
         onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
         modifier = modifier,

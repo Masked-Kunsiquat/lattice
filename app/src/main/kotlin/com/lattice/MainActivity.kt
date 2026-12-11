@@ -56,7 +56,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         documentIo = DocumentIo(this)
-        photoPickerIo = PhotoPickerIo(this)
+        // The inbox is a process-wide single: it keeps a result that arrives while the activity is recreated.
+        photoPickerIo = PhotoPickerIo(this, get())
         notificationAccess = AndroidNotificationAccess(this)
         // Only on a fresh start, so rotation doesn't re-navigate.
         if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()

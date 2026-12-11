@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.lattice.features.journal.photos.PhotoPicker
+import com.lattice.features.journal.photos.PickedPhotoInbox
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -18,25 +19,24 @@ private const val READ_LIMIT = 50L * 1024 * 1024 + 1
  * storage or media permission. Construct it in the activity's `onCreate` (the launcher must be
  * registered before the activity is started).
  *
- * Like [DocumentIo], the pending callback lives in this object, so a result that arrives after the
- * activity was recreated is dropped and the user just picks again. A picked image is read only when
- * its source is invoked (by the photo store's add), never here.
+ * Results go to [inbox], which lives for the process: when the activity is recreated with the
+ * picker open, the ActivityResultRegistry hands the result to the new activity's launcher, and the
+ * inbox holds it until the screen registers again (no callback is kept here, unlike [DocumentIo]).
+ * A picked image is read only when its source is invoked (by the photo store's add), never here.
  */
-class PhotoPickerIo(activity: ComponentActivity) {
-    // The application's resolver: a source can outlive the activity (the ViewModel runs it).
+class PhotoPickerIo(activity: ComponentActivity, private val inbox: PickedPhotoInbox) {
+    // The application's resolver, not the activity's: a source can outlive the activity that
+    // received it (the ViewModel runs it), and the picker's read grant is the app's.
     private val resolver = activity.applicationContext.contentResolver
-    private var onPicked: ((List<suspend () -> ByteArray>) -> Unit)? = null
 
     private val launcher = activity.registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        val callback = onPicked
-        onPicked = null
-        if (uris.isNotEmpty()) callback?.invoke(uris.map { uri -> suspend { read(uri) } })
+        inbox.deliver(uris.map { uri -> suspend { read(uri) } })
     }
 
-    val picker = PhotoPicker { callback ->
-        onPicked = callback
-        launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
+    val picker = PhotoPicker(
+        launch = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        results = inbox,
+    )
 
     private suspend fun read(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
         val input = resolver.openInputStream(uri) ?: throw IOException("the photo could not be opened")
