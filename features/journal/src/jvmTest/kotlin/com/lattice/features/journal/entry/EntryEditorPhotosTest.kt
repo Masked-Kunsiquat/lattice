@@ -319,4 +319,24 @@ class EntryEditorPhotosTest {
         assertEquals(photos, await { journal.item(id).first { it?.text == "after" } }!!.photos)
         assertTrue(store.deleted.isEmpty())
     }
+
+    @Test fun aPickBeforeANewEntryLoadsIsAdded() {
+        val vm = editor()
+        vm.addPhotos(listOf(source(1)))
+        vm.load(null)
+        await { vm.state.first { it.photos.size == 1 && !it.addingPhotos } }
+    }
+
+    @Test fun anEditorAddingPhotosAsksBeforeLeaving() {
+        val vm = editor()
+        vm.load(null)
+        await { vm.state.first { it.loaded } }
+        assertFalse(vm.state.value.isDirty)
+        val slow = CompletableDeferred<Unit>()
+        vm.addPhotos(listOf({ slow.await(); byteArrayOf(1) }))
+        assertTrue(vm.state.value.isDirty)
+        slow.complete(Unit)
+        await { vm.state.first { it.photos.size == 1 && !it.addingPhotos } }
+        assertTrue(vm.state.value.isDirty)
+    }
 }

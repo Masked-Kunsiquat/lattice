@@ -77,10 +77,10 @@ data class EntryEditorUiState(
     val photosEditable: Boolean
         get() = loaded && !notFound && !saving && !saved
 
-    /** True when text, mood or time differs from [baseline], so leaving would lose changes. */
+    /** True when text, mood, time or photos differ from [baseline], or photos are still being added, so leaving would lose changes. */
     val isDirty: Boolean
         get() = baseline != null && (
-            text != baseline.text || mood != baseline.mood || occurredAt != baseline.occurredAt ||
+            addingPhotos || text != baseline.text || mood != baseline.mood || occurredAt != baseline.occurredAt ||
                 photos.map { it.fileName } != baseline.photos.map { it.fileName }
             )
 }
@@ -123,6 +123,8 @@ class EntryEditorViewModel(
                 )
             }
             restoreStagedPhotos()
+            // Picks held across a recreation can arrive before this; with no restore running they go in now.
+            stageQueuedPhotos()
             return
         }
         viewModelScope.launch {

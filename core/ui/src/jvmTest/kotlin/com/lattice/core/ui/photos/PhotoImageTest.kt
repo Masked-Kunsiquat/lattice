@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.v2.runComposeUiTest
+import coil3.EventListener
 import coil3.PlatformContext
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -118,7 +119,14 @@ class PhotoImageTest {
         val inner = InMemoryPhotoStore()
         val name = runBlocking { (inner.add(png()) as com.lattice.core.data.util.DataResult.Success).data.fileName }
         val store = FlakyReads(inner)
-        val loader = createPhotoImageLoader(PlatformContext.INSTANCE, store)
+        val successes = java.util.concurrent.atomic.AtomicInteger()
+        val loader = createPhotoImageLoader(PlatformContext.INSTANCE, store).newBuilder()
+            .eventListener(object : EventListener() {
+                override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+                    successes.incrementAndGet()
+                }
+            })
+            .build()
         setContent {
             LatticeTheme { PhotoImage(PhotoRef(name, 8, 6), PhotoVariant.THUMB, "Photo", imageLoader = loader) }
         }
@@ -127,8 +135,9 @@ class PhotoImageTest {
         }
         store.healthy = true
         mainClock.advanceTimeBy(1_100)
-        waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithContentDescription("Photo").fetchSemanticsNodes().isNotEmpty()
-        }
+        // The retry itself succeeds (the label alone shows while it is still loading).
+        waitUntil(timeoutMillis = 5_000) { successes.get() == 1 }
+        // And it is announced by its own label again, without the error.
+        onNodeWithContentDescription("Photo").assertExists()
     }
 }
