@@ -17,6 +17,7 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.ui.theme.LatticeTheme
@@ -104,5 +105,30 @@ class PhotoImageTest {
     @Test fun memoryCacheKeyIsNameAndVariant() {
         val key = PhotoKeyer.key(PhotoSource("abc", PhotoVariant.THUMB), coil3.request.Options(PlatformContext.INSTANCE))
         assertEquals("abc:THUMB", key)
+    }
+
+    /** Reads fail until [healthy]: a Keystore that comes back. */
+    private class FlakyReads(private val inner: InMemoryPhotoStore) : PhotoStore by inner {
+        @Volatile var healthy = false
+        override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? =
+            if (healthy) inner.read(fileName, variant) else null
+    }
+
+    @Test fun aPhotoThatFailsForAMomentLoadsOnARetry() = runComposeUiTest {
+        val inner = InMemoryPhotoStore()
+        val name = runBlocking { (inner.add(png()) as com.lattice.core.data.util.DataResult.Success).data.fileName }
+        val store = FlakyReads(inner)
+        val loader = createPhotoImageLoader(PlatformContext.INSTANCE, store)
+        setContent {
+            LatticeTheme { PhotoImage(PhotoRef(name, 8, 6), PhotoVariant.THUMB, "Photo", imageLoader = loader) }
+        }
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithContentDescription("Photo. $PHOTO_UNAVAILABLE").fetchSemanticsNodes().isNotEmpty()
+        }
+        store.healthy = true
+        mainClock.advanceTimeBy(1_100)
+        waitUntil(timeoutMillis = 5_000) {
+            onAllNodesWithContentDescription("Photo").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }

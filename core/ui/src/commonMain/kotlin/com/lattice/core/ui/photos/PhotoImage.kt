@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -15,11 +17,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import coil3.ImageLoader
+import kotlinx.coroutines.delay
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import org.koin.compose.koinInject
+
+/** How many times a failed photo is loaded again before it stays failed. */
+internal const val PHOTO_RETRIES = 3
 
 /** Shown, and announced, in place of a photo that cannot be read or decoded. */
 const val PHOTO_UNAVAILABLE = "This photo can't be opened"
@@ -30,6 +36,9 @@ const val PHOTO_UNAVAILABLE = "This photo can't be opened"
  * [contentDescription] is announced in both states (with [PHOTO_UNAVAILABLE] after it when the photo
  * failed). Pass null only under a parent that describes its photos itself (the timeline's "N photos"
  * row): the photo then exposes nothing to accessibility, the error text included.
+ *
+ * A failed load is tried again [PHOTO_RETRIES] times, 1, 2 and then 4 s apart (a read can fail for a
+ * moment, a Keystore error); errors are never cached, so each try reads the file again.
  */
 @Composable
 fun PhotoImage(
@@ -42,6 +51,14 @@ fun PhotoImage(
 ) {
     val source = remember(photo.fileName, variant) { PhotoSource(photo.fileName, variant) }
     var failed by remember(source) { mutableStateOf(false) }
+    var retries by remember(source) { mutableIntStateOf(0) }
+    LaunchedEffect(failed) {
+        if (failed && retries < PHOTO_RETRIES) {
+            delay(1_000L shl retries)
+            retries++
+            failed = false
+        }
+    }
     if (failed) {
         val label = contentDescription?.let { "$it. $PHOTO_UNAVAILABLE" }
         Box(
