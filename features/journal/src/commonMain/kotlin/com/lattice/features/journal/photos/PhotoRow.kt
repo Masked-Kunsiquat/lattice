@@ -37,7 +37,8 @@ private val ThumbSize = 96.dp
 /**
  * The editor's and check-in's photo row: thumbnails with a remove button, then "+" ("Add photos").
  * Removing asks first and only drops the photo from the draft. [onAdd] null hides "+" (no picker on
- * this platform); [adding] shows a spinner in its place while photos are being processed.
+ * this platform), and with no photos either the whole row is hidden; [adding] shows a spinner in
+ * its place while photos are being processed.
  * [thumb] draws one thumbnail (a seam for tests).
  */
 @Composable
@@ -52,6 +53,7 @@ internal fun PhotoRow(
     },
 ) {
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
+    if (onAdd == null && photos.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Photos", style = MaterialTheme.typography.labelLarge)
         Row(

@@ -18,6 +18,7 @@ import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import com.lattice.features.journal.photos.mergeRestored
 import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
@@ -155,7 +156,9 @@ class EntryEditorViewModel(
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY) ?: return
         viewModelScope.launch {
             val staged = restoreStaged(saved, photoStore) ?: return@launch
-            _state.update { it.copy(photos = staged) }
+            // Merge, like the check-in: a photo added while the restore was running stays.
+            _state.update { it.copy(photos = it.photos.mergeRestored(staged)) }
+            savedState[STAGED_PHOTOS_KEY] = _state.value.photos.toSaved()
         }
     }
 

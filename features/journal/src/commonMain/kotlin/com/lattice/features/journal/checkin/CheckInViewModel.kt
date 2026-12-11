@@ -19,6 +19,7 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import com.lattice.features.journal.photos.mergeRestored
 import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
@@ -64,7 +65,7 @@ class CheckInViewModel(
         if (saved != null) {
             viewModelScope.launch {
                 val staged = restoreStaged(saved, photoStore) ?: return@launch
-                form.update { it.copy(photos = it.photos + staged.filter { p -> it.photos.none { q -> q.fileName == p.fileName } }) }
+                form.update { it.copy(photos = it.photos.mergeRestored(staged)) }
             }
         }
     }

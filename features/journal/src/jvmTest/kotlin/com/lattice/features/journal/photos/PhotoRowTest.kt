@@ -56,4 +56,19 @@ class PhotoRowTest {
         waitForIdle()
         onNodeWithContentDescription("Add photos").assertDoesNotExist()
     }
+
+    @Test fun noPickerAndNoPhotosHidesTheRow() = runComposeUiTest {
+        var photos by mutableStateOf(emptyList<PhotoRef>())
+        setContent {
+            LatticeTheme {
+                PhotoRow(photos = photos, adding = false, onAdd = null, onRemove = {}, thumb = { p, _ -> Text("thumb ${p.fileName}") })
+            }
+        }
+        onNodeWithText("Photos").assertDoesNotExist()
+        // Saved photos still show (and can be removed) without a picker.
+        photos = this@PhotoRowTest.photos
+        waitForIdle()
+        onNodeWithText("Photos").assertExists()
+        onNodeWithText("thumb a").assertExists()
+    }
 }

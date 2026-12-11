@@ -5,7 +5,11 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
+import kotlinx.coroutines.CompletableDeferred
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.TestViewModels
 import kotlinx.coroutines.CoroutineScope
@@ -50,8 +54,8 @@ class EntryEditorPhotosTest {
         Dispatchers.resetMain()
     }
 
-    private fun editor(handle: SavedStateHandle = SavedStateHandle()): EntryEditorViewModel {
-        val vm = vms.track(EntryEditorViewModel(journal, people, clock, store, handle))
+    private fun editor(handle: SavedStateHandle = SavedStateHandle(), photoStore: PhotoStore = store): EntryEditorViewModel {
+        val vm = vms.track(EntryEditorViewModel(journal, people, clock, photoStore, handle))
         vm.state.onEach { }.launchIn(scope)
         return vm
     }
@@ -168,5 +172,55 @@ class EntryEditorPhotosTest {
         again.load(id)
         await { again.state.first { it.loaded } }
         assertTrue(again.state.value.photos.isEmpty())
+    }
+
+    /** [store], except that reads wait for [gate]: a restore stays in flight until it opens. */
+    private class GatedReads(private val inner: PhotoStore, val gate: CompletableDeferred<Unit>) : PhotoStore by inner {
+        override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? {
+            gate.await()
+            return inner.read(fileName, variant)
+        }
+    }
+
+    @Test fun aPhotoAddedWhileRestoringIsKept() {
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null)
+        await { first.state.first { it.loaded } }
+        first.addPhotos(listOf(source(1)))
+        val restored = await { first.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+
+        val gated = GatedReads(store, CompletableDeferred())
+        val second = editor(handle, gated)
+        second.load(null)
+        await { second.state.first { it.loaded } }
+        // Added while the restore is still checking the staged file.
+        second.addPhotos(listOf(source(2)))
+        val added = await { second.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
+        gated.gate.complete(Unit)
+        val merged = await { second.state.first { it.photos.size == 2 } }
+        assertEquals(setOf(restored, added), merged.photos.toSet())
+        assertEquals(2, handle.get<List<String>>(STAGED_PHOTOS_KEY)!!.size)
+    }
+
+    @Test fun editingOnlyTheTextKeepsThePhotos() {
+        val seed = editor()
+        seed.load(null)
+        await { seed.state.first { it.loaded } }
+        seed.setText("before")
+        seed.addPhotos(listOf(source(1), source(2)))
+        val photos = await { seed.state.first { it.photos.size == 2 && !it.addingPhotos } }.photos
+        seed.save()
+        val id = await { seed.state.first { it.savedId != null } }.savedId!!
+
+        val edit = editor()
+        edit.load(id)
+        await { edit.state.first { it.loaded && it.photos.size == 2 } }
+        edit.setText("after")
+        edit.save()
+        await { edit.state.first { it.saved } }
+        val stored = await { journal.item(id).first { it?.text == "after" } }!!
+        assertEquals(photos, stored.photos)
+        assertTrue(store.deleted.isEmpty())
     }
 }

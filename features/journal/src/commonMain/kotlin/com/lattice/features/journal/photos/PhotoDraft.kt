@@ -31,6 +31,13 @@ internal suspend fun restoreStaged(saved: List<String>?, store: PhotoStore): Lis
     }
 }
 
+/**
+ * The draft after a restore: the photos already in it (added while the restore was still checking
+ * files), then the [restored] ones it does not hold yet.
+ */
+internal fun List<PhotoRef>.mergeRestored(restored: List<PhotoRef>): List<PhotoRef> =
+    this + restored.filter { p -> none { it.fileName == p.fileName } }
+
 /** What adding a batch produced: the photos that were stored, and whether any were refused. */
 internal class StagedBatch(val added: List<PhotoRef>, val refused: Boolean)
 
