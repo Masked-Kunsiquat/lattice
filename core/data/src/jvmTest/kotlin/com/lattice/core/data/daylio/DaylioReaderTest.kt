@@ -122,4 +122,27 @@ class DaylioReaderTest {
         }
         assertEquals(DAYLIO_DAMAGED, e.message)
     }
+
+    @Test
+    fun aRepeatedMemberPathIsDamaged() = runTest {
+        // The reader and the importer could otherwise look at different copies of one path.
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("backup.daylio")); z.write(DaylioFixtures.bytes(doc, base64 = true)); z.closeEntry()
+            // ZipOutputStream refuses a repeated name: write another path and patch it below.
+            z.putNextEntry(java.util.zip.ZipEntry("p/${checksum('a')}")); z.write(ftyp("M4A ")); z.closeEntry()
+            z.putNextEntry(java.util.zip.ZipEntry("q/${checksum('a')}")); z.write(DaylioFixtures.JPEG); z.closeEntry()
+        }
+        val bytes = out.toByteArray()
+        // Rename "q/" to "p/" in both the local header and the central directory: two members, one path.
+        val name = "q/${checksum('a')}".encodeToByteArray()
+        var i = 0
+        while (i <= bytes.size - name.size) {
+            if (bytes.copyOfRange(i, i + name.size).contentEquals(name)) bytes[i] = 'p'.code.toByte()
+            i++
+        }
+        val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(bytes), walker) }
+        assertEquals(DAYLIO_DAMAGED, e.message)
+    }
 }

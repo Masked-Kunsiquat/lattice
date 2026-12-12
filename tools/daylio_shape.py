@@ -213,16 +213,28 @@ def image_kind(head):
     return "other"
 
 
+def is_name_char(c):
+    # TokenParser: Char.isLetterOrDigit() or '_' (letters, decimal digits); not every \w (e.g. '²').
+    # Kotlin tests UTF-16 units, so a character outside the BMP (a surrogate pair) never counts.
+    return c == "_" or (ord(c) <= 0xFFFF and (c.isalpha() or c.isdecimal()))
+
+
 def token_stats(texts, sigil):
     # Same rule as Lattice's TokenParser: the sigil at the start, after whitespace or after one of
     # ([{"' , then letters, digits or _.
-    pattern = re.compile(r"(?:^|(?<=[\s(\[{\"']))" + re.escape(sigil) + r"([^\W]+)")
+    boundary = re.compile(r"(?:^|(?<=[\s(\[{\"']))" + re.escape(sigil))
     notes_with = 0
     total = 0
     distinct = set()
     digit_led = 0
     for t in texts:
-        found = pattern.findall(t)
+        found = []
+        for m in boundary.finditer(t):
+            end = m.end()
+            while end < len(t) and is_name_char(t[end]):
+                end += 1
+            if end > m.end():
+                found.append(t[m.end():end])
         if found:
             notes_with += 1
         total += len(found)
@@ -315,8 +327,13 @@ def _import_checks(doc, z):
 
 
 def describe_csv(path):
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.reader(f))
+    csv.field_size_limit(64 * 1024 * 1024)  # long notes are fine; the default stops at 128 KB
+    try:
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            rows = list(csv.reader(f))
+    except (csv.Error, UnicodeDecodeError):
+        print("== CSV: could not be parsed")
+        return
     if not rows:
         print("== CSV: empty")
         return

@@ -49,6 +49,7 @@ suspend fun readDaylio(
 ): DaylioBackup {
     var json: ByteArray? = null
     var members = 0
+    val paths = HashSet<String>()
     var nameChars = 0L
     val heads = HashMap<String, Pair<String, ByteArray>>() // last segment -> (path, head)
     open { source ->
@@ -56,6 +57,8 @@ suspend fun readDaylio(
             // Every member's name is kept until the JSON is decoded: bound how many, and how long in all.
             nameChars += path.length
             if (++members > memberCap || nameChars > DAYLIO_MEMBER_NAME_CHARS) throw DaylioFormatException(DAYLIO_DAMAGED)
+            // Two members with one path: the importer could read a different copy from the one checked here.
+            if (!paths.add(path)) throw DaylioFormatException(DAYLIO_DAMAGED)
             if (path.endsWith(".daylio", ignoreCase = true)) {
                 json = member.readUpTo(jsonCap) ?: throw DaylioFormatException(DAYLIO_DAMAGED)
             } else {
