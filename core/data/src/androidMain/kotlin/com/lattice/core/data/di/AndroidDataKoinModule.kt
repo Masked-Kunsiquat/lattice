@@ -5,6 +5,8 @@ import com.lattice.core.data.db.getDatabase
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.daylio.JavaZipWalker
+import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.core.data.photos.AndroidPhotoStore
 import com.lattice.core.data.photos.BitmapPhotoProcessor
 import com.lattice.core.data.photos.PhotoCipher
@@ -39,6 +41,14 @@ val androidDataModule = module {
     single { PhotoSwap(androidContext().filesDir, get<AppClock>()) { get<BackupRows>().photoFileNames() } }
     // Lazy rows: building this must not open the database (a lost key would throw here).
     single { PhotoMaintenance(get(), get(), photoFileNames = { get<BackupRows>().photoFileNames() }) }
+    single<ZipWalker> { JavaZipWalker() }
+    single<DaylioPhotosReady> {
+        val maintenance = get<PhotoMaintenance>()
+        DaylioPhotosReady {
+            maintenance.awaitReady()
+            !maintenance.hasPendingSwap()
+        }
+    }
     single<BackupTransfer> {
         val clock = get<AppClock>()
         val keys = get<PhotoKeyStore>()

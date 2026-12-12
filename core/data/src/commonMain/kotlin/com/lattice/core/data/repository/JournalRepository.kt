@@ -17,6 +17,7 @@ import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.TrackerUse
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.photos.PhotoStore
@@ -55,7 +56,7 @@ class JournalRepository(
 
     /** Saves a new check-in at [AppClock.now] with its taps, contacts and note. Returns its id. */
     suspend fun saveCheckIn(draft: CheckInDraft): DataResult<Long> = dataCall {
-        val (id, orphans) = photoLock.withLock { db.writeTransaction {
+        val (id, orphans) = journalPhotoLock.withLock { db.writeTransaction {
             val now = clock.now()
             val nowMs = now.toEpochMilliseconds()
             val id = dao.insertEntry(
@@ -93,7 +94,7 @@ class JournalRepository(
      * Returns the entry's id, or [AppError.DatabaseError.NotFound] if [id] does not exist.
      */
     suspend fun saveEntry(id: Long?, draft: EntryDraft): DataResult<Long> = dataCall {
-        val (savedId, orphans) = photoLock.withLock { db.writeTransaction {
+        val (savedId, orphans) = journalPhotoLock.withLock { db.writeTransaction {
             val nowMs = clock.now().toEpochMilliseconds()
             val occurredMs = draft.occurredAt.toEpochMilliseconds()
             val entryId = if (id == null) {
@@ -141,7 +142,7 @@ class JournalRepository(
 
     /** Deletes an entry and (by cascade) all its rows. [AppError.DatabaseError.NotFound] if absent. */
     suspend fun delete(id: Long): DataResult<Unit> = dataCall {
-        val names = photoLock.withLock {
+        val names = journalPhotoLock.withLock {
             db.writeTransaction {
                 val names = photoDao.forEntry(id).map { it.fileName }
                 if (dao.deleteEntry(id) == 0) throw AppError.DatabaseError.NotFound()
@@ -184,7 +185,7 @@ class JournalRepository(
         try {
             // Lookup and delete under the photo lock: no save can add a row naming one of these
             // files between the two.
-            photoLock.withLock {
+            journalPhotoLock.withLock {
                 val referenced = photoDao.allFileNames().toHashSet()
                 val unreferenced = names.filter { it !in referenced }
                 if (unreferenced.isNotEmpty()) photoStore.delete(unreferenced)
@@ -213,7 +214,7 @@ class JournalRepository(
      * Deletes and re-inserts [entryId]'s text-derived rows from [text]. Never touches tap events or
      * contacts. Call it inside a write transaction.
      */
-    private suspend fun rebuildTextRows(entryId: Long, text: String) {
+    internal suspend fun rebuildTextRows(entryId: Long, text: String) {
         dao.deleteTextEvents(entryId)
         dao.deleteMentions(entryId)
         dao.deleteContexts(entryId)
@@ -269,12 +270,48 @@ class JournalRepository(
 
     private fun localDateOf(instant: Instant, zone: TimeZone): LocalDate = instant.toLocalDateTime(zone).date
 
-    private companion object {
-        /**
-         * One per process: every photo-row write (each save and delete transaction) and every
-         * post-commit lookup-and-delete of photo files runs under it, so a file is never deleted
-         * after a lookup that missed a row committed in between.
-         */
-        val photoLock = Mutex()
+    /**
+     * Inserts an imported check-in with its own time and stored date, its TAP events, its text rows
+     * and its photo rows (in order). Writes no contact. Call it inside a write transaction under
+     * [journalPhotoLock].
+     */
+    internal suspend fun insertImportedCheckIn(
+        occurredAtMs: Long,
+        localDate: LocalDate,
+        mood: Mood,
+        note: String,
+        taps: List<TrackerTap>,
+        photos: List<PhotoRef>,
+        nowMs: Long,
+    ): Long {
+        val id = dao.insertEntry(
+            EntryEntity(
+                kind = EntryKind.CHECKIN,
+                occurredAt = occurredAtMs,
+                localDate = localDate.toString(),
+                valence = mood.valence,
+                energy = mood.energy,
+                text = note,
+                createdAt = nowMs,
+                updatedAt = nowMs,
+            ),
+        )
+        if (taps.isNotEmpty()) {
+            dao.insertEvents(taps.map { TrackerEventEntity(entryId = id, trackerId = it.trackerId, value = it.value, source = EventSource.TAP) })
+        }
+        rebuildTextRows(id, note)
+        replacePhotos(id, photos, nowMs)
+        return id
     }
+
+    /** How many entries occurred at any of [epochMs] (chunked under SQLite's variable limit). */
+    internal suspend fun countOccurredAt(epochMs: Collection<Long>): Int =
+        epochMs.distinct().chunked(500).sumOf { dao.countAt(it) }
 }
+
+/**
+ * One per process: every photo-row write (each save and delete transaction, and an import's
+ * transaction) and every post-commit lookup-and-delete of photo files runs under it, so a file is
+ * never deleted after a lookup that missed a row committed in between.
+ */
+internal val journalPhotoLock = Mutex()
