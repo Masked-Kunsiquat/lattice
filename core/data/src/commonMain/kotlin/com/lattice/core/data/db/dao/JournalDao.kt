@@ -19,6 +19,9 @@ interface JournalDao {
     @Insert
     suspend fun insertEntry(entry: EntryEntity): Long
 
+    @Query("SELECT COUNT(*) FROM entries WHERE occurred_at IN (:epochMs)")
+    suspend fun countAt(epochMs: List<Long>): Int
+
     @Query("SELECT * FROM entries WHERE id = :id")
     suspend fun getEntry(id: Long): EntryEntity?
 

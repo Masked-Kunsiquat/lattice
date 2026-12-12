@@ -1,0 +1,313 @@
+package com.lattice.core.data.daylio
+
+import com.lattice.core.data.daylio.DaylioFixtures.JPEG
+import com.lattice.core.data.daylio.DaylioFixtures.checksum
+import com.lattice.core.data.daylio.DaylioFixtures.document
+import com.lattice.core.data.daylio.DaylioFixtures.entry
+import com.lattice.core.data.daylio.DaylioFixtures.ftyp
+import com.lattice.core.data.daylio.DaylioFixtures.zip
+import com.lattice.core.data.db.ContextKind
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.photos.StoredPhoto
+import com.lattice.core.data.repository.RepoFixture
+import com.lattice.core.data.repository.ok
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class DaylioImporterTest {
+    /** Records what it is handed; can refuse or cancel. */
+    private class RecordingStore(private val inner: InMemoryPhotoStore = InMemoryPhotoStore()) : PhotoStore by inner {
+        var adds = 0
+        var largest = 0
+        var refuse = false
+        var cancel = false
+        override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> {
+            adds++
+            largest = maxOf(largest, bytes.size)
+            if (cancel) throw CancellationException("left the screen")
+            inner.fail = refuse
+            return inner.add(bytes)
+        }
+    }
+
+    private val f = RepoFixture()
+    private val store = RecordingStore()
+    private val importer = DaylioImporter(f.db, f.journal, store, f.clock)
+    private val walker = JavaZipWalker()
+    private val dao get() = f.db.backupDao()
+
+    @AfterTest fun close() = f.close()
+
+    private suspend fun backupOf(doc: DaylioDocument, members: Map<String, ByteArray> = emptyMap()): Pair<DaylioBackup, OpenFile> {
+        val open = openBytes(zip(doc, members))
+        return readDaylio(open, walker) to open
+    }
+
+    private suspend fun rowsFor(doc: DaylioDocument) = defaultRows(doc, f.trackers.all().first())
+
+    private suspend fun run(doc: DaylioDocument, members: Map<String, ByteArray> = emptyMap(), edit: (List<ActivityRow>) -> List<ActivityRow> = { it }): DataResult<DaylioImportReport> {
+        val (backup, open) = backupOf(doc, members)
+        return importer.import(backup, edit(rowsFor(doc)), open, walker)
+    }
+
+    @Test
+    fun importsCheckInsAtOriginalTimeAndDate() = runTest {
+        // 03:30 UTC on the 15th, written 5 h behind UTC: the 14th. The clock's zone is UTC.
+        val late = entry(1, 1_647_315_000_000L, offset = -5 * 3_600_000L)
+        // 2022-03-13 07:30 UTC, the US spring-forward morning, written at -4 h (after the change): 03:30 on the 13th.
+        val dst = entry(2, 1_647_156_600_000L, offset = -4 * 3_600_000L)
+        val report = ok(run(document(entries = listOf(late, dst))))
+        assertEquals(2, report.entries)
+        val rows = dao.entries().sortedBy { it.occurredAt }
+        assertEquals(listOf("2022-03-13", "2022-03-14"), rows.map { it.localDate })
+        assertEquals(listOf(1_647_156_600_000L, 1_647_315_000_000L), rows.map { it.occurredAt })
+        assertTrue(rows.all { it.kind == EntryKind.CHECKIN && it.energy == null && it.valence == Face.GREAT.valence })
+        assertEquals(TimeZone.UTC, f.clock.timeZone())
+    }
+
+    @Test
+    fun mapsMoodTapsSleepAndCountOne() = runTest {
+        val tags = listOf(
+            DaylioTag(10, "walk", 1, 1, 0),
+            DaylioTag(11, "6-8 hours", 2, 1, 0),
+            DaylioTag(12, "old thing", 2, 2, 1),
+            DaylioTag(13, "espresso", 2, 3, 0),
+        )
+        val doc = document(tags = tags, entries = listOf(entry(1, 1_650_000_000_000L, mood = 4, tags = listOf(10, 11, 12, 13))))
+        val coffee = f.trackerId("coffee")
+        ok(run(doc) { rows -> rows.map { if (it.tagId == 13L) it.copy(choice = ActivityChoice.ExistingTracker(coffee)) else it } })
+        val entry = dao.entries().single()
+        assertEquals(Face.BAD.valence, entry.valence)
+        val events = dao.trackerEvents().associateBy { it.trackerId }
+        assertTrue(events.values.all { it.source == EventSource.TAP })
+        assertEquals(null, events.getValue(f.trackerId("walk")).value)
+        assertEquals(7.0, events.getValue(f.trackerId("sleep")).value)
+        assertEquals(1.0, events.getValue(coffee).value)
+        val created = f.trackers.all().first().single { it.tag == "old_thing" }
+        assertEquals("old thing", created.label)
+        assertEquals(false, created.onBoard)
+        assertEquals(true, created.archived)
+        assertEquals(null, events.getValue(created.id).value)
+    }
+
+    @Test
+    fun clashingNameGetsDaylioLabel() = runTest {
+        val doc = document(tags = listOf(DaylioTag(10, "Coffee", 1, 1, 0)), entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10))))
+        ok(run(doc))
+        val created = f.trackers.all().first().single { it.tag == "coffee_2" }
+        assertEquals("Coffee (Daylio)", created.label)
+    }
+
+    @Test
+    fun placesAndContextsComeFromTheTokenLine() = runTest {
+        val tags = listOf(DaylioTag(10, "Green Park", 1, 1, 0), DaylioTag(11, "road trip", 1, 2, 0), DaylioTag(12, "ignored", 1, 3, 0))
+        val doc = document(tags = tags, entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10, 11, 12), note = "<b>hi</b>", title = "Day")))
+        ok(run(doc) { rows ->
+            rows.map {
+                when (it.tagId) {
+                    10L -> it.copy(choice = ActivityChoice.Place)
+                    11L -> it.copy(choice = ActivityChoice.Context)
+                    else -> it.copy(choice = ActivityChoice.Skip)
+                }
+            }
+        })
+        assertEquals("Day\nhi\n~green_park +road_trip", dao.entries().single().text)
+        val contexts = dao.contexts().map { it.kind to it.value }.toSet()
+        assertEquals(setOf(ContextKind.PLACE to "green_park", ContextKind.CONTEXT to "road_trip"), contexts)
+        assertEquals(0, dao.trackerEvents().size)
+        assertTrue(f.trackers.all().first().none { it.tag == "ignored" })
+    }
+
+    @Test
+    fun noContactsWritten() = runTest {
+        ok(run(document(entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10), note = "with @nobody")))))
+        assertEquals(0, dao.contacts().size)
+    }
+
+    @Test
+    fun photosComeInOrderAndOthersAreNotPhotos() = runTest {
+        val assets = listOf(DaylioAssetRow(1, checksum('b'), 1), DaylioAssetRow(2, checksum('a'), 1), DaylioAssetRow(3, checksum('c'), 2))
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2, 3))), assets = assets)
+        val members = mapOf(
+            "/assets/photos/2022/4/${checksum('a')}" to JPEG + byteArrayOf(1),
+            "/assets/photos/2022/4/${checksum('b')}" to JPEG + byteArrayOf(2),
+            "/assets/audio/2022/4/${checksum('c')}" to ftyp("M4A "),
+        )
+        val report = ok(run(doc, members))
+        assertEquals(0, report.photosLeftOut)
+        val photos = dao.photos().sortedBy { it.position }
+        assertEquals(2, photos.size)
+        assertEquals(listOf(2.toByte(), 1.toByte()), photos.map { store.read(it.fileName, PhotoVariant.FULL)!!.last() })
+    }
+
+    @Test
+    fun refusedPhotoCountedEntryStays() = runTest {
+        store.refuse = true
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val report = ok(run(doc, mapOf("p/${checksum('a')}" to JPEG)))
+        assertEquals(DaylioImportReport(entries = 1, photosLeftOut = 1), report)
+        assertEquals(1, dao.entries().size)
+        assertEquals(0, dao.photos().size)
+    }
+
+    @Test
+    fun oversizedPhotoIsLeftOutNotRead() = runTest {
+        val small = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = 64, photosReady = { true })
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('b'), 1)))
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG + ByteArray(10_000), "p/${checksum('b')}" to JPEG))
+        val report = ok(small.import(backup, rowsFor(doc), open, walker))
+        assertEquals(1, report.photosLeftOut)
+        assertEquals(1, store.adds)
+        assertTrue(store.largest <= 65)
+        assertEquals(1, dao.photos().size)
+    }
+
+    @Test
+    fun failureMidTransactionWritesNothing() = runTest {
+        val trackersBefore = f.trackers.all().first().size
+        val doc = document(
+            tags = listOf(DaylioTag(10, "brand new", 1, 1, 0)),
+            entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10)), entry(2, 1_650_100_000_000L, tags = listOf(10))),
+        )
+        importer.beforeEntry = { index -> if (index == 1) error("boom") }
+        val result = run(doc)
+        assertIs<DataResult.Error>(result)
+        assertEquals(0, dao.entries().size)
+        assertEquals(trackersBefore, f.trackers.all().first().size)
+    }
+
+    @Test
+    fun cancelDuringPhotosWritesNothing() = runTest {
+        store.cancel = true
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        assertFailsWith<CancellationException> { run(doc, mapOf("p/${checksum('a')}" to JPEG)) }
+        assertEquals(0, dao.entries().size)
+    }
+
+    @Test
+    fun emptyDaylioEntryImportsWithEmptyNote() = runTest {
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L), entry(2, 1_650_100_000_000L, note = "<p> </p><br>")))
+        ok(run(doc))
+        assertEquals(listOf("", ""), dao.entries().map { it.text })
+    }
+
+    @Test
+    fun secondRunIsRefusedBeforePhotos() = runTest {
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val members = mapOf("p/${checksum('a')}" to JPEG)
+        ok(run(doc, members))
+        val addsAfterFirst = store.adds
+        val (backup, _) = backupOf(doc, members)
+        val summary = importer.summarize(backup)
+        assertEquals("This Daylio backup is already in your journal.", (summary as DataResult.Error).throwable.message)
+        val second = run(doc, members)
+        assertIs<DataResult.Error>(second)
+        assertEquals(addsAfterFirst, store.adds)
+        assertEquals(1, dao.entries().size)
+    }
+
+    @Test
+    fun summaryCountsEntriesPhotosAndOthers() = runTest {
+        val assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('c'), 2))
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))), assets = assets)
+        val (backup, _) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG, "v/${checksum('c')}" to ftyp("isom")))
+        assertEquals(DaylioSummary(entries = 1, photos = 1, others = 1), ok(importer.summarize(backup)))
+    }
+
+    @Test
+    fun pendingPhotoSwapRefusesBeforeAnything() = runTest {
+        val blocked = DaylioImporter(f.db, f.journal, store, f.clock, DAYLIO_PHOTO_CAP, photosReady = { false })
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        val result = blocked.import(backup, rowsFor(doc), open, walker)
+        assertEquals("Some photos are still being restored. Restart Lattice to try again.", (result as DataResult.Error).throwable.message)
+        assertEquals(0, store.adds)
+        assertEquals(0, dao.entries().size)
+    }
+
+    @Test
+    fun storeFailureOtherThanRefusalAbortsWithNothingWritten() = runTest {
+        val failing = object : PhotoStore by InMemoryPhotoStore() {
+            override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> =
+                DataResult.Error(com.lattice.core.data.util.AppError.Unexpected(java.io.IOException("disk full")))
+        }
+        val importer = DaylioImporter(f.db, f.journal, failing, f.clock)
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        assertIs<DataResult.Error>(importer.import(backup, rowsFor(doc), open, walker))
+        assertEquals(0, dao.entries().size)
+    }
+
+    @Test
+    fun anAssetUsedTwiceGetsAFileEachTime() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 1)), entry(2, 1_650_100_000_000L, assets = listOf(1))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1)),
+        )
+        val report = ok(run(doc, mapOf("p/${checksum('a')}" to JPEG)))
+        assertEquals(0, report.photosLeftOut)
+        val photos = dao.photos()
+        assertEquals(2, photos.size)
+        assertEquals(2, photos.map { it.fileName }.distinct().size)
+    }
+
+    @Test
+    fun twoAssetRowsWithOneChecksumBothComeIn() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('a'), 1)),
+        )
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        assertEquals(DaylioSummary(entries = 1, photos = 2, others = 0), ok(importer.summarize(backup)))
+        val report = ok(importer.import(backup, rowsFor(doc), open, walker))
+        assertEquals(0, report.photosLeftOut)
+        assertEquals(2, dao.photos().size)
+    }
+
+    @Test
+    fun twoActivitiesOnOneCountTrackerCountTwice() = runTest {
+        val count = f.trackers.all().first().first { it.kind == com.lattice.core.data.db.TrackerKind.COUNT && !it.archived }
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10, 11))))
+        ok(run(doc) { rows -> rows.map { it.copy(choice = ActivityChoice.ExistingTracker(count.id)) } })
+        val events = dao.trackerEvents().filter { it.trackerId == count.id }
+        assertEquals(listOf(1.0, 1.0), events.map { it.value })
+    }
+
+    @Test
+    fun aPhotoMemberMissingOnTheSecondReadRefusesWithNothingWritten() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1)),
+        )
+        val backup = readDaylio(openBytes(zip(doc, mapOf("p/${checksum('a')}" to JPEG))), walker)
+        // The picked file changed between reading and importing: the photo is gone.
+        val changed = openBytes(zip(doc))
+        val result = importer.import(backup, rowsFor(doc), changed, walker)
+        assertEquals(DAYLIO_DAMAGED, assertIs<DataResult.Error>(result).throwable.message)
+        assertEquals(0, dao.entries().size)
+    }
+
+    @Test
+    fun otherAttachmentsAreCountedPerMember() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))),
+            assets = listOf(DaylioAssetRow(1, checksum('m'), 2), DaylioAssetRow(2, checksum('m'), 2)),
+        )
+        val (backup, _) = backupOf(doc, mapOf("a/${checksum('m')}" to ftyp("M4A ")))
+        assertEquals(DaylioSummary(entries = 1, photos = 0, others = 1), ok(importer.summarize(backup)))
+    }
+}

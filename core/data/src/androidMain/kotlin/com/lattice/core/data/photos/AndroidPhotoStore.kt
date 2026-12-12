@@ -40,11 +40,8 @@ class AndroidPhotoStore(
             if (bytes.size > MAX_SOURCE_BYTES) return@withContext refused
             val name = Uuid.random().toString()
             try {
-                val processed = try {
-                    processor.process(bytes)
-                } catch (e: OutOfMemoryError) {
-                    null
-                } ?: return@withContext refused
+                // Null is a permanent refusal (undecodable); running out of memory is not (caught below).
+                val processed = processor.process(bytes) ?: return@withContext refused
                 val full = cipher.encrypt(processed.full, files.fileName(name, PhotoVariant.FULL))
                 val thumb = cipher.encrypt(processed.thumb, files.fileName(name, PhotoVariant.THUMB))
                 // Checked again under the folder lock: a swap that started while this photo was
@@ -62,6 +59,10 @@ class AndroidPhotoStore(
             } catch (e: Exception) {
                 files.delete(listOf(name))
                 DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
+            } catch (e: OutOfMemoryError) {
+                // Memory may come back: not PHOTO_CANT_ADD, which the Daylio import treats as for good.
+                files.delete(listOf(name))
+                DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD_NOW))
             }
         }
 
@@ -86,7 +87,7 @@ class AndroidPhotoStore(
 
     private companion object {
         const val MAX_SOURCE_BYTES = 50 * 1024 * 1024
-        const val CANT_ADD = "This photo can't be added."
+        const val CANT_ADD = PHOTO_CANT_ADD
         const val CANT_ADD_NOW = "This photo can't be added right now."
     }
 }

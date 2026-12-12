@@ -2,6 +2,7 @@ package com.lattice.core.data.di
 
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.backup.BackupRows
+import com.lattice.core.data.daylio.DaylioImporter
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
@@ -27,4 +28,8 @@ val commonDataModule = module {
     singleOf(::RelationshipRepository)
     singleOf(::ReminderRepository)
     singleOf(::BackupRepository) { bind<BackupRows>() }
+    single { DaylioImporter(get(), get(), get(), get(), photosReady = getOrNull<DaylioPhotosReady>() ?: { true }) }
 }
+
+/** Platform answer to "can photos be stored now?" for the Daylio import (Android: recovery done, no pending swap). */
+fun interface DaylioPhotosReady : suspend () -> Boolean

@@ -7,6 +7,9 @@ data class StoredPhoto(val fileName: String, val width: Int, val height: Int)
 
 enum class PhotoVariant { FULL, THUMB }
 
+/** [PhotoStore.add]'s message for a photo it will never take (too big, or it doesn't decode); any other error may be transient. */
+const val PHOTO_CANT_ADD = "This photo can't be added."
+
 /** Where photo files live. Platform code implements it; the repository only knows file names. */
 interface PhotoStore {
     /** Orients, shrinks, strips, encrypts and writes [bytes] as a new unreferenced photo. InvalidInput("This photo can't be added.") when too big or undecodable. */

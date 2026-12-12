@@ -1,5 +1,6 @@
 package com.lattice.core.data.testing
 
+import com.lattice.core.data.photos.PHOTO_CANT_ADD
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.photos.StoredPhoto
@@ -21,7 +22,7 @@ class InMemoryPhotoStore : PhotoStore {
     val deleted: List<String> get() = deletedNames.toList()
 
     override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> {
-        if (fail) return DataResult.Error(AppError.ValidationError.InvalidInput("This photo can't be added."))
+        if (fail) return DataResult.Error(AppError.ValidationError.InvalidInput(PHOTO_CANT_ADD))
         val name = UUID.randomUUID().toString()
         files[name] = bytes
         return DataResult.Success(StoredPhoto(name, 100, 80))
