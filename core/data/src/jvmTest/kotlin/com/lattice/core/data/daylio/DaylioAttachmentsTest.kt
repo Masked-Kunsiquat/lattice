@@ -66,4 +66,44 @@ class DaylioAttachmentsTest {
         assertEquals(big.size, file.bytes.size())
         assertTrue(file.largestWrite <= 64 * 1024, "largest write ${file.largestWrite}")
     }
+
+    @Test
+    fun anAttachmentOverTheCapStopsWithAnError() = runTest {
+        val big = ftyp("isom") + ByteArray(4096)
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('v'), 2)))
+        val open = openBytes(zip(doc, mapOf("v/${checksum('v')}" to big)))
+        val saved = LinkedHashMap<String, Saved>()
+        val result = saveOtherAttachments(readDaylio(open, walker), open, walker, recorder(saved), cap = 1000)
+        assertEquals(DAYLIO_DAMAGED, (result as com.lattice.core.data.util.DataResult.Error).throwable.message)
+        assertTrue(saved.values.all { it.bytes.size() <= 1000 })
+    }
+
+    @Test
+    fun aRepeatedMemberIsSavedOnce() = runTest {
+        val m4a = ftyp("M4A ")
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 2)))
+        val open = openBytes(zip(doc, mapOf("a/${checksum('a')}" to m4a)))
+        val backup = readDaylio(open, walker)
+        // A zip that lists the same member path twice.
+        val twice = ZipWalker { source, visit ->
+            walker.walk(source) { path, member ->
+                if (path.endsWith(checksum('a'))) {
+                    val bytes = member.readUpTo(1_000)!!
+                    repeat(2) { visit(path, openSource(bytes)) }
+                } else {
+                    visit(path, member)
+                }
+            }
+        }
+        val saved = LinkedHashMap<String, Saved>()
+        assertEquals(1, ok(saveOtherAttachments(backup, open, twice, recorder(saved))))
+        assertEquals(1, saved.size)
+    }
+
+    private fun openSource(bytes: ByteArray): com.lattice.core.data.backup.BackupSource {
+        var pos = 0
+        return com.lattice.core.data.backup.BackupSource { buffer ->
+            if (pos >= bytes.size) -1 else minOf(buffer.size, bytes.size - pos).also { n -> bytes.copyInto(buffer, 0, pos, pos + n); pos += n }
+        }
+    }
 }

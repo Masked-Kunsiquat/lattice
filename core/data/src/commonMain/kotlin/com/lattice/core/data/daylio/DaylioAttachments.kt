@@ -27,9 +27,16 @@ private fun mimeFor(extension: String): String = when (extension) {
  * Copies every attachment that isn't a photo (videos, audio…) out of the `.daylio` file through
  * [create], unencrypted: only on the owner's request, into a folder they picked. Each is named by
  * the local date of the first entry (in time order) that holds it, numbered from 1 per date.
- * Returns how many were saved.
+ * Each member path is written once, and at most [cap] bytes are written in all (a member that
+ * inflates past it stops the copy with [DAYLIO_DAMAGED]). Returns how many were saved.
  */
-suspend fun saveOtherAttachments(backup: DaylioBackup, open: OpenFile, zip: ZipWalker, create: CreateFile): DataResult<Int> = dataCall {
+suspend fun saveOtherAttachments(
+    backup: DaylioBackup,
+    open: OpenFile,
+    zip: ZipWalker,
+    create: CreateFile,
+    cap: Long = DAYLIO_ZIP_CAP,
+): DataResult<Int> = dataCall {
     val names = LinkedHashMap<String, Pair<String, String>>() // member path -> (file name, mime)
     val perDate = HashMap<LocalDate, Int>()
     val seen = HashSet<Long>()
@@ -44,16 +51,20 @@ suspend fun saveOtherAttachments(backup: DaylioBackup, open: OpenFile, zip: ZipW
     }
     if (names.isEmpty()) return@dataCall 0
     var saved = 0
+    var written = 0L
     try {
         open { source ->
             zip.walk(source) { path, member ->
-                val (name, mime) = names[path] ?: return@walk
+                val (name, mime) = names.remove(path) ?: return@walk
                 create(name, mime) { sink ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         val n = member.read(buffer)
                         if (n < 0) break
-                        if (n > 0) sink.write(buffer, 0, n)
+                        if (n == 0) continue
+                        if (written + n > cap) throw DaylioFormatException(DAYLIO_DAMAGED)
+                        sink.write(buffer, 0, n)
+                        written += n
                     }
                 }
                 saved++

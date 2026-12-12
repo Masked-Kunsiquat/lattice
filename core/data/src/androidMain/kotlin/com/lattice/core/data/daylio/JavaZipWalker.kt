@@ -1,6 +1,9 @@
 package com.lattice.core.data.daylio
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.lattice.core.data.backup.BackupSource
+import dalvik.system.ZipPathValidator
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
@@ -9,13 +12,15 @@ import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
 /**
- * [ZipWalker] over java.util.zip. The same file exists in androidMain and jvmMain (core/data has no
- * shared JVM source set): change both together.
+ * [ZipWalker] over java.util.zip. The same walker exists in androidMain and jvmMain (core/data has
+ * no shared JVM source set): change both together. The Android copy also relaxes Android 14's zip
+ * path check (see [ZipPaths]).
  */
 class JavaZipWalker internal constructor(private val cap: Long) : ZipWalker {
     constructor() : this(DAYLIO_ZIP_CAP)
 
     override suspend fun walk(source: BackupSource, visit: suspend (path: String, member: BackupSource) -> Unit) {
+        ZipPaths.allowLeadingSlash()
         val counted = CountingStream(SourceStream(source), cap)
         val input = PushbackInputStream(counted, 2)
         try {
@@ -48,6 +53,38 @@ class JavaZipWalker internal constructor(private val cap: Long) : ZipWalker {
             // ZipInputStream's answer to a malformed entry name.
             throw DaylioFormatException(DAYLIO_DAMAGED, e)
         }
+    }
+}
+
+/**
+ * From API 34, for apps targeting 34+, `ZipInputStream.getNextEntry` throws `ZipException` for an
+ * entry name that starts with `/` or contains `..` (the platform's default `ZipPathValidator`).
+ * Daylio's photo members start with `/`, so every real backup would read as damaged. The callback
+ * installed here (once, process-wide) still refuses any `..` segment and allows the leading `/`.
+ * Lattice never extracts a file by an entry's name: the backup import matches each name exactly
+ * (`ZipBackupTransfer`), and the Daylio import only compares the last path segment.
+ */
+internal object ZipPaths {
+    @Volatile private var installed = false
+
+    fun allowLeadingSlash() {
+        if (installed || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        synchronized(this) {
+            if (installed) return
+            install()
+            installed = true
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun install() {
+        ZipPathValidator.setCallback(
+            object : ZipPathValidator.Callback {
+                override fun onZipEntryAccess(path: String) {
+                    if (path.split('/', '\\').any { it == ".." }) throw ZipException("Invalid zip entry path")
+                }
+            },
+        )
     }
 }
 

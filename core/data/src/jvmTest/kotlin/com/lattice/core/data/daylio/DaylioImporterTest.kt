@@ -238,4 +238,43 @@ class DaylioImporterTest {
         assertEquals(0, store.adds)
         assertEquals(0, dao.entries().size)
     }
+
+    @Test
+    fun storeFailureOtherThanRefusalAbortsWithNothingWritten() = runTest {
+        val failing = object : PhotoStore by InMemoryPhotoStore() {
+            override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> =
+                DataResult.Error(com.lattice.core.data.util.AppError.Unexpected(java.io.IOException("disk full")))
+        }
+        val importer = DaylioImporter(f.db, f.journal, failing, f.clock)
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        assertIs<DataResult.Error>(importer.import(backup, rowsFor(doc), open, walker))
+        assertEquals(0, dao.entries().size)
+    }
+
+    @Test
+    fun anAssetUsedTwiceGetsAFileEachTime() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 1)), entry(2, 1_650_100_000_000L, assets = listOf(1))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1)),
+        )
+        val report = ok(run(doc, mapOf("p/${checksum('a')}" to JPEG)))
+        assertEquals(0, report.photosLeftOut)
+        val photos = dao.photos()
+        assertEquals(2, photos.size)
+        assertEquals(2, photos.map { it.fileName }.distinct().size)
+    }
+
+    @Test
+    fun twoAssetRowsWithOneChecksumBothComeIn() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('a'), 1)),
+        )
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        assertEquals(DaylioSummary(entries = 1, photos = 2, others = 0), ok(importer.summarize(backup)))
+        val report = ok(importer.import(backup, rowsFor(doc), open, walker))
+        assertEquals(0, report.photosLeftOut)
+        assertEquals(2, dao.photos().size)
+    }
 }

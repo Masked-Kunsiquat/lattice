@@ -6,6 +6,7 @@ import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.photos.PHOTO_CANT_ADD
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.NEW_TRACKER_EMOJI
@@ -64,9 +65,10 @@ class DaylioImporter internal constructor(
     suspend fun summarize(backup: DaylioBackup): DataResult<DaylioSummary> = dataCall {
         refuseDuplicates(backup)
         val used = usedAssets(backup)
+        val uses = assetUses(backup)
         DaylioSummary(
             entries = backup.document.dayEntries.size,
-            photos = used.count { it.kind == AssetKind.IMAGE },
+            photos = used.filter { it.kind == AssetKind.IMAGE }.sumOf { uses[it.id] ?: 0 },
             others = used.count { it.kind == AssetKind.OTHER },
         )
     }
@@ -81,36 +83,56 @@ class DaylioImporter internal constructor(
         refuseDuplicates(backup)
         val images = usedAssets(backup).filter { it.kind == AssetKind.IMAGE }
         if (images.isNotEmpty() && !photosReady()) throw AppError.ValidationError.InvalidInput(PHOTOS_NOT_READY)
-        val byPath = images.associateBy { it.path }
-        val stored = HashMap<Long, PhotoRef>()
+        // One file per use: entry_photos.file_name is unique, so an asset two entries share (or two
+        // asset rows with one checksum) is stored once for each.
+        val uses = assetUses(backup)
+        val total = images.sumOf { uses[it.id] ?: 0 }
+        val byPath = images.groupBy { it.path }
+        val stored = HashMap<Long, ArrayDeque<PhotoRef>>()
         var done = 0
-        onProgress(0, images.size)
+        onProgress(0, total)
         try {
             open { source ->
                 zip.walk(source) { path, member ->
-                val asset = byPath[path] ?: return@walk
-                if (asset.id in stored) return@walk
+                val assets = byPath[path]?.filter { it.id !in stored } ?: return@walk
+                if (assets.isEmpty()) return@walk
                 val bytes = member.readUpTo(photoCap)
-                if (bytes != null) {
-                    val result = photoStore.add(bytes)
-                    if (result is DataResult.Success) {
-                        stored[asset.id] = PhotoRef(result.data.fileName, result.data.width, result.data.height)
+                for (asset in assets) {
+                    val refs = ArrayDeque<PhotoRef>()
+                    repeat(uses[asset.id] ?: 0) {
+                        if (bytes != null) storeOne(bytes)?.let(refs::addLast)
+                        onProgress(++done, total)
                     }
+                    stored[asset.id] = refs
                 }
-                onProgress(++done, images.size)
                 }
             }
         } catch (e: DaylioFormatException) {
             // The file changed or broke since it was read: a user-facing message, nothing written.
             throw AppError.ValidationError.InvalidInput(e.message ?: DAYLIO_DAMAGED)
         }
+        val leftOut = total - stored.values.sumOf { it.size } // before the transaction takes them
         val written = withContext(NonCancellable) {
             journalPhotoLock.withLock { db.writeTransaction { writeAll(backup, rows, stored) } }
         }
-        DaylioImportReport(entries = written, photosLeftOut = images.size - stored.size)
+        DaylioImportReport(entries = written, photosLeftOut = leftOut)
     }
 
-    private suspend fun writeAll(backup: DaylioBackup, rows: List<ActivityRow>, stored: Map<Long, PhotoRef>): Int {
+    /**
+     * Stores one copy. Null when the store refuses the photo for good ([PHOTO_CANT_ADD]: too big or
+     * undecodable), which leaves it out; any other error (a full disk, a key failure, a swap that
+     * started) aborts the import before its transaction, so nothing is half-imported.
+     */
+    private suspend fun storeOne(bytes: ByteArray): PhotoRef? = when (val result = photoStore.add(bytes)) {
+        is DataResult.Success -> PhotoRef(result.data.fileName, result.data.width, result.data.height)
+        is DataResult.Error -> {
+            val e = result.throwable
+            if (e is AppError.ValidationError.InvalidInput && e.message == PHOTO_CANT_ADD) null else throw e
+        }
+        DataResult.Loading -> error("PhotoStore.add returned Loading")
+    }
+
+    private suspend fun writeAll(backup: DaylioBackup, rows: List<ActivityRow>, stored: Map<Long, ArrayDeque<PhotoRef>>): Int {
         refuseDuplicates(backup)
         val nowMs = clock.now().toEpochMilliseconds()
         val dao = db.trackerDao()
@@ -159,7 +181,7 @@ class DaylioImporter internal constructor(
                 mood = Mood(moods.getValue(e.mood).face().valence, null),
                 note = importedNote(e.noteTitle, e.note, tokens.distinct()),
                 taps = taps.distinctBy { it.trackerId },
-                photos = e.assets.mapNotNull { stored[it] },
+                photos = e.assets.distinct().mapNotNull { stored[it]?.removeFirstOrNull() },
                 nowMs = nowMs,
             )
         }
@@ -171,6 +193,10 @@ class DaylioImporter internal constructor(
             throw AppError.ValidationError.InvalidInput(DAYLIO_ALREADY_IMPORTED)
         }
     }
+
+    /** How many entries use each asset (an entry listing it twice counts once). */
+    private fun assetUses(backup: DaylioBackup): Map<Long, Int> =
+        backup.document.dayEntries.flatMap { it.assets.distinct() }.groupingBy { it }.eachCount()
 
     /** The assets some entry uses, each once. */
     private fun usedAssets(backup: DaylioBackup): List<DaylioAsset> =

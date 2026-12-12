@@ -86,7 +86,7 @@ class AndroidPhotoStore(
 
     private companion object {
         const val MAX_SOURCE_BYTES = 50 * 1024 * 1024
-        const val CANT_ADD = "This photo can't be added."
+        const val CANT_ADD = PHOTO_CANT_ADD
         const val CANT_ADD_NOW = "This photo can't be added right now."
     }
 }
