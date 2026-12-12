@@ -20,7 +20,7 @@ import kotlin.test.assertFalse
 class SettingsKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test fun settingsModuleVerifies() {
-        settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, BackupTransfer::class, JournalRepository::class, AppClock::class, AutoBackupSettings::class, com.lattice.features.settings.PhotoRecoveryStatus::class, ReminderSettings::class, SuggestionSettings::class, NanoInitializer::class))
+        settingsModule.verify(extraTypes = listOf(TrackerRepository::class, BackupRepository::class, BackupTransfer::class, JournalRepository::class, AppClock::class, AutoBackupSettings::class, com.lattice.features.settings.PhotoRecoveryStatus::class, ReminderSettings::class, SuggestionSettings::class, NanoInitializer::class, com.lattice.core.data.daylio.DaylioImporter::class, com.lattice.core.data.daylio.ZipWalker::class))
     }
 
     /** A host without the Android binding (another platform, a Compose test of App()) still gets the notice. */

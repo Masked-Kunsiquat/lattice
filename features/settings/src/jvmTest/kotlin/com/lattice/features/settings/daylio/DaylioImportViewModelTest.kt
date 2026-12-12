@@ -1,0 +1,191 @@
+package com.lattice.features.settings.daylio
+
+import com.lattice.core.data.backup.BackupSink
+import com.lattice.core.data.backup.BackupSource
+import com.lattice.core.data.daylio.ActivityChoice
+import com.lattice.core.data.daylio.CreateFile
+import com.lattice.core.data.daylio.DaylioImporter
+import com.lattice.core.data.daylio.JavaZipWalker
+import com.lattice.core.data.daylio.OpenFile
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.time.FixedAppClock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/** Invented Daylio data only. */
+class DaylioImportViewModelTest {
+    private val clock = FixedAppClock(Instant.parse("2026-12-12T12:00:00Z"))
+    private lateinit var db: LatticeDatabase
+    private lateinit var trackers: TrackerRepository
+    private lateinit var importer: DaylioImporter
+    private lateinit var vm: DaylioImportViewModel
+
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(12)
+    private val m4a = byteArrayOf(0, 0, 0, 0x18) + "ftypM4A ".encodeToByteArray() + ByteArray(4)
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        db = inMemoryLatticeDatabase()
+        val store = InMemoryPhotoStore()
+        trackers = TrackerRepository(db)
+        importer = DaylioImporter(db, JournalRepository(db, clock, store), store, clock)
+        vm = DaylioImportViewModel(importer, trackers, JavaZipWalker())
+    }
+
+    @AfterTest fun tearDown() {
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun backupZip(withOther: Boolean = false, json: String? = null): ByteArray {
+        val otherAsset = if (withOther) ",{\"id\":2,\"checksum\":\"${"b".repeat(32)}\",\"type\":2}" else ""
+        val doc = json ?: """
+            {"dayEntries":[
+               {"id":1,"datetime":1650000000000,"timeZoneOffset":0,"year":2022,"month":3,"day":15,"hour":5,"minute":20,
+                "mood":1,"tags":[10,11,12],"assets":[1${if (withOther) ",2" else ""}]}],
+             "customMoods":[{"id":1,"mood_group_id":1}],
+             "tags":[{"id":10,"name":"park","id_tag_group":1,"order":1,"state":0},
+                     {"id":11,"name":"bench","id_tag_group":1,"order":2,"state":0},
+                     {"id":12,"name":"6-8 hours","id_tag_group":2,"order":1,"state":0}],
+             "tag_groups":[{"id":1,"name":"Spots","order":1},{"id":2,"name":"Rest","order":2}],
+             "assets":[{"id":1,"checksum":"${"a".repeat(32)}","type":1}$otherAsset]}
+        """.trimIndent()
+        return ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z ->
+                z.putNextEntry(ZipEntry("backup.daylio")); z.write(doc.encodeToByteArray()); z.closeEntry()
+                z.putNextEntry(ZipEntry("assets/photos/2022/4/${"a".repeat(32)}")); z.write(jpeg); z.closeEntry()
+                if (withOther) { z.putNextEntry(ZipEntry("assets/audio/2022/4/${"b".repeat(32)}")); z.write(m4a); z.closeEntry() }
+                Unit
+            }
+        }.toByteArray()
+    }
+
+    private fun opener(bytes: ByteArray): OpenFile = { block ->
+        var pos = 0
+        block(BackupSource { buffer ->
+            if (pos >= bytes.size) -1 else minOf(buffer.size, bytes.size - pos).also { n -> bytes.copyInto(buffer, 0, pos, pos + n); pos += n }
+        })
+    }
+
+    private fun mapping(): DaylioImportState.Mapping = await { vm.state.first { it is DaylioImportState.Mapping } } as DaylioImportState.Mapping
+
+    @Test fun availableOnlyWithAZipWalker() {
+        assertTrue(vm.available)
+        assertFalse(DaylioImportViewModel(importer, trackers, null).available)
+    }
+
+    @Test fun pickReadsThenMaps() {
+        vm.onFilePicked(opener(backupZip()))
+        val m = mapping()
+        assertEquals(1, m.summary.entries)
+        assertEquals(1, m.summary.photos)
+        assertEquals(listOf(10L, 11L, 12L), m.rows.map { it.tagId })
+        assertTrue(m.sleepAvailable)
+        assertEquals(ActivityChoice.SleepHours(7.0), m.rows.last().choice)
+    }
+
+    @Test fun formatErrorShowsMessage() {
+        vm.onFilePicked(opener("not a zip".encodeToByteArray()))
+        val s = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
+        assertEquals("This file isn't a Daylio backup.", s.message)
+    }
+
+    @Test fun duplicateShowsMessage() {
+        vm.onFilePicked(opener(backupZip()))
+        mapping()
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Done } }
+        val again = DaylioImportViewModel(importer, trackers, JavaZipWalker())
+        again.onFilePicked(opener(backupZip()))
+        val s = await { again.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
+        assertEquals("This Daylio backup is already in your journal.", s.message)
+    }
+
+    @Test fun setGroupChangesEveryRowInGroup() {
+        vm.onFilePicked(opener(backupZip()))
+        mapping()
+        vm.setGroup(1, ActivityChoice.Place)
+        val rows = mapping().rows
+        assertEquals(listOf(ActivityChoice.Place, ActivityChoice.Place), rows.filter { it.groupId == 1L }.map { it.choice })
+        assertEquals(ActivityChoice.SleepHours(7.0), rows.single { it.groupId == 2L }.choice)
+    }
+
+    @Test fun sleepHoursOnlyForMatchingRowsWhenAvailable() {
+        vm.onFilePicked(opener(backupZip()))
+        mapping()
+        vm.setChoice(10, ActivityChoice.SleepHours(7.0))
+        assertEquals(ActivityChoice.NewTracker, mapping().rows.single { it.tagId == 10L }.choice)
+        vm.setChoice(12, ActivityChoice.Skip)
+        vm.setGroup(2, ActivityChoice.SleepHours(0.0))
+        // A group set to sleep hours gives each row its own range's hours.
+        assertEquals(ActivityChoice.SleepHours(7.0), mapping().rows.single { it.tagId == 12L }.choice)
+    }
+
+    @Test fun importWithOthersGoesToAttachmentsElseDone() {
+        vm.onFilePicked(opener(backupZip(withOther = true)))
+        mapping()
+        vm.startImport()
+        val a = await { vm.state.first { it is DaylioImportState.Attachments } } as DaylioImportState.Attachments
+        assertEquals(1, a.count)
+        assertEquals(1, a.report.entries)
+        val saved = mutableMapOf<String, Int>()
+        val create: CreateFile = { name, _, write -> var n = 0; write(BackupSink { _, _, len -> n += len }); saved[name] = n }
+        vm.saveAttachments(create)
+        val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
+        assertEquals(setOf("daylio-2022-04-15-1.m4a"), saved.keys)
+        assertEquals("Imported 1 entry.", done.message)
+        assertEquals("1 other attachment saved.", done.attachmentsMessage)
+    }
+
+    @Test fun importWithoutOthersGoesStraightToDone() {
+        vm.onFilePicked(opener(backupZip()))
+        mapping()
+        vm.startImport()
+        val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
+        assertEquals(1, done.report.entries)
+        assertEquals(null, done.attachmentsMessage)
+    }
+
+    @Test fun skipAttachmentsGoesToDone() {
+        vm.onFilePicked(opener(backupZip(withOther = true)))
+        mapping()
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Attachments } }
+        vm.skipAttachments()
+        val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
+        assertEquals(null, done.attachmentsMessage)
+    }
+
+    @Test fun doneMessageCountsLeftOutPhotos() {
+        assertEquals("Imported 406 entries. 2 photos couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(406, 2)))
+        assertEquals("Imported 1 entry. 1 photo couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(1, 1)))
+    }
+
+    @Test fun confirmQuestionMentionsOthersOnlyWhenThere() {
+        assertEquals("Add 406 entries and 101 photos from Daylio?", confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(406, 101, 0)))
+        assertEquals(
+            "Add 406 entries and 101 photos from Daylio? 2 other attachments can be saved to a folder afterwards.",
+            confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(406, 101, 2)),
+        )
+    }
+}
