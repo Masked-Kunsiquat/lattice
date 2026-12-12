@@ -10,8 +10,9 @@ from a real backup: the activities, groups, notes and pictures are made up here.
 What it holds (the shape a real backup has):
   - a base64 `backup.daylio` member with dayEntries, customMoods, tags,
     tag_groups and assets (month 0-based, timeZoneOffset in ms);
-  - 30 entries over 30 days, half written at UTC-5 and half at UTC+1, one of them
-    near midnight so the local date differs from the UTC date;
+  - 30 entries over 30 days, half written at UTC-5 and half at UTC+1; entry 8 is
+    at 23:40 local at UTC-5 (the next UTC day) and entry 9 at 00:30 local at UTC+1
+    (the previous UTC day), so each zone has a local date that differs from UTC;
   - 3 groups of invented activities, one activity archived, one never used,
     and hour ranges for the Sleep tracker;
   - HTML notes (<br>, <b>, entities) and a few titles;
@@ -102,8 +103,9 @@ def main():
     asset_id = 1
     for i in range(30):
         offset = zones[i % 2]
-        # Local time 08:15 for most; entry 7 at 23:40 local (the next UTC day at UTC-5).
-        local = start + timedelta(days=i, hours=23 if i == 7 else 8, minutes=40 if i == 7 else 15)
+        # Local 08:15 for most; 23:40 at UTC-5 (next UTC day) and 00:30 at UTC+1 (previous UTC day).
+        hour, minute = {8: (23, 40), 9: (0, 30)}.get(i, (8, 15))
+        local = start + timedelta(days=i, hours=hour, minutes=minute)
         dt = int(local.timestamp() * 1000) - offset
         entry_assets = []
         if i % 6 == 0:

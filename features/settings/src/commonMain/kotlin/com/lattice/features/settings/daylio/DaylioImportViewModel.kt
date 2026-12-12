@@ -188,7 +188,10 @@ class DaylioImportViewModel(
         viewModelScope.launch {
             val message = when (val saved = saveOtherAttachments(backup, open, zip, create)) {
                 is DataResult.Success -> "${plural(saved.data, "other attachment", "other attachments")} saved."
-                is DataResult.Error -> "The other attachments couldn't be saved: ${saved.throwable.userMessage()}"
+                // The import is already written: never reuse the import's "nothing was added" text here.
+                is DataResult.Error -> (saved.throwable as? AppError.ValidationError)?.message
+                    ?.let { "The other attachments couldn't be saved: $it" }
+                    ?: "The other attachments couldn't be saved."
                 DataResult.Loading -> null
             }
             _state.value = DaylioImportState.Done(current.report, message)

@@ -177,15 +177,27 @@ class DaylioImportViewModelTest {
     }
 
     @Test fun doneMessageCountsLeftOutPhotos() {
-        assertEquals("Imported 406 entries. 2 photos couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(406, 2)))
+        assertEquals("Imported 52 entries. 2 photos couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(52, 2)))
         assertEquals("Imported 1 entry. 1 photo couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(1, 1)))
     }
 
     @Test fun confirmQuestionMentionsOthersOnlyWhenThere() {
-        assertEquals("Add 406 entries and 101 photos from Daylio?", confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(406, 101, 0)))
+        assertEquals("Add 52 entries and 9 photos from Daylio?", confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(52, 9, 0)))
         assertEquals(
-            "Add 406 entries and 101 photos from Daylio? 2 other attachments can be saved to a folder afterwards.",
-            confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(406, 101, 2)),
+            "Add 52 entries and 9 photos from Daylio? 2 other attachments can be saved to a folder afterwards.",
+            confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(52, 9, 2)),
         )
+    }
+
+    @Test fun attachmentSaveFailureDoesNotSayNothingWasAdded() {
+        vm.onFilePicked(opener(backupZip(withOther = true)))
+        mapping()
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Attachments } }
+        val failing: CreateFile = { _, _, _ -> throw java.io.IOException("the file could not be created") }
+        vm.saveAttachments(failing)
+        val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
+        assertEquals("Imported 1 entry.", done.message)
+        assertEquals("The other attachments couldn't be saved.", done.attachmentsMessage)
     }
 }
