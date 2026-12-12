@@ -49,4 +49,19 @@ class DaylioTextTest {
         assertEquals("", importedNote(null, null, emptyList()))
         assertEquals("only", importedNote(" ", "only", emptyList()))
     }
+
+    @Test
+    fun tokenNamesUseOnlyCharsTheParserAccepts() {
+        val name = tokenName("\uD801\uDC00 walk") // a letter outside the BMP, then a word
+        assertTrue(name.all { it.isLetterOrDigit() || it == '_' }, name)
+        assertEquals("walk", name)
+    }
+
+    @Test
+    fun manyUnclosedTagsAreStrippedInLinearTime() {
+        val note = "<".repeat(200_000) + "end"
+        val elapsed = kotlin.time.measureTime { assertEquals(note, daylioNoteToPlain(note)) }
+        assertTrue(elapsed.inWholeMilliseconds < 2_000, "took $elapsed")
+        assertEquals("a b<c", daylioNoteToPlain("a <i>b</i><c"))
+    }
 }

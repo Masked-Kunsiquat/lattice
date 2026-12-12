@@ -106,4 +106,19 @@ class DaylioAttachmentsTest {
             if (pos >= bytes.size) -1 else minOf(buffer.size, bytes.size - pos).also { n -> bytes.copyInto(buffer, 0, pos, pos + n); pos += n }
         }
     }
+
+    @Test
+    fun aSharedMemberIsNamedByItsFirstEntry() = runTest {
+        val doc = document(
+            entries = listOf(
+                entry(1, 1_650_000_000_000L, assets = listOf(1)), // 2022-04-15
+                entry(2, 1_650_100_000_000L, assets = listOf(2)), // 2022-04-16
+            ),
+            assets = listOf(DaylioAssetRow(1, checksum('m'), 2), DaylioAssetRow(2, checksum('m'), 2)),
+        )
+        val open = openBytes(zip(doc, mapOf("a/${checksum('m')}" to ftyp("M4A "))))
+        val saved = LinkedHashMap<String, Saved>()
+        assertEquals(1, ok(saveOtherAttachments(readDaylio(open, walker), open, walker, recorder(saved))))
+        assertEquals(listOf("daylio-2022-04-15-1.m4a"), saved.keys.toList())
+    }
 }

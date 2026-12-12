@@ -102,4 +102,15 @@ class DaylioReaderTest {
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(zip(document())), JavaZipWalker(cap = 20)) }
         assertEquals(DAYLIO_DAMAGED, e.message)
     }
+
+    @Test
+    fun aMemberInflatingPastTheBudgetIsDamaged() = runTest {
+        val doc = document()
+        // 4 MB of zeros compresses to a few KB; nobody reads it, so the walker drains it itself.
+        val bytes = zip(doc, mapOf("unused/${checksum('z')}" to ByteArray(4 * 1024 * 1024)))
+        val e = assertFailsWith<DaylioFormatException> {
+            readDaylio(openBytes(bytes), JavaZipWalker(cap = DAYLIO_ZIP_CAP, inflatedCap = 1024 * 1024))
+        }
+        assertEquals(DAYLIO_DAMAGED, e.message)
+    }
 }

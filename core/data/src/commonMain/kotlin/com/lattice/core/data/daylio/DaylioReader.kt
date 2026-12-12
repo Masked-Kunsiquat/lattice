@@ -8,6 +8,9 @@ const val DAYLIO_ZIP_CAP: Long = 2L * 1024 * 1024 * 1024
 /** The cap on the JSON member, as for `backup.json`. */
 const val DAYLIO_JSON_CAP: Int = 64 * 1024 * 1024
 
+/** The most a `.daylio` zip may inflate to in all, read or skipped (4 GB): a small zip of zeros can't keep the import busy. */
+const val DAYLIO_INFLATED_CAP: Long = 4L * 1024 * 1024 * 1024
+
 /**
  * Opens the picked file and hands its [BackupSource] to the block, then closes it. It can be called
  * more than once: each call reads the file from the start (`DocumentActions.openDocument`'s reader).

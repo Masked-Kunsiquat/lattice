@@ -277,4 +277,37 @@ class DaylioImporterTest {
         assertEquals(0, report.photosLeftOut)
         assertEquals(2, dao.photos().size)
     }
+
+    @Test
+    fun twoActivitiesOnOneCountTrackerCountTwice() = runTest {
+        val count = f.trackers.all().first().first { it.kind == com.lattice.core.data.db.TrackerKind.COUNT && !it.archived }
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10, 11))))
+        ok(run(doc) { rows -> rows.map { it.copy(choice = ActivityChoice.ExistingTracker(count.id)) } })
+        val events = dao.trackerEvents().filter { it.trackerId == count.id }
+        assertEquals(listOf(1.0, 1.0), events.map { it.value })
+    }
+
+    @Test
+    fun aPhotoMemberMissingOnTheSecondReadRefusesWithNothingWritten() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1)),
+        )
+        val backup = readDaylio(openBytes(zip(doc, mapOf("p/${checksum('a')}" to JPEG))), walker)
+        // The picked file changed between reading and importing: the photo is gone.
+        val changed = openBytes(zip(doc))
+        val result = importer.import(backup, rowsFor(doc), changed, walker)
+        assertEquals(DAYLIO_DAMAGED, assertIs<DataResult.Error>(result).throwable.message)
+        assertEquals(0, dao.entries().size)
+    }
+
+    @Test
+    fun otherAttachmentsAreCountedPerMember() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))),
+            assets = listOf(DaylioAssetRow(1, checksum('m'), 2), DaylioAssetRow(2, checksum('m'), 2)),
+        )
+        val (backup, _) = backupOf(doc, mapOf("a/${checksum('m')}" to ftyp("M4A ")))
+        assertEquals(DaylioSummary(entries = 1, photos = 0, others = 1), ok(importer.summarize(backup)))
+    }
 }

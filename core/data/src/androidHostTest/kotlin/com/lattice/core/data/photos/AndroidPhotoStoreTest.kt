@@ -67,4 +67,14 @@ class AndroidPhotoStoreTest {
         assertTrue(otherKey.exists(stored.fileName))
         assertTrue(!otherKey.exists("00000000-0000-0000-0000-000000000000"))
     }
+
+    @Test fun runningOutOfMemoryIsNotAPermanentRefusal() = runTest {
+        // A permanent refusal (PHOTO_CANT_ADD) leaves a Daylio photo out for good; memory may come back.
+        val starved = AndroidPhotoStore(files, cipher, PhotoProcessor { throw OutOfMemoryError() }, awaitReady = {})
+        val error = assertIs<DataResult.Error>(starved.add(byteArrayOf(1, 2, 3)))
+        assertEquals("This photo can't be added right now.", error.throwable.message)
+        val encrypting = AndroidPhotoStore(files, PhotoCipher { throw OutOfMemoryError() }, processor, awaitReady = {})
+        assertEquals("This photo can't be added right now.", assertIs<DataResult.Error>(encrypting.add(byteArrayOf(1, 2, 3))).throwable.message)
+        assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty())
+    }
 }

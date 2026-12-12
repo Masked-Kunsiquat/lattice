@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import com.lattice.core.data.backup.BackupSource
 import dalvik.system.ZipPathValidator
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
@@ -16,7 +18,10 @@ import java.util.zip.ZipInputStream
  * no shared JVM source set): change both together. The Android copy also relaxes Android 14's zip
  * path check (see [ZipPaths]).
  */
-class JavaZipWalker internal constructor(private val cap: Long) : ZipWalker {
+class JavaZipWalker internal constructor(
+    private val cap: Long,
+    private val inflatedCap: Long = DAYLIO_INFLATED_CAP,
+) : ZipWalker {
     constructor() : this(DAYLIO_ZIP_CAP)
 
     override suspend fun walk(source: BackupSource, visit: suspend (path: String, member: BackupSource) -> Unit) {
@@ -35,10 +40,27 @@ class JavaZipWalker internal constructor(private val cap: Long) : ZipWalker {
             if (n < 2 || head[0] != 'P'.code.toByte() || head[1] != 'K'.code.toByte()) {
                 throw DaylioFormatException(DAYLIO_NOT_A_BACKUP)
             }
-            val zip = ZipInputStream(input)
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (!entry.isDirectory) visit(entry.name, BackupSource { buffer -> zip.read(buffer).coerceAtLeast(-1) })
+            // Closing the zip releases its Inflater; the source itself belongs to the caller (SourceStream.close does nothing).
+            ZipInputStream(input).use { zip ->
+                var inflated = 0L
+                fun count(n: Int): Int {
+                    if (n > 0) {
+                        inflated += n
+                        if (inflated > inflatedCap) throw DaylioFormatException(DAYLIO_DAMAGED)
+                    }
+                    return n
+                }
+                val skip = ByteArray(64 * 1024)
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory) visit(entry.name, BackupSource { buffer -> count(zip.read(buffer).coerceAtLeast(-1)) })
+                    // Drain what the visitor left here, under the same budget and cancellably, rather
+                    // than letting nextEntry inflate it unbounded.
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        if (count(zip.read(skip)) < 0) break
+                    }
+                }
             }
         } catch (e: DaylioFormatException) {
             throw e

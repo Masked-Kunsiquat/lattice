@@ -1,10 +1,8 @@
 package com.lattice.core.data.daylio
 
 private val LINE_BREAK = Regex("""<br\s*/?>|</(p|div|li|h[1-6])\s*>""", RegexOption.IGNORE_CASE)
-private val TAG = Regex("""<[^>]*>""")
 private val ENTITY = Regex("""&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);""")
 private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
-private val NOT_NAME = Regex("""[^\p{L}\p{Nd}_]+""")
 private val RANGE = Regex("""^(\d+)\s*-\s*(\d+)\s*hours?$""", RegexOption.IGNORE_CASE)
 private val PLUS = Regex("""^(\d+)\+\s*hours?$""", RegexOption.IGNORE_CASE)
 
@@ -14,8 +12,26 @@ private val PLUS = Regex("""^(\d+)\+\s*hours?$""", RegexOption.IGNORE_CASE)
  * and end go.
  */
 fun daylioNoteToPlain(html: String): String {
-    val text = html.replace(LINE_BREAK, "\n").replace(TAG, "").replace(ENTITY) { decodeEntity(it.groupValues[1]) ?: it.value }
+    val text = stripTags(html.replace(LINE_BREAK, "\n")).replace(ENTITY) { decodeEntity(it.groupValues[1]) ?: it.value }
     return text.lines().joinToString("\n") { it.trimEnd() }.trim('\n', ' ', '\t', '\r')
+}
+
+/**
+ * Drops each `<…>` tag in one pass. A `<` with no `>` after it is kept as text, and so is the rest of
+ * the note (a regex would rescan the remainder at every such `<`).
+ */
+private fun stripTags(text: String): String {
+    val out = StringBuilder(text.length)
+    var i = 0
+    while (i < text.length) {
+        val open = text.indexOf('<', i)
+        if (open < 0) break
+        val close = text.indexOf('>', open + 1)
+        if (close < 0) break
+        out.append(text, i, open)
+        i = close + 1
+    }
+    return out.append(text, i, text.length).toString()
 }
 
 private fun decodeEntity(body: String): String? = when {
@@ -34,9 +50,16 @@ private fun codePoint(cp: Int): String? {
 /**
  * A name the token parser can match after a sigil: lowercase, each run of characters other than
  * letters, digits or `_` replaced by `_`, `_` trimmed from both ends; `"activity"` when nothing is left.
+ * Characters are tested one UTF-16 unit at a time, as the parser and `isTokenName` do, so a letter
+ * outside the Basic Multilingual Plane (a surrogate pair) becomes `_` too.
  */
-fun tokenName(name: String): String =
-    name.lowercase().replace(NOT_NAME, "_").trim('_').ifEmpty { "activity" }
+fun tokenName(name: String): String {
+    val out = StringBuilder()
+    for (c in name.lowercase()) {
+        if (c.isLetterOrDigit() || c == '_') out.append(c) else if (out.lastOrNull() != '_') out.append('_')
+    }
+    return out.toString().trim('_').ifEmpty { "activity" }
+}
 
 /** Hours for a Daylio sleep-range name: the middle of `N-M hours`, or N for `N+ hours`; else null. */
 fun sleepHours(name: String): Double? {

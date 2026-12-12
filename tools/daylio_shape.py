@@ -30,6 +30,7 @@ import contextlib
 import csv
 import io
 import json
+import os
 import re
 import sys
 import zipfile
@@ -120,9 +121,13 @@ def describe_zip(path):
         names = z.namelist()
         layout = Counter()
         for n in names:
-            folder = n.rsplit("/", 1)[0] if "/" in n else "(root)"
-            ext = n.rsplit(".", 1)[-1].lower() if "." in n.rsplit("/", 1)[-1] else "(none)"
-            layout[(folder.split("/")[0], ext)] += 1
+            # Folder names are masked and only known extensions are printed: a member's name can be private text.
+            folder = mask_segment(n.split("/")[0]) if "/" in n else "(root)"
+            base = n.rsplit("/", 1)[-1]
+            ext = base.rsplit(".", 1)[-1].lower() if "." in base else "(none)"
+            if ext != "(none)" and ext not in KNOWN_EXTENSIONS:
+                ext = "(other)"
+            layout[(folder, ext)] += 1
         print(f"== Zip: {len(names)} members")
         for (folder, ext), n in sorted(layout.items()):
             print(f"  {folder}/ *.{ext}: {n}")
@@ -156,6 +161,42 @@ def mask_segment(seg):
     return f"<text{len(seg)}>"
 
 
+KNOWN_EXTENSIONS = {"daylio", "json", "csv", "txt", "jpg", "jpeg", "png", "heic", "heif", "webp",
+                    "gif", "mp4", "m4a", "mov", "3gp", "aac", "mp3", "ogg", "wav", "bin"}
+
+LINE_BREAK = re.compile(r"<br\s*/?>|</(p|div|li|h[1-6])\s*>", re.IGNORECASE)
+ENTITY = re.compile(r"&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);")
+NAMED = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": " "}
+
+
+def note_to_plain(html):
+    # Mirrors DaylioText.daylioNoteToPlain: what Lattice will read once the note is imported.
+    text = LINE_BREAK.sub("\n", html)
+    out, i = [], 0
+    while True:
+        start = text.find("<", i)
+        end = text.find(">", start + 1) if start >= 0 else -1
+        if start < 0 or end < 0:
+            break
+        out.append(text[i:start])
+        i = end + 1
+    out.append(text[i:])
+
+    def entity(m):
+        body = m.group(1)
+        try:
+            if body[:2] in ("#x", "#X"):
+                cp = int(body[2:], 16)
+            elif body.startswith("#"):
+                cp = int(body[1:])
+            else:
+                return NAMED.get(body.lower(), m.group(0))
+            return chr(cp) if 0 <= cp <= 0x10FFFF and not 0xD800 <= cp <= 0xDFFF else m.group(0)
+        except ValueError:
+            return m.group(0)
+    return ENTITY.sub(entity, "".join(out))
+
+
 def image_kind(head):
     if head[:3] == b"\xff\xd8\xff":
         return "jpeg"
@@ -169,8 +210,9 @@ def image_kind(head):
 
 
 def token_stats(texts, sigil):
-    # Same rule as Lattice's TokenParser: the sigil starts a word, then letters, digits or _.
-    pattern = re.compile(r"(?<![\w" + re.escape("@#+~") + r"])" + re.escape(sigil) + r"(\w+)")
+    # Same rule as Lattice's TokenParser: the sigil at the start, after whitespace or after one of
+    # ([{"' , then letters, digits or _.
+    pattern = re.compile(r"(?:^|(?<=[\s(\[{\"']))" + re.escape(sigil) + r"([^\W]+)")
     notes_with = 0
     total = 0
     distinct = set()
@@ -208,13 +250,14 @@ def import_checks(doc, z):
     per_type = defaultdict(Counter)
     for a in assets:
         c = str(a.get("checksum", ""))
-        matches = [n for n in names if c and c in n.split("/")]
+        # As the importer: the member whose last path segment is the checksum, the last one when several.
+        matches = [n for n in names if c and n.rsplit("/", 1)[-1] == c]
         if not matches:
             per_type[a.get("type")]["no member names its checksum"] += 1
             continue
         if len(matches) > 1:
             per_type[a.get("type")]["several members name its checksum"] += 1
-        with z.open(matches[0]) as f:
+        with z.open(matches[-1]) as f:
             per_type[a.get("type")][image_kind(f.read(16))] += 1
     for t, kinds in sorted(per_type.items(), key=lambda kv: str(kv[0])):
         print(f"  asset type {t}: " + ", ".join(f"{k}:{n}" for k, n in kinds.most_common()))
@@ -232,13 +275,14 @@ def import_checks(doc, z):
     print(f"  of {len(entries)} entries, local time from datetime+timeZoneOffset matches:"
           f" month field {month_same}, month field + 1 {month_plus_one}, day {day_same}, hour {hour_same}")
 
-    texts = [" ".join(str(e.get(k) or "") for k in ("note_title", "note")) for e in entries]
-    texts = [t for t in texts if t.strip()]
+    raw = [" ".join(str(e.get(k) or "") for k in ("note_title", "note")) for e in entries]
+    raw = [t for t in raw if t.strip()]
+    texts = [note_to_plain(t) for t in raw]  # tokens are counted in the text Lattice will store
     print(f"  token-like symbols in {len(texts)} notes (with titles), as Lattice would read them:")
     for sigil in "#+~@":
         notes_with, total, distinct, digit_led = token_stats(texts, sigil)
         print(f"    {sigil}: in {notes_with} notes, {total} times, {distinct} distinct words, {digit_led} start with a digit")
-    html = sum(1 for t in texts if re.search(r"<[a-zA-Z/][^>]*>", t))
+    html = sum(1 for t in raw if re.search(r"<[a-zA-Z/][^>]*>", t))
     print(f"  notes containing HTML-like tags: {html}")
 
 
@@ -286,6 +330,10 @@ def main():
         sys.exit(2)
     path = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) == 3 else path + ".shape.txt"
+    # Never write the report over the backup itself (a symlink or hard link included).
+    if os.path.exists(out) and (os.path.realpath(out) == os.path.realpath(path) or os.path.samefile(out, path)):
+        print("The output path is the input file. Choose another output path.")
+        sys.exit(2)
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         ok = describe(path)

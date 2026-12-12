@@ -69,7 +69,8 @@ class DaylioImporter internal constructor(
         DaylioSummary(
             entries = backup.document.dayEntries.size,
             photos = used.filter { it.kind == AssetKind.IMAGE }.sumOf { uses[it.id] ?: 0 },
-            others = used.count { it.kind == AssetKind.OTHER },
+            // Per zip member: saveOtherAttachments writes each member once.
+            others = used.filter { it.kind == AssetKind.OTHER }.distinctBy { it.path }.size,
         )
     }
 
@@ -111,6 +112,9 @@ class DaylioImporter internal constructor(
             // The file changed or broke since it was read: a user-facing message, nothing written.
             throw AppError.ValidationError.InvalidInput(e.message ?: DAYLIO_DAMAGED)
         }
+        // A photo member the first read found and this one didn't: the file changed. Refuse rather
+        // than commit entries without their photos (a corrected retry would then be a duplicate).
+        if (images.any { it.id !in stored }) throw AppError.ValidationError.InvalidInput(DAYLIO_DAMAGED)
         val leftOut = total - stored.values.sumOf { it.size } // before the transaction takes them
         val written = withContext(NonCancellable) {
             journalPhotoLock.withLock { db.writeTransaction { writeAll(backup, rows, stored) } }
@@ -180,7 +184,9 @@ class DaylioImporter internal constructor(
                 localDate = e.localDate,
                 mood = Mood(moods.getValue(e.mood).face().valence, null),
                 note = importedNote(e.noteTitle, e.note, tokens.distinct()),
-                taps = taps.distinctBy { it.trackerId },
+                // A toggle records presence once; a count gets 1 for each activity mapped to it.
+                taps = taps.filter { kinds[it.trackerId] == TrackerKind.COUNT } +
+                    taps.filter { kinds[it.trackerId] != TrackerKind.COUNT }.distinctBy { it.trackerId },
                 photos = e.assets.distinct().mapNotNull { stored[it]?.removeFirstOrNull() },
                 nowMs = nowMs,
             )

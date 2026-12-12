@@ -39,11 +39,11 @@ suspend fun saveOtherAttachments(
 ): DataResult<Int> = dataCall {
     val names = LinkedHashMap<String, Pair<String, String>>() // member path -> (file name, mime)
     val perDate = HashMap<LocalDate, Int>()
-    val seen = HashSet<Long>()
     for (entry in backup.document.dayEntries.sortedBy { it.datetime }) {
         for (id in entry.assets) {
             val asset = backup.assets[id] ?: continue
-            if (asset.kind != AssetKind.OTHER || !seen.add(id)) continue
+            // Asset rows sharing a checksum share a member: named once, by the first entry that uses it.
+            if (asset.kind != AssetKind.OTHER || asset.path in names) continue
             val n = (perDate[entry.localDate] ?: 0) + 1
             perDate[entry.localDate] = n
             names[asset.path] = attachmentFileName(entry.localDate, n, asset.extension) to mimeFor(asset.extension)

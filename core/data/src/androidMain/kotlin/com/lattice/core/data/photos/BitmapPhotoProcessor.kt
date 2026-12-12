@@ -18,12 +18,13 @@ import kotlin.math.roundToInt
  */
 class BitmapPhotoProcessor : PhotoProcessor {
 
-    /** Never throws: anything that goes wrong, including running out of memory, refuses the photo. */
+    /**
+     * Null refuses the photo (it doesn't decode, or anything else goes wrong). Running out of memory
+     * is thrown, not a refusal: callers decide (the photo store reports "can't be added right now").
+     */
     override fun process(source: ByteArray): ProcessedPhoto? = try {
         decodeAndEncode(source)
     } catch (e: Exception) {
-        null
-    } catch (e: OutOfMemoryError) {
         null
     }
 
