@@ -70,6 +70,8 @@ suspend fun saveOtherAttachments(
                 saved++
             }
         }
+        // A selected member the second read didn't find: the file changed since it was read.
+        if (names.isNotEmpty()) throw DaylioFormatException(DAYLIO_DAMAGED)
     } catch (e: DaylioFormatException) {
         throw AppError.ValidationError.InvalidInput(e.message ?: DAYLIO_DAMAGED)
     }

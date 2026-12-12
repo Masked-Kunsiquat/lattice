@@ -121,4 +121,13 @@ class DaylioAttachmentsTest {
         assertEquals(1, ok(saveOtherAttachments(readDaylio(open, walker), open, walker, recorder(saved))))
         assertEquals(listOf("daylio-2022-04-15-1.m4a"), saved.keys.toList())
     }
+
+    @Test
+    fun aMemberMissingOnTheSecondReadIsAnError() = runTest {
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('m'), 2)))
+        val backup = readDaylio(openBytes(zip(doc, mapOf("a/${checksum('m')}" to ftyp("M4A ")))), walker)
+        // The picked file changed since it was read: the attachment is gone.
+        val result = saveOtherAttachments(backup, openBytes(zip(doc)), walker, recorder(LinkedHashMap()))
+        assertEquals(DAYLIO_DAMAGED, (result as com.lattice.core.data.util.DataResult.Error).throwable.message)
+    }
 }

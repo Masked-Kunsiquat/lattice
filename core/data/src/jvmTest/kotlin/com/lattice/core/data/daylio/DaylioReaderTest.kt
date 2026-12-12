@@ -113,4 +113,13 @@ class DaylioReaderTest {
         }
         assertEquals(DAYLIO_DAMAGED, e.message)
     }
+
+    @Test
+    fun tooManyMembersIsDamaged() = runTest {
+        val members = (1..5).associate { "x/empty$it" to ByteArray(0) }
+        val e = assertFailsWith<DaylioFormatException> {
+            readDaylio(openBytes(zip(document(), members)), walker, memberCap = 3)
+        }
+        assertEquals(DAYLIO_DAMAGED, e.message)
+    }
 }

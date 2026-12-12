@@ -11,6 +11,12 @@ const val DAYLIO_JSON_CAP: Int = 64 * 1024 * 1024
 /** The most a `.daylio` zip may inflate to in all, read or skipped (4 GB): a small zip of zeros can't keep the import busy. */
 const val DAYLIO_INFLATED_CAP: Long = 4L * 1024 * 1024 * 1024
 
+/** The most members a `.daylio` zip may hold (a real one holds one per attachment, plus the JSON). */
+const val DAYLIO_MEMBER_CAP: Int = 100_000
+
+/** The most characters of member names the reader keeps while it reads (8 M). */
+const val DAYLIO_MEMBER_NAME_CHARS: Long = 8L * 1024 * 1024
+
 /**
  * Opens the picked file and hands its [BackupSource] to the block, then closes it. It can be called
  * more than once: each call reads the file from the start (`DocumentActions.openDocument`'s reader).
@@ -35,11 +41,21 @@ data class DaylioBackup(val document: DaylioDocument, val assets: Map<Long, Dayl
  * and records each other member's first 16 bytes to tell images from other attachments. Every asset
  * must have a member whose last path segment is its checksum. Throws [DaylioFormatException].
  */
-suspend fun readDaylio(open: OpenFile, zip: ZipWalker, jsonCap: Int = DAYLIO_JSON_CAP): DaylioBackup {
+suspend fun readDaylio(
+    open: OpenFile,
+    zip: ZipWalker,
+    jsonCap: Int = DAYLIO_JSON_CAP,
+    memberCap: Int = DAYLIO_MEMBER_CAP,
+): DaylioBackup {
     var json: ByteArray? = null
+    var members = 0
+    var nameChars = 0L
     val heads = HashMap<String, Pair<String, ByteArray>>() // last segment -> (path, head)
     open { source ->
         zip.walk(source) { path, member ->
+            // Every member's name is kept until the JSON is decoded: bound how many, and how long in all.
+            nameChars += path.length
+            if (++members > memberCap || nameChars > DAYLIO_MEMBER_NAME_CHARS) throw DaylioFormatException(DAYLIO_DAMAGED)
             if (path.endsWith(".daylio", ignoreCase = true)) {
                 json = member.readUpTo(jsonCap) ?: throw DaylioFormatException(DAYLIO_DAMAGED)
             } else {

@@ -37,6 +37,7 @@ import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
+MAX_DEPTH = 64                # deeper JSON is counted, not walked
 EPOCH_MS_MIN = 946684800000   # 2000-01-01
 EPOCH_MS_MAX = 4102444800000  # 2100-01-01
 
@@ -50,17 +51,20 @@ class Shape:
         self.years = defaultdict(Counter)        # path -> year -> count
         self.list_len = {}                       # path -> [min, max]
 
-    def walk(self, value, path="$"):
+    def walk(self, value, path="$", depth=0):
+        if depth > MAX_DEPTH:
+            self.types[path]["(nested too deep)"] += 1
+            return
         t = type(value).__name__
         self.types[path][t] += 1
         if isinstance(value, dict):
             for k, v in value.items():
-                self.walk(v, f"{path}.{k}")
+                self.walk(v, f"{path}.{k}", depth + 1)
         elif isinstance(value, list):
             lo, hi = self.list_len.get(path, [len(value), len(value)])
             self.list_len[path] = [min(lo, len(value)), max(hi, len(value))]
             for v in value:
-                self.walk(v, f"{path}[]")
+                self.walk(v, f"{path}[]", depth + 1)
         elif isinstance(value, str):
             lo, hi = self.str_len.get(path, [len(value), len(value)])
             self.str_len[path] = [min(lo, len(value)), max(hi, len(value))]
@@ -104,7 +108,7 @@ def try_json(data: bytes):
             continue
         try:
             return json.loads(candidate.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
             continue
     return None
 
@@ -229,14 +233,35 @@ def token_stats(texts, sigil):
     return notes_with, total, len(distinct), digit_led
 
 
+def category(value):
+    # Only integers are printed: a non-standard backup could hold text in a code field.
+    return value if isinstance(value, int) and not isinstance(value, bool) else "(not an integer)"
+
+
+def dicts(value):
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
 def import_checks(doc, z):
     print("\n== Import checks (counts only)")
-    tags = doc.get("tags") or []
-    entries = doc.get("dayEntries") or []
-    used = Counter(t for e in entries for t in (e.get("tags") or []))
-    by_state = Counter(t.get("state") for t in tags)
+    try:
+        _import_checks(doc, z)
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError, RecursionError):
+        # A malformed field: keep the rest of the report instead of losing it to a traceback.
+        print("  (stopped: a field has an unexpected type)")
+
+
+def _import_checks(doc, z):
+    tags = dicts(doc.get("tags"))
+    entries = dicts(doc.get("dayEntries"))
+    skipped = len(doc.get("dayEntries") or []) - len(entries) if isinstance(doc.get("dayEntries"), list) else 0
+    if skipped:
+        print(f"  entries that are not objects (skipped): {skipped}")
+    used = Counter(t for e in entries for t in (e.get("tags") if isinstance(e.get("tags"), list) else [])
+                   if isinstance(t, int))
+    by_state = Counter(category(t.get("state")) for t in tags)
     print("  activities per state value: " + ", ".join(f"{k}:{n}" for k, n in sorted(by_state.items(), key=str)))
-    used_by_state = Counter(t.get("state") for t in tags if used.get(t.get("id")))
+    used_by_state = Counter(category(t.get("state")) for t in tags if used.get(t.get("id")))
     print("  activities used by at least one entry, per state value: "
           + ", ".join(f"{k}:{n}" for k, n in sorted(used_by_state.items(), key=str)))
     print(f"  activities never used: {sum(1 for t in tags if not used.get(t.get('id')))}")
@@ -246,19 +271,19 @@ def import_checks(doc, z):
     print("  member path patterns:")
     for pat, n in patterns.most_common():
         print(f"    {pat}: {n}")
-    assets = doc.get("assets") or []
+    assets = dicts(doc.get("assets"))
     per_type = defaultdict(Counter)
     for a in assets:
         c = str(a.get("checksum", ""))
         # As the importer: the member whose last path segment is the checksum, the last one when several.
         matches = [n for n in names if c and n.rsplit("/", 1)[-1] == c]
         if not matches:
-            per_type[a.get("type")]["no member names its checksum"] += 1
+            per_type[category(a.get("type"))]["no member names its checksum"] += 1
             continue
         if len(matches) > 1:
-            per_type[a.get("type")]["several members name its checksum"] += 1
+            per_type[category(a.get("type"))]["several members name its checksum"] += 1
         with z.open(matches[-1]) as f:
-            per_type[a.get("type")][image_kind(f.read(16))] += 1
+            per_type[category(a.get("type"))][image_kind(f.read(16))] += 1
     for t, kinds in sorted(per_type.items(), key=lambda kv: str(kv[0])):
         print(f"  asset type {t}: " + ", ".join(f"{k}:{n}" for k, n in kinds.most_common()))
 
@@ -275,9 +300,12 @@ def import_checks(doc, z):
     print(f"  of {len(entries)} entries, local time from datetime+timeZoneOffset matches:"
           f" month field {month_same}, month field + 1 {month_plus_one}, day {day_same}, hour {hour_same}")
 
-    raw = [" ".join(str(e.get(k) or "") for k in ("note_title", "note")) for e in entries]
-    raw = [t for t in raw if t.strip()]
-    texts = [note_to_plain(t) for t in raw]  # tokens are counted in the text Lattice will store
+    fields = [[e.get(k) for k in ("note_title", "note") if isinstance(e.get(k), str) and e.get(k).strip()]
+              for e in entries]
+    fields = [f for f in fields if f]
+    raw = [" ".join(f) for f in fields]
+    # Tokens are counted in the text Lattice will store: each field converted on its own, then joined.
+    texts = ["\n".join(note_to_plain(t) for t in f) for f in fields]
     print(f"  token-like symbols in {len(texts)} notes (with titles), as Lattice would read them:")
     for sigil in "#+~@":
         notes_with, total, distinct, digit_led = token_stats(texts, sigil)
