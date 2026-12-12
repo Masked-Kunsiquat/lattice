@@ -132,7 +132,8 @@ fun DaylioImportScreen(
             text = {
                 Text(
                     "The backup also holds $things (a video or audio clip, for example). " +
-                        "Lattice can save them to a folder you choose, unencrypted. Nothing is saved unless you pick a folder.",
+                        "Lattice can save ${if (a.count == 1) "it" else "them"} to a folder you choose, unencrypted. " +
+                        "Nothing is saved unless you pick a folder.",
                 )
             },
             confirmButton = {

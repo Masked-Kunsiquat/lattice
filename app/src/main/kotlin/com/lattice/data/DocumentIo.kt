@@ -16,8 +16,9 @@ import java.io.IOException
 private const val ZIP_MIME = "application/zip"
 
 /**
- * The Storage Access Framework pickers behind [DocumentActions]: `CreateDocument` for export and
- * `OpenDocument` for import. Construct it in the activity's `onCreate` (launchers must be
+ * The Storage Access Framework pickers behind [DocumentActions]: `CreateDocument` for export,
+ * `OpenDocument` for import, `OpenDocumentTree` for the backup folder and for saving the Daylio
+ * import's other attachments. Construct it in the activity's `onCreate` (launchers must be
  * registered before the activity is started).
  *
  * The pending callback lives in this object, so a picker result that arrives after the activity
@@ -68,7 +69,21 @@ class DocumentIo(activity: ComponentActivity) {
             onFolder = { uri -> onPicked(uri.toString()) }
             folderLauncher.launch(null)
         },
+        // The Daylio import's other attachments: one-off writes, so no persistable permission.
+        createInFolder = { onPicked ->
+            onFolder = { tree -> onPicked { name, mime, block -> createIn(tree, name, mime, block) } }
+            folderLauncher.launch(null)
+        },
     )
+
+    /** Creates [name] in the picked folder [tree] (the provider may adjust the name on a clash) and writes it. */
+    private suspend fun createIn(tree: Uri, name: String, mime: String, block: suspend (BackupSink) -> Unit) =
+        withContext(Dispatchers.IO) {
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+            val uri = DocumentsContract.createDocument(resolver, parent, mime, name)
+                ?: throw IOException("the file could not be created")
+            write(uri, block)
+        }
 
     /** Runs [block] against a sink that writes to [uri] through the content resolver, truncating whatever was there. */
     private suspend fun write(uri: Uri, block: suspend (BackupSink) -> Unit) = withContext(Dispatchers.IO) {
