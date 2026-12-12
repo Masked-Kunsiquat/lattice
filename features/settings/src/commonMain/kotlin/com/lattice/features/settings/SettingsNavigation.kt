@@ -3,7 +3,11 @@ package com.lattice.features.settings
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.lattice.core.data.daylio.ZipWalker
+import com.lattice.features.settings.daylio.DaylioImportDestination
+import com.lattice.features.settings.daylio.DaylioImportScreen
 import kotlinx.serialization.Serializable
+import org.koin.compose.getKoin
 
 /** The Settings tab. */
 @Serializable
@@ -59,7 +63,17 @@ fun NavGraphBuilder.settingsGraph(
         TrackerBoardEditor(onBack = { navController.popBackStack() })
     }
     composable<DataDestination> {
+        // The Daylio import needs a zip reader, bound on Android only.
+        val daylio = getKoin().getOrNull<ZipWalker>() != null
         DataScreen(
+            documents = documents,
+            onImportCompleted = onImportCompleted,
+            onBack = { navController.popBackStack() },
+            onDaylioImport = if (daylio) ({ navController.navigate(DaylioImportDestination) }) else null,
+        )
+    }
+    composable<DaylioImportDestination> {
+        DaylioImportScreen(
             documents = documents,
             onImportCompleted = onImportCompleted,
             onBack = { navController.popBackStack() },

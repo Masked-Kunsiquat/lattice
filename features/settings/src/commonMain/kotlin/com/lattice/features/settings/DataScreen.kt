@@ -41,6 +41,8 @@ fun DataScreen(
     onImportCompleted: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Opens the Daylio import; null hides its button (no zip reader on this platform). */
+    onDaylioImport: (() -> Unit)? = null,
     viewModel: DataViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -93,6 +95,13 @@ fun DataScreen(
                 onClick = { documents?.openDocument { read -> viewModel.importFrom(read) } },
                 enabled = enabled,
             ) { Text("Import from file") }
+            if (onDaylioImport != null && documents != null) {
+                Text(
+                    "Adds the history from a Daylio backup (.daylio) to your journal. Nothing here is replaced.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedButton(onClick = onDaylioImport, enabled = enabled) { Text("Import from Daylio") }
+            }
 
             Text("Automatic backup folder", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             Text(

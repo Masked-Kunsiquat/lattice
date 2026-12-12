@@ -20,6 +20,7 @@ import com.lattice.core.data.daylio.saveOtherAttachments
 import com.lattice.core.data.daylio.sleepHours
 import com.lattice.core.data.daylio.sleepTracker
 import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
@@ -109,7 +110,9 @@ class DaylioImportViewModel(
                             rows = defaultRows(read.document, all),
                             groups = read.document.tagGroups.sortedBy { it.order },
                             sleepAvailable = sleepTracker(all) != null,
-                            existingTrackers = all.filter { !it.archived },
+                            // Taps fit toggle and count trackers; unarchived ones first.
+                            existingTrackers = all.filter { it.kind == TrackerKind.TOGGLE || it.kind == TrackerKind.COUNT }
+                                .sortedBy { it.archived },
                         )
                     }
                     is DataResult.Error -> DaylioImportState.Failed(summary.throwable.userMessage())
