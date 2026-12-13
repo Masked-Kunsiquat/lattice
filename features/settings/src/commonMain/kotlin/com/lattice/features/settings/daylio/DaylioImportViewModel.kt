@@ -25,6 +25,8 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -99,7 +101,8 @@ class DaylioImportViewModel(
         _state.value = DaylioImportState.Reading
         viewModelScope.launch {
             _state.value = try {
-                val read = readDaylio(open, zip)
+                // Decoding a large backup's JSON must not hold the main thread.
+                val read = withContext(Dispatchers.Default) { readDaylio(open, zip) }
                 when (val summary = importer.summarize(read)) {
                     is DataResult.Success -> {
                         backup = read

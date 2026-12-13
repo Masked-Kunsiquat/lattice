@@ -200,4 +200,12 @@ class DaylioImportViewModelTest {
         assertEquals("Imported 1 entry.", done.message)
         assertEquals("The other attachments couldn't be saved.", done.attachmentsMessage)
     }
+
+    @Test fun theBackupIsReadOffTheMainThread() {
+        var thread = ""
+        val open = opener(backupZip())
+        vm.onFilePicked { block -> thread = Thread.currentThread().name; open(block) }
+        mapping()
+        assertTrue(thread.contains("DefaultDispatcher"), "read on $thread")
+    }
 }

@@ -82,7 +82,14 @@ class DocumentIo(activity: ComponentActivity) {
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val uri = DocumentsContract.createDocument(resolver, parent, mime, name)
                 ?: throw IOException("the file could not be created")
-            write(uri, block)
+            // From here the document exists: any failure, a cancellation included (write's own
+            // dispatcher switch can throw before its try), deletes it rather than leaving it empty.
+            try {
+                write(uri, block)
+            } catch (e: Throwable) {
+                withContext(NonCancellable) { runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
+                throw e
+            }
         }
 
     /** Runs [block] against a sink that writes to [uri] through the content resolver, truncating whatever was there. */
