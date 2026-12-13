@@ -7,6 +7,9 @@ import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.features.settings.TrackerBoardViewModel
 import com.lattice.features.settings.RemindersViewModel
 import com.lattice.features.settings.SuggestionsViewModel
+import com.lattice.core.data.daylio.ZipWalker
+import com.lattice.features.settings.daylio.DaylioImportViewModel
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
@@ -15,6 +18,8 @@ val settingsModule = module {
     viewModelOf(::DataViewModel)
     viewModelOf(::SuggestionsViewModel)
     viewModelOf(::RemindersViewModel)
+    // ZipWalker is bound on Android only; elsewhere the Daylio import is hidden.
+    viewModel { DaylioImportViewModel(get(), get(), getOrNull<ZipWalker>()) }
     // One per process: the start-up "photos not restored yet" notice is shown once.
     // PhotoRecoveryStatus is bound by the Android app only: elsewhere nothing is pending, so App()
     // still starts.

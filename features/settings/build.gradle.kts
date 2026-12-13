@@ -40,6 +40,7 @@ kotlin {
             implementation(project(":core:ai"))
             implementation(project(":core:data"))
             implementation(project(":core:ui"))
+            implementation(libs.jetbrains.navigationevent.compose)
 
             implementation(libs.compose.mp.runtime)
             implementation(libs.compose.mp.foundation)
