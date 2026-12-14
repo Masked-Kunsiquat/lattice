@@ -150,6 +150,12 @@ class SearchViewModelTest {
         assertEquals(50, s.results.size)
     }
 
+    @Test fun aPastedNoteIsCutToTheSearchCap() {
+        val v = vm()
+        v.onText("word ".repeat(5_000))
+        assertEquals(SEARCH_TEXT_CAP, v.filterWithBoxText().text.length)
+    }
+
     @Test fun moreFiltersGetsTheBoxTextBeforeTheDebounce() {
         val v = vm()
         v.onText("walk")

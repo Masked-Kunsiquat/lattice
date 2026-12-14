@@ -18,8 +18,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
@@ -56,12 +57,12 @@ class MoreFiltersViewModel(
     private val tokens = MutableStateFlow(Pair(emptyList<String>(), emptyList<String>()))
 
     private val count = draft.mapLatest { f ->
-        handle[MORE_FILTERS_DRAFT_KEY] = Json.encodeToString(f)
         f to if (f.isEmpty) null else (search.count(f) as? DataResult.Success)?.data
     }
 
     val state: StateFlow<MoreFiltersUiState> =
-        combine(draft, count, people.people(), trackers.all(), tokens) { f, (counted, n), everyone, trackerList, (places, contexts) ->
+        // Each source starts with a value of its own, so an edit shows at once instead of waiting for the first query.
+        combine(draft, count.onStart<Pair<SearchFilter?, Int?>> { emit(null to null) }, people.people().onStart { emit(emptyList()) }, trackers.all().onStart { emit(emptyList()) }, tokens) { f, (counted, n), everyone, trackerList, (places, contexts) ->
             MoreFiltersUiState(
                 draft = f,
                 // Only the count of the draft on screen: an older one would show a wrong number while the new count runs.
@@ -83,9 +84,14 @@ class MoreFiltersViewModel(
 
     fun today(): LocalDate = clock.today()
 
-    fun edit(change: (SearchFilter) -> SearchFilter) = draft.update(change)
+    fun edit(change: (SearchFilter) -> SearchFilter) = save(draft.updateAndGet(change))
 
-    fun clear() = draft.update { it.clearedKeepingText() }
+    fun clear() = save(draft.updateAndGet { it.clearedKeepingText() })
+
+    /** Kept on every change, at once, so a kill right after a tap restores it. */
+    private fun save(f: SearchFilter) {
+        handle[MORE_FILTERS_DRAFT_KEY] = Json.encodeToString(f)
+    }
 
     private fun decode(json: String?): SearchFilter? =
         json?.let { runCatching { Json.decodeFromString<SearchFilter>(it) }.getOrNull() }

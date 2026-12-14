@@ -33,6 +33,13 @@ internal const val SEARCH_FILTER_KEY = "search_filter"
 
 internal const val SEARCH_PAGE = 50
 
+/**
+ * The most text the box holds. Only the first 32 words count anyway, and the text is kept in saved
+ * state up to three times (the box, the filter, screen B's route and draft): a pasted note must not
+ * overflow the Bundle when the app goes to the background.
+ */
+internal const val SEARCH_TEXT_CAP = 1_000
+
 /** How long typing must pause before the text is searched. */
 internal const val TYPING_DEBOUNCE_MS = 200L
 
@@ -100,7 +107,7 @@ class SearchViewModel(
 
     /** The search box's text; it is searched once typing pauses. */
     fun onText(value: String) {
-        text.value = value
+        text.value = value.take(SEARCH_TEXT_CAP)
     }
 
     /** Applies [next] at once, keeping the box's latest text (typed text is the box's to set). */

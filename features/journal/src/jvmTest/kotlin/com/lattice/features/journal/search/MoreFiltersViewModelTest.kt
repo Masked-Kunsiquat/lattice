@@ -89,6 +89,14 @@ class MoreFiltersViewModelTest {
         assertEquals(2, v.settled { it.count == 2 && it.draft.kind == EntryKind.ENTRY }.count)
     }
 
+    @Test fun anEditShowsAtOnceWithoutWaitingForACount() {
+        entry("Walked the dog")
+        val v = vm(handleFor(SearchFilter(text = "dog")))
+        // Straight away: no count, people or trackers query has finished yet.
+        v.edit { it.copy(kind = EntryKind.CHECKIN) }
+        assertEquals(EntryKind.CHECKIN, v.state.value.draft.kind)
+    }
+
     @Test fun emptyDraftHasNoCount() {
         entry("Walked the dog")
         val v = vm(handleFor(SearchFilter(kind = EntryKind.ENTRY)))

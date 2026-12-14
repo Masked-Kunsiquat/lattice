@@ -126,7 +126,10 @@ fun NavController.returnMoreFilters(filter: SearchFilter) {
 }
 
 fun NavGraphBuilder.moreFiltersScreen(onShow: (SearchFilter) -> Unit, onBack: () -> Unit) {
-    composable<MoreFiltersDestination> { MoreFiltersScreen(onShow = onShow, onBack = onBack) }
+    composable<MoreFiltersDestination> { entry ->
+        // A second tap while the screen leaves would hand the filter to the screen under search and pop it too.
+        MoreFiltersScreen(onShow = resumedOnly(entry.lifecycle, onShow), onBack = onBack)
+    }
 }
 
 /**
