@@ -21,6 +21,12 @@
 - **Read the clock through `AppClock`:** date presets and "today" go through it.
 - **ViewModels follow `journalModule`:** `viewModelOf`, and the journal ViewModels' tests (an in-memory DB, `TestViewModels`, `Dispatchers.Unconfined`).
 - **More filters:** screen B comes in PR 3. Here the "More filters" chip is shown but disabled, and tracker conditions have no chip yet.
+- **Build from the UI kit** (CLAUDE.md "## UI"):
+  - the screen is a `SubPageScaffold`, with the search field as its `title` slot and the usual "Back";
+  - the "Search your journal" and "No entries match" texts are `EmptyState`s;
+  - spacing comes from `Spacing`.
+
+  Chips, pickers and the shared row stay in `features/journal` until a second screen needs them; then they move to `core/ui`. The results list adds `imePadding()`, because the frame applies no insets.
 
 ## Review focus
 
@@ -131,7 +137,7 @@
   - `@Composable internal fun SearchContent(state, textState: TextFieldState, …callbacks)`, which is stateless so it can be tested.
 
 **Layout and behaviour:**
-- **Top bar:** a back arrow, then the `OutlinedTextField(state = textState)` with the placeholder "Search your journal", focused on open. A `snapshotFlow { textState.text }` calls `vm.onText`. On start, the field's text comes from the restored `state.filter.text`.
+- **Top bar:** `SubPageScaffold(title = { field }, onBack = …)`, where the field is `OutlinedTextField(state = textState)` with the placeholder "Search your journal", focused on open. A `snapshotFlow { textState.text }` calls `vm.onText`. On start, the field's text comes from the restored `state.filter.text`.
 - **`@` suggestions:** while the word at the cursor starts with `@` and has at least one letter after it, a dropdown under the field lists `suggestPeople(word without @)`. A pick runs `textState.edit { replace(wordStart, wordEnd, "") }` and adds `PersonFilter(id, EITHER)`.
 - **Chip row** (a horizontally scrolling `Row` of `InputChip`s, each with a × that removes its filter):
   - a person: `Mira`, `with Mira` or `mentioned Mira`;
