@@ -106,18 +106,37 @@ class EntryEditorViewModel(
     private var started = false
     private var entryId: Long? = null
 
+    init {
+        // Mirror the unsaved form into the saved state, so a background kill doesn't lose it. Nothing
+        // is touched before the load, which reads it first.
+        viewModelScope.launch {
+            _state.collect { s ->
+                if (!s.loaded) return@collect
+                if (!s.saved && s.isDirty && s.text.length <= DRAFT_TEXT_CAP) {
+                    savedState[EDITOR_DRAFT_KEY] = EditorDraft.of(s.text, s.mood, s.occurredAt).encode()
+                } else {
+                    savedState.remove<String>(EDITOR_DRAFT_KEY)
+                }
+            }
+        }
+    }
+
     /** Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless. */
     fun load(id: Long?) {
         if (started) return
         started = true
         entryId = id
+        // A form kept from before a background kill: the owner was editing, so it wins.
+        val draft = EditorDraft.decode(savedState[EDITOR_DRAFT_KEY])
         if (id == null) {
             val now = clock.now()
             _state.update {
                 it.copy(
                     loaded = true,
                     isNew = true,
-                    occurredAt = now,
+                    text = draft?.text ?: it.text,
+                    mood = if (draft != null) draft.mood else it.mood,
+                    occurredAt = draft?.occurredAt ?: now,
                     zone = clock.timeZone(),
                     baseline = EditorBaseline(it.text, it.mood, now),
                 )
@@ -143,9 +162,9 @@ class EntryEditorViewModel(
                         loaded = true,
                         isNew = false,
                         isCheckIn = item.kind == EntryKind.CHECKIN,
-                        text = item.text,
-                        mood = item.mood,
-                        occurredAt = item.occurredAt,
+                        text = draft?.text ?: item.text,
+                        mood = if (draft != null) draft.mood else item.mood,
+                        occurredAt = draft?.occurredAt ?: item.occurredAt,
                         zone = clock.timeZone(),
                         trackers = item.trackers,
                         withPeople = item.withPeople,

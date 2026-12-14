@@ -302,4 +302,83 @@ class EntryEditorViewModelTest {
         assertEquals(id, e.savedId)
         assertFalse(e.isNew)
     }
+
+    private fun editor(handle: SavedStateHandle) =
+        EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle)
+
+    private fun EntryEditorViewModel.loaded(): EntryEditorUiState = await { state.first { it.loaded } }
+
+    @Test fun newEntryDraftComesBackAfterRecreation() {
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null)
+        first.loaded()
+        first.setText("half written")
+        first.setMood(Mood(0.5, -1.0))
+
+        val second = editor(handle)
+        second.load(null)
+        val s = second.loaded()
+        assertEquals("half written", s.text)
+        assertEquals(Mood(0.5, -1.0), s.mood)
+        assertTrue(s.isDirty)
+    }
+
+    @Test fun existingEntryDraftWinsOverTheDatabase() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("saved text")
+        vm.save()
+        until { it.saved }
+        val id = await { journal.timeline().first().single() }.id
+
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(id)
+        first.loaded()
+        first.setText("edited")
+
+        val second = editor(handle)
+        second.load(id)
+        val s = second.loaded()
+        assertEquals("edited", s.text)
+        assertTrue(s.isDirty)
+        assertEquals("saved text", s.baseline?.text)
+    }
+
+    @Test fun cleanEditorSavesNoDraft() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("saved text")
+        vm.save()
+        until { it.saved }
+        val id = await { journal.timeline().first().single() }.id
+
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(id)
+        edit.loaded()
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
+
+    @Test fun savingClearsTheDraft() {
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("about to save")
+        assertNotNull(handle.get<String>("editor_draft"))
+        edit.save()
+        await { edit.state.first { it.saved } }
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
+
+    @Test fun overCapTextIsNotSaved() {
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("x".repeat(100_001))
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
 }
