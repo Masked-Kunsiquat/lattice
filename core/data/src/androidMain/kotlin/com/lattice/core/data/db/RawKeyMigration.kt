@@ -81,7 +81,7 @@ internal object RawKeyMigration {
         val copy = copyOf(file)
         if (!copy.exists()) return
         if (file.exists() && (opens(file, raw) || opens(file, key))) {
-            copy.delete()
+            dropCopy(copy)
             return
         }
         restore(file, copy)
@@ -89,7 +89,7 @@ internal object RawKeyMigration {
 
     /** Throws [SQLiteNotADatabaseException] for a wrong key before anything is written. */
     private fun migrate(file: File, key: ByteArray, raw: ByteArray) {
-        open(file, key).use { db ->
+        withOpen(file, key) { db ->
             // Everything into the main file, which then stands alone: the copy is that one file.
             db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
             db.query("PRAGMA journal_mode=DELETE").use { it.moveToFirst() }
@@ -105,16 +105,24 @@ internal object RawKeyMigration {
         check(tmp.renameTo(copy)) { "Could not keep a copy of the database before rekeying it" }
         val newKey = raw.copyOf()
         try {
-            open(file, key).use { db -> db.changePassword(newKey) }
+            withOpen(file, key) { db -> db.changePassword(newKey) }
         } finally {
             newKey.fill(0)
         }
         // Confirms the raw key before the copy goes (a failure here is settled by the caller), and
         // leaves write-ahead logging on, as Room has it, so later checks change nothing.
-        open(file, raw, SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use { db ->
+        withOpen(file, raw, SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING) { db ->
             db.query("PRAGMA user_version").use { it.moveToFirst() }
         }
-        copy.delete()
+        dropCopy(copy)
+    }
+
+    /**
+     * Deletes the copy of a database that opens, or throws: a copy left beside it could later be
+     * put back over newer data, so the start stops rather than carry on with it there.
+     */
+    private fun dropCopy(copy: File) {
+        check(copy.delete() || !copy.exists()) { "Could not delete the database copy" }
     }
 
     /**
@@ -144,7 +152,7 @@ internal object RawKeyMigration {
      */
     private fun opens(file: File, password: ByteArray): Boolean = try {
         val wal = !File(file.path + "-journal").exists()
-        open(file, password, if (wal) SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING else SQLiteDatabase.OPEN_READWRITE).use { db ->
+        withOpen(file, password, if (wal) SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING else SQLiteDatabase.OPEN_READWRITE) { db ->
             db.query("PRAGMA user_version").use { it.moveToFirst() }
         }
         true
@@ -152,9 +160,19 @@ internal object RawKeyMigration {
         false
     }
 
-    /** [password] is copied: SQLCipher zeroes the array it is given. */
-    private fun open(file: File, password: ByteArray, flags: Int = SQLiteDatabase.OPEN_READWRITE): SQLiteDatabase =
-        SQLiteDatabase.openDatabase(file.path, password.copyOf(), null, flags, null, null)
+    /**
+     * Opens [file] with a copy of [password], runs [block] and closes it. The copy is zeroed
+     * afterwards, whether or not it opened: SQLCipher's `openDatabase` keeps the array it is given
+     * and never clears it.
+     */
+    private fun <T> withOpen(file: File, password: ByteArray, flags: Int = SQLiteDatabase.OPEN_READWRITE, block: (SQLiteDatabase) -> T): T {
+        val copy = password.copyOf()
+        try {
+            return SQLiteDatabase.openDatabase(file.path, copy, null, flags, null, null).use(block)
+        } finally {
+            copy.fill(0)
+        }
+    }
 }
 
 /** Where [RawKeyMigration] keeps a database that opened with neither key when it put the copy back. */

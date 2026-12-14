@@ -115,6 +115,26 @@ class RawKeyMigrationTest {
         assertEquals(rows, open(rawKeyLiteral(key)).use { it.values() })
     }
 
+    @Test fun aCopyThatCannotBeDeletedStopsTheStart() {
+        createLegacy()
+        RawKeyMigration.ensure(file, key)
+        val stale = byteArrayOf(1, 2, 3)
+        copy.writeBytes(stale)
+        val before = file.readBytes()
+        // Held open, so the WAL's -shm exists and the check can open the file; only the delete fails.
+        val held = SQLiteDatabase.openDatabase(file.path, rawKeyLiteral(key), null, SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING, null, null)
+        held.query("SELECT 1").use { it.moveToFirst() }
+        dir.setWritable(false, false)
+        try {
+            assertFailsWith<IllegalStateException> { RawKeyMigration.ensure(file, key) }
+        } finally {
+            dir.setWritable(true, false)
+            held.close()
+        }
+        assertContentEquals(stale, copy.readBytes())
+        assertContentEquals(before, file.readBytes())
+    }
+
     @Test fun aHalfWrittenCopyIsIgnored() {
         createLegacy()
         tmpCopy.writeBytes(file.readBytes().copyOf(1024))
