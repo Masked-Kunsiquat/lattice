@@ -8,9 +8,11 @@ import java.io.IOException
  * The database file's sidecars, in the order they are moved: the database itself LAST. If the
  * process dies part-way, `lattice.db` is still in place, so the next start shows the recovery
  * screen again instead of creating a fresh database beside the old WAL (which SQLite could then
- * discard, losing the old journal's last commits).
+ * discard, losing the old journal's last commits). The raw-key migration's copies
+ * (`RawKeyMigration`) go before it too: a copy left beside a fresh database could otherwise be put
+ * back over it.
  */
-private val DATABASE_SUFFIXES = listOf("-journal", "-shm", "-wal", "")
+private val DATABASE_SUFFIXES = listOf("-journal", "-shm", "-wal", ".pre-rawkey.tmp", ".pre-rawkey", "")
 
 /** The wrapped key file and its half-written sibling. */
 private val KEY_SUFFIXES = listOf("", ".tmp")
