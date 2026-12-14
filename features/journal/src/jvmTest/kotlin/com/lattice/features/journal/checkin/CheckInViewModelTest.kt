@@ -289,4 +289,11 @@ class CheckInViewModelTest {
         c.setNote("x".repeat(100_001))
         assertEquals(null, handle.get<String>("checkin_draft"))
     }
+
+    @Test fun escapedNoteOverTheCapIsNotSaved() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.setNote("\n".repeat(60_000))
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
 }

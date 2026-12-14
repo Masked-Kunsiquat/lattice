@@ -114,10 +114,11 @@ class CheckInViewModel(
         readSavedForm(savedState[CHECKIN_DRAFT_KEY])?.let { kept -> form.value = kept }
         viewModelScope.launch {
             form.collect { f ->
-                if (f.saved || f.isEmpty() || f.note.length > DRAFT_TEXT_CAP) {
-                    savedState.remove<String>(CHECKIN_DRAFT_KEY)
+                val encoded = if (f.saved || f.isEmpty()) null else Json.encodeToString(SavedForm.serializer(), f.toSavedForm())
+                if (encoded != null && encoded.length <= DRAFT_TEXT_CAP) {
+                    savedState[CHECKIN_DRAFT_KEY] = encoded
                 } else {
-                    savedState[CHECKIN_DRAFT_KEY] = Json.encodeToString(SavedForm.serializer(), f.toSavedForm())
+                    savedState.remove<String>(CHECKIN_DRAFT_KEY)
                 }
             }
         }

@@ -20,9 +20,9 @@ Lattice is now the owner's daily journal, holding years of imported Daylio histo
 
 - `EntryEditorViewModel` and `CheckInViewModel` write the editable form to their `SavedStateHandle` on every change, next to the staged photos they already save:
   - editor: text, mood, occurred-at;
-  - check-in: mood, tracker taps, the "with" people, the note, the time.
+  - check-in: mood (face and energy), tracker taps, the "with" people and their modes, the note (the check-in has no time field).
 - On creation, a saved form wins over the database load for an existing entry and over the defaults for a new one. A saved form means the owner was editing.
-- Text over 100,000 characters is not saved (Bundle size limit, which crashes on save). "Discard changes?" still guards Back. *(My call.)*
+- A draft whose encoded form is over 100,000 characters is not saved (Bundle size limit, which crashes on save; escaping can double the text). "Discard changes?" still guards Back. *(My call.)*
 - Save and Discard clear the saved form.
 
 ### #5: warn when automatic backups stop

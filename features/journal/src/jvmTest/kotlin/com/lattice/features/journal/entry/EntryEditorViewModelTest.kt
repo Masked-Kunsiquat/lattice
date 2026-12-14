@@ -381,4 +381,14 @@ class EntryEditorViewModelTest {
         edit.setText("x".repeat(100_001))
         assertEquals(null, handle.get<String>("editor_draft"))
     }
+
+    @Test fun escapedTextOverTheCapIsNotSaved() {
+        // 60,000 newlines are under the character cap but encode to over 120,000 characters.
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("\n".repeat(60_000))
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
 }

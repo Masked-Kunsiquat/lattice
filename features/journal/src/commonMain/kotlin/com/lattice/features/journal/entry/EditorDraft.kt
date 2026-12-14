@@ -6,9 +6,10 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Instant
 
 /**
- * The longest text or note a draft keeps in the saved state. The saved state travels in a Bundle,
- * and a Bundle over the binder limit crashes the app when Android saves it; a longer draft is not
- * saved (Back still asks before discarding it).
+ * The longest draft, as its encoded JSON, kept in the saved state. Measured on the encoded form
+ * because escaping can double the text (each newline or quote becomes two characters). The saved
+ * state travels in a Bundle, and a Bundle over the binder limit crashes the app when Android saves
+ * it; a longer draft is not saved (Back still asks before discarding it).
  */
 const val DRAFT_TEXT_CAP = 100_000
 

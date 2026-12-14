@@ -112,8 +112,9 @@ class EntryEditorViewModel(
         viewModelScope.launch {
             _state.collect { s ->
                 if (!s.loaded) return@collect
-                if (!s.saved && s.isDirty && s.text.length <= DRAFT_TEXT_CAP) {
-                    savedState[EDITOR_DRAFT_KEY] = EditorDraft.of(s.text, s.mood, s.occurredAt).encode()
+                val encoded = if (!s.saved && s.isDirty) EditorDraft.of(s.text, s.mood, s.occurredAt).encode() else null
+                if (encoded != null && encoded.length <= DRAFT_TEXT_CAP) {
+                    savedState[EDITOR_DRAFT_KEY] = encoded
                 } else {
                     savedState.remove<String>(EDITOR_DRAFT_KEY)
                 }
