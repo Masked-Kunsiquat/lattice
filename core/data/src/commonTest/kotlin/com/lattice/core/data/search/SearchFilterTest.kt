@@ -47,6 +47,12 @@ class SearchFilterTest {
         assertEquals("\"\uD83E\uDFF0*\"", matchExpression("\uD83E\uDFF0")) // a segmented digit
     }
 
+    @Test fun trailingPunctuationKeepsThePrefix() {
+        assertEquals("\"walk*\"", matchExpression("walk."))
+        assertEquals("\"walk*\" \"home*\"", matchExpression("walk, home!?"))
+        assertEquals("\"rock'n*\"", matchExpression("rock'n"))
+    }
+
     @Test fun filterRoundTripsAsJson() {
         val filter = SearchFilter(
             text = "walk \"the dog\"",
@@ -79,7 +85,7 @@ class SearchFilterTest {
 
     @Test fun operatorsArePlainWords() {
         assertEquals("\"OR*\"", matchExpression("OR"))
-        assertEquals("\"NEAR(*\"", matchExpression("NEAR("))
+        assertEquals("\"NEAR*\"", matchExpression("NEAR("))
         assertEquals("\"-x*\"", matchExpression("-x"))
         assertEquals("\"rain*\" \"OR*\" \"sun*\"", matchExpression("rain OR sun"))
     }

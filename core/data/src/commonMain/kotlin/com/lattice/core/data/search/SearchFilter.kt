@@ -116,12 +116,26 @@ internal fun searchTerms(text: String): List<SearchTerm> {
                 var end = i
                 while (end < text.length && !text[end].isWhitespace()) end++
                 val word = text.substring(i, end)
-                if (hasIndexWord(word)) terms += SearchTerm(clean(word), prefix = true)
+                if (hasIndexWord(word)) terms += SearchTerm(clean(trimTrailingSeparators(word)), prefix = true)
                 i = end
             }
         }
     }
     return terms
+}
+
+/**
+ * Drops separators after a word's last letter or digit: `"walk.*"` is the exact word `walk` to
+ * FTS4, because the `*` follows the `.`, not the word.
+ */
+private fun trimTrailingSeparators(word: String): String {
+    var end = word.length
+    while (end > 0) {
+        val start = if (end >= 2 && word[end - 1].isLowSurrogate() && word[end - 2].isHighSurrogate()) end - 2 else end - 1
+        if (!isIndexSeparator(codePointAt(word, start))) break
+        end = start
+    }
+    return word.substring(0, end)
 }
 
 /** FTS4 reads the MATCH string up to a NUL, so a NUL, like `"` and `*`, becomes a space. */

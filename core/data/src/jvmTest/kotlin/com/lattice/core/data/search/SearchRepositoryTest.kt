@@ -67,6 +67,24 @@ class SearchRepositoryTest {
             assertIs<DataResult.Success<*>>(search.search(SearchFilter(text = typed)), typed)
             assertIs<DataResult.Success<*>>(search.count(SearchFilter(text = typed)), typed)
         }
+        // A quote or star alone is no word, so nothing to search for.
+        assertEquals(0, ok(search.count(SearchFilter(text = "\""))))
+        assertEquals(0, ok(search.count(SearchFilter(text = "*"))))
+        // OR is a word like any other: every word must be there.
+        val both = entry("rain or sun", "2026-12-02T10:00:00Z")
+        entry("rain and sun", "2026-12-03T10:00:00Z")
+        assertEquals(listOf(both), ids(SearchFilter(text = "rain OR sun")))
+    }
+
+    @Test fun trailingPunctuationStillMatchesAPrefix() = runBlocking {
+        val id = entry("Walking home")
+        assertEquals(listOf(id), ids(SearchFilter(text = "walk.")))
+    }
+
+    @Test fun aLimitOutsideTheRangeIsClamped() = runBlocking {
+        repeat(3) { entry("walk $it", "2026-12-0${it + 1}T10:00:00Z") }
+        assertEquals(1, ok(search.search(SearchFilter(text = "walk"), limit = -1)).size)
+        assertEquals(1, ok(search.search(SearchFilter(text = "walk"), limit = 0)).size)
     }
 
     @Test fun aPastedNoteStillSearches() = runBlocking {
@@ -187,8 +205,14 @@ class SearchRepositoryTest {
         val doc = BackupRepository(f.db, f.clock).snapshot()
         val other = RepoFixture()
         try {
+            // Over rows of its own, one with the same id but other text: the index follows the restored text.
+            other.journal.saveEntry(null, EntryDraft("Canoe trip", null, at("2026-12-01T10:00:00Z")))
+            other.journal.saveEntry(null, EntryDraft("Rowing", null, at("2026-12-02T10:00:00Z")))
             ok(BackupRepository(other.db, other.clock).replaceAll(doc))
-            assertEquals(1, ok(SearchRepository(other.db, other.journal).search(SearchFilter(text = "kayak"))).size)
+            val there = SearchRepository(other.db, other.journal)
+            assertEquals(1, ok(there.search(SearchFilter(text = "kayak"))).size)
+            assertEquals(0, ok(there.search(SearchFilter(text = "canoe"))).size)
+            assertEquals(0, ok(there.search(SearchFilter(text = "rowing"))).size)
         } finally {
             other.close()
         }
