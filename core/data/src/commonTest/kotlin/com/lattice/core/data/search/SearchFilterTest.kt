@@ -1,0 +1,75 @@
+package com.lattice.core.data.search
+
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.mood.Face
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SearchFilterTest {
+
+    @Test fun wordsBecomeQuotedPrefixes() {
+        assertEquals("\"walk\"* \"Park\"*", matchExpression("walk  Park"))
+    }
+
+    @Test fun aQuotedPhraseStaysAPhrase() {
+        assertEquals("\"say\"* \"hi there\"", matchExpression("say \"hi there\""))
+        // An unclosed quote runs to the end.
+        assertEquals("\"hi there\"", matchExpression("\"hi there"))
+    }
+
+    @Test fun aQuoteInsideAWordIsDoubled() {
+        assertEquals("\"a\"\"b\"*", matchExpression("a\"b"))
+    }
+
+    @Test fun textWithNoWordIsNoTextFilter() {
+        assertNull(matchExpression(""))
+        assertNull(matchExpression("   "))
+        assertNull(matchExpression("\"\""))
+        assertNull(matchExpression("**"))
+        assertNull(matchExpression("("))
+        assertNull(matchExpression("\uD83D\uDE42"))
+    }
+
+    @Test fun operatorsArePlainWords() {
+        assertEquals("\"OR\"*", matchExpression("OR"))
+        assertEquals("\"NEAR(\"*", matchExpression("NEAR("))
+        assertEquals("\"-x\"*", matchExpression("-x"))
+        assertEquals("\"rain\"* \"OR\"* \"sun\"*", matchExpression("rain OR sun"))
+    }
+
+    @Test fun moodBoundsAgreeWithNearest() {
+        for (a in Face.entries) for (b in Face.entries) {
+            val bounds = MoodRange(a, b).valenceBounds()
+            val low = minOf(a, b)
+            val high = maxOf(a, b)
+            for (i in -100..100) {
+                val v = i / 100.0
+                val inBounds = (bounds.aboveExclusive == null || v > bounds.aboveExclusive) && v <= bounds.atMost
+                assertEquals(Face.nearest(v) in low..high, inBounds, "range $a..$b at $v")
+            }
+        }
+    }
+
+    @Test fun moodBoundsAtTheNamedPoints() {
+        assertEquals(ValenceBounds(aboveExclusive = -0.75, atMost = 0.25), MoodRange(Face.BAD, Face.MEH).valenceBounds())
+        assertEquals(ValenceBounds(aboveExclusive = null, atMost = -0.75), MoodRange(Face.AWFUL, Face.AWFUL).valenceBounds())
+        assertEquals(ValenceBounds(aboveExclusive = 0.75, atMost = 1.0), MoodRange(Face.GREAT, Face.GREAT).valenceBounds())
+        // Given in either order.
+        assertEquals(MoodRange(Face.BAD, Face.MEH).valenceBounds(), MoodRange(Face.MEH, Face.BAD).valenceBounds())
+    }
+
+    @Test fun emptyMeansNothingToSearchFor() {
+        assertTrue(SearchFilter().isEmpty)
+        assertTrue(SearchFilter(text = "  \"\" ").isEmpty)
+        assertFalse(SearchFilter(text = "walk").isEmpty)
+        assertFalse(SearchFilter(kind = EntryKind.CHECKIN).isEmpty)
+        assertFalse(SearchFilter(mood = MoodRange(Face.BAD, Face.BAD)).isEmpty)
+        assertFalse(SearchFilter(trackers = listOf(TrackerCondition(1, TrackerTest.Had))).isEmpty)
+        assertFalse(SearchFilter(people = listOf(PersonFilter(1, PersonFilter.How.EITHER))).isEmpty)
+        assertFalse(SearchFilter(places = setOf("home")).isEmpty)
+        assertFalse(SearchFilter(contexts = setOf("rain")).isEmpty)
+    }
+}
