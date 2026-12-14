@@ -1,5 +1,6 @@
 package com.lattice.core.data.search
 
+import com.lattice.core.data.db.ContextKind
 import androidx.room.useReaderConnection
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.backup.BackupRepository
@@ -83,6 +84,15 @@ class SearchRepositoryTest {
         assertIs<DataResult.Success<*>>(search.search(SearchFilter(text = "foo\u0000bar")))
         val decomposed = entry("ca\u0301fe stop", "2026-12-02T10:00:00Z")
         assertEquals(listOf(decomposed), ids(SearchFilter(text = "cafe")))
+    }
+
+    @Test fun usedTokensMostUsedFirst() = runBlocking {
+        entry("Bench ~park", "2026-12-01T10:00:00Z")
+        entry("Swings ~park +work", "2026-12-02T10:00:00Z")
+        entry("Kites ~park", "2026-12-03T10:00:00Z")
+        entry("Sofa ~home +work", "2026-12-04T10:00:00Z")
+        assertEquals(listOf("park", "home"), ok(search.usedTokens(ContextKind.PLACE)))
+        assertEquals(listOf("work"), ok(search.usedTokens(ContextKind.CONTEXT)))
     }
 
     @Test fun emptyFilterReturnsNothing() = runBlocking {

@@ -1,5 +1,7 @@
 package com.lattice.core.data.search
 
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import kotlin.test.Test
@@ -43,6 +45,26 @@ class SearchFilterTest {
         assertNull(matchExpression("\uD83D\uDE00 \uD83C\uDDEB\uD83C\uDDF7"))
         assertEquals("\"\uD83D\uDE42*\"", matchExpression("\uD83D\uDE42"))
         assertEquals("\"\uD83E\uDFF0*\"", matchExpression("\uD83E\uDFF0")) // a segmented digit
+    }
+
+    @Test fun filterRoundTripsAsJson() {
+        val filter = SearchFilter(
+            text = "walk \"the dog\"",
+            people = listOf(PersonFilter(3, PersonFilter.How.WITH), PersonFilter(4, PersonFilter.How.EITHER)),
+            mood = MoodRange(Face.BAD, Face.GOOD),
+            trackers = listOf(
+                TrackerCondition(1, TrackerTest.AtLeast(6.0)),
+                TrackerCondition(2, TrackerTest.Below(2.5)),
+                TrackerCondition(5, TrackerTest.Had),
+                TrackerCondition(6, TrackerTest.DidNotHave),
+            ),
+            places = setOf("park"),
+            contexts = setOf("work", "rain"),
+            kind = EntryKind.CHECKIN,
+            dates = DateRange(LocalDate(2026, 1, 1), LocalDate(2026, 12, 31)),
+        )
+        assertEquals(filter, Json.decodeFromString<SearchFilter>(Json.encodeToString(filter)))
+        assertEquals(SearchFilter(), Json.decodeFromString<SearchFilter>(Json.encodeToString(SearchFilter())))
     }
 
     @Test fun aNulAloneIsNoText() {

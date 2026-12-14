@@ -1,5 +1,6 @@
 package com.lattice.core.data.search
 
+import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.JournalRepository
@@ -30,4 +31,8 @@ class SearchRepository(
     suspend fun count(filter: SearchFilter): DataResult<Int> = dataCall {
         if (filter.isEmpty) 0 else dao.count(buildCountQuery(filter))
     }
+
+    /** The [kind] tokens (places or contexts) used in entries, most used first: the quick pickers' choices. */
+    suspend fun usedTokens(kind: ContextKind): DataResult<List<String>> = dataCall { dao.usedTokens(kind) }
+
 }

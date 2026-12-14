@@ -3,11 +3,13 @@ package com.lattice.core.data.search
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /**
  * What a journal search asks for (#39). Every part that is set must hold; an empty filter
  * ([isEmpty]) finds nothing rather than the whole journal.
  */
+@Serializable
 data class SearchFilter(
     /** Typed words: each must start a word of the entry's text (see [matchExpression]). */
     val text: String = "",
@@ -29,12 +31,14 @@ data class SearchFilter(
             places.isEmpty() && contexts.isEmpty() && kind == null && dates == null
 }
 
+@Serializable
 data class PersonFilter(val personId: Long, val how: How) {
     /** WITH: a "with" tap in a check-in. MENTIONED: an `@handle` in the text. */
     enum class How { WITH, MENTIONED, EITHER }
 }
 
 /** Faces from [from] to [to], in either order. */
+@Serializable
 data class MoodRange(val from: Face, val to: Face)
 
 /** A valence `v` is in range when `v > aboveExclusive` (if set) and `v <= atMost`. */
@@ -53,20 +57,27 @@ fun MoodRange.valenceBounds(): ValenceBounds {
     return ValenceBounds(above, atMost)
 }
 
+@Serializable
 data class TrackerCondition(val trackerId: Long, val test: TrackerTest)
 
 /** Judged on a day's events for the tracker; a count or value tracker uses the day's total. */
+@Serializable
 sealed interface TrackerTest {
     /** Logged at least once that day. */
+    @Serializable
     data object Had : TrackerTest
     /** Not logged that day (a day with nothing logged counts). */
+    @Serializable
     data object DidNotHave : TrackerTest
+    @Serializable
     data class AtLeast(val n: Double) : TrackerTest
     /** Under [n]; a day with nothing logged does not count. */
+    @Serializable
     data class Below(val n: Double) : TrackerTest
 }
 
 /** Inclusive at both ends. */
+@Serializable
 data class DateRange(val from: LocalDate, val to: LocalDate)
 
 /**
