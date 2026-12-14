@@ -103,6 +103,8 @@ data class AutoBackupUiState(
     val error: String? = null,
     /** The settings could not be read: the section shows a message and Retry, not the folder buttons. */
     val loadError: Boolean = false,
+    /** Set while automatic backup is on but nothing has succeeded for over [STALE_BACKUP_AFTER]. */
+    val stoppedMessage: String? = null,
 ) {
     /** Set only while the folder is off because it was lost, not because the user cleared it. */
     val leftOutMessage: String? get() = if (photosLeftOut > 0) photosLeftOutText(photosLeftOut) else null
@@ -123,7 +125,14 @@ class DataViewModel(
     // Each Retry re-subscribes to the settings.
     private val autoBackupAttempt = MutableStateFlow(0)
 
-    private data class StoredBackup(val folder: String?, val last: Instant?, val lost: Boolean, val leftOut: Int)
+    private data class StoredBackup(
+        val folder: String?,
+        val last: Instant?,
+        val lost: Boolean,
+        val leftOut: Int,
+        val setAt: Instant? = null,
+        val failure: Instant? = null,
+    )
 
     /** The stored settings; null when they could not be read (never defaults: those would read as "off"). */
     private val storedBackup: Flow<StoredBackup?> = autoBackupAttempt.flatMapLatest {
@@ -133,7 +142,11 @@ class DataViewModel(
             autoBackupSettings.folderLost,
             autoBackupSettings.lastPhotosLeftOut,
         ) { folder, last, lost, leftOut ->
-            StoredBackup(folder, last, lost, leftOut) as StoredBackup?
+            StoredBackup(folder, last, lost, leftOut)
+        }.combine(
+            combine(autoBackupSettings.folderSetAt, autoBackupSettings.lastFailure) { setAt, failure -> setAt to failure },
+        ) { stored, (setAt, failure) ->
+            stored.copy(setAt = setAt, failure = failure) as StoredBackup?
         }.catch { e ->
             if (e is CancellationException) throw e
             emit(null)
@@ -144,13 +157,31 @@ class DataViewModel(
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
-            AutoBackupUiState(stored.folder, stored.last, stored.last?.let(::formatInstant), stored.lost, stored.leftOut, error)
+            AutoBackupUiState(
+                stored.folder,
+                stored.last,
+                stored.last?.let(::formatInstant),
+                stored.lost,
+                stored.leftOut,
+                error,
+                stoppedMessage = stoppedMessage(stored),
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
 
     /** Reads the automatic backup settings again after [AutoBackupUiState.loadError]. */
     fun retryAutoBackupLoad() {
         autoBackupAttempt.update { it + 1 }
+    }
+
+    /** Null unless [backupStopped]; then when the last backup was, and the last failed try if it came after it. */
+    private fun stoppedMessage(stored: StoredBackup): String? {
+        if (!backupStopped(stored.folder, stored.last, stored.setAt, clock.now())) return null
+        val head = stored.last?.let { "Automatic backups have stopped. Last backup: ${formatInstant(it)}." }
+            ?: "No automatic backup yet."
+        val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last }
+            ?: return head
+        return "$head The last try failed on ${failure.toLocalDateTime(clock.timeZone()).date}."
     }
 
     private fun formatInstant(instant: Instant): String {

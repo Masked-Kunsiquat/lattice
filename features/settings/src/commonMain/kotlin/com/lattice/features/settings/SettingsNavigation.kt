@@ -7,6 +7,11 @@ import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.features.settings.daylio.DaylioImportDestination
 import com.lattice.features.settings.daylio.DaylioImportScreen
 import kotlinx.serialization.Serializable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.lattice.core.data.time.AppClock
+import kotlinx.coroutines.flow.flowOf
 import org.koin.compose.getKoin
 
 /** The Settings tab. */
@@ -44,7 +49,13 @@ fun NavGraphBuilder.settingsGraph(
     onLabels: () -> Unit = {},
 ) {
     composable<SettingsDestination> {
+        // Only Android binds the backup settings; elsewhere the row keeps its usual subtitle.
+        val koin = getKoin()
+        val stopped by remember {
+            koin.getOrNull<AutoBackupSettings>()?.let { backupStoppedFlow(it, koin.get<AppClock>()) } ?: flowOf(false)
+        }.collectAsState(false)
         SettingsScreen(
+            backupsStopped = stopped,
             onTrackerBoard = { navController.navigate(TrackerBoardDestination) },
             onData = { navController.navigate(DataDestination) },
             onReminders = { navController.navigate(RemindersDestination) },

@@ -124,6 +124,14 @@ fun DataScreen(
             auto.error?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
+            auto.stoppedMessage?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("auto-backup-stopped"),
+                )
+            }
             if (auto.folderUri != null) {
                 Text("Folder: ${folderLabel(auto.folderUri!!)}", style = MaterialTheme.typography.bodyMedium)
                 Text(
