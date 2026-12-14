@@ -53,7 +53,7 @@ fun SearchScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Starts from the restored filter's text, so the box shows what is being searched.
-    val textState = rememberTextFieldState(initialText = viewModel.state.value.filter.text)
+    val textState = rememberTextFieldState(initialText = state.filter.text)
     LaunchedEffect(textState) { snapshotFlow { textState.text.toString() }.collect(viewModel::onText) }
     var resumedOnce by remember { mutableStateOf(false) }
     LifecycleResumeEffect(viewModel) {
@@ -67,6 +67,7 @@ fun SearchScreen(
         today = viewModel.today(),
         onBack = onBack,
         onOpen = onOpen,
+        onText = viewModel::onText,
         onFilter = viewModel::setFilter,
         onLoadMore = viewModel::loadMore,
         suggestPeople = viewModel::suggestPeople,
@@ -82,6 +83,7 @@ internal fun SearchContent(
     today: LocalDate,
     onBack: () -> Unit,
     onOpen: (Long) -> Unit,
+    onText: (String) -> Unit,
     onFilter: (SearchFilter) -> Unit,
     onLoadMore: () -> Unit,
     suggestPeople: (String) -> List<PersonSummary>,
@@ -115,7 +117,11 @@ internal fun SearchContent(
                 last >= list.layoutInfo.totalItemsCount - 10
             }
         }
-        LaunchedEffect(nearEnd, state.results.size) { if (nearEnd && state.results.isNotEmpty() && !state.endReached) onLoadMore() }
+        // Not while suggestions replace the rows: nothing is laid out then, so "near the end" would load every page.
+        val listing = suggestions.isEmpty()
+        LaunchedEffect(nearEnd, listing, state.results.size) {
+            if (listing && nearEnd && state.results.isNotEmpty() && !state.endReached) onLoadMore()
+        }
 
         LazyColumn(
             state = list,
@@ -130,7 +136,11 @@ internal fun SearchContent(
                 items(suggestions, key = { "person-${it.id}" }) { person ->
                     Column(
                         Modifier.fillMaxWidth().clickable {
-                            textState.edit { replace(at!!.start, at.end, "") }
+                            // Bounds from now, not from the last composition: a keystroke may have come in between.
+                            val word = atWord(textState) ?: return@clickable
+                            textState.edit { replace(word.start, word.end, "") }
+                            // The new text first, so the filter that comes with the chip never holds the @word.
+                            onText(textState.text.toString())
                             if (state.filter.people.none { it.personId == person.id }) {
                                 onFilter(state.filter.copy(people = state.filter.people + PersonFilter(person.id, PersonFilter.How.EITHER)))
                             }

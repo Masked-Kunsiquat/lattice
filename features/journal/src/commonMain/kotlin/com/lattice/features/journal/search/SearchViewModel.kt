@@ -7,6 +7,7 @@ import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.search.MAX_SEARCH_PAGE
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.search.highlight
@@ -145,10 +146,12 @@ class SearchViewModel(
             return
         }
         page.update { it.copy(phase = SearchUiState.Phase.LOADING) }
-        val r = search.search(f, size, 0)
+        // The repository returns at most MAX_SEARCH_PAGE rows, so a longer reload is not the end when it fills that.
+        val asked = minOf(size, MAX_SEARCH_PAGE)
+        val r = search.search(f, asked, 0)
         if (gen != generation) return
         page.value = when (r) {
-            is DataResult.Success -> Page(SearchUiState.Phase.DONE, r.data.map { result(it, f) }, endReached = r.data.size < size)
+            is DataResult.Success -> Page(SearchUiState.Phase.DONE, r.data.map { result(it, f) }, endReached = r.data.size < asked)
             else -> Page(SearchUiState.Phase.DONE, endReached = true, failed = true)
         }
     }

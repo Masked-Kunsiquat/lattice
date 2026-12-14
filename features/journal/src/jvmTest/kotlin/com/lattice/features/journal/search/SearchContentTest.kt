@@ -29,6 +29,8 @@ class SearchContentTest {
 
     private var filters = mutableListOf<SearchFilter>()
     private var opened = mutableListOf<Long>()
+    private var calls = mutableListOf<String>()
+    private var loadMores = 0
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(state: SearchUiState, text: TextFieldState = TextFieldState()) {
         setContent {
@@ -39,8 +41,9 @@ class SearchContentTest {
                     today = LocalDate(2026, 12, 10),
                     onBack = {},
                     onOpen = { opened += it },
-                    onFilter = { filters += it },
-                    onLoadMore = {},
+                    onText = { calls += "text:$it" },
+                    onFilter = { filters += it; calls += "filter" },
+                    onLoadMore = { loadMores++ },
                     suggestPeople = { p -> listOf(sam, mira).filter { it.handle.startsWith(p) } },
                     photo = { _, _, _ -> },
                 )
@@ -83,6 +86,15 @@ class SearchContentTest {
         waitForIdle()
         assertEquals("lunch ", text.text.toString())
         assertEquals(listOf(PersonFilter(2, PersonFilter.How.EITHER)), filters.single().people)
+        // The box's new text reaches the view model before the chip, so the filter never holds the @word.
+        assertEquals(listOf("text:lunch ", "filter"), calls)
+    }
+
+    @Test fun suggestionsShowingLoadNoMorePages() = runComposeUiTest {
+        val results = (1L..3L).map { SearchResult(item.copy(id = it), Highlighted("Walked the dog", emptyList())) }
+        show(SearchUiState(filter = SearchFilter(text = "@m"), phase = SearchUiState.Phase.DONE, results = results, people = listOf(sam, mira)), TextFieldState("@m"))
+        waitForIdle()
+        assertEquals(0, loadMores)
     }
 
     @Test fun plusFilterOpensTheMenu() = runComposeUiTest {

@@ -108,6 +108,21 @@ class SearchViewModelTest {
         assertEquals(120, s.results.map { it.item.id }.toSet().size)
     }
 
+    @Test fun refreshPastFiveHundredKeepsPaging() {
+        repeat(560) { entry("walk $it", it) }
+        val v = vm()
+        v.onText("walk")
+        v.settled { it.results.isNotEmpty() }
+        while (v.state.value.results.size < 550) {
+            val before = v.state.value.results.size
+            v.loadMore()
+            v.settled { it.results.size > before }
+        }
+        v.refresh()
+        val s = v.settled { it.results.size == 500 }
+        assertTrue(!s.endReached, "a capped reload is not the end")
+    }
+
     @Test fun filterSurvivesProcessDeath() {
         val id = entry("Walked the dog")
         val handle = SavedStateHandle()

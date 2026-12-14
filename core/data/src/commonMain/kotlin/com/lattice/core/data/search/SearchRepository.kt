@@ -42,4 +42,4 @@ class SearchRepository(
 }
 
 /** The most rows one [SearchRepository.search] call returns. */
-internal const val MAX_SEARCH_PAGE = 500
+const val MAX_SEARCH_PAGE = 500
