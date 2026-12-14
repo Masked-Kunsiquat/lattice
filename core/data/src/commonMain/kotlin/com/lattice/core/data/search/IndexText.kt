@@ -22,8 +22,9 @@ internal fun codePointAt(s: String, i: Int): Int {
     }
 }
 
-/** Whether the tokenizer splits words on [cp]. */
+/** Whether the tokenizer splits words on [cp]. U+0000 is not in the table (SQLite ends the text there) and separates. */
 internal fun isIndexSeparator(cp: Int): Boolean {
+    if (cp == 0) return true
     var lo = 0
     var hi = INDEX_SEPARATORS.size / 2 - 1
     while (lo <= hi) {

@@ -38,9 +38,9 @@ fun highlight(text: String, query: String, window: Int = 160): Highlighted {
 
     val first = ranges.firstOrNull()
     var start = if (first == null || first.last < window - 1) 0 else (first.first - window / 3).coerceIn(0, text.length - window)
+    // Never cut a surrogate pair (an emoji) in half: the start steps past one, so the window holds.
+    if (start > 0 && text[start].isLowSurrogate()) start++
     var end = minOf(text.length, start + window)
-    // Never cut a surrogate pair (an emoji) in half.
-    if (start > 0 && text[start].isLowSurrogate()) start--
     if (end < text.length && text[end - 1].isHighSurrogate()) end--
     val lead = if (start > 0) "…" else ""
     val tail = if (end < text.length) "…" else ""

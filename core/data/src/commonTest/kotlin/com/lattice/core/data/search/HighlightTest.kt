@@ -87,6 +87,13 @@ class HighlightTest {
         assertEquals(listOf("ca\u0301f"), highlight(text, "caf").marked())
     }
 
+    @Test fun movingTheStartOffAnEmojiKeepsTheWindow() {
+        val text = "a".repeat(105) + "\uD83D\uDE42" + " ".repeat(52) + "zz" + " ".repeat(300)
+        val h = highlight(text, "zz", window = 160)
+        assertTrue(h.text.length <= 160 + 2, "excerpt is ${h.text.length} long")
+        assertEquals(listOf("zz"), h.marked())
+    }
+
     @Test fun aJoinerMarkSeparatesWords() {
         // U+034F is a mark the index splits on, unlike an accent.
         assertEquals(listOf("cd"), highlight("ab\u034Fcd", "cd").marked())

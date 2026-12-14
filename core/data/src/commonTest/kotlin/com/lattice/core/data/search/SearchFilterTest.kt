@@ -45,6 +45,11 @@ class SearchFilterTest {
         assertEquals("\"\uD83E\uDFF0*\"", matchExpression("\uD83E\uDFF0")) // a segmented digit
     }
 
+    @Test fun aNulAloneIsNoText() {
+        assertNull(matchExpression("\u0000"))
+        assertNull(matchExpression("\"\u0000\""))
+    }
+
     @Test fun aNulCharacterIsASeparator() {
         assertEquals("\"foo bar*\"", matchExpression("foo\u0000bar"))
         assertEquals("\"foo bar\"", matchExpression("\"foo\u0000bar\""))
