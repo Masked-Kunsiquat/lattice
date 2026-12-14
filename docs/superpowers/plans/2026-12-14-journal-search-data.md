@@ -214,7 +214,7 @@ Check how `trackerDay` counts COUNT and TOGGLE events (null value means 1), and 
   - **Phrases:** `highlight("hi there friend", "\"hi there\"")` marks "hi there".
   - **A late match:** with a match at character 900 of a 1,000-character text, the excerpt starts with `…` and contains the match. Its length is at most `window` plus 2.
   - **No match:** the excerpt is the start of the text, with no ranges.
-  - **Folding:** `foldForSearch` maps À–ÿ, Ā–ž and ß→s, ø→o, æ→a, œ→o, đ→d and ł→l to their base letters (the folds `remove_diacritics=2` makes, for the Latin letters it covers).
+  - **Folding:** `foldForSearch` maps every Latin letter from À to ž that has a canonical decomposition, plus ſ, to its base letter. It leaves æ, ø, ß, ł and the others as they are, because the index does (a Task 4 ruling: `FoldAgreesWithIndexTest` checks every letter against the real tokenizer).
 - [ ] **Step 2: Run** `./gradlew --max-workers=1 --no-parallel :core:data:jvmTest --tests '*HighlightTest*'`. Expected: FAIL to compile.
 - [ ] **Step 3: Implement.**
   - Word characters are letters and digits (`Char.isLetterOrDigit()`). Everything else separates words.

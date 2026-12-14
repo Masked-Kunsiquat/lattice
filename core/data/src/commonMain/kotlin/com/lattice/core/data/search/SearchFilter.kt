@@ -78,8 +78,15 @@ data class DateRange(val from: LocalDate, val to: LocalDate)
  * there anyway). A word or phrase with no letter or digit is dropped: the tokenizer would find
  * nothing in it.
  */
-fun matchExpression(text: String): String? {
-    val parts = mutableListOf<String>()
+fun matchExpression(text: String): String? =
+    searchTerms(text).takeIf { it.isNotEmpty() }?.joinToString(" ") { t -> "\"" + t.text + (if (t.prefix) "*" else "") + "\"" }
+
+/** One typed word ([prefix]) or quoted phrase, cleaned as [matchExpression] describes. */
+internal data class SearchTerm(val text: String, val prefix: Boolean)
+
+/** The words and phrases of typed [text], in order, as [matchExpression] reads them. */
+internal fun searchTerms(text: String): List<SearchTerm> {
+    val terms = mutableListOf<SearchTerm>()
     var i = 0
     while (i < text.length) {
         val c = text[i]
@@ -88,19 +95,19 @@ fun matchExpression(text: String): String? {
             c == '"' -> {
                 val end = text.indexOf('"', i + 1).let { if (it < 0) text.length else it }
                 val phrase = text.substring(i + 1, end)
-                if (phrase.any { it.isLetterOrDigit() }) parts += "\"" + clean(phrase) + "\""
+                if (phrase.any { it.isLetterOrDigit() }) terms += SearchTerm(clean(phrase), prefix = false)
                 i = end + 1
             }
             else -> {
                 var end = i
                 while (end < text.length && !text[end].isWhitespace()) end++
                 val word = text.substring(i, end)
-                if (word.any { it.isLetterOrDigit() }) parts += "\"" + clean(word) + "*\""
+                if (word.any { it.isLetterOrDigit() }) terms += SearchTerm(clean(word), prefix = true)
                 i = end
             }
         }
     }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
+    return terms
 }
 
 private fun clean(s: String): String = s.replace('"', ' ').replace('*', ' ').trim()
