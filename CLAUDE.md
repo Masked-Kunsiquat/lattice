@@ -16,7 +16,7 @@ shared/       KMP/CMP root: App()
 core/ai/      KMP: Nano types copied from hangr, DetailSuggester contract, DetailPrompt, grounding (no Compose, no Android APIs)
 core/data/    KMP: AppClock, DataResult, AppError, Room, export/import, photo storage, daylio/ (Daylio import), search/ (SearchFilter, SearchRepository, highlight), Koin data module (dataModule = commonDataModule + androidDataModule)
 core/sample/  KMP: debug-only sample-data seeder (seedSampleData, SeedClock): 8 weeks of invented history through the real repositories; app depends on it with debugImplementation only
-core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), uiModule, MoodFaces, photos/PhotoImage (Coil, decrypting fetcher, memory cache only)
+core/ui/      KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), theme/Spacing, uiModule, components/ (SubPageScaffold, ConfirmDialog, EmptyState, MoodFaces), photos/PhotoImage (Coil, decrypting fetcher, memory cache only)
 features/journal/  KMP/CMP: TimelineDestination (start) + TimelineScreen, EntryEditorDestination + editor (token highlighting, mood grid), EntryDestination (read view: people rows, "Find details" suggestions card, 3-column photo grid), PhotoViewerDestination (pager, pinch zoom, no share action), CheckInDestination + screen (with a "Today so far:" line from `JournalRepository.trackerDay`, a count adding this check-in's taps; display only), photos/ (PhotoPicker, PhotoRow, PhotoThumbnails, PhotoViewer), journalModule
 features/people/   KMP/CMP: PeopleDestination + PersonDestination, people list, person page (With and Mentioned tabs plus the people-memory sections), add/edit dialog, CategoriesDestination + LabelsDestination (management screens), TodayDestination (digest items, Snoozed), peopleModule
 features/settings/ KMP/CMP: SettingsDestination (tab) + TrackerBoardDestination (board editor) + RemindersDestination (digest and check-in reminders) + SuggestionsDestination (Nano toggle and status) + DataDestination (export/import), DocumentActions, settingsModule
@@ -97,6 +97,17 @@ Then check that the debug APK requests no network permission (no output and exit
 ```
 
 This lists only the modules that exist now. Each task that adds a module extends it (the full target list is in the plan's Global Constraints). CI runs `test :core:data:jvmTest`, `lint` and `assembleDebug`, and `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally).
+
+## UI
+
+Screens share one look through `core/ui`; build new screens from it, never by copying another screen:
+- **Sub-pages** (anything with Back) use `SubPageScaffold(title, onBack, …)`: a "Back" text button, `actions`, and optional snackbar, bottom bar and FAB slots. It applies no system-bar insets, because the app's outer Scaffold does.
+- **Yes/no confirmations** (every destructive action) use `ConfirmDialog`: its buttons are tagged `confirm-delete` and `confirm-cancel`, and "Cancel" is the default `dismissText`. Dialogs that hold a form or a picker stay their own `AlertDialog`.
+- **A list with nothing to show** uses `EmptyState(text)`.
+- **Colours and type** come from `MaterialTheme` (`LatticeTheme`), never literal colours (the photo viewer's black is the exception). New code spaces with `Spacing` (`screen`, `item`, `tight`) instead of literal dp.
+- **Icons** are text or emoji ("Back", "⋮", 📓); there is no Material icon dependency.
+
+When a second screen needs the same piece (a row, a chip, a picker), move it into `core/ui` rather than copying it.
 
 ## Rules
 
