@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.model.TrackerDay
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
@@ -195,6 +196,30 @@ class JournalRepository(
         } catch (_: Exception) {
             // The rows are committed; leftover files are swept as orphans later.
         }
+    }
+
+    /** Each tracker's events on [date], from every entry that day, by tracker id. */
+    fun trackerDay(date: LocalDate): Flow<Map<Long, TrackerDay>> = dao.eventsOnDate(date.toString()).map { rows ->
+        rows.groupBy { it.trackerId }.mapValues { (_, events) ->
+            TrackerDay(
+                events = events.size,
+                total = events.sumOf { it.value ?: 1.0 },
+                last = events.lastOrNull { it.value != null }?.value,
+            )
+        }
+    }
+
+    /**
+     * The newest entry of [kind] created at or after [since] whose text has [textHash]
+     * (`String.hashCode()`) and with [valence] and (when given) [occurredAt]; null if none. Tells
+     * whether a save that started at [since] went through when the form that ran it was kept from
+     * before it finished. A hash, because the submitted text may be too long to keep in that state.
+     */
+    suspend fun findSaved(since: Instant, kind: EntryKind, textHash: Int, valence: Double?, occurredAt: Instant?): DataResult<Long?> = dataCall {
+        dao.createdSince(since.toEpochMilliseconds(), kind).firstOrNull { e ->
+            e.text.hashCode() == textHash && e.valence == valence &&
+                (occurredAt == null || e.occurredAt == occurredAt.toEpochMilliseconds())
+        }?.id
     }
 
     /** Every entry, newest first. */

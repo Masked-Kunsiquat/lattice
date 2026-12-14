@@ -21,6 +21,19 @@ data class BoardTracker(
     val value: Double?,
 )
 
+/**
+ * A board tracker that earlier entries today already logged. [amount] is the day's total for a
+ * count tracker, the last value for a value tracker, and null for a toggle.
+ */
+data class EarlierTracker(
+    val id: Long,
+    val emoji: String,
+    val label: String,
+    val kind: TrackerKind,
+    val unit: String?,
+    val amount: Double?,
+)
+
 /** A person who can be marked "with"; [mode] is only meaningful while [selected]. */
 data class PersonChip(
     val id: Long,
@@ -33,6 +46,8 @@ data class CheckInUiState(
     val face: Face? = null,
     val energy: EnergyStep? = null,
     val board: List<BoardTracker> = emptyList(),
+    /** What earlier entries today logged on the board's trackers, in board order. Display only. */
+    val earlierToday: List<EarlierTracker> = emptyList(),
     /** The 8 most recent non-archived people, plus any selected person beyond them. */
     val people: List<PersonChip> = emptyList(),
     val note: String = "",

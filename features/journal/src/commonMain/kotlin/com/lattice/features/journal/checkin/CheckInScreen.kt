@@ -1,5 +1,6 @@
 package com.lattice.features.journal.checkin
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.TrackerKind
@@ -61,6 +64,8 @@ fun CheckInScreen(
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The screen may come back after midnight: "today" is read again.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
     val picker = LocalPhotoPicker.current
     // Picked photos come back here, even after the activity was recreated with the picker open.
     ReceivePickedPhotos(picker, viewModel::addPhotos)
@@ -159,6 +164,15 @@ internal fun CheckInContent(
             }
             state.board.firstOrNull { it.id == valueTrackerOpen && it.kind == TrackerKind.VALUE }?.let { t ->
                 ValueField(t, onValue = { onTrackerValue(t.id, it) })
+            }
+            if (state.earlierToday.isNotEmpty()) {
+                // What today's earlier check-ins and entries logged; a count adds this check-in's taps.
+                Text(
+                    "Today so far: " + state.earlierToday.joinToString(" · ") { it.describe() },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("earlier-today"),
+                )
             }
         }
 
@@ -272,6 +286,16 @@ private fun ValueField(tracker: BoardTracker, onValue: (Double?) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** "☕ Coffee ×3", "🍷 Alcohol", "😴 Sleep 7 h". */
+internal fun EarlierTracker.describe(): String = buildString {
+    append(emoji).append(' ').append(label)
+    when (kind) {
+        TrackerKind.COUNT -> amount?.let { append(" ×").append(formatValue(it)) }
+        TrackerKind.VALUE -> amount?.let { append(' ').append(formatValue(it)); unit?.let { u -> append(' ').append(u) } }
+        TrackerKind.TOGGLE -> Unit
+    }
 }
 
 internal fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()

@@ -1,5 +1,9 @@
 package com.lattice.core.data.repository
 
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.days
+import com.lattice.core.data.model.TrackerDay
+import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
@@ -10,7 +14,6 @@ import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
@@ -200,5 +203,43 @@ class JournalRepositoryTest {
         assertIs<DataResult.Error>(result)
         assertTrue(journal.timeline().first().isEmpty())
         assertFalse(trackers.all().first().any { it.tag == "sauna" })
+    }
+
+    // --- The check-in's "earlier today" (#47) ---
+
+    @Test
+    fun trackerDayAddsUpEveryEntryOnThatDay() = runTest {
+        val coffee = f.trackerId("coffee")
+        ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0), TrackerTap(walkId, null)), emptyList(), "")))
+        ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 1.0)), emptyList(), "")))
+        // Yesterday's entry is not today's.
+        ok(journal.saveEntry(null, EntryDraft("#coffee", null, NOON - 1.days)))
+        val day = journal.trackerDay(clock.today()).first()
+        assertEquals(setOf(coffee, walkId), day.keys)
+        assertEquals(TrackerDay(events = 2, total = 3.0, last = 1.0), day[coffee])
+        assertEquals(TrackerDay(events = 1, total = 1.0, last = null), day[walkId])
+    }
+
+    // --- A save that finished after the saved state was kept (#49) ---
+
+    @Test
+    fun findSavedMatchesOnlyAnEntryCreatedSince() = runTest {
+        val since = clock.now()
+        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
+        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "note")))
+        assertEquals(id, ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "other".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), -0.5, null)))
+        assertNull(ok(journal.findSaved(since + 1.milliseconds, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "note".hashCode(), 0.5, null)))
+    }
+
+    @Test
+    fun findSavedMatchesAnEntryByItsTime() = runTest {
+        val since = clock.now()
+        val at = NOON - 2.days
+        val id = ok(journal.saveEntry(null, EntryDraft("words", null, at)))
+        assertEquals(id, ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at)))
+        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at + 1.milliseconds)))
     }
 }
