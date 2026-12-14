@@ -1,5 +1,8 @@
 package com.lattice.features.journal.checkin
 
+import com.lattice.features.journal.TestViewModels
+import com.lattice.core.data.model.TrackerTap
+import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -44,25 +47,24 @@ class CheckInViewModelTest {
     private lateinit var trackers: TrackerRepository
     private lateinit var vm: CheckInViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
 
-    /** Every ViewModel a test builds; their scopes are cancelled before Main is reset (a late Room emission would resume on it). */
-    private val built = mutableListOf<CheckInViewModel>()
+    /** Every ViewModel a test builds; stopped and awaited before the database closes and Main is reset. */
+    private val vms = TestViewModels()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
-        val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle()).also { built += it }
+        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), clock).also { vms.track(it) }
         // Keep the WhileSubscribed state flow hot.
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
-        built.forEach { it.viewModelScope.cancel() }
+        vms.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -231,8 +233,8 @@ class CheckInViewModelTest {
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
 
     private fun checkIn(handle: SavedStateHandle) =
-        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle).also {
-            built += it
+        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle, clock).also {
+            vms.track(it)
             it.state.onEach { }.launchIn(scope)
         }
 
@@ -313,5 +315,49 @@ class CheckInViewModelTest {
         vm.setTrackerValue(valued, Double.POSITIVE_INFINITY)
         vm.setTrackerValue(valued, Double.NaN)
         assertEquals(null, vm.state.value.board.first { it.id == valued }.value)
+    }
+
+    @Test fun earlierTodayListsWhatEarlierCheckInsLogged() {
+        loaded()
+        val coffee = trackerId("coffee")
+        val walk = trackerId("walk")
+        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0), TrackerTap(walk, null)), emptyList(), ""))) }
+        val s = until { it.earlierToday.size == 2 }
+        assertEquals(mapOf(coffee to 2.0, walk to null), s.earlierToday.associate { it.id to it.amount })
+        // This check-in's own taps are not "earlier".
+        vm.tapTracker(coffee)
+        assertEquals(2.0, until { it.board.first { t -> t.id == coffee }.count == 1 }.earlierToday.first { it.id == coffee }.amount)
+    }
+
+    @Test fun aRestoredCheckInWhoseSaveWentThroughCloses() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        first.selectFace(Face.GOOD)
+        first.setNote("before home")
+        val kept = handle.get<String>("checkin_draft")!!
+        first.save()
+        await { first.state.first { it.saved } }
+        // What Android kept at onStop, while the save was still running: the form and the save marker.
+        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to clock.now().toEpochMilliseconds()))
+        val second = checkIn(stale)
+        assertTrue(await { second.state.first { it.saved } }.saved)
+        assertNull(stale.get<String>("checkin_draft"))
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
+    @Test fun aRestoredCheckInWhoseSaveNeverLandedStays() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        first.selectFace(Face.GOOD)
+        first.setNote("before home")
+        val kept = handle.get<String>("checkin_draft")!!
+        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to clock.now().toEpochMilliseconds()))
+        val second = checkIn(stale)
+        val s = await { second.state.first { it.board.isNotEmpty() && it.canSave } }
+        assertEquals("before home", s.note)
+        assertFalse(s.saved)
+        assertNull(stale.get<Long>("checkin_saving"))
     }
 }

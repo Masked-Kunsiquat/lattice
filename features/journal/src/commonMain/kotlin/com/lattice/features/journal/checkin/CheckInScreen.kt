@@ -1,5 +1,6 @@
 package com.lattice.features.journal.checkin
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -160,6 +161,15 @@ internal fun CheckInContent(
             state.board.firstOrNull { it.id == valueTrackerOpen && it.kind == TrackerKind.VALUE }?.let { t ->
                 ValueField(t, onValue = { onTrackerValue(t.id, it) })
             }
+            if (state.earlierToday.isNotEmpty()) {
+                // What earlier check-ins and entries today logged; these taps add to it.
+                Text(
+                    "Earlier today: " + state.earlierToday.joinToString(" · ") { it.describe() },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("earlier-today"),
+                )
+            }
         }
 
         if (state.allPeople.isNotEmpty()) {
@@ -272,6 +282,16 @@ private fun ValueField(tracker: BoardTracker, onValue: (Double?) -> Unit) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** "☕ Coffee ×3", "🍷 Alcohol", "😴 Sleep 7 h". */
+internal fun EarlierTracker.describe(): String = buildString {
+    append(emoji).append(' ').append(label)
+    when (kind) {
+        TrackerKind.COUNT -> amount?.let { append(" ×").append(formatValue(it)) }
+        TrackerKind.VALUE -> amount?.let { append(' ').append(formatValue(it)); unit?.let { u -> append(' ').append(u) } }
+        TrackerKind.TOGGLE -> Unit
+    }
 }
 
 internal fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()

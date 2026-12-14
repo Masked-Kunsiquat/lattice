@@ -1,5 +1,8 @@
 package com.lattice.features.journal.checkin
 
+import kotlin.time.Instant
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.time.AppClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,6 +62,9 @@ private data class Form(
 
 private const val RECENT_PEOPLE = 8
 
+/** When a save started (epoch ms), while it runs. */
+private const val CHECKIN_SAVING_KEY = "checkin_saving"
+
 /** The `SavedStateHandle` key of the check-in's unsaved form. */
 private const val CHECKIN_DRAFT_KEY = "checkin_draft"
 
@@ -104,6 +110,7 @@ class CheckInViewModel(
     people: PeopleRepository,
     private val photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
+    private val clock: AppClock,
 ) : ViewModel() {
 
     private val form = MutableStateFlow(Form())
@@ -113,7 +120,9 @@ class CheckInViewModel(
 
     init {
         // A form kept from before a background kill comes back first, then is mirrored on every change.
-        readSavedForm(savedState[CHECKIN_DRAFT_KEY])?.let { kept -> form.value = kept }
+        val kept = readSavedForm(savedState[CHECKIN_DRAFT_KEY])
+        if (kept != null) form.value = kept
+        settleInterruptedSave(kept)
         viewModelScope.launch {
             // Only the saved fields: photo, error and saving flags don't re-encode the draft.
             form.map { f -> if (f.saved || f.isEmpty()) null else f.toSavedForm() }
@@ -151,7 +160,9 @@ class CheckInViewModel(
         form,
         trackers.board(),
         people.people(),
-    ) { f, board, everyone ->
+        // Today as of opening the screen: a check-in is saved at "now", which is this day.
+        journal.trackerDay(clock.today()),
+    ) { f, board, everyone, today ->
         boardKinds.value = board.associate { it.id to it.kind }
         val all = everyone.filter { !it.archived }.map {
             PersonChip(it.id, it.displayName, it.id in f.with, f.with[it.id])
@@ -174,6 +185,15 @@ class CheckInViewModel(
                     value = if (t.kind == TrackerKind.VALUE) v else null,
                 )
             },
+            earlierToday = board.mapNotNull { t ->
+                val day = today[t.id] ?: return@mapNotNull null
+                val amount = when (t.kind) {
+                    TrackerKind.COUNT -> day.total
+                    TrackerKind.VALUE -> day.last
+                    TrackerKind.TOGGLE -> null
+                }
+                EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
+            },
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected },
             allPeople = all,
             note = f.note,
@@ -185,6 +205,26 @@ class CheckInViewModel(
             error = f.error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState())
+
+    /**
+     * A form restored with the save marker was saved, or was being saved, when Android kept the
+     * state: if the check-in is in the database, the save went through and the form is done (a
+     * second save would add a duplicate). Save stays off while this is checked.
+     */
+    private fun settleInterruptedSave(kept: Form?) {
+        val startedMs = savedState.get<Long>(CHECKIN_SAVING_KEY) ?: return
+        val face = kept?.face
+        if (face == null) {
+            savedState.remove<Long>(CHECKIN_SAVING_KEY)
+            return
+        }
+        form.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            val found = journal.findSaved(Instant.fromEpochMilliseconds(startedMs), EntryKind.CHECKIN, kept.note.trim(), face.valence, null)
+            savedState.remove<Long>(CHECKIN_SAVING_KEY)
+            form.update { it.copy(saving = false, saved = found is DataResult.Success && found.data != null) }
+        }
+    }
 
     fun selectFace(face: Face) = form.update { it.copy(face = face) }
 
@@ -209,8 +249,7 @@ class CheckInViewModel(
     /** Drops this tracker's tap (the count's long-press reset). */
     fun resetTracker(id: Long) = form.update { it.copy(taps = it.taps - id) }
 
-    /** Sets a value tracker's number; null removes the tap. */
-    /** A value that isn't finite ("1e309" parses as infinity) counts as no value: JSON and the backup can't hold it. */
+    /** Sets a value tracker's number; null removes the tap. A value that isn't finite ("1e309" parses as infinity) counts as no value: JSON and the backup can't hold it. */
     fun setTrackerValue(id: Long, value: Double?) = form.update { f ->
         val kept = value?.takeIf { it.isFinite() }
         f.copy(taps = if (kept == null) f.taps - id else f.taps + (id to kept))
@@ -279,6 +318,9 @@ class CheckInViewModel(
         val face = f.face ?: return
         if (!f.canSave) return
         form.update { it.copy(saving = true, error = null) }
+        // Kept until the save ends: if Android keeps the saved state before then and the process
+        // dies, the restored form knows a save may have gone through (see settleInterruptedSave).
+        savedState[CHECKIN_SAVING_KEY] = clock.now().toEpochMilliseconds()
         val draft = CheckInDraft(
             mood = Mood(face.valence, f.energy?.energy),
             taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
@@ -288,6 +330,7 @@ class CheckInViewModel(
         )
         viewModelScope.launch {
             val result = journal.saveCheckIn(draft)
+            savedState.remove<Long>(CHECKIN_SAVING_KEY)
             form.update {
                 when (result) {
                     is DataResult.Success -> it.copy(saving = false, saved = true)

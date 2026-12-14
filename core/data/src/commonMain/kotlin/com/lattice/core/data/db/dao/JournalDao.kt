@@ -1,5 +1,7 @@
 package com.lattice.core.data.db.dao
 
+import com.lattice.core.data.db.EntryKind
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -14,8 +16,25 @@ import com.lattice.core.data.db.entities.EntryWithRelations
 import com.lattice.core.data.db.entities.TrackerEventEntity
 import kotlinx.coroutines.flow.Flow
 
+/** One tracker event and when its entry happened, for a day's totals. */
+data class DayEventRow(
+    @ColumnInfo(name = "tracker_id") val trackerId: Long,
+    val value: Double?,
+)
+
 @Dao
 interface JournalDao {
+    /** Every tracker event on entries dated [localDate] (`yyyy-MM-dd`), oldest entry first. */
+    @Query(
+        "SELECT ev.tracker_id, ev.value FROM tracker_events ev JOIN entries en ON en.id = ev.entry_id " +
+            "WHERE en.local_date = :localDate ORDER BY en.occurred_at, en.id, ev.id",
+    )
+    fun eventsOnDate(localDate: String): Flow<List<DayEventRow>>
+
+    /** Entries of [kind] with exactly [text], created at or after [sinceMs], newest first. */
+    @Query("SELECT * FROM entries WHERE created_at >= :sinceMs AND kind = :kind AND text = :text ORDER BY id DESC")
+    suspend fun createdSince(sinceMs: Long, kind: EntryKind, text: String): List<EntryEntity>
+
     @Insert
     suspend fun insertEntry(entry: EntryEntity): Long
 

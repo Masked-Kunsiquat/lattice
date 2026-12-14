@@ -60,7 +60,7 @@ class CheckInPhotosTest {
     }
 
     private fun checkIn(handle: SavedStateHandle = SavedStateHandle()): CheckInViewModel {
-        val vm = vms.track(CheckInViewModel(journal, trackers, people, store, handle))
+        val vm = vms.track(CheckInViewModel(journal, trackers, people, store, handle, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))))
         vm.state.onEach { }.launchIn(scope)
         return vm
     }
@@ -135,7 +135,7 @@ class CheckInPhotosTest {
         val restored = await { first.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
 
         val gated = GatedExists(store, CompletableDeferred())
-        val second = vms.track(CheckInViewModel(journal, trackers, people, gated, handle))
+        val second = vms.track(CheckInViewModel(journal, trackers, people, gated, handle, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))))
         second.state.onEach { }.launchIn(scope)
         second.selectFace(Face.GOOD)
         second.addPhotos(listOf(source(2)))

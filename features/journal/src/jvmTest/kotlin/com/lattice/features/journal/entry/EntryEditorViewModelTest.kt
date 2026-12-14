@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlin.test.assertNull
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -406,5 +407,39 @@ class EntryEditorViewModelTest {
         val second = editor(handle)
         second.load(null)
         assertEquals("fits", second.loaded().text)
+    }
+
+    @Test fun aRestoredDraftWhoseSaveWentThroughCloses() {
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null)
+        first.loaded()
+        first.setText("before home")
+        val kept = handle.get<String>("editor_draft")!!
+        first.save()
+        await { first.state.first { it.saved } }
+        // What Android kept at onStop, while the save was still running: the draft and the save marker.
+        val stale = SavedStateHandle(mapOf("editor_draft" to kept, "editor_saving" to now.toEpochMilliseconds()))
+        val second = editor(stale)
+        second.load(null)
+        assertTrue(await { second.state.first { it.saved } }.saved)
+        assertNull(stale.get<String>("editor_draft"))
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
+    @Test fun aRestoredDraftWhoseSaveNeverLandedStays() {
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null)
+        first.loaded()
+        first.setText("before home")
+        val kept = handle.get<String>("editor_draft")!!
+        val stale = SavedStateHandle(mapOf("editor_draft" to kept, "editor_saving" to now.toEpochMilliseconds()))
+        val second = editor(stale)
+        second.load(null)
+        val s = await { second.state.first { it.loaded && !it.saving } }
+        assertEquals("before home", s.text)
+        assertFalse(s.saved)
+        assertNull(stale.get<Long>("editor_saving"))
     }
 }

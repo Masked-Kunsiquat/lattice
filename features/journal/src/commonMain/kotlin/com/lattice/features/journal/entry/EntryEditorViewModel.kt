@@ -152,8 +152,11 @@ class EntryEditorViewModel(
             restoreStagedPhotos()
             // Picks held across a recreation can arrive before this; with no restore running they go in now.
             stageQueuedPhotos()
+            settleInterruptedSave(draft)
             return
         }
+        // Saving an existing entry again only updates it: nothing to settle.
+        savedState.remove<Long>(EDITOR_SAVING_KEY)
         viewModelScope.launch {
             val item = journal.item(id).first()
             // Photos staged before a recreation win over the saved ones (they hold the user's unsaved changes).
@@ -261,13 +264,43 @@ class EntryEditorViewModel(
         savedState[STAGED_PHOTOS_KEY] = _state.value.photos.toSaved()
     }
 
+    /**
+     * A new entry's draft restored with the save marker was saved, or was being saved, when
+     * Android kept the state: if the entry is in the database, the save went through and the
+     * editor is done (a second save would add a duplicate). Save stays off while this is checked.
+     */
+    private fun settleInterruptedSave(draft: EditorDraft?) {
+        val startedMs = savedState.get<Long>(EDITOR_SAVING_KEY) ?: return
+        if (draft == null) {
+            savedState.remove<Long>(EDITOR_SAVING_KEY)
+            return
+        }
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            val found = journal.findSaved(
+                Instant.fromEpochMilliseconds(startedMs), EntryKind.ENTRY, draft.text.trim(), draft.mood?.valence, draft.occurredAt,
+            )
+            savedState.remove<Long>(EDITOR_SAVING_KEY)
+            val id = (found as? DataResult.Success)?.data
+            if (id != null) entryId = id
+            _state.update { s ->
+                if (id == null) s.copy(saving = false)
+                else s.copy(saving = false, saved = true, savedId = id, baseline = EditorBaseline(s.text, s.mood, s.occurredAt, s.photos))
+            }
+        }
+    }
+
     fun save() {
         val s = _state.value
         if (!s.canSave) return
         _state.update { it.copy(saving = true, error = null) }
+        // Kept until the save ends: if Android keeps the saved state before then and the process
+        // dies, the restored draft knows a save may have gone through (see settleInterruptedSave).
+        savedState[EDITOR_SAVING_KEY] = clock.now().toEpochMilliseconds()
         val draft = EntryDraft(text = s.text.trim(), mood = s.mood, occurredAt = s.occurredAt, photos = s.photos)
         viewModelScope.launch {
             val result = journal.saveEntry(entryId, draft)
+            savedState.remove<Long>(EDITOR_SAVING_KEY)
             if (result !is DataResult.Success) {
                 _state.update { it.copy(saving = false, error = "Couldn't save. Please try again.") }
                 return@launch

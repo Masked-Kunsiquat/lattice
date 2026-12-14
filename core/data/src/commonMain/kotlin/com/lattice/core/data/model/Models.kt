@@ -27,6 +27,12 @@ data class WithPerson(val personId: Long, val mode: ContactMode?)
  */
 data class EntryDraft(val text: String, val mood: Mood?, val occurredAt: Instant, val photos: List<PhotoRef>? = null)
 
+/**
+ * One tracker's events on a day, across every entry: how many there were, their [total] (an event
+ * with no value counts 1, so a count tracker's taps and a toggle add up) and the [last] value given.
+ */
+data class TrackerDay(val events: Int, val total: Double, val last: Double?)
+
 /** A tracker event as shown on an entry. */
 data class TrackerUse(val trackerId: Long, val tag: String, val emoji: String, val value: Double?, val source: EventSource)
 

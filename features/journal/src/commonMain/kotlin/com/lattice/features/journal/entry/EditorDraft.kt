@@ -16,6 +16,9 @@ const val DRAFT_TEXT_CAP = 100_000
 /** The `SavedStateHandle` key of the entry editor's unsaved form. */
 internal const val EDITOR_DRAFT_KEY = "editor_draft"
 
+/** When a save started (epoch ms), while it runs. */
+internal const val EDITOR_SAVING_KEY = "editor_saving"
+
 /** The entry editor's editable fields, as kept in the saved state across a background kill. */
 @Serializable
 internal data class EditorDraft(
