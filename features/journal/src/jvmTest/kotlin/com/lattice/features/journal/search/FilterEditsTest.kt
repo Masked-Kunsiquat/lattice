@@ -1,0 +1,91 @@
+package com.lattice.features.journal.search
+
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.search.MoodRange
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.data.search.TrackerCondition
+import com.lattice.core.data.search.TrackerTest
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class FilterEditsTest {
+    private val sleep = TrackerEntity(id = 1, tag = "sleep", label = "Sleep", emoji = "😴", kind = TrackerKind.VALUE, unit = "h", onBoard = true, boardOrder = 0)
+    private val coffee = TrackerEntity(id = 2, tag = "coffee", label = "Coffee", emoji = "☕", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 1)
+    private val today = LocalDate(2026, 12, 10)
+
+    @Test fun togglingAPersonAddsEitherThenRemoves() {
+        val once = SearchFilter().togglePerson(3)
+        assertEquals(listOf(PersonFilter(3, PersonFilter.How.EITHER)), once.people)
+        assertEquals(emptyList(), once.togglePerson(3).people)
+    }
+
+    @Test fun howChangesOnlyThatPerson() {
+        val f = SearchFilter().togglePerson(3).togglePerson(4).withHow(4, PersonFilter.How.WITH)
+        assertEquals(listOf(PersonFilter(3, PersonFilter.How.EITHER), PersonFilter(4, PersonFilter.How.WITH)), f.people)
+    }
+
+    @Test fun moodEnds() {
+        assertEquals(MoodRange(Face.BAD, Face.GOOD), SearchFilter().withMoodEnd(Face.BAD, Face.GOOD).mood)
+        assertEquals(MoodRange(Face.BAD, Face.BAD), SearchFilter().withMoodEnd(Face.BAD, null).mood)
+        assertEquals(MoodRange(Face.GOOD, Face.GOOD), SearchFilter().withMoodEnd(null, Face.GOOD).mood)
+        // Picked backwards: still from the lower face to the higher.
+        assertEquals(MoodRange(Face.BAD, Face.GOOD), SearchFilter().withMoodEnd(Face.GOOD, Face.BAD).mood)
+        assertNull(SearchFilter(mood = MoodRange(Face.BAD, Face.BAD)).withMoodEnd(null, null).mood)
+    }
+
+    @Test fun aTrackerConditionReplacesOneOnTheSameTracker() {
+        val f = SearchFilter()
+            .plusTracker(TrackerCondition(1, TrackerTest.AtLeast(6.0)))
+            .plusTracker(TrackerCondition(2, TrackerTest.Had))
+            .plusTracker(TrackerCondition(1, TrackerTest.Below(5.0)))
+        assertEquals(listOf(TrackerCondition(2, TrackerTest.Had), TrackerCondition(1, TrackerTest.Below(5.0))), f.trackers)
+        assertEquals(listOf(TrackerCondition(1, TrackerTest.Below(5.0))), f.minusTracker(2).trackers)
+    }
+
+    @Test fun placesAndContextsToggle() {
+        val f = SearchFilter().togglePlace("park").toggleContext("work")
+        assertEquals(setOf("park"), f.places)
+        assertEquals(setOf("work"), f.contexts)
+        assertEquals(emptySet(), f.togglePlace("park").places)
+        assertEquals(emptySet(), f.toggleContext("work").contexts)
+    }
+
+    @Test fun clearingKeepsTheText() {
+        val f = SearchFilter(text = "walk", kind = EntryKind.CHECKIN, places = setOf("park")).togglePerson(1)
+        assertEquals(SearchFilter(text = "walk"), f.clearedKeepingText())
+    }
+
+    @Test fun amounts() {
+        assertEquals(6.5, parseAmount("6,5"))
+        assertEquals(6.5, parseAmount(" 6.5 "))
+        assertEquals(3.0, parseAmount("3"))
+        assertNull(parseAmount(""))
+        assertNull(parseAmount("."))
+        assertNull(parseAmount(","))
+        assertNull(parseAmount("abc"))
+        assertNull(parseAmount("-1"))
+        assertNull(parseAmount("NaN"))
+    }
+
+    @Test fun trackerChipLabels() {
+        assertEquals("😴 Sleep at least 6", trackerChipLabel(TrackerCondition(1, TrackerTest.AtLeast(6.0)), sleep))
+        assertEquals("😴 Sleep under 6.5", trackerChipLabel(TrackerCondition(1, TrackerTest.Below(6.5)), sleep))
+        assertEquals("☕ Coffee", trackerChipLabel(TrackerCondition(2, TrackerTest.Had), coffee))
+        assertEquals("No ☕ Coffee", trackerChipLabel(TrackerCondition(2, TrackerTest.DidNotHave), coffee))
+        assertEquals("A tracker at least 2", trackerChipLabel(TrackerCondition(9, TrackerTest.AtLeast(2.0)), null))
+    }
+
+    @Test fun trackerChipsComeAfterMood() {
+        val f = SearchFilter(mood = MoodRange(Face.BAD, Face.GOOD), trackers = listOf(TrackerCondition(2, TrackerTest.Had)), kind = EntryKind.ENTRY)
+        val chips = chipsFor(f, emptyList(), listOf(sleep, coffee), today)
+        assertEquals(3, chips.size)
+        assertEquals("☕ Coffee", chips[1].label)
+        assertEquals(emptyList(), chips[1].without.trackers)
+    }
+}

@@ -7,6 +7,7 @@ import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.search.MAX_SEARCH_PAGE
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
@@ -45,6 +46,7 @@ class SearchViewModel(
     private val handle: SavedStateHandle,
     private val search: SearchRepository,
     people: PeopleRepository,
+    trackers: TrackerRepository,
     private val clock: AppClock,
 ) : ViewModel() {
     private data class Page(
@@ -66,7 +68,7 @@ class SearchViewModel(
     private var loadingFor: Int? = null
     private var resumedOnce = false
 
-    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places) { f, p, everyone, placeList ->
+    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places, trackers.all()) { f, p, everyone, placeList, trackerList ->
         SearchUiState(
             filter = f,
             phase = p.phase,
@@ -76,6 +78,7 @@ class SearchViewModel(
             moreFailed = p.moreFailed,
             people = everyone,
             places = placeList,
+            trackers = trackerList,
             zone = clock.timeZone(),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState(filter = filter.value, zone = clock.timeZone()))

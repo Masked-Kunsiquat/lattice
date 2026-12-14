@@ -8,6 +8,7 @@ import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
@@ -59,7 +60,7 @@ class SearchViewModelTest {
     }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()): SearchViewModel =
-        vms.track(SearchViewModel(handle, search, people, clock)).also { it.state.onEach { }.launchIn(scope) }
+        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock)).also { it.state.onEach { }.launchIn(scope) }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 

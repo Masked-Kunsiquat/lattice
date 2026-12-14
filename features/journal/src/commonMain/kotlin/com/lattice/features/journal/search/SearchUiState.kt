@@ -1,5 +1,6 @@
 package com.lattice.features.journal.search
 
+import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.search.Highlighted
@@ -24,6 +25,8 @@ data class SearchUiState(
     val moreFailed: Boolean = false,
     val people: List<PersonSummary> = emptyList(),
     val places: List<String> = emptyList(),
+    /** Every tracker, archived included, to name tracker chips. */
+    val trackers: List<TrackerEntity> = emptyList(),
     val zone: TimeZone = TimeZone.UTC,
 ) {
     enum class Phase { IDLE, LOADING, DONE }

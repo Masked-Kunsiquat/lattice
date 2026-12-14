@@ -131,7 +131,7 @@ internal fun SearchContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.tight),
         ) {
             item(key = "chips") {
-                SearchChips(chipsFor(state.filter, state.people, today), onFilter, onPick = { picker = it })
+                SearchChips(chipsFor(state.filter, state.people, state.trackers, today), onFilter, onPick = { picker = it })
             }
             if (suggestions.isNotEmpty()) {
                 items(suggestions, key = { "person-${it.id}" }) { person ->
