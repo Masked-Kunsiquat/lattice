@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -113,14 +115,18 @@ class CheckInViewModel(
         // A form kept from before a background kill comes back first, then is mirrored on every change.
         readSavedForm(savedState[CHECKIN_DRAFT_KEY])?.let { kept -> form.value = kept }
         viewModelScope.launch {
-            form.collect { f ->
-                val encoded = if (f.saved || f.isEmpty()) null else Json.encodeToString(SavedForm.serializer(), f.toSavedForm())
-                if (encoded != null && encoded.length <= DRAFT_TEXT_CAP) {
-                    savedState[CHECKIN_DRAFT_KEY] = encoded
-                } else {
-                    savedState.remove<String>(CHECKIN_DRAFT_KEY)
+            // Only the saved fields: photo, error and saving flags don't re-encode the draft.
+            form.map { f -> if (f.saved || f.isEmpty()) null else f.toSavedForm() }
+                .distinctUntilChanged()
+                .collect { saved ->
+                    if (saved == null) {
+                        savedState.remove<String>(CHECKIN_DRAFT_KEY)
+                        return@collect
+                    }
+                    val encoded = Json.encodeToString(SavedForm.serializer(), saved)
+                    // Over the cap the last form that fit stays: a kill then loses only the newest text.
+                    if (encoded.length <= DRAFT_TEXT_CAP) savedState[CHECKIN_DRAFT_KEY] = encoded
                 }
-            }
         }
         // After a recreation, the photos staged so far come back from the saved state.
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY)

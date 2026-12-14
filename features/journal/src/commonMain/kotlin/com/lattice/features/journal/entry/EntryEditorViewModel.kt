@@ -30,6 +30,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
@@ -110,15 +113,19 @@ class EntryEditorViewModel(
         // Mirror the unsaved form into the saved state, so a background kill doesn't lose it. Nothing
         // is touched before the load, which reads it first.
         viewModelScope.launch {
-            _state.collect { s ->
-                if (!s.loaded) return@collect
-                val encoded = if (!s.saved && s.isDirty) EditorDraft.of(s.text, s.mood, s.occurredAt).encode() else null
-                if (encoded != null && encoded.length <= DRAFT_TEXT_CAP) {
-                    savedState[EDITOR_DRAFT_KEY] = encoded
-                } else {
-                    savedState.remove<String>(EDITOR_DRAFT_KEY)
+            // Only the saved fields: photo, error and saving flags don't re-encode the draft.
+            _state.filter { it.loaded }
+                .map { s -> if (!s.saved && s.isDirty) EditorDraft.of(s.text, s.mood, s.occurredAt) else null }
+                .distinctUntilChanged()
+                .collect { draft ->
+                    if (draft == null) {
+                        savedState.remove<String>(EDITOR_DRAFT_KEY)
+                        return@collect
+                    }
+                    val encoded = draft.encode()
+                    // Over the cap the last draft that fit stays: a kill then loses only the newest text.
+                    if (encoded.length <= DRAFT_TEXT_CAP) savedState[EDITOR_DRAFT_KEY] = encoded
                 }
-            }
         }
     }
 

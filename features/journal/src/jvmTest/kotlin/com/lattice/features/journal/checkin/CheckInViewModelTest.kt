@@ -296,4 +296,13 @@ class CheckInViewModelTest {
         c.setNote("\n".repeat(60_000))
         assertEquals(null, handle.get<String>("checkin_draft"))
     }
+
+    @Test fun goingOverTheCapKeepsTheLastCheckInThatFit() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.setNote("fits")
+        c.setNote("x".repeat(100_001))
+        val second = checkIn(handle)
+        assertEquals("fits", await { second.state.first { it.board.isNotEmpty() } }.note)
+    }
 }

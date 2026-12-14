@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
     private fun databaseUnopenable(): Boolean {
         try {
             get<LatticeDatabase>() // Koin builds it; reading the key happens here
-            LatticeDatabase.checkOpens(this) // the same singleton: open the connection
+            LatticeDatabase.checkOpens(applicationContext) // the same singleton; the app context, so a slow open never holds this activity
             return false
         } catch (e: Exception) {
             if (!e.isUnopenableDatabase()) throw e

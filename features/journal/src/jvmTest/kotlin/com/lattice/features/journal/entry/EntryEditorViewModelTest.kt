@@ -391,4 +391,16 @@ class EntryEditorViewModelTest {
         edit.setText("\n".repeat(60_000))
         assertEquals(null, handle.get<String>("editor_draft"))
     }
+
+    @Test fun goingOverTheCapKeepsTheLastDraftThatFit() {
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("fits")
+        edit.setText("x".repeat(100_001))
+        val second = editor(handle)
+        second.load(null)
+        assertEquals("fits", second.loaded().text)
+    }
 }

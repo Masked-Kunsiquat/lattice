@@ -82,7 +82,7 @@ class BackupWorker(
         } catch (e: BackupTooLargeException) {
             // An import would refuse this backup; retrying cannot shrink it. Nothing is recorded.
             Log.w(TAG, "backup is too large to restore; not written")
-            store.recordFailure(clock.now())
+            recordFailure()
             Result.failure()
         } catch (e: Exception) {
             Log.w(TAG, "backup failed (attempt ${runAttemptCount + 1})", e)
@@ -93,7 +93,7 @@ class BackupWorker(
     /** Retries until [MAX_ATTEMPTS]; the last attempt records the failure (the Data screen shows it) and stops for today. */
     private suspend fun retryOrGiveUp(): Result {
         if (runAttemptCount + 1 < MAX_ATTEMPTS) return Result.retry()
-        store.recordFailure(clock.now())
+        recordFailure()
         return Result.success()
     }
 
@@ -114,10 +114,24 @@ class BackupWorker(
         }
     }
 
+    /**
+     * Records that automatic backup gave up, for the Data screen. Best effort: a preferences write
+     * that fails is logged, not thrown, so the run still ends as decided.
+     */
+    private suspend fun recordFailure() {
+        try {
+            store.recordFailure(clock.now())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not record the failed backup", e)
+        }
+    }
+
     private suspend fun lost(): Result {
         Log.w(TAG, "backup folder is no longer usable; clearing it")
         store.markLost()
-        store.recordFailure(clock.now())
+        recordFailure()
         return Result.success()
     }
 }
