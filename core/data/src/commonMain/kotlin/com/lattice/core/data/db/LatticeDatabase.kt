@@ -18,6 +18,7 @@ import com.lattice.core.data.db.dao.TrackerDao
 import com.lattice.core.data.db.entities.DetailCategoryEntity
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
+import com.lattice.core.data.db.entities.EntryFtsEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
 import com.lattice.core.data.db.entities.EntryPhotoEntity
@@ -39,7 +40,10 @@ import kotlinx.coroutines.IO
 /** Database file name on every platform. */
 const val LATTICE_DATABASE_NAME = "lattice.db"
 
-/** Version 1 is the baseline (flattened before release); every later schema change needs a real migration from it and a new committed schema file. */
+/**
+ * Version 1 is the baseline (flattened before release); every later schema change needs a real
+ * migration and a new committed schema file. 2 adds the search index ([MIGRATION_1_2]).
+ */
 @Database(
     entities = [
         EntryEntity::class,
@@ -60,8 +64,9 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
         StayInTouchEntity::class,
         SnoozeEntity::class,
         EntryPhotoEntity::class,
+        EntryFtsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -93,6 +98,7 @@ expect object LatticeDatabaseConstructor : RoomDatabaseConstructor<LatticeDataba
  */
 fun RoomDatabase.Builder<LatticeDatabase>.configureLatticeDatabase(): RoomDatabase.Builder<LatticeDatabase> =
     setQueryCoroutineContext(Dispatchers.IO)
+        .addMigrations(MIGRATION_1_2)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 seedTrackers(connection)

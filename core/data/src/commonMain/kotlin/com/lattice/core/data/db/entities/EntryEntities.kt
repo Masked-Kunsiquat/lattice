@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
 
-@Entity(tableName = "entries", indices = [Index("local_date")])
+@Entity(tableName = "entries", indices = [Index("local_date"), Index("occurred_at")])
 data class EntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: EntryKind,

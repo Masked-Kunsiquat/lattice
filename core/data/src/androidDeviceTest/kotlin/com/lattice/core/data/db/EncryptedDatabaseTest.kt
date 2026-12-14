@@ -127,6 +127,18 @@ class EncryptedDatabaseTest {
     }
 
     @Test
+    fun ftsFindsAnEntryUnderSqlCipher() = runBlocking {
+        val db = LatticeDatabase.getDatabase(context)
+        val id = db.journalDao().insertEntry(sampleEntry().copy(text = "Café au lait"))
+        val found = db.useReaderConnection { c ->
+            c.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'cafe'") { s ->
+                buildList { while (s.step()) add(s.getLong(0)) }
+            }
+        }
+        assertEquals(listOf(id), found)
+    }
+
+    @Test
     fun foreignKeysAreOnAndEnforced() = runBlocking {
         val db = LatticeDatabase.getDatabase(context)
         val fk = db.useWriterConnection { c -> c.usePrepared("PRAGMA foreign_keys") { it.step(); it.getLong(0) } }
