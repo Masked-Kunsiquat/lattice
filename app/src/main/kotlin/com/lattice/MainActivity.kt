@@ -26,6 +26,12 @@ import com.lattice.reminders.ReminderStore
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import com.lattice.core.ui.theme.LatticeTheme
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
 import com.lattice.shared.App
@@ -64,22 +70,31 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh start, so rotation doesn't re-navigate.
         if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
         enableEdgeToEdge()
-        if (databaseUnopenable()) {
-            setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
-            return
-        }
-        // Same as the shortcut: a recreated activity gets the launch intent again, and must not
-        // repeat a debug command (another digest, another backup).
-        if (savedInstanceState == null) runDebugHooks(intent)
-        setContent {
-            App(
-                pendingShortcut = pendingShortcut,
-                onShortcutConsumed = { _pendingShortcut.value = null },
-                documents = documentIo.actions,
-                photoPicker = photoPickerIo.picker,
-                onImportCompleted = ::restartAfterImport,
-                notifications = notificationAccess,
-            )
+        // A plain surface while the database opens: the Keystore unwrap and SQLCipher's key
+        // derivation (and on first launch, creation and seeding) must not hold the main thread.
+        setContent { LatticeTheme { Surface(Modifier.fillMaxSize()) {} } }
+        val freshStart = savedInstanceState == null
+        lifecycleScope.launch {
+            val unopenable = withContext(Dispatchers.IO) { databaseUnopenable() }
+            if (unopenable) {
+                keyLost = true
+                setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
+                return@launch
+            }
+            // Same as the shortcut: a recreated activity gets the launch intent again, and must not
+            // repeat a debug command (another digest, another backup).
+            if (freshStart) runDebugHooks(intent)
+            setContent {
+                App(
+                    pendingShortcut = pendingShortcut,
+                    onShortcutConsumed = { _pendingShortcut.value = null },
+                    documents = documentIo.actions,
+                    photoPicker = photoPickerIo.picker,
+                    onImportCompleted = ::restartAfterImport,
+                    notifications = notificationAccess,
+                )
+            }
+            ready = true
         }
     }
 
@@ -87,14 +102,19 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (keyLost) return
+        // While the database is still opening, App() picks the shortcut up when it appears; debug
+        // commands need the database, so they only run once it is open.
         _pendingShortcut.value = intent.toShortcut()
-        runDebugHooks(intent)
+        if (ready) runDebugHooks(intent)
     }
 
     private var keyLost = false
 
+    /** True once the database is open and [App] is shown. */
+    private var ready = false
+
     /**
-     * Opens the database before any UI, so a lost key (the database came over in a device transfer
+     * Opens the database (off the main thread, before [App] is shown), so a lost key (the database came over in a device transfer
      * or restore, its key did not) or a key that does not match the database shows [KeyLostScreen]
      * instead of crashing in the first `koinViewModel()`, on every start. Koin wraps the failure in
      * InstanceCreationException; [isUnopenableDatabase] searches the cause chain. Any other failure
@@ -108,7 +128,6 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             if (!e.isUnopenableDatabase()) throw e
             Log.w(TAG, "database cannot be opened with this device's key; showing the recovery screen", e)
-            keyLost = true
             return true
         }
     }
