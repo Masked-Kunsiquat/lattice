@@ -10,6 +10,7 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.SearchRepository
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 import kotlin.test.Test
@@ -20,7 +21,7 @@ class JournalKoinModuleTest {
         journalModule.verify(
             extraTypes = listOf(
                 JournalRepository::class, PeopleRepository::class, PersonMemoryRepository::class, TrackerRepository::class, AppClock::class,
-                DetailSuggester::class, SuggestionSettings::class, NanoInitializer::class, SavedStateHandle::class, PhotoStore::class,
+                DetailSuggester::class, SuggestionSettings::class, NanoInitializer::class, SavedStateHandle::class, PhotoStore::class, SearchRepository::class,
             ),
         )
     }
