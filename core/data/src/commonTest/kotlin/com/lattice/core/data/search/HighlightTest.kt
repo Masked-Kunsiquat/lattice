@@ -87,6 +87,15 @@ class HighlightTest {
         assertEquals(listOf("ca\u0301f"), highlight(text, "caf").marked())
     }
 
+    @Test fun aJoinerMarkSeparatesWords() {
+        // U+034F is a mark the index splits on, unlike an accent.
+        assertEquals(listOf("cd"), highlight("ab\u034Fcd", "cd").marked())
+    }
+
+    @Test fun deseretFoldsCase() {
+        assertEquals(listOf("\uD801\uDC00b"), highlight("\uD801\uDC00bc", "\uD801\uDC28b").marked())
+    }
+
     @Test fun lettersOutsideTheBmpAreLetters() {
         assertEquals(listOf("\uD801\uDC00b"), highlight("\uD801\uDC00bc", "\uD801\uDC00b").marked())
         assertEquals(listOf("\uD840\uDC00"), highlight("x \uD840\uDC00 y", "\uD840\uDC00").marked())

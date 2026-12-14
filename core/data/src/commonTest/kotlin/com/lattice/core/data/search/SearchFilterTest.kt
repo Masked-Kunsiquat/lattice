@@ -33,13 +33,16 @@ class SearchFilterTest {
         assertNull(matchExpression("\"\""))
         assertNull(matchExpression("**"))
         assertNull(matchExpression("("))
-        assertNull(matchExpression("\uD83D\uDE42"))
+        assertNull(matchExpression("\uD83D\uDE00"))
     }
 
     @Test fun lettersOutsideTheBmpAreWordsButEmojiAreNot() {
         assertEquals("\"\uD840\uDC00*\"", matchExpression("\uD840\uDC00"))
         assertEquals("\"\uD801\uDC00b*\"", matchExpression("\uD801\uDC00b"))
-        assertNull(matchExpression("\uD83D\uDE42 \uD83C\uDDEB\uD83C\uDDF7"))
+        // The index splits on emoji Unicode 6.1 already had (😀, flags), and keeps later ones (🙂) as words.
+        assertNull(matchExpression("\uD83D\uDE00 \uD83C\uDDEB\uD83C\uDDF7"))
+        assertEquals("\"\uD83D\uDE42*\"", matchExpression("\uD83D\uDE42"))
+        assertEquals("\"\uD83E\uDFF0*\"", matchExpression("\uD83E\uDFF0")) // a segmented digit
     }
 
     @Test fun aNulCharacterIsASeparator() {
