@@ -1,6 +1,7 @@
 package com.lattice.core.data.db
 
 import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import java.io.File
 import java.io.FileOutputStream
 
@@ -36,16 +37,31 @@ internal fun rawKeyLiteral(key: ByteArray): ByteArray {
 internal object RawKeyMigration {
 
     /**
-     * Returns when [file] is missing or opens with [key] as a raw key, migrating it first if it
-     * opens only with [key] as a passphrase. Throws the passphrase open's exception (SQLite's "file
-     * is not a database" for a wrong key) when it opens with neither. [key] is not zeroed.
+     * Makes [file] open with [key] as a raw key if it can, and returns the password to open it with
+     * now (the caller zeroes it): the raw-key literal, or a copy of [key] for a database still keyed
+     * with it as a passphrase because the move could not finish this time (low storage, say; the
+     * next start tries again). Throws when [file] opens with neither key: SQLCipher's
+     * [SQLiteNotADatabaseException] for a wrong key, and any other error (one that says nothing
+     * about the key) as it came. [key] is not zeroed.
      */
-    fun ensure(file: File, key: ByteArray) {
+    fun ensure(file: File, key: ByteArray): ByteArray {
         val raw = rawKeyLiteral(key)
         try {
             settleLeftovers(file, key, raw)
-            if (!file.exists() || opens(file, raw)) return
-            migrate(file, key, raw)
+            if (!file.exists() || opens(file, raw)) return raw.copyOf()
+            try {
+                migrate(file, key, raw)
+                return raw.copyOf()
+            } catch (e: Exception) {
+                try {
+                    settleLeftovers(file, key, raw)
+                    if (opens(file, raw)) return raw.copyOf()
+                    if (opens(file, key)) return key.copyOf()
+                } catch (again: Exception) {
+                    e.addSuppressed(again)
+                }
+                throw e
+            }
         } finally {
             raw.fill(0)
         }
@@ -55,9 +71,13 @@ internal object RawKeyMigration {
 
     private fun tmpCopyOf(file: File) = File(file.path + PRE_RAW_KEY_SUFFIX + ".tmp")
 
-    /** A copy that was never finished is dropped; a finished one is put back only if the file opens with neither key. */
+    /**
+     * A copy that was never finished is dropped. A finished one is dropped if the file opens with
+     * either key, and put back only if the file is missing or SQLCipher says it opens with neither;
+     * any other error leaves everything in place and is thrown.
+     */
     private fun settleLeftovers(file: File, key: ByteArray, raw: ByteArray) {
-        tmpCopyOf(file).delete()
+        tmpCopyOf(file).deleteRecursively()
         val copy = copyOf(file)
         if (!copy.exists()) return
         if (file.exists() && (opens(file, raw) || opens(file, key))) {
@@ -67,8 +87,8 @@ internal object RawKeyMigration {
         restore(file, copy)
     }
 
+    /** Throws [SQLiteNotADatabaseException] for a wrong key before anything is written. */
     private fun migrate(file: File, key: ByteArray, raw: ByteArray) {
-        // Throws for a wrong key, before anything is written.
         open(file, key).use { db ->
             // Everything into the main file, which then stands alone: the copy is that one file.
             db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
@@ -83,37 +103,59 @@ internal object RawKeyMigration {
             }
         }
         check(tmp.renameTo(copy)) { "Could not keep a copy of the database before rekeying it" }
+        val newKey = raw.copyOf()
         try {
-            val newKey = raw.copyOf()
-            try {
-                open(file, key).use { db -> db.changePassword(newKey) }
-            } finally {
-                newKey.fill(0)
-            }
-            open(file, raw).use { db -> db.query("PRAGMA user_version").use { it.moveToFirst() } }
-        } catch (e: Exception) {
-            restore(file, copy)
-            throw e
+            open(file, key).use { db -> db.changePassword(newKey) }
+        } finally {
+            newKey.fill(0)
+        }
+        // Confirms the raw key before the copy goes (a failure here is settled by the caller), and
+        // leaves write-ahead logging on, as Room has it, so later checks change nothing.
+        open(file, raw, SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING).use { db ->
+            db.query("PRAGMA user_version").use { it.moveToFirst() }
         }
         copy.delete()
     }
 
-    /** Puts the kept copy back over [file] (which opens with neither key) and its sidecars. */
+    /**
+     * Puts the kept copy back as [file]. A [file] that is there (it opens with neither key) is
+     * renamed to `<file>.unopenable` first, never deleted, and only then are its sidecars (a hot
+     * journal included) removed, so an interruption at any point leaves either the copy or the
+     * damaged file with its journal, and the next start settles it again.
+     */
     private fun restore(file: File, copy: File) {
+        if (file.exists()) {
+            var aside = File(file.path + UNOPENABLE_SUFFIX)
+            var n = 2
+            while (aside.exists()) aside = File(file.path + UNOPENABLE_SUFFIX + "-" + n++)
+            check(file.renameTo(aside)) { "Could not set the unopenable database aside" }
+        }
         File(file.path + "-wal").delete()
         File(file.path + "-shm").delete()
         File(file.path + "-journal").delete()
         check(copy.renameTo(file)) { "Could not put the database copy back" }
     }
 
+    /**
+     * Whether [file] opens with [password]: false only when SQLCipher says it is not a database
+     * with that key; any other failure (a lock, a full disk, an I/O error) is thrown. The check
+     * opens the file as Room does, with write-ahead logging, so it changes no journal mode; while
+     * a rollback journal is there (only during a move) it opens without, so SQLite rolls it back.
+     */
     private fun opens(file: File, password: ByteArray): Boolean = try {
-        open(file, password).use { db -> db.query("PRAGMA user_version").use { it.moveToFirst() } }
+        val wal = !File(file.path + "-journal").exists()
+        open(file, password, if (wal) SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING else SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.query("PRAGMA user_version").use { it.moveToFirst() }
+        }
         true
-    } catch (e: Exception) {
+    } catch (e: SQLiteNotADatabaseException) {
         false
     }
 
     /** [password] is copied: SQLCipher zeroes the array it is given. */
-    private fun open(file: File, password: ByteArray): SQLiteDatabase =
-        SQLiteDatabase.openDatabase(file.path, password.copyOf(), null, SQLiteDatabase.OPEN_READWRITE, null, null)
+    private fun open(file: File, password: ByteArray, flags: Int = SQLiteDatabase.OPEN_READWRITE): SQLiteDatabase =
+        SQLiteDatabase.openDatabase(file.path, password.copyOf(), null, flags, null, null)
 }
+
+/** Where [RawKeyMigration] keeps a database that opened with neither key when it put the copy back. */
+internal const val UNOPENABLE_SUFFIX = ".unopenable"

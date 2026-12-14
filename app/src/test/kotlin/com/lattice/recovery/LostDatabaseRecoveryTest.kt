@@ -55,6 +55,7 @@ class LostDatabaseRecoveryTest {
         key.writeText("k")
         File(db.path + ".pre-rawkey").writeText("old journal")
         File(db.path + ".pre-rawkey.tmp").writeText("half")
+        File(db.path + ".unopenable").writeText("damaged")
         val order = mutableListOf<String>()
         val recording = LostDatabaseRecovery(
             dropUnusableWrappingKey = {},
@@ -64,7 +65,7 @@ class LostDatabaseRecoveryTest {
         recording.startFresh(db, key, now, photoDir(db), photoKey(db))
 
         // Before the database itself, so an interruption never leaves a copy beside a fresh journal.
-        assertEquals(listOf("lattice.db.pre-rawkey.tmp", "lattice.db.pre-rawkey", "lattice.db", "db.key"), order)
+        assertEquals(listOf("lattice.db.pre-rawkey.tmp", "lattice.db.pre-rawkey", "lattice.db.unopenable", "lattice.db", "db.key"), order)
         assertEquals("old journal", File(db.parentFile, "lattice.db.pre-rawkey.lost-$now").readText())
     }
 
