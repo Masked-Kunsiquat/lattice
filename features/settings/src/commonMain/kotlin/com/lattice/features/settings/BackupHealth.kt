@@ -2,10 +2,12 @@ package com.lattice.features.settings
 
 import com.lattice.core.data.time.AppClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -28,12 +30,15 @@ fun backupStopped(folder: String?, lastBackup: Instant?, folderSetAt: Instant?, 
 /**
  * [backupStopped] for the stored settings, read through [clock] each time they change and each
  * time [recheck] emits (the screen resuming: time passes without a settings change); false if
- * they can't be read.
+ * they can't be read. Each recheck reads them afresh, so a failed read is tried again on the next.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 fun backupStoppedFlow(settings: AutoBackupSettings, clock: AppClock, recheck: Flow<Any>): Flow<Boolean> =
-    combine(settings.folderUri, settings.lastBackup, settings.folderSetAt, recheck) { folder, last, setAt, _ ->
-        backupStopped(folder, last, setAt, clock.now())
-    }.distinctUntilChanged().catch { e ->
-        if (e is CancellationException) throw e
-        emit(false)
-    }
+    recheck.flatMapLatest {
+        combine(settings.folderUri, settings.lastBackup, settings.folderSetAt) { folder, last, setAt ->
+            backupStopped(folder, last, setAt, clock.now())
+        }.catch { e ->
+            if (e is CancellationException) throw e
+            emit(false)
+        }
+    }.distinctUntilChanged()

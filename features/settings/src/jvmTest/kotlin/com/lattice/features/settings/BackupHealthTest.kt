@@ -1,5 +1,8 @@
 package com.lattice.features.settings
 
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.Flow
 import kotlin.test.assertEquals
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
@@ -42,6 +45,25 @@ class BackupHealthTest {
         val seen = mutableListOf<Boolean>()
         val job = launch(Dispatchers.Unconfined) { backupStoppedFlow(settings, clock, recheck).collect { seen += it } }
         clock.instant = now + 2.days
+        recheck.value++
+        job.cancel()
+        assertEquals(listOf(false, true), seen)
+    }
+
+    @Test fun aFailedReadIsRetriedOnTheNextRecheck() = runBlocking {
+        val stored = FakeAutoBackupSettings()
+        stored.simulateFolder(folder, now - 4.days)
+        var reads = 0
+        // The first read fails, as a DataStore read can; later reads work.
+        val settings = object : AutoBackupSettings by stored {
+            override val folderUri: Flow<String?> = flow {
+                if (reads++ == 0) throw IllegalStateException("read failed")
+                emitAll(stored.folderUri)
+            }
+        }
+        val recheck = MutableStateFlow(0)
+        val seen = mutableListOf<Boolean>()
+        val job = launch(Dispatchers.Unconfined) { backupStoppedFlow(settings, MovableClock(now), recheck).collect { seen += it } }
         recheck.value++
         job.cancel()
         assertEquals(listOf(false, true), seen)
