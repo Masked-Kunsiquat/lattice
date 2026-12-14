@@ -69,6 +69,7 @@ fun SearchScreen(
         onText = viewModel::onText,
         onFilter = viewModel::setFilter,
         onLoadMore = viewModel::loadMore,
+        onRetry = viewModel::refresh,
         suggestPeople = viewModel::suggestPeople,
         modifier = modifier,
         focusOnOpen = state.filter.isEmpty,
@@ -85,6 +86,7 @@ internal fun SearchContent(
     onText: (String) -> Unit,
     onFilter: (SearchFilter) -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     suggestPeople: (String) -> List<PersonSummary>,
     modifier: Modifier = Modifier,
     photo: PhotoSlot = ThumbnailSlot,
@@ -153,7 +155,9 @@ internal fun SearchContent(
             } else {
                 when {
                     state.phase == SearchUiState.Phase.IDLE -> item(key = "idle") { EmptyState("Search your journal", Modifier.padding(top = Spacing.screen)) }
-                    state.failed -> item(key = "failed") { EmptyState("Search didn't work. Try again.", Modifier.padding(top = Spacing.screen)) }
+                    state.failed -> item(key = "failed") {
+                        TextButton(onClick = onRetry, modifier = Modifier.padding(top = Spacing.screen)) { Text("Search didn't work. Try again") }
+                    }
                     state.phase == SearchUiState.Phase.DONE && state.results.isEmpty() ->
                         item(key = "none") { EmptyState("No entries match", Modifier.padding(top = Spacing.screen)) }
                     else -> {

@@ -31,6 +31,7 @@ class SearchContentTest {
     private var opened = mutableListOf<Long>()
     private var calls = mutableListOf<String>()
     private var loadMores = 0
+    private var retries = 0
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(state: SearchUiState, text: TextFieldState = TextFieldState()) {
         setContent {
@@ -44,6 +45,7 @@ class SearchContentTest {
                     onText = { calls += "text:$it" },
                     onFilter = { filters += it; calls += "filter" },
                     onLoadMore = { loadMores++ },
+                    onRetry = { retries++ },
                     suggestPeople = { p -> listOf(sam, mira).filter { it.handle.startsWith(p) } },
                     photo = { _, _, _ -> },
                 )
@@ -88,6 +90,13 @@ class SearchContentTest {
         assertEquals(listOf(PersonFilter(2, PersonFilter.How.EITHER)), filters.single().people)
         // The box's new text reaches the view model before the chip, so the filter never holds the @word.
         assertEquals(listOf("text:lunch ", "filter"), calls)
+    }
+
+    @Test fun aFailedSearchCanBeTriedAgain() = runComposeUiTest {
+        show(SearchUiState(filter = SearchFilter(text = "dog"), phase = SearchUiState.Phase.DONE, endReached = true, failed = true))
+        onNodeWithText("Search didn't work. Try again").performClick()
+        assertEquals(1, retries)
+        assertEquals(0, loadMores)
     }
 
     @Test fun noPagingWhileLoading() = runComposeUiTest {
