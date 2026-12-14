@@ -101,7 +101,7 @@ This lists only the modules that exist now. Each task that adds a module extends
 ## UI
 
 Screens share one look through `core/ui`; build new screens from it, never by copying another screen:
-- **Sub-pages** (anything with Back) use `SubPageScaffold(title, onBack, …)`: a "Back" text button, `actions`, and optional snackbar, bottom bar and FAB slots. It applies no system-bar insets, because the app's outer Scaffold does.
+- **Sub-pages** (anything with Back) use `SubPageScaffold(title, onBack, …)`: a "Back" text button, `actions`, and optional snackbar, bottom bar and FAB slots. `title` is a String, or any composable (a search field; `{}` for none). It applies no system-bar insets, because the app's outer Scaffold does, so a screen with a text field adds `imePadding()` itself.
 - **Yes/no confirmations** (every destructive action) use `ConfirmDialog`: its buttons are tagged `confirm-delete` and `confirm-cancel`, and "Cancel" is the default `dismissText`. Dialogs that hold a form or a picker stay their own `AlertDialog`.
 - **A list with nothing to show** uses `EmptyState(text)`.
 - **Colours and type** come from `MaterialTheme` (`LatticeTheme`), never literal colours (the photo viewer's black is the exception). New code spaces with `Spacing` (`screen`, `item`, `tight`) instead of literal dp.

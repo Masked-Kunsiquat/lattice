@@ -107,7 +107,7 @@ internal fun PhotoViewerContent(
     var zoomedPage by remember { mutableStateOf<Int?>(null) }
     SubPageScaffold(
         modifier = modifier,
-        title = "",
+        title = {},
         onBack = onBack,
         backColor = Color.White,
         containerColor = Color.Black,

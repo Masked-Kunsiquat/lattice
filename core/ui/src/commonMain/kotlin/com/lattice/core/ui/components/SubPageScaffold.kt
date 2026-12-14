@@ -40,6 +40,44 @@ fun SubPageScaffold(
     backColor: Color = Color.Unspecified,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    SubPageScaffold(
+        title = { Text(title) },
+        onBack = onBack,
+        modifier = modifier,
+        backEnabled = backEnabled,
+        backTag = backTag,
+        actions = actions,
+        snackbarHost = snackbarHost,
+        bottomBar = bottomBar,
+        floatingActionButton = floatingActionButton,
+        containerColor = containerColor,
+        barColors = barColors,
+        backColor = backColor,
+        content = content,
+    )
+}
+
+/**
+ * [SubPageScaffold] with any [title] content: a search field, or nothing (`{}`) for a bare bar.
+ * A screen with a text field in it adds `imePadding()` itself, since the frame applies no insets.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SubPageScaffold(
+    title: @Composable () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    backEnabled: Boolean = true,
+    backTag: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    barColors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
+    backColor: Color = Color.Unspecified,
+    content: @Composable (PaddingValues) -> Unit,
+) {
     Scaffold(
         modifier = modifier,
         containerColor = containerColor,
@@ -49,7 +87,7 @@ fun SubPageScaffold(
         floatingActionButton = floatingActionButton,
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = title,
                 navigationIcon = {
                     TextButton(
                         onClick = onBack,

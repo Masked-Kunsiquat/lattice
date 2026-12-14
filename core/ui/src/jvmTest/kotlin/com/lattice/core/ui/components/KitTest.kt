@@ -21,6 +21,12 @@ class KitTest {
         assertEquals(1, backs)
     }
 
+    @Test fun theTitleCanBeAnyComposable() = runComposeUiTest {
+        setContent { SubPageScaffold(title = { Text("a search box") }, onBack = {}) { } }
+        onNodeWithText("a search box").assertExists()
+        onNodeWithText("Back").assertExists()
+    }
+
     @Test fun backCanBeDisabled() = runComposeUiTest {
         setContent { SubPageScaffold(title = "Import", onBack = {}, backEnabled = false) { } }
         onNodeWithText("Back").assertIsNotEnabled()
