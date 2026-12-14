@@ -40,12 +40,12 @@ Key stretching protects a human password against guessing. Our key is 256 random
   2. Open the file with the raw key and read `PRAGMA user_version`. If that works, the file is already migrated. This check is fast: a wrong key fails at the HMAC of page 1, with no KDF.
   3. If it fails with "file is not a database", open with the legacy passphrase. If that works:
      - Checkpoint the WAL (`PRAGMA wal_checkpoint(TRUNCATE)`).
-     - Copy the file to `lattice.db.pre-rawkey`. The copy is still encrypted with the old key.
+     - Copy the file to `lattice.db.pre-rawkey.tmp`, sync it, and rename it to `lattice.db.pre-rawkey`, so a copy under the final name is always complete. The copy is still encrypted with the old key.
      - Run `PRAGMA rekey = "x'…'"`, close, and re-open with the raw key to confirm.
      - Delete the copy only after that confirmation succeeds.
      - If the confirmation fails, put the copy back over the file, then fall through to step 4.
 
-     A leftover copy found at start-up means a migration never confirmed. Restore it before trying again.
+     At start-up, a leftover `.tmp` copy is always deleted. A leftover `.pre-rawkey` is deleted if the file opens with either key, and restored only if the file opens with neither.
   4. If both fail, rethrow the legacy error. `isUnopenableDatabase` then shows the key-lost screen, exactly as today.
 - **Crash safety.** SQLCipher rekeys in place inside one write transaction (to verify, below). An interrupted rekey therefore leaves either the old key or the new one. Because the open order tries both forms, either state opens and needs no marker.
 - **WAL.** Rekey runs on a single connection that the migration opens itself, before Room's pool exists. If SQLCipher refuses rekey in WAL mode, the migration switches `journal_mode` to DELETE, rekeys, and leaves it. Room puts WAL back when it opens.
