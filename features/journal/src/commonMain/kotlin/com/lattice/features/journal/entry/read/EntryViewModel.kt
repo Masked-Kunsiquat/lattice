@@ -27,6 +27,7 @@ import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -219,6 +220,10 @@ class EntryViewModel(
             combine(journal.item(id), people.people(), memory.categories()) { item, everyone, categories ->
                 Triple(item, everyone, categories)
             }.collect { (item, everyone, categories) ->
+                // Before the state shows the new names: a search that finishes once they show
+                // (tests run the collector and the search on different threads) must name its
+                // card from them too.
+                if (item != null) currentPeople = (item.withPeople + item.mentioned).associateBy { it.id }
                 _state.update {
                     if (item == null) {
                         it.copy(loaded = true, notFound = true, entry = null)
@@ -259,7 +264,7 @@ class EntryViewModel(
     }
 
     /** The entry's people as last observed, by id: the names a card shows. */
-    private var currentPeople: Map<Long, PersonRef> = emptyMap()
+    @Volatile private var currentPeople: Map<Long, PersonRef> = emptyMap()
 
     /** [person] under their current name (a rename after the search read them). */
     private fun current(person: PersonRef): PersonRef = currentPeople[person.id] ?: person
