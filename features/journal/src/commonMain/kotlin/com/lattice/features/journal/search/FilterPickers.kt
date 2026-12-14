@@ -1,0 +1,69 @@
+package com.lattice.features.journal.search
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.search.MoodRange
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.ui.components.EmptyState
+import com.lattice.core.ui.components.MoodFaces
+import com.lattice.core.ui.theme.Spacing
+import kotlinx.datetime.LocalDate
+
+/** The quick picker [picker] for [state]'s filter; a choice applies it and closes the picker. */
+@Composable
+internal fun FilterPicker(
+    picker: Picker,
+    state: SearchUiState,
+    today: LocalDate,
+    onFilter: (SearchFilter) -> Unit,
+    onClose: () -> Unit,
+) {
+    val f = state.filter
+    val pick: (SearchFilter) -> Unit = { onFilter(it); onClose() }
+    val (title, choices) = when (picker) {
+        Picker.PERSON -> "Person" to state.people.sortedBy { it.archived }.filter { p -> f.people.none { it.personId == p.id } }
+            .map { p -> p.displayName to { pick(f.copy(people = f.people + PersonFilter(p.id, PersonFilter.How.EITHER))) } }
+        Picker.MOOD -> "Mood" to emptyList()
+        Picker.PLACE -> "Place" to state.places.filter { it !in f.places }.map { p -> "~$p" to { pick(f.copy(places = f.places + p)) } }
+        Picker.KIND -> "Kind" to listOf(
+            "Entries" to { pick(f.copy(kind = EntryKind.ENTRY)) },
+            "Check-ins" to { pick(f.copy(kind = EntryKind.CHECKIN)) },
+        )
+        Picker.DATES -> "Dates" to datePresets(today).map { (label, range) -> label to { pick(f.copy(dates = range)) } }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            if (picker == Picker.MOOD) {
+                MoodFaces(selected = null, onSelect = { face -> pick(f.copy(mood = MoodRange(face, face))) })
+            } else if (choices.isEmpty()) {
+                EmptyState(if (picker == Picker.PLACE) "No places yet. Add ~place to an entry." else "No one to add.")
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    choices.forEach { (label, onClick) ->
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Spacing.screen / 2),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
+}

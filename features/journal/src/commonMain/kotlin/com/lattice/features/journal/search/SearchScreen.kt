@@ -1,0 +1,170 @@
+package com.lattice.features.journal.search
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.ui.components.EmptyState
+import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.photos.PhotoSlot
+import com.lattice.features.journal.photos.ThumbnailSlot
+import com.lattice.features.journal.timeline.EntryRow
+import kotlinx.datetime.LocalDate
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Journal search (#39, screen A): a search box, filter chips and the matching entries. */
+@Composable
+fun SearchScreen(
+    onOpen: (Long) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SearchViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    // Starts from the restored filter's text, so the box shows what is being searched.
+    val textState = rememberTextFieldState(initialText = viewModel.state.value.filter.text)
+    LaunchedEffect(textState) { snapshotFlow { textState.text.toString() }.collect(viewModel::onText) }
+    var resumedOnce by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(viewModel) {
+        // The first resume is the screen opening, which already searched; later ones pick up entries saved meanwhile.
+        if (resumedOnce) viewModel.refresh() else resumedOnce = true
+        onPauseOrDispose { }
+    }
+    SearchContent(
+        state = state,
+        textState = textState,
+        today = viewModel.today(),
+        onBack = onBack,
+        onOpen = onOpen,
+        onFilter = viewModel::setFilter,
+        onLoadMore = viewModel::loadMore,
+        suggestPeople = viewModel::suggestPeople,
+        modifier = modifier,
+        focusOnOpen = state.filter.isEmpty,
+    )
+}
+
+@Composable
+internal fun SearchContent(
+    state: SearchUiState,
+    textState: TextFieldState,
+    today: LocalDate,
+    onBack: () -> Unit,
+    onOpen: (Long) -> Unit,
+    onFilter: (SearchFilter) -> Unit,
+    onLoadMore: () -> Unit,
+    suggestPeople: (String) -> List<PersonSummary>,
+    modifier: Modifier = Modifier,
+    photo: PhotoSlot = ThumbnailSlot,
+    focusOnOpen: Boolean = false,
+) {
+    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
+    val focus = remember { FocusRequester() }
+    if (focusOnOpen) LaunchedEffect(Unit) { focus.requestFocus() }
+
+    val at = atWord(textState)
+    val suggestions = at?.let { suggestPeople(it.prefix) }.orEmpty()
+
+    SubPageScaffold(
+        title = {
+            OutlinedTextField(
+                state = textState,
+                placeholder = { Text("Words, @people") },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth().padding(end = Spacing.screen).focusRequester(focus).testTag("search-field"),
+            )
+        },
+        onBack = onBack,
+        modifier = modifier,
+    ) { padding ->
+        val list = rememberLazyListState()
+        val nearEnd by remember {
+            androidx.compose.runtime.derivedStateOf {
+                val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                last >= list.layoutInfo.totalItemsCount - 10
+            }
+        }
+        LaunchedEffect(nearEnd, state.results.size) { if (nearEnd && state.results.isNotEmpty() && !state.endReached) onLoadMore() }
+
+        LazyColumn(
+            state = list,
+            modifier = Modifier.padding(padding).fillMaxSize().imePadding(),
+            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.item),
+            verticalArrangement = Arrangement.spacedBy(Spacing.tight),
+        ) {
+            item(key = "chips") {
+                SearchChips(chipsFor(state.filter, state.people, today), onFilter, onPick = { picker = it })
+            }
+            if (suggestions.isNotEmpty()) {
+                items(suggestions, key = { "person-${it.id}" }) { person ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable {
+                            textState.edit { replace(at!!.start, at.end, "") }
+                            if (state.filter.people.none { it.personId == person.id }) {
+                                onFilter(state.filter.copy(people = state.filter.people + PersonFilter(person.id, PersonFilter.How.EITHER)))
+                            }
+                        }.padding(vertical = Spacing.item),
+                    ) {
+                        Text("${person.displayName}  @${person.handle}", style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            } else {
+                when {
+                    state.phase == SearchUiState.Phase.IDLE -> item(key = "idle") { EmptyState("Search your journal", Modifier.padding(top = Spacing.screen)) }
+                    state.failed -> item(key = "failed") { EmptyState("Search didn't work. Try again.", Modifier.padding(top = Spacing.screen)) }
+                    state.phase == SearchUiState.Phase.DONE && state.results.isEmpty() ->
+                        item(key = "none") { EmptyState("No entries match", Modifier.padding(top = Spacing.screen)) }
+                    else -> items(state.results, key = { it.item.id }) { r ->
+                        EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, showDate = true, text = r.text)
+                    }
+                }
+            }
+        }
+    }
+    picker?.let { FilterPicker(it, state, today, onFilter, onClose = { picker = null }) }
+}
+
+/** The `@word` the cursor is in: its bounds in the box and the name prefix after `@`; null otherwise. */
+internal data class AtWord(val start: Int, val end: Int, val prefix: String)
+
+internal fun atWord(textState: TextFieldState): AtWord? {
+    val text = textState.text.toString()
+    val cursor = textState.selection.end.coerceIn(0, text.length)
+    var start = cursor
+    while (start > 0 && !text[start - 1].isWhitespace()) start--
+    var end = cursor
+    while (end < text.length && !text[end].isWhitespace()) end++
+    if (end - start < 2 || text[start] != '@') return null
+    return AtWord(start, end, text.substring(start + 1, end))
+}

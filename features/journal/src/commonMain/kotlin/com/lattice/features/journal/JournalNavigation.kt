@@ -16,6 +16,7 @@ import com.lattice.features.journal.entry.EntryEditorScreen
 import com.lattice.features.journal.entry.read.EntryScreen
 import com.lattice.features.journal.photos.PhotoViewerDestination
 import com.lattice.features.journal.photos.PhotoViewerScreen
+import com.lattice.features.journal.search.SearchScreen
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
 
@@ -83,8 +84,16 @@ fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions =
 /** The default options for opening a check-in: single-top. */
 fun checkInNavOptions(): NavOptions = navOptions { launchSingleTop = true }
 
-fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, onOpen: (Long) -> Unit) {
-    composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen) }
+fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, onOpen: (Long) -> Unit, onSearch: () -> Unit) {
+    composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen, onSearch = onSearch) }
+}
+
+/** Journal search (#39). Its filter lives in the screen's saved state, so Back from an entry finds it as it was. */
+@Serializable
+object SearchDestination
+
+fun NavGraphBuilder.searchScreen(onOpen: (Long) -> Unit, onBack: () -> Unit) {
+    composable<SearchDestination> { SearchScreen(onOpen = onOpen, onBack = onBack) }
 }
 
 /**

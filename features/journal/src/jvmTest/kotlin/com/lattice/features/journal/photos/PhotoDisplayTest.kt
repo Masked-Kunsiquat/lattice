@@ -73,6 +73,7 @@ class PhotoDisplayTest {
                 onFace = {},
                 onWrite = {},
                 onOpen = {},
+                onSearch = {},
                 photo = fake,
             )
         }

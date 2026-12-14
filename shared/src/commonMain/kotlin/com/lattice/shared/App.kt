@@ -19,6 +19,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.searchScreen
+import com.lattice.features.journal.SearchDestination
 import com.lattice.features.journal.EntryDestination
 import com.lattice.features.journal.EntryEditorDestination
 import com.lattice.features.journal.TimelineDestination
@@ -129,6 +131,11 @@ fun App(
                         onFace = { navController.navigateToCheckIn(it) },
                         onWrite = { navController.navigate(EntryEditorDestination()) },
                         onOpen = { navController.navigate(EntryDestination(it)) },
+                        onSearch = { navController.navigate(SearchDestination) { launchSingleTop = true } },
+                    )
+                    searchScreen(
+                        onOpen = { navController.navigate(EntryDestination(it)) },
+                        onBack = { navController.popBackStack() },
                     )
                     entryScreen(
                         onEdit = { navController.navigate(EntryEditorDestination(it)) },

@@ -1,5 +1,8 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,11 +39,12 @@ fun TimelineScreen(
     onFace: (Face) -> Unit,
     onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TimelineViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, modifier)
+    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, onSearch, modifier)
 }
 
 @Composable
@@ -50,6 +54,7 @@ internal fun TimelineContent(
     onFace: (Face) -> Unit,
     onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     photo: PhotoSlot = ThumbnailSlot,
 ) {
@@ -68,7 +73,12 @@ internal fun TimelineContent(
         ) {
             item(key = "faces") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("How are you?", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("How are you?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onSearch, modifier = Modifier.semantics { contentDescription = "Search" }) {
+                            Text("\uD83D\uDD0D")
+                        }
+                    }
                     MoodFaces(selected = null, onSelect = onFace)
                 }
             }
