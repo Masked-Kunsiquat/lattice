@@ -11,17 +11,20 @@ import kotlin.test.assertTrue
 class SearchFilterTest {
 
     @Test fun wordsBecomeQuotedPrefixes() {
-        assertEquals("\"walk\"* \"Park\"*", matchExpression("walk  Park"))
+        assertEquals("\"walk*\" \"Park*\"", matchExpression("walk  Park"))
     }
 
     @Test fun aQuotedPhraseStaysAPhrase() {
-        assertEquals("\"say\"* \"hi there\"", matchExpression("say \"hi there\""))
+        assertEquals("\"say*\" \"hi there\"", matchExpression("say \"hi there\""))
         // An unclosed quote runs to the end.
         assertEquals("\"hi there\"", matchExpression("\"hi there"))
     }
 
-    @Test fun aQuoteInsideAWordIsDoubled() {
-        assertEquals("\"a\"\"b\"*", matchExpression("a\"b"))
+    @Test fun aQuoteOrStarInsideAWordBreaksIt() {
+        // FTS4 has no escape inside quotes; the tokenizer splits on both anyway.
+        assertEquals("\"a b*\"", matchExpression("a\"b"))
+        assertEquals("\"wa lk*\"", matchExpression("wa*lk"))
+        assertEquals("\"wa lk\"", matchExpression("\"wa*lk\""))
     }
 
     @Test fun textWithNoWordIsNoTextFilter() {
@@ -34,10 +37,10 @@ class SearchFilterTest {
     }
 
     @Test fun operatorsArePlainWords() {
-        assertEquals("\"OR\"*", matchExpression("OR"))
-        assertEquals("\"NEAR(\"*", matchExpression("NEAR("))
-        assertEquals("\"-x\"*", matchExpression("-x"))
-        assertEquals("\"rain\"* \"OR\"* \"sun\"*", matchExpression("rain OR sun"))
+        assertEquals("\"OR*\"", matchExpression("OR"))
+        assertEquals("\"NEAR(*\"", matchExpression("NEAR("))
+        assertEquals("\"-x*\"", matchExpression("-x"))
+        assertEquals("\"rain*\" \"OR*\" \"sun*\"", matchExpression("rain OR sun"))
     }
 
     @Test fun moodBoundsAgreeWithNearest() {

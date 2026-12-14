@@ -1,0 +1,29 @@
+package com.lattice.core.data.search
+
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.dataCall
+import com.lattice.core.data.util.DataResult
+
+/** Journal search (#39): entries matching a [SearchFilter], newest first. Never logs the filter or results. */
+class SearchRepository(
+    db: LatticeDatabase,
+    private val journal: JournalRepository,
+) {
+    private val dao = db.searchDao()
+
+    /** A page of matches, newest first; an empty filter finds nothing. */
+    suspend fun search(filter: SearchFilter, limit: Int = 50, offset: Int = 0): DataResult<List<TimelineItem>> = dataCall {
+        if (filter.isEmpty) return@dataCall emptyList()
+        val ids = dao.ids(buildSearchQuery(filter, limit, offset))
+        if (ids.isEmpty()) return@dataCall emptyList()
+        val byId = dao.items(ids).associateBy { it.entry.id }
+        ids.mapNotNull { byId[it]?.let(journal::toTimelineItem) }
+    }
+
+    /** How many entries match; 0 for an empty filter. */
+    suspend fun count(filter: SearchFilter): DataResult<Int> = dataCall {
+        if (filter.isEmpty) 0 else dao.count(buildCountQuery(filter))
+    }
+}

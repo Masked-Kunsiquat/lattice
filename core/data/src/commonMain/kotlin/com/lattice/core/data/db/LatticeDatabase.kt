@@ -14,6 +14,7 @@ import com.lattice.core.data.db.dao.PeopleDao
 import com.lattice.core.data.db.dao.PhotoDao
 import com.lattice.core.data.db.dao.RelationshipDao
 import com.lattice.core.data.db.dao.ReminderDao
+import com.lattice.core.data.db.dao.SearchDao
 import com.lattice.core.data.db.dao.TrackerDao
 import com.lattice.core.data.db.entities.DetailCategoryEntity
 import com.lattice.core.data.db.entities.EntryContactEntity
@@ -80,6 +81,7 @@ abstract class LatticeDatabase : RoomDatabase() {
     abstract fun relationshipDao(): RelationshipDao
     abstract fun reminderDao(): ReminderDao
     abstract fun photoDao(): PhotoDao
+    abstract fun searchDao(): SearchDao
 
     /** Anchor for platform extensions such as Android's `getDatabase(context)`. */
     companion object

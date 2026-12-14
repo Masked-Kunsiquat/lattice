@@ -92,7 +92,7 @@ data class TrackerCondition(val trackerId: Long, val test: Test)
 
 - **The text query:**
   - Typed text becomes a safe `MATCH` string: words are split on whitespace.
-  - Each word becomes `"word"*` (quoted, with any `"` doubled, and the `*` outside the quotes). A `"quoted phrase"` stays a phrase.
+  - Each word becomes `"word*"`: quoted, with the `*` inside the quotes, which is FTS4's prefix form. FTS5's `"word"*` is not a prefix in FTS4. FTS4 has no escape inside quotes, so a `"` or `*` within a word becomes a space; the tokenizer splits there anyway. A `"quoted phrase"` stays a phrase.
   - All words must match. FTS operators typed by the user (`OR`, `NEAR`, `-`) are plain words.
 - **One query, two shapes:**
   - `search(filter, limit, offset)` returns rows ordered newest first (`occurred_at DESC, id DESC`).

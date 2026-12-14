@@ -1,0 +1,104 @@
+package com.lattice.core.data.search
+
+import androidx.room.RoomRawQuery
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.ContextKind
+
+/** The ids of the entries [filter] matches, newest first. Every value is bound, never written into the SQL. */
+internal fun buildSearchQuery(filter: SearchFilter, limit: Int, offset: Int): RoomRawQuery {
+    val (from, where, args) = parts(filter)
+    return raw("SELECT e.id $from$where ORDER BY e.occurred_at DESC, e.id DESC LIMIT ? OFFSET ?", args + limit.toLong() + offset.toLong())
+}
+
+/** How many entries [filter] matches. */
+internal fun buildCountQuery(filter: SearchFilter): RoomRawQuery {
+    val (from, where, args) = parts(filter)
+    return raw("SELECT count(*) $from$where", args)
+}
+
+private data class Parts(val from: String, val where: String, val args: List<Any>)
+
+private fun parts(filter: SearchFilter): Parts {
+    val conditions = mutableListOf<String>()
+    val args = mutableListOf<Any>()
+    val match = matchExpression(filter.text)
+    // With text, the index drives the query (CROSS JOIN keeps that order); otherwise entries alone.
+    val from = if (match != null) {
+        args += match
+        "FROM entries_fts f CROSS JOIN entries e ON e.id = f.rowid"
+    } else {
+        "FROM entries e"
+    }
+    if (match != null) conditions += "entries_fts MATCH ?"
+
+    for (p in filter.people) {
+        val with = "EXISTS (SELECT 1 FROM entry_contacts c WHERE c.entry_id = e.id AND c.person_id = ?)"
+        val mentioned = "EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id AND m.person_id = ?)"
+        when (p.how) {
+            PersonFilter.How.WITH -> { conditions += with; args += p.personId }
+            PersonFilter.How.MENTIONED -> { conditions += mentioned; args += p.personId }
+            PersonFilter.How.EITHER -> { conditions += "($with OR $mentioned)"; args += p.personId; args += p.personId }
+        }
+    }
+
+    filter.mood?.valenceBounds()?.let { b ->
+        conditions += "e.valence IS NOT NULL AND e.valence <= ?"
+        args += b.atMost
+        b.aboveExclusive?.let { conditions += "e.valence > ?"; args += it }
+    }
+
+    for (t in filter.trackers) {
+        val days = "SELECT en.local_date FROM tracker_events te JOIN entries en ON en.id = te.entry_id " +
+            "WHERE te.tracker_id = ? GROUP BY en.local_date"
+        // A tap with no value counts 1, as the day's total in `JournalRepository.trackerDay` does.
+        when (val test = t.test) {
+            TrackerTest.Had -> { conditions += "e.local_date IN ($days)"; args += t.trackerId }
+            TrackerTest.DidNotHave -> { conditions += "e.local_date NOT IN ($days)"; args += t.trackerId }
+            is TrackerTest.AtLeast -> {
+                conditions += "e.local_date IN ($days HAVING sum(coalesce(te.value, 1)) >= ?)"
+                args += t.trackerId; args += test.n
+            }
+            is TrackerTest.Below -> {
+                conditions += "e.local_date IN ($days HAVING sum(coalesce(te.value, 1)) < ?)"
+                args += t.trackerId; args += test.n
+            }
+        }
+    }
+
+    if (filter.places.isNotEmpty()) {
+        val marks = filter.places.joinToString(", ") { "?" }
+        conditions += "EXISTS (SELECT 1 FROM entry_contexts x WHERE x.entry_id = e.id AND x.kind = ? AND x.value IN ($marks))"
+        args += ContextKind.PLACE.stored()
+        args.addAll(filter.places.map { it.lowercase() })
+    }
+    for (context in filter.contexts) {
+        conditions += "EXISTS (SELECT 1 FROM entry_contexts x WHERE x.entry_id = e.id AND x.kind = ? AND x.value = ?)"
+        args += ContextKind.CONTEXT.stored()
+        args += context.lowercase()
+    }
+
+    filter.kind?.let { conditions += "e.kind = ?"; args += it.stored() }
+    filter.dates?.let { d ->
+        conditions += "e.local_date BETWEEN ? AND ?"
+        args += minOf(d.from, d.to).toString()
+        args += maxOf(d.from, d.to).toString()
+    }
+
+    val where = if (conditions.isEmpty()) "" else " WHERE " + conditions.joinToString(" AND ")
+    return Parts(from, where, args)
+}
+
+/** As `Converters` stores enums: the lowercase name. */
+private fun EntryKind.stored(): String = name.lowercase()
+private fun ContextKind.stored(): String = name.lowercase()
+
+private fun raw(sql: String, args: List<Any>): RoomRawQuery = RoomRawQuery(sql) { s ->
+    args.forEachIndexed { i, a ->
+        when (a) {
+            is Long -> s.bindLong(i + 1, a)
+            is Double -> s.bindDouble(i + 1, a)
+            is String -> s.bindText(i + 1, a)
+            else -> error("unsupported search argument ${a::class}")
+        }
+    }
+}

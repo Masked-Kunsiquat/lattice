@@ -70,11 +70,13 @@ sealed interface TrackerTest {
 data class DateRange(val from: LocalDate, val to: LocalDate)
 
 /**
- * The FTS `MATCH` string for typed [text], or null when it holds no word. A `"quoted phrase"` stays a
- * phrase (an unclosed quote runs to the end); every other whitespace-separated word becomes a
- * quoted prefix, `"word"*`. Inside quotes a `"` is doubled, so nothing typed is FTS syntax: `OR`,
- * `NEAR(`, `-x` and `*` are plain words. A word or phrase with no letter or digit is dropped,
- * since the tokenizer would find nothing in it.
+ * The FTS4 `MATCH` string for typed [text], or null when it holds no word. A `"quoted phrase"` stays
+ * a phrase (an unclosed quote runs to the end); every other whitespace-separated word becomes a
+ * quoted prefix, `"word*"` (FTS4's form: the star inside the quotes; FTS5's `"word"*` is not a
+ * prefix in FTS4). Everything is inside quotes, so `OR`, `NEAR(` and `-x` are plain words. FTS4
+ * has no escape inside quotes, so a `"` or `*` within a word becomes a space (the tokenizer splits
+ * there anyway). A word or phrase with no letter or digit is dropped: the tokenizer would find
+ * nothing in it.
  */
 fun matchExpression(text: String): String? {
     val parts = mutableListOf<String>()
@@ -86,14 +88,14 @@ fun matchExpression(text: String): String? {
             c == '"' -> {
                 val end = text.indexOf('"', i + 1).let { if (it < 0) text.length else it }
                 val phrase = text.substring(i + 1, end)
-                if (phrase.any { it.isLetterOrDigit() }) parts += quote(phrase.trim())
+                if (phrase.any { it.isLetterOrDigit() }) parts += "\"" + clean(phrase) + "\""
                 i = end + 1
             }
             else -> {
                 var end = i
                 while (end < text.length && !text[end].isWhitespace()) end++
                 val word = text.substring(i, end)
-                if (word.any { it.isLetterOrDigit() }) parts += quote(word) + "*"
+                if (word.any { it.isLetterOrDigit() }) parts += "\"" + clean(word) + "*\""
                 i = end
             }
         }
@@ -101,4 +103,4 @@ fun matchExpression(text: String): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
 }
 
-private fun quote(s: String): String = "\"" + s.replace("\"", "\"\"") + "\""
+private fun clean(s: String): String = s.replace('"', ' ').replace('*', ' ').trim()

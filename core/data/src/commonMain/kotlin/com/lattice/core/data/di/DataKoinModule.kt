@@ -3,6 +3,7 @@ package com.lattice.core.data.di
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.daylio.DaylioImporter
+import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
@@ -27,6 +28,7 @@ val commonDataModule = module {
     singleOf(::PersonMemoryRepository)
     singleOf(::RelationshipRepository)
     singleOf(::ReminderRepository)
+    singleOf(::SearchRepository)
     singleOf(::BackupRepository) { bind<BackupRows>() }
     single { DaylioImporter(get(), get(), get(), get(), photosReady = getOrNull<DaylioPhotosReady>() ?: { true }) }
 }

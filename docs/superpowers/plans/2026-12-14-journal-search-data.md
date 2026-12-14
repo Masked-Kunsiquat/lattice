@@ -107,7 +107,7 @@
 
 - [ ] **Step 1: Write the failing tests:**
   - **Words:**
-    - `matchExpression("walk  Park")` is `"walk"* "park"*`. Lowercase is optional, because the tokenizer folds case anyway.
+    - `matchExpression("walk  Park")` is `"walk*" "Park*"`. This is FTS4's prefix form; the ruling made in Task 3 corrected the FTS5 form `"walk"*`.
     - `matchExpression("say \"hi there\"")` is `"say"* "hi there"`.
     - `matchExpression("a\"b")` is `"a""b"*`.
   - **Nothing left:** `matchExpression("   ")`, `matchExpression("\"\"")` and `matchExpression("**")` are all null.
