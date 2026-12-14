@@ -2,6 +2,7 @@ package com.lattice.features.journal.checkin
 
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.LatticeDatabase
@@ -44,6 +45,9 @@ class CheckInViewModelTest {
     private lateinit var vm: CheckInViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
+    /** Every ViewModel a test builds; their scopes are cancelled before Main is reset (a late Room emission would resume on it). */
+    private val built = mutableListOf<CheckInViewModel>()
+
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
@@ -51,13 +55,14 @@ class CheckInViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle())
+        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle()).also { built += it }
         // Keep the WhileSubscribed state flow hot.
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
         scope.cancel()
+        built.forEach { it.viewModelScope.cancel() }
         db.close()
         Dispatchers.resetMain()
     }
@@ -226,7 +231,10 @@ class CheckInViewModelTest {
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
 
     private fun checkIn(handle: SavedStateHandle) =
-        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle).also { it.state.onEach { }.launchIn(scope) }
+        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle).also {
+            built += it
+            it.state.onEach { }.launchIn(scope)
+        }
 
     @Test fun checkInFormComesBackAfterRecreation() {
         val handle = SavedStateHandle()
