@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import kotlin.test.assertNotNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -223,4 +224,61 @@ class CheckInViewModelTest {
     }
 
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
+
+    private fun checkIn(handle: SavedStateHandle) =
+        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle).also { it.state.onEach { }.launchIn(scope) }
+
+    @Test fun checkInFormComesBackAfterRecreation() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        val coffee = trackerId("coffee")
+        val walk = trackerId("walk")
+        val sam = await { ok(people.create("Sam", "sam")) }
+        first.selectFace(Face.GOOD)
+        first.selectEnergy(EnergyStep.HIGH)
+        first.tapTracker(walk)
+        first.tapTracker(coffee)
+        first.tapTracker(coffee)
+        first.toggleWith(sam)
+        first.setMode(sam, ContactMode.CALL)
+        first.setNote("n")
+
+        val second = checkIn(handle)
+        val s = await {
+            second.state.first { st -> st.board.isNotEmpty() && st.people.any { it.id == sam } }
+        }
+        assertEquals(Face.GOOD, s.face)
+        assertEquals(EnergyStep.HIGH, s.energy)
+        assertTrue(s.board.single { it.id == walk }.active)
+        assertEquals(2, s.board.single { it.id == coffee }.count)
+        val chip = s.people.single { it.id == sam }
+        assertTrue(chip.selected)
+        assertEquals(ContactMode.CALL, chip.mode)
+        assertEquals("n", s.note)
+    }
+
+    @Test fun emptyCheckInSavesNoDraft() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        await { c.state.first { it.board.isNotEmpty() } }
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
+
+    @Test fun savedCheckInClearsTheDraft() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.selectFace(Face.GOOD)
+        assertNotNull(handle.get<String>("checkin_draft"))
+        c.save()
+        await { c.state.first { it.saved } }
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
+
+    @Test fun overCapNoteIsNotSaved() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.setNote("x".repeat(100_001))
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
 }
