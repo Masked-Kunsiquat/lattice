@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -294,22 +293,4 @@ internal fun TimelineRow(item: TimelineItem, onClick: () -> Unit) {
         if (item.text.isNotBlank()) Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
         HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
     }
-}
-
-/** Every delete on the page (and on the categories and labels screens) goes through this. */
-@Composable
-internal fun ConfirmDeleteDialog(
-    title: String,
-    text: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    confirmText: String = "Delete",
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-delete")) { Text(confirmText) } },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text("Cancel") } },
-    )
 }

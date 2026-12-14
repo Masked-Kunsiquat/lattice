@@ -14,19 +14,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.components.SubPageScaffold
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -55,16 +54,10 @@ fun DataScreen(
         viewModel.recheckBackupHealth()
     }
 
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                title = { Text("Data") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-            )
-        },
+        title = "Data",
+        onBack = onBack,
     ) { padding ->
         Column(
             modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -170,18 +163,14 @@ fun DataScreen(
     }
 
     state.pendingImport?.let { preview ->
-        AlertDialog(
-            onDismissRequest = viewModel::cancelImport,
-            title = { Text("Replace everything?") },
-            text = {
-                Text(
-                    preview.question + "\n\nEverything in Lattice now is deleted and cannot be recovered. " +
-                        "Export first if you want to keep it." +
-                        (preview.photoWarning?.let { "\n\n$it" } ?: ""),
-                )
-            },
-            confirmButton = { TextButton(onClick = viewModel::confirmImport) { Text("Replace everything") } },
-            dismissButton = { TextButton(onClick = viewModel::cancelImport) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "Replace everything?",
+            text = preview.question + "\n\nEverything in Lattice now is deleted and cannot be recovered. " +
+                "Export first if you want to keep it." +
+                (preview.photoWarning?.let { "\n\n$it" } ?: ""),
+            confirmText = "Replace everything",
+            onConfirm = viewModel::confirmImport,
+            onDismiss = viewModel::cancelImport,
         )
     }
 

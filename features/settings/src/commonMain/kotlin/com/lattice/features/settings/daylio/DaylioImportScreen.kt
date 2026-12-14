@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,10 +20,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +40,8 @@ import com.lattice.core.data.daylio.ActivityChoice
 import com.lattice.core.data.daylio.ActivityRow
 import com.lattice.core.data.daylio.sleepHours
 import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.settings.DocumentActions
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
@@ -76,16 +75,11 @@ fun DaylioImportScreen(
     var confirming by rememberSaveable { mutableStateOf(false) }
     val pick = { documents?.openDocument { read -> viewModel.onFilePicked(read) } }
 
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                title = { Text("Import from Daylio") },
-                navigationIcon = { TextButton(onClick = onBack, enabled = !holding) { Text("Back") } },
-            )
-        },
+        title = "Import from Daylio",
+        onBack = onBack,
+        backEnabled = !holding,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (val s = state) {
@@ -113,14 +107,12 @@ fun DaylioImportScreen(
 
     val mapping = state as? DaylioImportState.Mapping
     if (confirming && mapping != null) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Import from Daylio?") },
-            text = { Text(confirmQuestion(mapping.summary)) },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; viewModel.startImport() }) { Text("Import") }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "Import from Daylio?",
+            text = confirmQuestion(mapping.summary),
+            confirmText = "Import",
+            onConfirm = { confirming = false; viewModel.startImport() },
+            onDismiss = { confirming = false },
         )
     }
 

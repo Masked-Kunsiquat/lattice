@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.Gift
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.features.people.label
 import kotlinx.datetime.LocalDate
 
@@ -71,9 +72,10 @@ internal fun GiftDialog(
     }
 
     if (confirming && onDelete != null) {
-        ConfirmDeleteDialog(
+        ConfirmDialog(
             title = "Delete this gift?",
             text = "“${initial?.text.orEmpty()}” is removed from this page.",
+            confirmText = "Delete",
             onConfirm = { confirming = false; onDelete() },
             onDismiss = { confirming = false },
         )

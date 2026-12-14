@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.photos.PhotoImage
 
 private val ThumbSize = 96.dp
@@ -96,11 +95,12 @@ internal fun PhotoRow(
     }
 
     confirming?.let { name ->
-        AlertDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text("Remove this photo?") },
-            confirmButton = { TextButton(onClick = { confirming = null; onRemove(name) }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "Remove this photo?",
+            text = null,
+            confirmText = "Remove",
+            onConfirm = { confirming = null; onRemove(name) },
+            onDismiss = { confirming = null },
         )
     }
 }

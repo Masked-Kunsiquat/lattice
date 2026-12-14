@@ -4,23 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +34,7 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.photos.PhotoImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -110,20 +105,13 @@ internal fun PhotoViewerContent(
     // The page whose photo is zoomed, if any. Swiping is off while it is the current page, so a pan
     // moves the photo; a page that leaves composition (or zooms out) clears it, so swiping never stays off.
     var zoomedPage by remember { mutableStateOf<Int?>(null) }
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
+        title = {},
+        onBack = onBack,
+        backColor = Color.White,
         containerColor = Color.Black,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    TextButton(onClick = onBack, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("Back") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black),
-                windowInsets = WindowInsets(0),
-            )
-        },
+        barColors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black),
     ) { padding ->
         HorizontalPager(
             state = pager,
