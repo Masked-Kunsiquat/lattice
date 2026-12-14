@@ -68,6 +68,30 @@ class HighlightTest {
         }
     }
 
+    @Test fun aMatchRunningPastTheExcerptIsClipped() {
+        val phrase = List(40) { "word" }.joinToString(" ")
+        val h = highlight(phrase + " end", "\"$phrase\"", window = 160)
+        assertEquals(1, h.ranges.size)
+        assertTrue(h.ranges.single().last <= h.text.length - 1)
+        assertTrue(h.text.substring(h.ranges.single()).startsWith("word word"))
+    }
+
+    @Test fun finalSigmaIsSigma() {
+        assertEquals(listOf("ος"), highlight("λόγος ος", "οσ").marked())
+        assertEquals(listOf("οσ"), highlight("οσ", "ος").marked())
+    }
+
+    @Test fun aCombiningMarkStaysInItsWord() {
+        val text = "ca\u0301fe au lait"
+        assertEquals(listOf("ca\u0301fe"), highlight(text, "cafe").marked())
+        assertEquals(listOf("ca\u0301f"), highlight(text, "caf").marked())
+    }
+
+    @Test fun lettersOutsideTheBmpAreLetters() {
+        assertEquals(listOf("\uD801\uDC00b"), highlight("\uD801\uDC00bc", "\uD801\uDC00b").marked())
+        assertEquals(listOf("\uD840\uDC00"), highlight("x \uD840\uDC00 y", "\uD840\uDC00").marked())
+    }
+
     @Test fun foldsLatinAccents() {
         val from = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿĀāĂăĄąĆćĈĉĊċČčĎďĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĨĩĪīĬĭĮįĴĵĶķĹĺĻļĽľŃńŅņŇňŌōŎŏŐőŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽž"
         val to = "aaaaaaceeeeiiiinooooouuuuyaaaaaaceeeeiiiinooooouuuuyyaaaaaaccccccccddeeeeeeeeeegggggggghhiiiiiiiijjkkllllllnnnnnnoooooorrrrrrssssssssttttuuuuuuuuuuuuwwyyyzzzzzz"

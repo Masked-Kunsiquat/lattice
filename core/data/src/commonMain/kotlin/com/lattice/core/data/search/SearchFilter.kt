@@ -98,14 +98,14 @@ internal fun searchTerms(text: String): List<SearchTerm> {
             c == '"' -> {
                 val end = text.indexOf('"', i + 1).let { if (it < 0) text.length else it }
                 val phrase = text.substring(i + 1, end)
-                if (phrase.any { it.isLetterOrDigit() }) terms += SearchTerm(clean(phrase), prefix = false)
+                if (hasWordChar(phrase)) terms += SearchTerm(clean(phrase), prefix = false)
                 i = end + 1
             }
             else -> {
                 var end = i
                 while (end < text.length && !text[end].isWhitespace()) end++
                 val word = text.substring(i, end)
-                if (word.any { it.isLetterOrDigit() }) terms += SearchTerm(clean(word), prefix = true)
+                if (hasWordChar(word)) terms += SearchTerm(clean(word), prefix = true)
                 i = end
             }
         }
@@ -113,4 +113,23 @@ internal fun searchTerms(text: String): List<SearchTerm> {
     return terms
 }
 
-private fun clean(s: String): String = s.replace('"', ' ').replace('*', ' ').trim()
+/** FTS4 reads the MATCH string up to a NUL, so a NUL, like `"` and `*`, becomes a space. */
+private fun clean(s: String): String = s.replace('"', ' ').replace('*', ' ').replace('\u0000', ' ').trim()
+
+/** Whether [s] holds any char the index keeps in a word. */
+private fun hasWordChar(s: String): Boolean = s.indices.any { wordCharLength(s, it) > 0 }
+
+/**
+ * The length (1 or 2) of the word character at [i] in [s], or 0 when it separates words. A letter
+ * or digit in the Basic Multilingual Plane; above it, a surrogate pair whose code point lies in a
+ * block of letters (historic scripts, mathematical letters, CJK ideographs) rather than emoji or
+ * symbols. Common Kotlin has no category lookup for supplementary code points, so the blocks stand in.
+ */
+internal fun wordCharLength(s: String, i: Int): Int {
+    val c = s[i]
+    if (!c.isHighSurrogate()) return if (c.isLetterOrDigit()) 1 else 0
+    if (i + 1 >= s.length || !s[i + 1].isLowSurrogate()) return 0
+    val cp = 0x10000 + ((c.code - 0xD800) shl 10) + (s[i + 1].code - 0xDC00)
+    val letters = cp in 0x10000..0x1CFFF || cp in 0x1D400..0x1D7FF || cp in 0x1E000..0x1EFFF || cp in 0x20000..0x3FFFF
+    return if (letters) 2 else 0
+}

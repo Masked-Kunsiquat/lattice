@@ -77,6 +77,14 @@ class SearchRepositoryTest {
         assertEquals(listOf(id), ids(SearchFilter(text = "word1 word2")))
     }
 
+    @Test fun oddCharactersStillSearch() = runBlocking {
+        val cjk = entry("Visited \uD840\uDC00 temple")
+        assertEquals(listOf(cjk), ids(SearchFilter(text = "\uD840\uDC00")))
+        assertIs<DataResult.Success<*>>(search.search(SearchFilter(text = "foo\u0000bar")))
+        val decomposed = entry("ca\u0301fe stop", "2026-12-02T10:00:00Z")
+        assertEquals(listOf(decomposed), ids(SearchFilter(text = "cafe")))
+    }
+
     @Test fun emptyFilterReturnsNothing() = runBlocking {
         entry("Something")
         assertEquals(emptyList(), ids(SearchFilter()))

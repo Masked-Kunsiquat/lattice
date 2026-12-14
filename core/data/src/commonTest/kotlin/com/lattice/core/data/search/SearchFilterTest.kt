@@ -36,6 +36,17 @@ class SearchFilterTest {
         assertNull(matchExpression("\uD83D\uDE42"))
     }
 
+    @Test fun lettersOutsideTheBmpAreWordsButEmojiAreNot() {
+        assertEquals("\"\uD840\uDC00*\"", matchExpression("\uD840\uDC00"))
+        assertEquals("\"\uD801\uDC00b*\"", matchExpression("\uD801\uDC00b"))
+        assertNull(matchExpression("\uD83D\uDE42 \uD83C\uDDEB\uD83C\uDDF7"))
+    }
+
+    @Test fun aNulCharacterIsASeparator() {
+        assertEquals("\"foo bar*\"", matchExpression("foo\u0000bar"))
+        assertEquals("\"foo bar\"", matchExpression("\"foo\u0000bar\""))
+    }
+
     @Test fun operatorsArePlainWords() {
         assertEquals("\"OR*\"", matchExpression("OR"))
         assertEquals("\"NEAR(*\"", matchExpression("NEAR("))
