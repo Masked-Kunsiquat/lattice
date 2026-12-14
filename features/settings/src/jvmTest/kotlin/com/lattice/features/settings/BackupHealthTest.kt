@@ -1,5 +1,10 @@
 package com.lattice.features.settings
 
+import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -28,4 +33,17 @@ class BackupHealthTest {
 
     @Test fun unknownStartIsNotReported() =
         assertFalse(backupStopped(folder, null, null, now))
+
+    @Test fun aRecheckSeesTimePass() = runBlocking {
+        val settings = FakeAutoBackupSettings()
+        settings.simulateFolder(folder, now - 2.days)
+        val clock = MovableClock(now)
+        val recheck = MutableStateFlow(0)
+        val seen = mutableListOf<Boolean>()
+        val job = launch(Dispatchers.Unconfined) { backupStoppedFlow(settings, clock, recheck).collect { seen += it } }
+        clock.instant = now + 2.days
+        recheck.value++
+        job.cancel()
+        assertEquals(listOf(false, true), seen)
+    }
 }

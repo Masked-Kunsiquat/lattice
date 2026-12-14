@@ -49,7 +49,11 @@ fun DataScreen(
     val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
     val enabled = documents != null && !state.busy && !state.imported
     // Each time the screen comes back, ask again whether an import's photos are still unrestored.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPhotoRecovery() }
+    // And whether automatic backup has stopped: days may have passed with nothing else changing.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshPhotoRecovery()
+        viewModel.recheckBackupHealth()
+    }
 
     Scaffold(
         modifier = modifier,

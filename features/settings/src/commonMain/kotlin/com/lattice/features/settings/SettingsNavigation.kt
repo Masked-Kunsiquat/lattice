@@ -1,5 +1,8 @@
 package com.lattice.features.settings
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -51,8 +54,11 @@ fun NavGraphBuilder.settingsGraph(
     composable<SettingsDestination> {
         // Only Android binds the backup settings; elsewhere the row keeps its usual subtitle.
         val koin = getKoin()
+        // Checked again on each resume: days can pass with the settings unchanged.
+        val resumes = remember { MutableStateFlow(0) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes.value++ }
         val stopped by remember {
-            koin.getOrNull<AutoBackupSettings>()?.let { backupStoppedFlow(it, koin.get<AppClock>()) } ?: flowOf(false)
+            koin.getOrNull<AutoBackupSettings>()?.let { backupStoppedFlow(it, koin.get<AppClock>(), resumes) } ?: flowOf(false)
         }.collectAsState(false)
         SettingsScreen(
             backupsStopped = stopped,

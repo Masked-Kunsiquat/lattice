@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.features.journal.TestViewModels
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
@@ -43,6 +44,8 @@ class EntryEditorViewModelTest {
     private val now = Instant.parse("2026-12-04T12:00:00Z")
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
+    private val vms = TestViewModels()
+
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(now)
@@ -50,12 +53,13 @@ class EntryEditorViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle())
+        vm = vms.track(EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle()))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        // Stops every ViewModel the test made, so none outlives it and leaks into a later test.
+        vms.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -293,7 +297,7 @@ class EntryEditorViewModelTest {
         assertEquals(id, s.savedId)
         assertTrue(s.isNew)
 
-        val edit = EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle())
+        val edit = vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle()))
         edit.load(id)
         await { edit.state.first { it.loaded } }
         edit.setText("second")
@@ -304,7 +308,7 @@ class EntryEditorViewModelTest {
     }
 
     private fun editor(handle: SavedStateHandle) =
-        EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle)
+        vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle))
 
     private fun EntryEditorViewModel.loaded(): EntryEditorUiState = await { state.first { it.loaded } }
 

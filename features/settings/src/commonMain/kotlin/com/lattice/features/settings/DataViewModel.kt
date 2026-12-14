@@ -153,7 +153,10 @@ class DataViewModel(
         }
     }
 
-    val autoBackup: StateFlow<AutoBackupUiState> = combine(storedBackup, autoBackupError) { stored, error ->
+    /** Bumped on resume: the stopped message depends on the time, which passes without a settings change. */
+    private val healthCheck = MutableStateFlow(0)
+
+    val autoBackup: StateFlow<AutoBackupUiState> = combine(storedBackup, autoBackupError, healthCheck) { stored, error, _ ->
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
@@ -168,6 +171,11 @@ class DataViewModel(
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
+
+    /** Works out again whether automatic backup has stopped, for the time now. */
+    fun recheckBackupHealth() {
+        healthCheck.update { it + 1 }
+    }
 
     /** Reads the automatic backup settings again after [AutoBackupUiState.loadError]. */
     fun retryAutoBackupLoad() {

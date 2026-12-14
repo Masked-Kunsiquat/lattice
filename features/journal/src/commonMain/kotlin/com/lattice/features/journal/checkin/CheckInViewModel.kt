@@ -210,8 +210,10 @@ class CheckInViewModel(
     fun resetTracker(id: Long) = form.update { it.copy(taps = it.taps - id) }
 
     /** Sets a value tracker's number; null removes the tap. */
+    /** A value that isn't finite ("1e309" parses as infinity) counts as no value: JSON and the backup can't hold it. */
     fun setTrackerValue(id: Long, value: Double?) = form.update { f ->
-        f.copy(taps = if (value == null) f.taps - id else f.taps + (id to value))
+        val kept = value?.takeIf { it.isFinite() }
+        f.copy(taps = if (kept == null) f.taps - id else f.taps + (id to kept))
     }
 
     fun toggleWith(personId: Long) = form.update { f ->

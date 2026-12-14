@@ -48,6 +48,9 @@ const val ACTION_OPEN_TODAY = "com.lattice.action.OPEN_TODAY"
 
 private const val TAG = "MainActivity"
 
+/** Saved-state key for a shortcut [App] has not consumed yet. */
+private const val KEY_PENDING_SHORTCUT = "pending_shortcut"
+
 /** Single-activity entry point. Hosts the shared [App] and routes launcher shortcuts into it. */
 class MainActivity : ComponentActivity() {
 
@@ -67,8 +70,15 @@ class MainActivity : ComponentActivity() {
         // The inbox is a process-wide single: it keeps a result that arrives while the activity is recreated.
         photoPickerIo = PhotoPickerIo(this, get())
         notificationAccess = AndroidNotificationAccess(this)
-        // Only on a fresh start, so rotation doesn't re-navigate.
-        if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
+        // Only on a fresh start, so rotation doesn't re-navigate; a shortcut not yet consumed (the
+        // activity was recreated while the database opened) comes back from the saved state.
+        _pendingShortcut.value = if (savedInstanceState == null) {
+            intent.toShortcut()
+        } else {
+            savedInstanceState.getString(KEY_PENDING_SHORTCUT)
+                ?.let { name -> AppShortcut.entries.firstOrNull { it.name == name } }
+                ?.let(::ShortcutRequest)
+        }
         enableEdgeToEdge()
         // A plain surface while the database opens: the Keystore unwrap and SQLCipher's key
         // derivation (and on first launch, creation and seeding) must not hold the main thread.
@@ -96,6 +106,12 @@ class MainActivity : ComponentActivity() {
             }
             ready = true
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Cleared by onShortcutConsumed, so a consumed shortcut is never replayed.
+        _pendingShortcut.value?.let { outState.putString(KEY_PENDING_SHORTCUT, it.shortcut.name) }
     }
 
     // The activity is singleTop: a shortcut tapped while running arrives here.

@@ -220,10 +220,12 @@ class EntryViewModel(
             combine(journal.item(id), people.people(), memory.categories()) { item, everyone, categories ->
                 Triple(item, everyone, categories)
             }.collect { (item, everyone, categories) ->
-                // Before the state shows the new names: a search that finishes once they show
-                // (tests run the collector and the search on different threads) must name its
-                // card from them too.
-                if (item != null) currentPeople = (item.withPeople + item.mentioned).associateBy { it.id }
+                // The names the screen shows (from everyone), set before the state publishes them.
+                // A search finishing concurrently publishes its card with a compare-and-set that
+                // reads this map inside the update: if this emission's update lands first, the
+                // search retries and reads the new names; if the search lands first, this update
+                // renames its card.
+                if (item != null) currentPeople = everyone.associate { it.id to PersonRef(it.id, it.displayName) }
                 _state.update {
                     if (item == null) {
                         it.copy(loaded = true, notFound = true, entry = null)
@@ -235,13 +237,11 @@ class EntryViewModel(
                             sentences = splitSentences(item.text),
                             people = orderPeople(item, everyone),
                             categories = categories.filterNot { c -> c.hidden },
+                            card = it.card.renamed(),
                         )
                     }
                 }
-                if (item != null) {
-                    dropCardIfEntryChanged(item)
-                    renameCardPeople(item)
-                }
+                if (item != null) dropCardIfEntryChanged(item)
                 evaluateSuggest()
             }
         }
@@ -273,15 +273,12 @@ class EntryViewModel(
      * A kept card names each person as they were when the search ran; after a rename it shows
      * the current name. Not a new card: the generation stays, so a pending save still matches.
      * A search still running and a row put back by a failed save take the names from
-     * [currentPeople] too.
+     * [currentPeople] too. Returns this card itself when no name changed.
      */
-    private fun renameCardPeople(item: TimelineItem) {
-        currentPeople = (item.withPeople + item.mentioned).associateBy { it.id }
-        _state.update { s ->
-            val card = s.card as? SuggestionCardState.Ready ?: return@update s
-            val renamed = card.perPerson.map { group -> group.copy(person = current(group.person)) }
-            if (renamed == card.perPerson) s else s.copy(card = card.copy(perPerson = renamed))
-        }
+    private fun SuggestionCardState.renamed(): SuggestionCardState {
+        if (this !is SuggestionCardState.Ready) return this
+        val renamed = perPerson.map { group -> group.copy(person = current(group.person)) }
+        return if (renamed == perPerson) this else copy(perPerson = renamed)
     }
 
     private suspend fun watchNano() {
@@ -382,10 +379,10 @@ class EntryViewModel(
             val stale = journal.item(id).first()?.key() != key
             if (stale) log.d { "find details result dropped: entry changed" }
             runKey = if (stale) null else key
-            // A rename while the search ran (the stale check included): names are refreshed here,
-            // with no suspension before the card is published, so no rename can slip in between.
-            val named = if (card is SuggestionCardState.Ready) card.copy(perPerson = card.perPerson.map { it.copy(person = current(it.person)) }) else card
-            setCard(if (stale) SuggestionCardState.Hidden else named)
+            // A rename while the search ran: the names are read inside the update, so a rename
+            // published meanwhile makes it retry with them (see the people collector).
+            cardGeneration++
+            _state.update { s -> s.copy(card = if (stale) SuggestionCardState.Hidden else card.renamed()) }
             // The card showed "Finding details…": an empty answer must not just vanish.
             // A message still waiting (a failed save, say) matters more and is not replaced.
             if (!stale && card == SuggestionCardState.Hidden) _state.update { it.copy(message = it.message ?: NOTHING_FOUND) }

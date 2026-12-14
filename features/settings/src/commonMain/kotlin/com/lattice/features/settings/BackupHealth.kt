@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -24,11 +25,15 @@ fun backupStopped(folder: String?, lastBackup: Instant?, folderSetAt: Instant?, 
     return now - since > STALE_BACKUP_AFTER
 }
 
-/** [backupStopped] for the stored settings, read through [clock] each time they change; false if they can't be read. */
-fun backupStoppedFlow(settings: AutoBackupSettings, clock: AppClock): Flow<Boolean> =
-    combine(settings.folderUri, settings.lastBackup, settings.folderSetAt) { folder, last, setAt ->
+/**
+ * [backupStopped] for the stored settings, read through [clock] each time they change and each
+ * time [recheck] emits (the screen resuming: time passes without a settings change); false if
+ * they can't be read.
+ */
+fun backupStoppedFlow(settings: AutoBackupSettings, clock: AppClock, recheck: Flow<Any>): Flow<Boolean> =
+    combine(settings.folderUri, settings.lastBackup, settings.folderSetAt, recheck) { folder, last, setAt, _ ->
         backupStopped(folder, last, setAt, clock.now())
-    }.catch { e ->
+    }.distinctUntilChanged().catch { e ->
         if (e is CancellationException) throw e
         emit(false)
     }

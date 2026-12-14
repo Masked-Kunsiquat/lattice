@@ -1,5 +1,7 @@
 package com.lattice.features.settings
 
+import kotlinx.coroutines.cancel
+import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -136,5 +138,16 @@ class AutoBackupViewModelTest {
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-11-01T00:00:00Z"))
         settings.simulateBackup(Instant.parse("2026-12-04T03:30:00Z"))
         assertNull(vm.autoBackup.value.stoppedMessage)
+    }
+
+    @Test fun resumingAfterDaysShowsTheStoppedMessage() {
+        val moving = MovableClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
+        val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, moving, InMemoryPhotoStore()), moving, settings, PhotoRecoveryStatus { false })
+        settings.simulateFolder("content://tree/backups", Instant.parse("2026-12-04T03:30:00Z"))
+        assertNull(model.autoBackup.value.stoppedMessage)
+        moving.instant = Instant.parse("2026-12-09T03:30:00Z")
+        model.recheckBackupHealth()
+        assertEquals("No automatic backup yet.", model.autoBackup.value.stoppedMessage)
+        model.viewModelScope.cancel()
     }
 }

@@ -305,4 +305,13 @@ class CheckInViewModelTest {
         val second = checkIn(handle)
         assertEquals("fits", await { second.state.first { it.board.isNotEmpty() } }.note)
     }
+
+    @Test fun nonFiniteValueIsNotKept() {
+        loaded()
+        val valued = await { trackers.board().first().first { it.kind == com.lattice.core.data.db.TrackerKind.VALUE }.id }
+        vm.setTrackerValue(valued, 7.5)
+        vm.setTrackerValue(valued, Double.POSITIVE_INFINITY)
+        vm.setTrackerValue(valued, Double.NaN)
+        assertEquals(null, vm.state.value.board.first { it.id == valued }.value)
+    }
 }
