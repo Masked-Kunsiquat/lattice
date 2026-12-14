@@ -39,6 +39,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
+import com.lattice.features.journal.entry.SETTLE_ERROR
+import com.lattice.features.journal.entry.SaveMarker
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 
 /** What the user has entered so far; the screen state is this joined with the board and people. */
 private data class Form(
@@ -55,6 +59,8 @@ private data class Form(
     val restoringPhotos: Boolean = false,
     val saving: Boolean = false,
     val saved: Boolean = false,
+    /** True from restoring a save marker until its lookup succeeds: the form can't be edited meanwhile. */
+    val settling: Boolean = false,
     val error: String? = null,
 ) {
     val canSave: Boolean get() = face != null && !saving && !saved && !addingPhotos && !restoringPhotos
@@ -62,7 +68,7 @@ private data class Form(
 
 private const val RECENT_PEOPLE = 8
 
-/** When a save started (epoch ms), while it runs. */
+/** The check-in's [SaveMarker], from a save's start until the form closes or the save fails. */
 private const val CHECKIN_SAVING_KEY = "checkin_saving"
 
 /** The `SavedStateHandle` key of the check-in's unsaved form. */
@@ -156,12 +162,26 @@ class CheckInViewModel(
     }
     private val boardKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
 
+    /** Bumped when the screen resumes, so the day is read again after midnight. */
+    private val dayCheck = MutableStateFlow(0)
+
+    /** A restored marker whose lookup failed: Save looks again instead of saving. */
+    private var unsettled: SaveMarker? = null
+
+    /**
+     * Today's earlier tracker events. The day is read again on every change to the form and on
+     * resume ([refreshDay]); a check-in is saved at "now", which is that day.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val today = combine(form, dayCheck) { _, _ -> clock.today() }
+        .distinctUntilChanged()
+        .flatMapLatest { journal.trackerDay(it) }
+
     val state: StateFlow<CheckInUiState> = combine(
         form,
         trackers.board(),
         people.people(),
-        // Today as of opening the screen: a check-in is saved at "now", which is this day.
-        journal.trackerDay(clock.today()),
+        today,
     ) { f, board, everyone, today ->
         boardKinds.value = board.associate { it.id to it.kind }
         val all = everyone.filter { !it.archived }.map {
@@ -188,7 +208,8 @@ class CheckInViewModel(
             earlierToday = board.mapNotNull { t ->
                 val day = today[t.id] ?: return@mapNotNull null
                 val amount = when (t.kind) {
-                    TrackerKind.COUNT -> day.total
+                    // The day so far: earlier events plus this check-in's taps (which are saved on their own).
+                    TrackerKind.COUNT -> day.total + (f.taps[t.id] ?: 0.0)
                     TrackerKind.VALUE -> day.last
                     TrackerKind.TOGGLE -> null
                 }
@@ -199,47 +220,64 @@ class CheckInViewModel(
             note = f.note,
             photos = f.photos,
             addingPhotos = f.addingPhotos || f.restoringPhotos,
-            photosEditable = !f.saving && !f.saved,
+            photosEditable = !f.saving && !f.saved && !f.settling,
             canSave = f.canSave,
             saved = f.saved,
             error = f.error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState())
 
+    /** Reads today's date again (the screen calls it on resume): the day may have changed. */
+    fun refreshDay() = dayCheck.update { it + 1 }
+
     /**
-     * A form restored with the save marker was saved, or was being saved, when Android kept the
-     * state: if the check-in is in the database, the save went through and the form is done (a
-     * second save would add a duplicate). Save stays off while this is checked.
+     * A form restored with a save marker was saved, or was being saved, when Android kept the
+     * state: if that check-in is in the database, the save went through and the form is done (a
+     * second save would add a duplicate). The form is locked while this is checked; a failed
+     * check keeps it locked and Save checks again.
      */
     private fun settleInterruptedSave(kept: Form?) {
-        val startedMs = savedState.get<Long>(CHECKIN_SAVING_KEY) ?: return
-        val face = kept?.face
-        if (face == null) {
-            savedState.remove<Long>(CHECKIN_SAVING_KEY)
+        val marker = SaveMarker.decode(savedState[CHECKIN_SAVING_KEY])
+        if (marker == null || kept == null) {
+            savedState.remove<String>(CHECKIN_SAVING_KEY)
             return
         }
-        form.update { it.copy(saving = true) }
+        lookUpSave(marker)
+    }
+
+    private fun lookUpSave(marker: SaveMarker) {
+        unsettled = null
+        form.update { it.copy(saving = true, settling = true, error = null) }
         viewModelScope.launch {
-            val found = journal.findSaved(Instant.fromEpochMilliseconds(startedMs), EntryKind.CHECKIN, kept.note.trim(), face.valence, null)
-            savedState.remove<Long>(CHECKIN_SAVING_KEY)
-            form.update { it.copy(saving = false, saved = found is DataResult.Success && found.data != null) }
+            val found = journal.findSaved(marker.since, EntryKind.CHECKIN, marker.textHash, marker.valence, null)
+            if (found !is DataResult.Success) {
+                unsettled = marker
+                form.update { it.copy(saving = false, error = SETTLE_ERROR) }
+                return@launch
+            }
+            // Found: the marker stays until the screen closes. Not found: the save never landed.
+            if (found.data == null) savedState.remove<String>(CHECKIN_SAVING_KEY)
+            form.update { it.copy(saving = false, settling = false, saved = found.data != null) }
         }
     }
 
-    fun selectFace(face: Face) = form.update { it.copy(face = face) }
+    /** Applies a form change, unless a restored save is still being checked. */
+    private fun edit(change: (Form) -> Form) = form.update { if (it.settling) it else change(it) }
+
+    fun selectFace(face: Face) = edit { it.copy(face = face) }
 
     /** Selecting the current step again clears it, so energy stays optional. */
-    fun selectEnergy(step: EnergyStep?) = form.update { it.copy(energy = step) }
+    fun selectEnergy(step: EnergyStep?) = edit { it.copy(energy = step) }
 
     /**
      * Toggle: flips on and off. Count: adds 1. Value: no-op (use [setTrackerValue]).
      */
     fun tapTracker(id: Long) {
         when (boardKinds.value[id]) {
-            TrackerKind.TOGGLE -> form.update { f ->
+            TrackerKind.TOGGLE -> edit { f ->
                 f.copy(taps = if (id in f.taps) f.taps - id else f.taps + (id to null))
             }
-            TrackerKind.COUNT -> form.update { f ->
+            TrackerKind.COUNT -> edit { f ->
                 f.copy(taps = f.taps + (id to ((f.taps[id] ?: 0.0) + 1.0)))
             }
             TrackerKind.VALUE, null -> Unit
@@ -247,23 +285,23 @@ class CheckInViewModel(
     }
 
     /** Drops this tracker's tap (the count's long-press reset). */
-    fun resetTracker(id: Long) = form.update { it.copy(taps = it.taps - id) }
+    fun resetTracker(id: Long) = edit { it.copy(taps = it.taps - id) }
 
     /** Sets a value tracker's number; null removes the tap. A value that isn't finite ("1e309" parses as infinity) counts as no value: JSON and the backup can't hold it. */
-    fun setTrackerValue(id: Long, value: Double?) = form.update { f ->
+    fun setTrackerValue(id: Long, value: Double?) = edit { f ->
         val kept = value?.takeIf { it.isFinite() }
         f.copy(taps = if (kept == null) f.taps - id else f.taps + (id to kept))
     }
 
-    fun toggleWith(personId: Long) = form.update { f ->
+    fun toggleWith(personId: Long) = edit { f ->
         f.copy(with = if (personId in f.with) f.with - personId else f.with + (personId to null))
     }
 
-    fun setMode(personId: Long, mode: ContactMode?) = form.update { f ->
+    fun setMode(personId: Long, mode: ContactMode?) = edit { f ->
         if (personId in f.with) f.copy(with = f.with + (personId to mode)) else f
     }
 
-    fun setNote(note: String) = form.update { it.copy(note = note) }
+    fun setNote(note: String) = edit { it.copy(note = note) }
 
     /**
      * Stores each picked photo and appends it to the draft, in the order picked. Picks that arrive
@@ -317,10 +355,11 @@ class CheckInViewModel(
         val f = form.value
         val face = f.face ?: return
         if (!f.canSave) return
+        if (f.settling) {
+            unsettled?.let(::lookUpSave)
+            return
+        }
         form.update { it.copy(saving = true, error = null) }
-        // Kept until the save ends: if Android keeps the saved state before then and the process
-        // dies, the restored form knows a save may have gone through (see settleInterruptedSave).
-        savedState[CHECKIN_SAVING_KEY] = clock.now().toEpochMilliseconds()
         val draft = CheckInDraft(
             mood = Mood(face.valence, f.energy?.energy),
             taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
@@ -328,9 +367,13 @@ class CheckInViewModel(
             note = f.note.trim(),
             photos = f.photos,
         )
+        // Kept until the form closes: if Android keeps the saved state meanwhile and the process
+        // dies, the restored form can find what this save wrote (see settleInterruptedSave).
+        savedState[CHECKIN_SAVING_KEY] =
+            SaveMarker(clock.now().toEpochMilliseconds(), draft.note.hashCode(), face.valence, null).encode()
         viewModelScope.launch {
             val result = journal.saveCheckIn(draft)
-            savedState.remove<Long>(CHECKIN_SAVING_KEY)
+            if (result !is DataResult.Success) savedState.remove<String>(CHECKIN_SAVING_KEY)
             form.update {
                 when (result) {
                     is DataResult.Success -> it.copy(saving = false, saved = true)

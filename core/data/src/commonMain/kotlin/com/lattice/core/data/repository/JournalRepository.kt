@@ -210,13 +210,15 @@ class JournalRepository(
     }
 
     /**
-     * The newest entry of [kind] created at or after [since] with exactly [text], [valence] and (when
-     * given) [occurredAt]; null if none. Tells whether a save that started at [since] went through
-     * when the form that ran it was kept from before it finished.
+     * The newest entry of [kind] created at or after [since] whose text has [textHash]
+     * (`String.hashCode()`) and with [valence] and (when given) [occurredAt]; null if none. Tells
+     * whether a save that started at [since] went through when the form that ran it was kept from
+     * before it finished. A hash, because the submitted text may be too long to keep in that state.
      */
-    suspend fun findSaved(since: Instant, kind: EntryKind, text: String, valence: Double?, occurredAt: Instant?): DataResult<Long?> = dataCall {
-        dao.createdSince(since.toEpochMilliseconds(), kind, text).firstOrNull { e ->
-            e.valence == valence && (occurredAt == null || e.occurredAt == occurredAt.toEpochMilliseconds())
+    suspend fun findSaved(since: Instant, kind: EntryKind, textHash: Int, valence: Double?, occurredAt: Instant?): DataResult<Long?> = dataCall {
+        dao.createdSince(since.toEpochMilliseconds(), kind).firstOrNull { e ->
+            e.text.hashCode() == textHash && e.valence == valence &&
+                (occurredAt == null || e.occurredAt == occurredAt.toEpochMilliseconds())
         }?.id
     }
 

@@ -38,6 +38,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import com.lattice.core.data.time.AppClock
+import com.lattice.features.journal.entry.SaveMarker
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckInViewModelTest {
@@ -324,9 +327,35 @@ class CheckInViewModelTest {
         await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0), TrackerTap(walk, null)), emptyList(), ""))) }
         val s = until { it.earlierToday.size == 2 }
         assertEquals(mapOf(coffee to 2.0, walk to null), s.earlierToday.associate { it.id to it.amount })
-        // This check-in's own taps are not "earlier".
+        // A count's day so far adds this check-in's taps; the chip counts only this check-in's.
         vm.tapTracker(coffee)
-        assertEquals(2.0, until { it.board.first { t -> t.id == coffee }.count == 1 }.earlierToday.first { it.id == coffee }.amount)
+        val tapped = until { it.board.first { t -> t.id == coffee }.count == 1 }
+        assertEquals(3.0, tapped.earlierToday.first { it.id == coffee }.amount)
+        vm.selectFace(Face.GOOD)
+        vm.save()
+        until { it.saved }
+        // Saved on its own: the earlier check-in keeps its 2, this one has 1.
+        val counts = await { db.useReaderConnection { c -> c.usePrepared("SELECT value FROM tracker_events WHERE tracker_id = $coffee ORDER BY id") { st -> buildList { while (st.step()) add(st.getDouble(0)) } } } }
+        assertEquals(listOf(2.0, 1.0), counts)
+    }
+
+    @Test fun todaySoFarFollowsTheDayAfterMidnight() {
+        val late = object : AppClock {
+            var at = Instant.parse("2026-12-03T23:59:00Z")
+            override fun now() = at
+            override fun timeZone() = TimeZone.UTC
+        }
+        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late).also {
+            vms.track(it)
+            it.state.onEach { }.launchIn(scope)
+        }
+        val coffee = trackerId("coffee")
+        // Saved on the 4th (the repository's clock).
+        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
+        assertTrue(await { c.state.first { it.board.isNotEmpty() } }.earlierToday.isEmpty())
+        late.at = clock.now()
+        c.refreshDay()
+        assertEquals(2.0, await { c.state.first { it.earlierToday.isNotEmpty() } }.earlierToday.single().amount)
     }
 
     @Test fun aRestoredCheckInWhoseSaveWentThroughCloses() {
@@ -339,10 +368,27 @@ class CheckInViewModelTest {
         first.save()
         await { first.state.first { it.saved } }
         // What Android kept at onStop, while the save was still running: the form and the save marker.
-        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to clock.now().toEpochMilliseconds()))
+        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to handle.get<String>("checkin_saving")!!))
         val second = checkIn(stale)
         assertTrue(await { second.state.first { it.saved } }.saved)
         assertNull(stale.get<String>("checkin_draft"))
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
+    @Test fun aRestoredOverCapCheckInWhoseSaveWentThroughCloses() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        first.selectFace(Face.GOOD)
+        first.setNote("fits")
+        // Too long to keep: the draft keeps "fits", the marker what was saved.
+        first.setNote("x".repeat(100_001))
+        val kept = handle.get<String>("checkin_draft")!!
+        first.save()
+        await { first.state.first { it.saved } }
+        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to handle.get<String>("checkin_saving")!!))
+        val second = checkIn(stale)
+        assertTrue(await { second.state.first { it.saved } }.saved)
         assertEquals(1, await { journal.timeline().first() }.size)
     }
 
@@ -353,11 +399,15 @@ class CheckInViewModelTest {
         first.selectFace(Face.GOOD)
         first.setNote("before home")
         val kept = handle.get<String>("checkin_draft")!!
-        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to clock.now().toEpochMilliseconds()))
+        val marker = SaveMarker(clock.now().toEpochMilliseconds(), "before home".hashCode(), Face.GOOD.valence, null)
+        val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to marker.encode()))
         val second = checkIn(stale)
         val s = await { second.state.first { it.board.isNotEmpty() && it.canSave } }
         assertEquals("before home", s.note)
         assertFalse(s.saved)
-        assertNull(stale.get<Long>("checkin_saving"))
+        assertNull(stale.get<String>("checkin_saving"))
+        // Unlocked: the form can be edited again.
+        second.setNote("edited")
+        assertEquals("edited", await { second.state.first { it.note == "edited" } }.note)
     }
 }

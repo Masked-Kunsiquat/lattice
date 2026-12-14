@@ -31,9 +31,9 @@ interface JournalDao {
     )
     fun eventsOnDate(localDate: String): Flow<List<DayEventRow>>
 
-    /** Entries of [kind] with exactly [text], created at or after [sinceMs], newest first. */
-    @Query("SELECT * FROM entries WHERE created_at >= :sinceMs AND kind = :kind AND text = :text ORDER BY id DESC")
-    suspend fun createdSince(sinceMs: Long, kind: EntryKind, text: String): List<EntryEntity>
+    /** Entries of [kind] created at or after [sinceMs], newest first. */
+    @Query("SELECT * FROM entries WHERE created_at >= :sinceMs AND kind = :kind ORDER BY id DESC")
+    suspend fun createdSince(sinceMs: Long, kind: EntryKind): List<EntryEntity>
 
     @Insert
     suspend fun insertEntry(entry: EntryEntity): Long

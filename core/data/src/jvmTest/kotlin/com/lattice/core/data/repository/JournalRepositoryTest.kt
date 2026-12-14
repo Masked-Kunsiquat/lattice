@@ -225,13 +225,13 @@ class JournalRepositoryTest {
     @Test
     fun findSavedMatchesOnlyAnEntryCreatedSince() = runTest {
         val since = clock.now()
-        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note", 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
         val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "note")))
-        assertEquals(id, ok(journal.findSaved(since, EntryKind.CHECKIN, "note", 0.5, null)))
-        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "other", 0.5, null)))
-        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note", -0.5, null)))
-        assertNull(ok(journal.findSaved(since + 1.milliseconds, EntryKind.CHECKIN, "note", 0.5, null)))
-        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "note", 0.5, null)))
+        assertEquals(id, ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "other".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), -0.5, null)))
+        assertNull(ok(journal.findSaved(since + 1.milliseconds, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "note".hashCode(), 0.5, null)))
     }
 
     @Test
@@ -239,7 +239,7 @@ class JournalRepositoryTest {
         val since = clock.now()
         val at = NOON - 2.days
         val id = ok(journal.saveEntry(null, EntryDraft("words", null, at)))
-        assertEquals(id, ok(journal.findSaved(since, EntryKind.ENTRY, "words", null, at)))
-        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "words", null, at + 1.milliseconds)))
+        assertEquals(id, ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at)))
+        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at + 1.milliseconds)))
     }
 }

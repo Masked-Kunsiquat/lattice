@@ -16,8 +16,39 @@ const val DRAFT_TEXT_CAP = 100_000
 /** The `SavedStateHandle` key of the entry editor's unsaved form. */
 internal const val EDITOR_DRAFT_KEY = "editor_draft"
 
-/** When a save started (epoch ms), while it runs. */
+/** The entry editor's [SaveMarker], from a save's start until the editor closes or the save fails. */
 internal const val EDITOR_SAVING_KEY = "editor_saving"
+
+/** The message while a restored form can't tell whether its last save went through. */
+internal const val SETTLE_ERROR = "Couldn't check whether your last save went through. Tap Save to check again."
+
+/**
+ * What a save submitted, kept in the saved state from its start until the form closes, so a form
+ * restored after a kill can find the entry that save wrote ([JournalRepository.findSaved]). It
+ * holds the submission itself, not the draft: a draft over [DRAFT_TEXT_CAP] is not kept, so the
+ * restored draft can be older than what was saved.
+ */
+@Serializable
+internal data class SaveMarker(
+    /** When the first save of this form started (epoch ms): the entry was created at or after it. */
+    val startedMs: Long,
+    /** `hashCode()` of the submitted (trimmed) text; the text itself may be too long to keep. */
+    val textHash: Int,
+    val valence: Double?,
+    /** Null for a check-in, which is saved at "now". */
+    val occurredAtMs: Long?,
+) {
+    val since: Instant get() = Instant.fromEpochMilliseconds(startedMs)
+    val occurredAt: Instant? get() = occurredAtMs?.let { Instant.fromEpochMilliseconds(it) }
+
+    fun encode(): String = Json.encodeToString(serializer(), this)
+
+    companion object {
+        /** Null for a missing or unreadable marker. */
+        fun decode(saved: String?): SaveMarker? =
+            saved?.let { runCatching { Json.decodeFromString(serializer(), it) }.getOrNull() }
+    }
+}
 
 /** The entry editor's editable fields, as kept in the saved state across a background kill. */
 @Serializable

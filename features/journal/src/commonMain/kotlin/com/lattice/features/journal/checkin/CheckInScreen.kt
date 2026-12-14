@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.TrackerKind
@@ -62,6 +64,8 @@ fun CheckInScreen(
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The screen may come back after midnight: "today" is read again.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
     val picker = LocalPhotoPicker.current
     // Picked photos come back here, even after the activity was recreated with the picker open.
     ReceivePickedPhotos(picker, viewModel::addPhotos)
@@ -162,9 +166,9 @@ internal fun CheckInContent(
                 ValueField(t, onValue = { onTrackerValue(t.id, it) })
             }
             if (state.earlierToday.isNotEmpty()) {
-                // What earlier check-ins and entries today logged; these taps add to it.
+                // What today's earlier check-ins and entries logged; a count adds this check-in's taps.
                 Text(
-                    "Earlier today: " + state.earlierToday.joinToString(" · ") { it.describe() },
+                    "Today so far: " + state.earlierToday.joinToString(" · ") { it.describe() },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("earlier-today"),

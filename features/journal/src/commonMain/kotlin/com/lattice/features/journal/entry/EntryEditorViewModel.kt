@@ -59,6 +59,8 @@ data class EntryEditorUiState(
     val saving: Boolean = false,
     /** True once everything is done (saved, and any unknown-handle prompt answered). */
     val saved: Boolean = false,
+    /** True from restoring a save marker until its lookup succeeds: the form can't be edited meanwhile. */
+    val settling: Boolean = false,
     /** The entry's id once it is saved (for a new entry, the id it was given). */
     val savedId: Long? = null,
     val deleted: Boolean = false,
@@ -78,7 +80,7 @@ data class EntryEditorUiState(
 
     /** Photos can be added or removed: the draft is complete and no save is running. */
     val photosEditable: Boolean
-        get() = loaded && !notFound && !saving && !saved
+        get() = loaded && !notFound && !saving && !saved && !settling
 
     /** True when text, mood, time or photos differ from [baseline], or photos are still being added, so leaving would lose changes. */
     val isDirty: Boolean
@@ -156,7 +158,7 @@ class EntryEditorViewModel(
             return
         }
         // Saving an existing entry again only updates it: nothing to settle.
-        savedState.remove<Long>(EDITOR_SAVING_KEY)
+        savedState.remove<String>(EDITOR_SAVING_KEY)
         viewModelScope.launch {
             val item = journal.item(id).first()
             // Photos staged before a recreation win over the saved ones (they hold the user's unsaved changes).
@@ -189,14 +191,18 @@ class EntryEditorViewModel(
         }
     }
 
-    fun setText(text: String) = _state.update { it.copy(text = text) }
+    fun setText(text: String) = edit { it.copy(text = text) }
 
-    fun setMood(mood: Mood) = _state.update { it.copy(mood = mood) }
+    fun setMood(mood: Mood) = edit { it.copy(mood = mood) }
 
     /** No-op for a check-in: it always has a mood. */
-    fun clearMood() = _state.update { if (it.isCheckIn) it else it.copy(mood = null) }
+    fun clearMood() = edit { if (it.isCheckIn) it else it.copy(mood = null) }
 
-    fun setOccurredAt(at: Instant) = _state.update { it.copy(occurredAt = at) }
+    fun setOccurredAt(at: Instant) = edit { it.copy(occurredAt = at) }
+
+    /** Applies a form change, unless a restored save is still being checked. */
+    private fun edit(change: (EntryEditorUiState) -> EntryEditorUiState) =
+        _state.update { if (it.settling) it else change(it) }
 
     private fun restoreStagedPhotos() {
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY) ?: return
@@ -264,28 +270,45 @@ class EntryEditorViewModel(
         savedState[STAGED_PHOTOS_KEY] = _state.value.photos.toSaved()
     }
 
+    /** A restored marker whose lookup failed: Save looks again instead of saving. */
+    private var unsettled: SaveMarker? = null
+
     /**
-     * A new entry's draft restored with the save marker was saved, or was being saved, when
-     * Android kept the state: if the entry is in the database, the save went through and the
-     * editor is done (a second save would add a duplicate). Save stays off while this is checked.
+     * A new entry's draft restored with a save marker was saved, or was being saved, when Android
+     * kept the state: if that entry is in the database, the save went through and the editor is
+     * done (a second save would add a duplicate). The form is locked while this is checked; a
+     * failed check keeps it locked and Save checks again.
      */
     private fun settleInterruptedSave(draft: EditorDraft?) {
-        val startedMs = savedState.get<Long>(EDITOR_SAVING_KEY) ?: return
-        if (draft == null) {
-            savedState.remove<Long>(EDITOR_SAVING_KEY)
+        val marker = SaveMarker.decode(savedState[EDITOR_SAVING_KEY])
+        if (marker == null || draft == null) {
+            savedState.remove<String>(EDITOR_SAVING_KEY)
             return
         }
-        _state.update { it.copy(saving = true) }
+        lookUpSave(marker)
+    }
+
+    private fun lookUpSave(marker: SaveMarker) {
+        unsettled = null
+        _state.update { it.copy(saving = true, settling = true, error = null) }
         viewModelScope.launch {
-            val found = journal.findSaved(
-                Instant.fromEpochMilliseconds(startedMs), EntryKind.ENTRY, draft.text.trim(), draft.mood?.valence, draft.occurredAt,
-            )
-            savedState.remove<Long>(EDITOR_SAVING_KEY)
-            val id = (found as? DataResult.Success)?.data
-            if (id != null) entryId = id
+            val found = journal.findSaved(marker.since, EntryKind.ENTRY, marker.textHash, marker.valence, marker.occurredAt)
+            if (found !is DataResult.Success) {
+                unsettled = marker
+                _state.update { it.copy(saving = false, error = SETTLE_ERROR) }
+                return@launch
+            }
+            val id = found.data
+            if (id == null) {
+                // The save never landed.
+                savedState.remove<String>(EDITOR_SAVING_KEY)
+                _state.update { it.copy(saving = false, settling = false) }
+                return@launch
+            }
+            // The marker stays until the editor closes.
+            entryId = id
             _state.update { s ->
-                if (id == null) s.copy(saving = false)
-                else s.copy(saving = false, saved = true, savedId = id, baseline = EditorBaseline(s.text, s.mood, s.occurredAt, s.photos))
+                s.copy(saving = false, settling = false, saved = true, savedId = id, baseline = EditorBaseline(s.text, s.mood, s.occurredAt, s.photos))
             }
         }
     }
@@ -293,15 +316,24 @@ class EntryEditorViewModel(
     fun save() {
         val s = _state.value
         if (!s.canSave) return
+        if (s.settling) {
+            unsettled?.let(::lookUpSave)
+            return
+        }
         _state.update { it.copy(saving = true, error = null) }
-        // Kept until the save ends: if Android keeps the saved state before then and the process
-        // dies, the restored draft knows a save may have gone through (see settleInterruptedSave).
-        savedState[EDITOR_SAVING_KEY] = clock.now().toEpochMilliseconds()
         val draft = EntryDraft(text = s.text.trim(), mood = s.mood, occurredAt = s.occurredAt, photos = s.photos)
+        // Kept until the editor closes, through the new-people prompt and any later save of this
+        // entry: if Android keeps the saved state meanwhile and the process dies, the restored draft
+        // can find the entry (see settleInterruptedSave). A later save keeps the first start time,
+        // since the entry was created then; a failed one puts the previous marker back.
+        val previous: String? = savedState[EDITOR_SAVING_KEY]
+        val startedMs = SaveMarker.decode(previous)?.startedMs ?: clock.now().toEpochMilliseconds()
+        savedState[EDITOR_SAVING_KEY] =
+            SaveMarker(startedMs, draft.text.hashCode(), draft.mood?.valence, draft.occurredAt.toEpochMilliseconds()).encode()
         viewModelScope.launch {
             val result = journal.saveEntry(entryId, draft)
-            savedState.remove<Long>(EDITOR_SAVING_KEY)
             if (result !is DataResult.Success) {
+                if (previous == null) savedState.remove<String>(EDITOR_SAVING_KEY) else savedState[EDITOR_SAVING_KEY] = previous
                 _state.update { it.copy(saving = false, error = "Couldn't save. Please try again.") }
                 return@launch
             }
