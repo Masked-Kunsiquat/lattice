@@ -11,7 +11,8 @@ class FoldAgreesWithIndexTest {
         val c = BundledSQLiteDriver().open(":memory:")
         try {
             c.execSQL("CREATE VIRTUAL TABLE t USING fts4(x, tokenize=unicode61 \"remove_diacritics=2\")")
-            val letters = (0xC0..0x17F).map { it.toChar() }.filter { it.isLetter() }
+            // Latin-1, Extended-A and -B, IPA, and Extended Additional (Vietnamese).
+            val letters = ((0xC0..0x2AF) + (0x1E00..0x1EFF)).map { it.toChar() }.filter { it.isLetter() }
             letters.forEach { ch -> c.prepare("INSERT INTO t(x) VALUES (?)").use { s -> s.bindText(1, "q${ch}q"); s.step() } }
             fun matches(word: String): Set<String> =
                 c.prepare("SELECT x FROM t WHERE t MATCH ?").use { s -> s.bindText(1, "\"$word\""); buildSet { while (s.step()) add(s.getText(0)) } }

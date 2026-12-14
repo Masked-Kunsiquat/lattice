@@ -51,6 +51,23 @@ class HighlightTest {
         assertEquals("Long walk", highlight("Long walk", "").text)
     }
 
+    @Test fun vietnameseAndRomanianAreMarked() {
+        assertEquals(listOf("phở"), highlight("Bowl of phở", "pho").marked())
+        assertEquals(listOf("știu"), highlight("nu știu", "stiu").marked())
+        assertEquals(listOf("Huế"), highlight("Trip to Huế", "hue").marked())
+    }
+
+    @Test fun anExcerptNeverSplitsAnEmoji() {
+        val emoji = "\uD83D\uDE42"
+        for (pad in 0..80) {
+            val text = "a".repeat(pad) + (emoji + " ").repeat(120) + "kayak" + " tail".repeat(60)
+            val h = highlight(text, "kayak", window = 160)
+            val body = h.text.removePrefix("…").removeSuffix("…")
+            assertTrue(!body.first().isLowSurrogate() && !body.last().isHighSurrogate(), "pad $pad")
+            assertEquals(listOf("kayak"), h.marked())
+        }
+    }
+
     @Test fun foldsLatinAccents() {
         val from = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿĀāĂăĄąĆćĈĉĊċČčĎďĒēĔĕĖėĘęĚěĜĝĞğĠġĢģĤĥĨĩĪīĬĭĮįĴĵĶķĹĺĻļĽľŃńŅņŇňŌōŎŏŐőŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽž"
         val to = "aaaaaaceeeeiiiinooooouuuuyaaaaaaceeeeiiiinooooouuuuyyaaaaaaccccccccddeeeeeeeeeegggggggghhiiiiiiiijjkkllllllnnnnnnoooooorrrrrrssssssssttttuuuuuuuuuuuuwwyyyzzzzzz"

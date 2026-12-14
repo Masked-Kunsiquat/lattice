@@ -43,6 +43,12 @@ class SearchFilterTest {
         assertEquals("\"rain*\" \"OR*\" \"sun*\"", matchExpression("rain OR sun"))
     }
 
+    @Test fun longTextIsCappedAtThirtyTwoTerms() {
+        val expr = matchExpression((1..5000).joinToString(" ") { "word$it" })!!
+        assertEquals(32, expr.split("\" \"").size)
+        assertTrue(expr.startsWith("\"word1*\""))
+    }
+
     @Test fun moodBoundsAgreeWithNearest() {
         for (a in Face.entries) for (b in Face.entries) {
             val bounds = MoodRange(a, b).valenceBounds()

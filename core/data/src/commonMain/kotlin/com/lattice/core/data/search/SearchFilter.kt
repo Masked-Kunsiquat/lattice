@@ -84,11 +84,14 @@ fun matchExpression(text: String): String? =
 /** One typed word ([prefix]) or quoted phrase, cleaned as [matchExpression] describes. */
 internal data class SearchTerm(val text: String, val prefix: Boolean)
 
-/** The words and phrases of typed [text], in order, as [matchExpression] reads them. */
+/** At most this many words and phrases count: FTS4 refuses a deep MATCH tree, and a pasted note is not a search. */
+internal const val MAX_SEARCH_TERMS = 32
+
+/** The first [MAX_SEARCH_TERMS] words and phrases of typed [text], in order, as [matchExpression] reads them. */
 internal fun searchTerms(text: String): List<SearchTerm> {
     val terms = mutableListOf<SearchTerm>()
     var i = 0
-    while (i < text.length) {
+    while (i < text.length && terms.size < MAX_SEARCH_TERMS) {
         val c = text[i]
         when {
             c.isWhitespace() -> i++

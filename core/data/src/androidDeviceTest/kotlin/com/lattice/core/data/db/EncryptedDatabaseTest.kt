@@ -139,6 +139,35 @@ class EncryptedDatabaseTest {
     }
 
     @Test
+    fun anEncryptedVersionOneJournalMigrates() = runBlocking {
+        // A journal from before search: version 1, under the raw key, with entries.
+        System.loadLibrary("sqlcipher")
+        val file = context.getDatabasePath(LATTICE_DATABASE_NAME).also { it.parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, rawKeyLiteral(DatabaseKeyStore(context).passphrase()), null, null, null).use { db ->
+            SCHEMA_V1.forEach { db.execSQL(it) }
+            db.execSQL(
+                "INSERT INTO entries (kind, occurred_at, local_date, text, created_at, updated_at) " +
+                    "VALUES ('entry', 1, '2026-01-01', 'Bowl of phở by the river', 1, 1)",
+            )
+            db.execSQL("PRAGMA user_version = 1")
+        }
+
+        // Room migrates and validates it on open.
+        val db = LatticeDatabase.getDatabase(context)
+        suspend fun matches(q: String): List<Long> = db.useReaderConnection { c ->
+            c.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH ?") { s ->
+                s.bindText(1, q)
+                buildList { while (s.step()) add(s.getLong(0)) }
+            }
+        }
+        assertEquals(listOf(1L), matches("\"pho*\""))
+        // The sync triggers are there: an edit moves the index.
+        db.useWriterConnection { it.execSQL("UPDATE entries SET text = 'Kayak trip' WHERE id = 1") }
+        assertEquals(emptyList(), matches("\"river*\""))
+        assertEquals(listOf(1L), matches("\"kayak*\""))
+    }
+
+    @Test
     fun foreignKeysAreOnAndEnforced() = runBlocking {
         val db = LatticeDatabase.getDatabase(context)
         val fk = db.useWriterConnection { c -> c.usePrepared("PRAGMA foreign_keys") { it.step(); it.getLong(0) } }

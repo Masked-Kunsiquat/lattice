@@ -68,6 +68,15 @@ class SearchRepositoryTest {
         }
     }
 
+    @Test fun aPastedNoteStillSearches() = runBlocking {
+        val id = entry("word1 word2 and more")
+        val pasted = (1..5000).joinToString(" ") { "word$it" }
+        assertIs<DataResult.Success<*>>(search.search(SearchFilter(text = pasted)))
+        // Only the first 32 words count, and word3..word32 are not in the entry.
+        assertEquals(emptyList(), ids(SearchFilter(text = pasted)))
+        assertEquals(listOf(id), ids(SearchFilter(text = "word1 word2")))
+    }
+
     @Test fun emptyFilterReturnsNothing() = runBlocking {
         entry("Something")
         assertEquals(emptyList(), ids(SearchFilter()))
