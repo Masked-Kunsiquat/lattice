@@ -393,6 +393,20 @@ class CheckInViewModelTest {
         assertEquals(1, await { journal.timeline().first() }.size)
     }
 
+    @Test fun aRestoredMarkerWithoutAFormStillFindsTheSave() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        first.selectFace(Face.GOOD)
+        first.setNote("saved then killed")
+        first.save()
+        await { first.state.first { it.saved } }
+        val stale = SavedStateHandle(mapOf("checkin_saving" to handle.get<String>("checkin_saving")!!))
+        val second = checkIn(stale)
+        assertTrue(await { second.state.first { it.saved } }.saved)
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
     @Test fun aRestoredOverCapCheckInWhoseSaveWentThroughCloses() {
         val handle = SavedStateHandle()
         val first = checkIn(handle)

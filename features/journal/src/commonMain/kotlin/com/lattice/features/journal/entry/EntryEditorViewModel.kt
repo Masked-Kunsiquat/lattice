@@ -74,9 +74,11 @@ data class EntryEditorUiState(
     /** What was loaded, or last saved: [isDirty] compares against it. Null until loaded. */
     val baseline: EditorBaseline? = null,
 ) {
+    /** A failed restore check can always be retried; otherwise the form needs something to save. */
     val canSave: Boolean
-        get() = loaded && !saving && !saved && !addingPhotos && !restoringPhotos &&
-            (text.isNotBlank() || mood != null || photos.isNotEmpty())
+        get() = loaded && !saving && (
+            settling || (!saved && !addingPhotos && !restoringPhotos && (text.isNotBlank() || mood != null || photos.isNotEmpty()))
+        )
 
     /** Photos can be added or removed: the draft is complete and no save is running. */
     val photosEditable: Boolean
@@ -154,7 +156,7 @@ class EntryEditorViewModel(
             restoreStagedPhotos()
             // Picks held across a recreation can arrive before this; with no restore running they go in now.
             stageQueuedPhotos()
-            settleInterruptedSave(draft)
+            settleInterruptedSave()
             return
         }
         // Saving an existing entry again only updates it: nothing to settle.
@@ -200,9 +202,9 @@ class EntryEditorViewModel(
 
     fun setOccurredAt(at: Instant) = edit { it.copy(occurredAt = at) }
 
-    /** Applies a form change, unless a restored save is still being checked. */
+    /** Applies a form change, unless a save runs or a restored save is still being checked. */
     private fun edit(change: (EntryEditorUiState) -> EntryEditorUiState) =
-        _state.update { if (it.settling) it else change(it) }
+        _state.update { if (it.settling || it.saving) it else change(it) }
 
     private fun restoreStagedPhotos() {
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY) ?: return
@@ -274,14 +276,15 @@ class EntryEditorViewModel(
     private var unsettled: SaveMarker? = null
 
     /**
-     * A new entry's draft restored with a save marker was saved, or was being saved, when Android
+     * A new entry's editor restored with a save marker was saved, or was being saved, when Android
      * kept the state: if that entry is in the database, the save went through and the editor is
      * done (a second save would add a duplicate). The form is locked while this is checked; a
      * failed check keeps it locked and Save checks again.
      */
-    private fun settleInterruptedSave(draft: EditorDraft?) {
+    private fun settleInterruptedSave() {
+        // The marker alone identifies the save: the draft may be gone (cleared by the save) or older.
         val marker = SaveMarker.decode(savedState[EDITOR_SAVING_KEY])
-        if (marker == null || draft == null) {
+        if (marker == null) {
             savedState.remove<String>(EDITOR_SAVING_KEY)
             return
         }

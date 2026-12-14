@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlin.test.assertNull
+import kotlinx.coroutines.launch
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import kotlin.test.AfterTest
@@ -466,6 +467,44 @@ class EntryEditorViewModelTest {
         assertEquals(1, await { journal.timeline().first() }.size)
     }
 
+    @Test fun aRestoredMarkerWithoutADraftStillFindsTheSave() {
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null)
+        first.loaded()
+        first.setText("saved then killed")
+        first.save()
+        await { first.state.first { it.saved } }
+        // The draft went with the save; only the marker was kept.
+        val stale = SavedStateHandle(mapOf("editor_saving" to handle.get<String>("editor_saving")!!))
+        val second = editor(stale)
+        second.load(null)
+        assertTrue(await { second.state.first { it.saved } }.saved)
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
+    @Test fun anEditDuringASaveIsIgnored() {
+        val edit = editor(SavedStateHandle())
+        edit.load(null)
+        edit.loaded()
+        edit.setText("first words")
+        val gate = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        // Hold the writer so the save waits mid-way.
+        val holder = CoroutineScope(Dispatchers.IO).launch { db.useWriterConnection { held.complete(Unit); gate.await() } }
+        try {
+            await { held.await() }
+            edit.save()
+            assertTrue(edit.state.value.saving)
+            edit.setText("typed while saving")
+            assertEquals("first words", edit.state.value.text)
+        } finally {
+            gate.complete(Unit)
+            await { holder.join() }
+        }
+        assertTrue(await { edit.state.first { it.saved } }.saved)
+    }
+
     @Test fun theMarkerOutlastsTheNewPeoplePrompt() {
         val handle = SavedStateHandle()
         val first = editor(handle)
@@ -483,7 +522,8 @@ class EntryEditorViewModelTest {
         val broken = inMemoryLatticeDatabase()
         await { broken.useWriterConnection { c -> c.execSQL("ALTER TABLE entries RENAME TO entries_gone") } }
         val brokenJournal = JournalRepository(broken, FixedAppClock(now), InMemoryPhotoStore())
-        val draft = EditorDraft.of("before home", null, now).encode()
+        // Blank text: Save would be off for it, but the check can still be retried.
+        val draft = EditorDraft.of("   ", null, now).encode()
         val marker = SaveMarker(now.toEpochMilliseconds(), "before home".hashCode(), null, now.toEpochMilliseconds()).encode()
         val stale = SavedStateHandle(mapOf("editor_draft" to draft, "editor_saving" to marker))
         val second = vms.track(EntryEditorViewModel(brokenJournal, people, FixedAppClock(now), InMemoryPhotoStore(), stale))
@@ -493,8 +533,12 @@ class EntryEditorViewModelTest {
         assertTrue(s.settling)
         assertFalse(s.saved)
         // Locked: an edit is ignored, and the marker stays for the next check.
+        assertTrue(s.canSave)
         second.setText("changed")
-        assertEquals("before home", second.state.value.text)
+        assertEquals("   ", second.state.value.text)
+        // Save checks again rather than saving: it fails the same way, and nothing changes.
+        second.save()
+        assertEquals(SETTLE_ERROR, await { second.state.first { it.error != null && !it.saving } }.error)
         assertEquals(marker, stale.get<String>("editor_saving"))
         vms.clear(scope)
         broken.close()

@@ -69,7 +69,8 @@ private data class Form(
     val settling: Boolean = false,
     val error: String? = null,
 ) {
-    val canSave: Boolean get() = face != null && !saving && !saved && !addingPhotos && !restoringPhotos
+    /** A failed restore check can always be retried; otherwise a new check-in needs a face. */
+    val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !addingPhotos && !restoringPhotos))
 }
 
 private const val RECENT_PEOPLE = 8
@@ -134,7 +135,7 @@ class CheckInViewModel(
         // A form kept from before a background kill comes back first, then is mirrored on every change.
         val kept = readSavedForm(savedState[CHECKIN_DRAFT_KEY])
         if (kept != null) form.value = kept
-        settleInterruptedSave(kept)
+        settleInterruptedSave()
         viewModelScope.launch {
             // Only the saved fields: photo, error and saving flags don't re-encode the draft.
             form.map { f -> if (f.saved || f.isEmpty()) null else f.toSavedForm() }
@@ -249,14 +250,15 @@ class CheckInViewModel(
     fun refreshDay() = dayCheck.update { it + 1 }
 
     /**
-     * A form restored with a save marker was saved, or was being saved, when Android kept the
+     * A check-in restored with a save marker was saved, or was being saved, when Android kept the
      * state: if that check-in is in the database, the save went through and the form is done (a
      * second save would add a duplicate). The form is locked while this is checked; a failed
      * check keeps it locked and Save checks again.
      */
-    private fun settleInterruptedSave(kept: Form?) {
+    private fun settleInterruptedSave() {
+        // The marker alone identifies the save: the form may be gone (cleared by the save) or older.
         val marker = SaveMarker.decode(savedState[CHECKIN_SAVING_KEY])
-        if (marker == null || kept == null) {
+        if (marker == null) {
             savedState.remove<String>(CHECKIN_SAVING_KEY)
             return
         }
@@ -279,8 +281,8 @@ class CheckInViewModel(
         }
     }
 
-    /** Applies a form change, unless a restored save is still being checked. */
-    private fun edit(change: (Form) -> Form) = form.update { if (it.settling) it else change(it) }
+    /** Applies a form change, unless a save runs or a restored save is still being checked. */
+    private fun edit(change: (Form) -> Form) = form.update { if (it.settling || it.saving) it else change(it) }
 
     fun selectFace(face: Face) = edit { it.copy(face = face) }
 
@@ -371,12 +373,12 @@ class CheckInViewModel(
 
     fun save() {
         val f = form.value
-        val face = f.face ?: return
         if (!f.canSave) return
         if (f.settling) {
             unsettled?.let(::lookUpSave)
             return
         }
+        val face = f.face ?: return
         form.update { it.copy(saving = true, error = null) }
         val draft = CheckInDraft(
             mood = Mood(face.valence, f.energy?.energy),
