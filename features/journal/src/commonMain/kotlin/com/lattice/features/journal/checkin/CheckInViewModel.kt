@@ -43,6 +43,12 @@ import com.lattice.features.journal.entry.SETTLE_ERROR
 import com.lattice.features.journal.entry.SaveMarker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.delay
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlin.time.Duration.Companion.milliseconds
 
 /** What the user has entered so far; the screen state is this joined with the board and people. */
 private data class Form(
@@ -162,18 +168,30 @@ class CheckInViewModel(
     }
     private val boardKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
 
-    /** Bumped when the screen resumes, so the day is read again after midnight. */
+    /** Bumped when the screen resumes, so the day is read again (and the midnight wait restarts). */
     private val dayCheck = MutableStateFlow(0)
 
     /** A restored marker whose lookup failed: Save looks again instead of saving. */
     private var unsettled: SaveMarker? = null
 
     /**
-     * Today's earlier tracker events. The day is read again on every change to the form and on
-     * resume ([refreshDay]); a check-in is saved at "now", which is that day.
+     * Today's date: read again on resume ([refreshDay]) and at each midnight while the state is
+     * collected (the screen is open), so the line follows the day a check-in would be saved on.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val today = combine(form, dayCheck) { _, _ -> clock.today() }
+    private val days = dayCheck.transformLatest {
+        while (true) {
+            emit(clock.today())
+            val zone = clock.timeZone()
+            val nextDay = clock.today().plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+            // At least a moment, so a clock already past midnight can't spin.
+            delay(maxOf(nextDay - clock.now(), 50.milliseconds))
+        }
+    }
+
+    /** Today's earlier tracker events; the day is also read again on every form change. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val today = combine(form, days) { _, _ -> clock.today() }
         .distinctUntilChanged()
         .flatMapLatest { journal.trackerDay(it) }
 

@@ -339,6 +339,24 @@ class CheckInViewModelTest {
         assertEquals(listOf(2.0, 1.0), counts)
     }
 
+    @Test fun todaySoFarTurnsOverAtMidnightWhileOpen() {
+        val late = object : AppClock {
+            var at = Instant.parse("2026-12-03T23:59:59.800Z")
+            override fun now() = at
+            override fun timeZone() = TimeZone.UTC
+        }
+        val coffee = trackerId("coffee")
+        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
+        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late).also {
+            vms.track(it)
+            it.state.onEach { }.launchIn(scope)
+        }
+        assertTrue(await { c.state.first { it.board.isNotEmpty() } }.earlierToday.isEmpty())
+        // Midnight passes with the screen open and untouched: no tap, no resume.
+        late.at = clock.now()
+        assertEquals(2.0, await { c.state.first { it.earlierToday.isNotEmpty() } }.earlierToday.single().amount)
+    }
+
     @Test fun todaySoFarFollowsTheDayAfterMidnight() {
         val late = object : AppClock {
             var at = Instant.parse("2026-12-03T23:59:00Z")
