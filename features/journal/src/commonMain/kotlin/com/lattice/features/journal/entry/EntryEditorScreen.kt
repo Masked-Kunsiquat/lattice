@@ -49,6 +49,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.journal.photos.LocalPhotoPicker
@@ -103,16 +104,13 @@ fun EntryEditorScreen(
         onBackCompleted = { confirmDiscard = true },
     )
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("Your changes to this entry haven't been saved.") },
-            confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
-            },
+        ConfirmDialog(
+            title = "Discard changes?",
+            text = "Your changes to this entry haven't been saved.",
+            confirmText = "Discard",
+            onConfirm = { confirmDiscard = false; onDone() },
+            onDismiss = { confirmDiscard = false },
+            dismissText = "Keep editing",
         )
     }
     EntryEditorContent(
@@ -282,14 +280,12 @@ internal fun EntryEditorContent(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this entry?") },
-            text = { Text("This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "Delete this entry?",
+            text = "This can't be undone.",
+            confirmText = "Delete",
+            onConfirm = { confirmDelete = false; onDelete() },
+            onDismiss = { confirmDelete = false },
         )
     }
 

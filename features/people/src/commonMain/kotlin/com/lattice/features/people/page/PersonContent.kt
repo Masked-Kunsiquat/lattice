@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +32,7 @@ import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.people.CloseOnSave
 import com.lattice.features.people.DialogSaves
@@ -394,7 +394,7 @@ fun PersonContent(
             onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs, closer()) },
             onDismiss = ::closeDialog,
         )
-        is MemoryDialog.Unlink -> ConfirmDeleteDialog(
+        is MemoryDialog.Unlink -> ConfirmDialog(
             title = "Unlink ${d.link.otherName}?",
             text = "The link between $name and ${d.link.otherName} is removed from both pages. Both people stay.",
             onConfirm = { actions.unlink(d.link.linkId); closeDialog() },
@@ -422,17 +422,13 @@ fun PersonContent(
         )
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete $name?") },
-            text = {
-                Text(
-                    "Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. " +
-                        "Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.",
-                )
-            },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; actions.delete() }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "Delete $name?",
+            text = "Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. " +
+                "Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.",
+            confirmText = "Delete",
+            onConfirm = { confirmDelete = false; actions.delete() },
+            onDismiss = { confirmDelete = false },
         )
     }
 }

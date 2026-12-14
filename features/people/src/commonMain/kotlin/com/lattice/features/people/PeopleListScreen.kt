@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
+import com.lattice.core.ui.components.EmptyState
 import com.lattice.features.people.today.TodayViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -82,14 +83,12 @@ fun PeopleListScreen(
             }
             if (state.loaded && state.active.isEmpty() && state.archived.isEmpty()) {
                 item(key = "empty") {
-                    Text(
+                    EmptyState(
                         if (state.labelFilter != null) {
                             "No one has this label yet."
                         } else {
                             "No people yet. Add someone to keep track of when you last saw them."
                         },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

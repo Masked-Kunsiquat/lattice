@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.DetailCategory
+import com.lattice.core.ui.components.ConfirmDialog
 
 /**
  * Adds or edits a detail. The category chips move it between visible categories. [onDelete] is
@@ -44,9 +45,10 @@ internal fun DetailDialog(
     var confirming by rememberSaveable { mutableStateOf(false) }
 
     if (confirming && onDelete != null) {
-        ConfirmDeleteDialog(
+        ConfirmDialog(
             title = "Delete this detail?",
             text = "“${initialText}” is removed from this page. Your entries stay as they are.",
+            confirmText = "Delete",
             onConfirm = { confirming = false; onDelete() },
             onDismiss = { confirming = false },
         )

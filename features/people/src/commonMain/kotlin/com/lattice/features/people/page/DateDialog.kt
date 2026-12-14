@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.reminders.DateMath
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.features.people.monthName
 
 private val LABEL_CHIPS = listOf("Birthday", "Anniversary")
@@ -66,9 +67,10 @@ internal fun DateDialog(
     }
 
     if (confirming && onDelete != null) {
-        ConfirmDeleteDialog(
+        ConfirmDialog(
             title = "Delete this date?",
             text = "“${initial?.label.orEmpty()}” and its reminder are removed.",
+            confirmText = "Delete",
             onConfirm = { confirming = false; onDelete() },
             onDismiss = { confirming = false },
         )

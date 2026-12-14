@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.reminders.DigestText
 import com.lattice.core.data.reminders.TodayItem
 import com.lattice.core.data.reminders.TodayPlan
+import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.people.formatDate
 import kotlinx.datetime.LocalDate
@@ -79,10 +80,8 @@ fun TodayContent(
         LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (plan != null && plan.items.isEmpty()) {
                 item(key = "empty") {
-                    Text(
+                    EmptyState(
                         "Nothing today.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp).testTag("today-empty"),
                     )
                 }

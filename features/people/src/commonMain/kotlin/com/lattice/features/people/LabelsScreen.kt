@@ -32,8 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
-import com.lattice.features.people.page.ConfirmDeleteDialog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -201,9 +201,10 @@ fun LabelsContent(
             onSave = { name -> actions.rename(d.label.id, name, closer()) },
             onDismiss = ::close,
         )
-        is LabelDialog.Delete -> ConfirmDeleteDialog(
+        is LabelDialog.Delete -> ConfirmDialog(
             title = "Delete \"${d.label.name}\"?",
             text = "It is removed from everyone who has it. Their pages and entries stay.",
+            confirmText = "Delete",
             onConfirm = { actions.delete(d.label.id); close() },
             onDismiss = ::close,
         )

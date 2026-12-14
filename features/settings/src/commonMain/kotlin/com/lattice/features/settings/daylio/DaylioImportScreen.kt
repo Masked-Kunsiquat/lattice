@@ -40,6 +40,7 @@ import com.lattice.core.data.daylio.ActivityChoice
 import com.lattice.core.data.daylio.ActivityRow
 import com.lattice.core.data.daylio.sleepHours
 import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.settings.DocumentActions
 import kotlinx.serialization.Serializable
@@ -106,14 +107,12 @@ fun DaylioImportScreen(
 
     val mapping = state as? DaylioImportState.Mapping
     if (confirming && mapping != null) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Import from Daylio?") },
-            text = { Text(confirmQuestion(mapping.summary)) },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; viewModel.startImport() }) { Text("Import") }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        ConfirmDialog(
+            title = "Import from Daylio?",
+            text = confirmQuestion(mapping.summary),
+            confirmText = "Import",
+            onConfirm = { confirming = false; viewModel.startImport() },
+            onDismiss = { confirming = false },
         )
     }
 

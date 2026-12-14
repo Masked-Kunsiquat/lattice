@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.emoji
 import com.lattice.features.journal.checkin.formatValue
@@ -82,10 +83,8 @@ internal fun TimelineContent(
             }
             if (state.loaded && state.days.isEmpty()) {
                 item(key = "empty") {
-                    Text(
+                    EmptyState(
                         "Nothing here yet. Tap a face to check in, or write an entry.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 16.dp),
                     )
                 }

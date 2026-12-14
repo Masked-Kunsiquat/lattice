@@ -33,8 +33,8 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
-import com.lattice.features.people.page.ConfirmDeleteDialog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -241,13 +241,14 @@ fun CategoriesContent(
             onSave = { name -> actions.rename(d.category.id, name, closer()) },
             onDismiss = ::close,
         )
-        is CategoryDialog.Delete -> ConfirmDeleteDialog(
+        is CategoryDialog.Delete -> ConfirmDialog(
             title = deleteCategoryTitle(d.category.name, d.details),
             text = if (d.details > 0) {
                 "The details are removed from every person's page. Your entries stay as they are."
             } else {
                 "No one has details in it."
             },
+            confirmText = "Delete",
             onConfirm = { actions.delete(d.category.id); close() },
             onDismiss = ::close,
         )
