@@ -19,12 +19,10 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.PersonRef
+import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.emoji
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
@@ -153,31 +152,11 @@ internal fun EntryContent(
     val scheme = MaterialTheme.colorScheme
     val colors = rememberTokenColors()
 
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
-        contentWindowInsets = WindowInsets(0),
+        title = if (state.entry?.kind == EntryKind.CHECKIN) "Check-in" else "Entry",
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text(if (state.entry?.kind == EntryKind.CHECKIN) "Check-in" else "Entry") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = {
-                    if (state.showFindDetails) {
-                        TextButton(
-                            onClick = onFindDetails,
-                            enabled = state.canFindDetails,
-                            modifier = Modifier.testTag("find-details"),
-                        ) { Text("Find details") }
-                    }
-                    TextButton(
-                        onClick = onEdit,
-                        enabled = state.entry != null,
-                        modifier = Modifier.testTag("edit").semantics { contentDescription = "Edit" },
-                    ) { Text("✎") }
-                },
-                windowInsets = WindowInsets(0),
-            )
-        },
         bottomBar = {
             val index = selected
             if (index != null && index in state.sentences.indices) {
@@ -189,8 +168,22 @@ internal fun EntryContent(
                 }
             }
         },
+        actions = {
+            if (state.showFindDetails) {
+                TextButton(
+                    onClick = onFindDetails,
+                    enabled = state.canFindDetails,
+                    modifier = Modifier.testTag("find-details"),
+                ) { Text("Find details") }
+            }
+            TextButton(
+                onClick = onEdit,
+                enabled = state.entry != null,
+                modifier = Modifier.testTag("edit").semantics { contentDescription = "Edit" },
+            ) { Text("✎") }
+        },
     ) { padding ->
-        val entry = state.entry ?: return@Scaffold
+        val entry = state.entry ?: return@SubPageScaffold
         val local = entry.occurredAt.toLocalDateTime(state.zone)
         Column(
             modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

@@ -33,6 +33,8 @@ fun SubPageScaffold(
     backTag: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.background,
     barColors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
     backColor: Color = Color.Unspecified,
@@ -43,6 +45,8 @@ fun SubPageScaffold(
         containerColor = containerColor,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = snackbarHost,
+        bottomBar = bottomBar,
+        floatingActionButton = floatingActionButton,
         topBar = {
             TopAppBar(
                 title = { Text(title) },

@@ -9,7 +9,7 @@ import androidx.compose.ui.platform.testTag
 
 /**
  * The yes/no confirmation every destructive action goes through: [title], an optional [text], the
- * action [confirmText] (tagged `confirm-delete`) and "Cancel" (tagged `confirm-cancel`).
+ * action [confirmText] (tagged `confirm-delete`) and [dismissText] (tagged `confirm-cancel`).
  */
 @Composable
 fun ConfirmDialog(
@@ -18,12 +18,13 @@ fun ConfirmDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    dismissText: String = "Cancel",
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = text?.let { { Text(it) } },
         confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm-delete")) { Text(confirmText) } },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.testTag("confirm-cancel")) { Text(dismissText) } },
     )
 }

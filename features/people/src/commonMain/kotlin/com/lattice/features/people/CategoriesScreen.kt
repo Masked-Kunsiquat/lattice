@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +33,7 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.people.page.ConfirmDeleteDialog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -184,18 +182,11 @@ fun CategoriesContent(
     }
     CloseOnSave(dialogSaves, dialogToken) { close() }
 
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        // The app's outer Scaffold already applies the system bar insets.
-        contentWindowInsets = WindowInsets(0),
+        title = "Categories",
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Categories") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-            )
-        },
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
             item(key = "intro") {

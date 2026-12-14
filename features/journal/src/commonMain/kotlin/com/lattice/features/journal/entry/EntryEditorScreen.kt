@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -24,11 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -53,6 +50,7 @@ import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.components.MoodFaces
+import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
@@ -161,18 +159,12 @@ internal fun EntryEditorContent(
     val transformation = rememberTokenTransformation()
     val local = state.occurredAt.toLocalDateTime(state.zone)
 
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                title = { Text(if (state.isCheckIn) "Edit check-in" else if (state.isNew) "New entry" else "Edit entry") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = {
-                    if (!state.isNew) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
-                },
-                windowInsets = WindowInsets(0),
-            )
+        title = if (state.isCheckIn) "Edit check-in" else if (state.isNew) "New entry" else "Edit entry",
+        onBack = onBack,
+        actions = {
+            if (!state.isNew) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
         },
     ) { padding ->
         Column(

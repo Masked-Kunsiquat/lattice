@@ -9,16 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.reminders.DigestText
 import com.lattice.core.data.reminders.TodayItem
 import com.lattice.core.data.reminders.TodayPlan
+import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.people.formatDate
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
@@ -71,18 +69,12 @@ fun TodayContent(
             onMessageShown()
         }
     }
-    Scaffold(
+    SubPageScaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        // The app's outer Scaffold already applies the system bar insets.
-        contentWindowInsets = WindowInsets(0),
+        title = "Today",
+        onBack = onBack,
+        backTag = "today-back",
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Today") },
-                navigationIcon = { TextButton(onClick = onBack, modifier = Modifier.testTag("today-back")) { Text("Back") } },
-            )
-        },
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (plan != null && plan.items.isEmpty()) {
