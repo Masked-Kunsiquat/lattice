@@ -49,6 +49,26 @@ class LostDatabaseRecoveryTest {
         assertEquals("pk", File(photoKey(db).parentFile, "photo.key.lost-$now").readText())
     }
 
+    @Test fun copyIsMovedAsideToo() {
+        val (db, key) = dirs()
+        db.writeText("journal")
+        key.writeText("k")
+        File(db.path + ".pre-rawkey").writeText("old journal")
+        File(db.path + ".pre-rawkey.tmp").writeText("half")
+        File(db.path + ".unopenable").writeText("damaged")
+        val order = mutableListOf<String>()
+        val recording = LostDatabaseRecovery(
+            dropUnusableWrappingKey = {},
+            rename = { from, to -> order += from.name; from.renameTo(to) },
+        )
+
+        recording.startFresh(db, key, now, photoDir(db), photoKey(db))
+
+        // Before the database itself, so an interruption never leaves a copy beside a fresh journal.
+        assertEquals(listOf("lattice.db.pre-rawkey.tmp", "lattice.db.pre-rawkey", "lattice.db.unopenable", "lattice.db", "db.key"), order)
+        assertEquals("old journal", File(db.parentFile, "lattice.db.pre-rawkey.lost-$now").readText())
+    }
+
     @Test fun startFreshSetsEveryImportLeftoverAside() {
         val (db, key) = dirs()
         db.writeText("journal")

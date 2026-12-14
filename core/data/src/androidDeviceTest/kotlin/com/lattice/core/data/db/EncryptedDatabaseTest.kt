@@ -1,7 +1,10 @@
 package com.lattice.core.data.db
 
 import android.content.Context
+import androidx.room.Room
 import androidx.room.execSQL
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
@@ -92,6 +95,35 @@ class EncryptedDatabaseTest {
         val read = LatticeDatabase.getDatabase(context).journalDao().getEntry(id)
         assertNotNull(read)
         assertEquals("hello", read.text)
+    }
+
+    @Test
+    fun newDatabaseUsesTheRawKey() = runBlocking {
+        LatticeDatabase.getDatabase(context).journalDao().insertEntry(sampleEntry())
+        LatticeDatabase.closeAndReset()
+        val raw = rawKeyLiteral(DatabaseKeyStore(context).passphrase())
+        val path = context.getDatabasePath(LATTICE_DATABASE_NAME).path
+        val texts = SQLiteDatabase.openDatabase(path, raw, null, SQLiteDatabase.OPEN_READWRITE, null, null).use { db ->
+            db.query("SELECT text FROM entries").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+        }
+        assertEquals(listOf("hello"), texts)
+    }
+
+    @Test
+    fun legacyDatabaseOpensAfterUpdate() = runBlocking {
+        // A journal written by an earlier version: the same key, as a passphrase.
+        val path = context.getDatabasePath(LATTICE_DATABASE_NAME).absolutePath
+        System.loadLibrary("sqlcipher")
+        val legacy = Room.databaseBuilder<LatticeDatabase>(context, path)
+            .openHelperFactory(SupportOpenHelperFactory(DatabaseKeyStore(context).passphrase()))
+            .configureLatticeDatabase()
+            .build()
+        val id = legacy.journalDao().insertEntry(sampleEntry())
+        legacy.close()
+
+        val read = LatticeDatabase.getDatabase(context).journalDao().getEntry(id)
+        assertEquals("hello", read?.text)
+        assertTrue(!File("$path$PRE_RAW_KEY_SUFFIX").exists())
     }
 
     @Test

@@ -36,13 +36,19 @@ fun LatticeDatabase.Companion.getDatabase(context: Context): LatticeDatabase {
         LatticeDatabaseHolder.instance ?: run {
             val appContext = context.applicationContext
             System.loadLibrary("sqlcipher")
-            val passphrase = DatabaseKeyStore(appContext).passphrase()
-            // clearPassphrase = true (default) lets SQLCipher zero the array after it opens.
-            val factory = SupportOpenHelperFactory(passphrase)
-            val instance = Room.databaseBuilder<LatticeDatabase>(
-                appContext,
-                appContext.getDatabasePath(LATTICE_DATABASE_NAME).absolutePath,
-            )
+            val key = DatabaseKeyStore(appContext).passphrase()
+            val file = appContext.getDatabasePath(LATTICE_DATABASE_NAME)
+            // The 32 random bytes are a raw key: no key derivation, so a connection opens in
+            // milliseconds. A database from an earlier version, keyed with them as a passphrase, is
+            // moved over first (once; if the move cannot finish, this run uses the passphrase).
+            val password = try {
+                RawKeyMigration.ensure(file, key)
+            } finally {
+                key.fill(0)
+            }
+            // SQLCipher zeroes the array it is given once it has opened.
+            val factory = SupportOpenHelperFactory(password)
+            val instance = Room.databaseBuilder<LatticeDatabase>(appContext, file.absolutePath)
                 .openHelperFactory(factory)
                 .configureLatticeDatabase()
                 .build()
