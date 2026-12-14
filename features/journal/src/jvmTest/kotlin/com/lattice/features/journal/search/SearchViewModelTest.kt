@@ -150,6 +150,12 @@ class SearchViewModelTest {
         assertEquals(50, s.results.size)
     }
 
+    @Test fun moreFiltersGetsTheBoxTextBeforeTheDebounce() {
+        val v = vm()
+        v.onText("walk")
+        assertEquals("walk", v.filterWithBoxText().text)
+    }
+
     @Test fun filterSurvivesProcessDeath() {
         val id = entry("Walked the dog")
         val handle = SavedStateHandle()

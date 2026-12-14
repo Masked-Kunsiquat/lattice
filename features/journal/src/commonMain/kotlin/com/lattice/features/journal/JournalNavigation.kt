@@ -16,7 +16,10 @@ import com.lattice.features.journal.entry.EntryEditorScreen
 import com.lattice.features.journal.entry.read.EntryScreen
 import com.lattice.features.journal.photos.PhotoViewerDestination
 import com.lattice.features.journal.photos.PhotoViewerScreen
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.features.journal.search.MoreFiltersScreen
 import com.lattice.features.journal.search.SearchScreen
+import kotlinx.serialization.json.Json
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
 
@@ -92,8 +95,38 @@ fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, 
 @Serializable
 object SearchDestination
 
-fun NavGraphBuilder.searchScreen(onOpen: (Long) -> Unit, onBack: () -> Unit) {
-    composable<SearchDestination> { SearchScreen(onOpen = onOpen, onBack = onBack) }
+fun NavGraphBuilder.searchScreen(onOpen: (Long) -> Unit, onMoreFilters: (SearchFilter) -> Unit, onBack: () -> Unit) {
+    composable<SearchDestination> { entry ->
+        val result by entry.savedStateHandle.getStateFlow<String?>(MORE_FILTERS_RESULT, null).collectAsStateWithLifecycle()
+        SearchScreen(
+            onOpen = onOpen,
+            onMoreFilters = onMoreFilters,
+            moreFiltersResult = result?.let { runCatching { Json.decodeFromString<SearchFilter>(it) }.getOrNull() },
+            onMoreFiltersHandled = { entry.savedStateHandle[MORE_FILTERS_RESULT] = null },
+            onBack = onBack,
+        )
+    }
+}
+
+/** Screen B, "More filters"; [filter] is screen A's filter as JSON (the view model reads it as `filter`). */
+@Serializable
+data class MoreFiltersDestination(val filter: String)
+
+/** The key screen B sets on screen A's entry when "Show N entries" is tapped: the filter as JSON. */
+const val MORE_FILTERS_RESULT = "more_filters_result"
+
+fun NavController.openMoreFilters(filter: SearchFilter) {
+    navigate(MoreFiltersDestination(Json.encodeToString(filter))) { launchSingleTop = true }
+}
+
+/** Hands screen B's filter to the search screen under it and goes back there. */
+fun NavController.returnMoreFilters(filter: SearchFilter) {
+    previousBackStackEntry?.savedStateHandle?.set(MORE_FILTERS_RESULT, Json.encodeToString(filter))
+    popBackStack()
+}
+
+fun NavGraphBuilder.moreFiltersScreen(onShow: (SearchFilter) -> Unit, onBack: () -> Unit) {
+    composable<MoreFiltersDestination> { MoreFiltersScreen(onShow = onShow, onBack = onBack) }
 }
 
 /**

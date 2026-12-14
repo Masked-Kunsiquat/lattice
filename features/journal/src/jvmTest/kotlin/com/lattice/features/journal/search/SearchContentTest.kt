@@ -2,7 +2,6 @@ package com.lattice.features.journal.search
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -31,6 +30,7 @@ class SearchContentTest {
     private var opened = mutableListOf<Long>()
     private var calls = mutableListOf<String>()
     private var loadMores = 0
+    private var moreFilters = 0
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(state: SearchUiState, text: TextFieldState = TextFieldState()) {
         setContent {
@@ -44,6 +44,7 @@ class SearchContentTest {
                     onText = { calls += "text:$it" },
                     onFilter = { filters += it; calls += "filter" },
                     onLoadMore = { loadMores++ },
+                    onMoreFilters = { moreFilters++ },
                     suggestPeople = { p -> listOf(sam, mira).filter { it.handle.startsWith(p) } },
                     photo = { _, _, _ -> },
                 )
@@ -119,9 +120,10 @@ class SearchContentTest {
         listOf("Person", "Mood", "Place", "Kind", "Dates").forEach { onNodeWithText(it).assertExists() }
     }
 
-    @Test fun moreFiltersIsDisabled() = runComposeUiTest {
+    @Test fun moreFiltersOpensScreenB() = runComposeUiTest {
         show(SearchUiState())
-        onNodeWithText("More filters").assertIsNotEnabled()
+        onNodeWithText("More filters").performClick()
+        assertEquals(1, moreFilters)
     }
 
     @Test fun aDatePresetSetsTheRange() = runComposeUiTest {

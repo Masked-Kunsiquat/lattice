@@ -48,6 +48,9 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SearchScreen(
     onOpen: (Long) -> Unit,
+    onMoreFilters: (SearchFilter) -> Unit,
+    moreFiltersResult: SearchFilter?,
+    onMoreFiltersHandled: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = koinViewModel(),
@@ -60,6 +63,10 @@ fun SearchScreen(
         viewModel.onScreenResumed()
         onPauseOrDispose { }
     }
+    // Screen B's filters, handed back through this screen's back-stack entry: applied once, keeping the box text.
+    LaunchedEffect(moreFiltersResult) {
+        moreFiltersResult?.let { viewModel.setFilter(it); onMoreFiltersHandled() }
+    }
     SearchContent(
         state = state,
         textState = textState,
@@ -69,6 +76,7 @@ fun SearchScreen(
         onText = viewModel::onText,
         onFilter = viewModel::setFilter,
         onLoadMore = viewModel::loadMore,
+        onMoreFilters = { onMoreFilters(viewModel.filterWithBoxText()) },
         suggestPeople = viewModel::suggestPeople,
         modifier = modifier,
         focusOnOpen = state.filter.isEmpty,
@@ -85,6 +93,7 @@ internal fun SearchContent(
     onText: (String) -> Unit,
     onFilter: (SearchFilter) -> Unit,
     onLoadMore: () -> Unit,
+    onMoreFilters: () -> Unit,
     suggestPeople: (String) -> List<PersonSummary>,
     modifier: Modifier = Modifier,
     photo: PhotoSlot = ThumbnailSlot,
@@ -131,7 +140,7 @@ internal fun SearchContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.tight),
         ) {
             item(key = "chips") {
-                SearchChips(chipsFor(state.filter, state.people, state.trackers, today), onFilter, onPick = { picker = it })
+                SearchChips(chipsFor(state.filter, state.people, state.trackers, today), onFilter, onPick = { picker = it }, onMoreFilters = onMoreFilters)
             }
             if (suggestions.isNotEmpty()) {
                 items(suggestions, key = { "person-${it.id}" }) { person ->

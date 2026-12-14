@@ -70,12 +70,13 @@ private fun LocalDate.minusDays(n: Int): LocalDate = LocalDate.fromEpochDays(toE
 /** Which quick picker is open. */
 internal enum class Picker { PERSON, MOOD, PLACE, KIND, DATES }
 
-/** The chip row: each active filter with a ×, then "+ Filter" and "More filters" (screen B, PR 3). */
+/** The chip row: each active filter with a ×, then "+ Filter" and "More filters" (screen B). */
 @Composable
 internal fun SearchChips(
     chips: List<FilterChip>,
     onFilter: (SearchFilter) -> Unit,
     onPick: (Picker) -> Unit,
+    onMoreFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -93,6 +94,6 @@ internal fun SearchChips(
                     .forEach { (label, picker) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onPick(picker) }) }
             }
         }
-        AssistChip(onClick = {}, enabled = false, label = { Text("More filters") })
+        AssistChip(onClick = onMoreFilters, label = { Text("More filters") })
     }
 }

@@ -108,6 +108,9 @@ class SearchViewModel(
         filter.value = next.copy(text = text.value)
     }
 
+    /** The filter with what the box shows now, typed text not yet searched included: screen B counts with it. */
+    fun filterWithBoxText(): SearchFilter = filter.value.copy(text = text.value)
+
     /** Appends the next page (or retries a failed one); ignored while one is loading, before the first page, or at the end. */
     fun loadMore() {
         val current = page.value

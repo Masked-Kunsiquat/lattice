@@ -19,6 +19,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.returnMoreFilters
+import com.lattice.features.journal.openMoreFilters
+import com.lattice.features.journal.moreFiltersScreen
 import com.lattice.features.journal.searchScreen
 import com.lattice.features.journal.SearchDestination
 import com.lattice.features.journal.EntryDestination
@@ -135,6 +138,11 @@ fun App(
                     )
                     searchScreen(
                         onOpen = { navController.navigate(EntryDestination(it)) },
+                        onMoreFilters = { navController.openMoreFilters(it) },
+                        onBack = { navController.popBackStack() },
+                    )
+                    moreFiltersScreen(
+                        onShow = { navController.returnMoreFilters(it) },
                         onBack = { navController.popBackStack() },
                     )
                     entryScreen(
