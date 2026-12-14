@@ -52,7 +52,8 @@ internal fun EntryRow(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (showDate) "${formatDate(time.date)} · $clock" else clock,
+                // The entry's stored day, as the timeline groups and date filters use it, not the viewing zone's.
+                if (showDate) "${formatDate(item.localDate)} · $clock" else clock,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -60,7 +61,8 @@ internal fun EntryRow(
             if (item.kind == EntryKind.CHECKIN) Text("Check-in", style = MaterialTheme.typography.labelMedium)
         }
         if (text != null) {
-            if (text.text.isNotBlank()) Text(marked(text), style = MaterialTheme.typography.bodyLarge, maxLines = 4)
+            // No line limit: the excerpt is already short, and a limit could hide its only match.
+            if (text.text.isNotBlank()) Text(marked(text), style = MaterialTheme.typography.bodyLarge)
         } else if (item.text.isNotBlank()) {
             Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 4)
         }

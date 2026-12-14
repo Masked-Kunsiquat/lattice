@@ -90,6 +90,22 @@ class SearchContentTest {
         assertEquals(listOf("text:lunch ", "filter"), calls)
     }
 
+    @Test fun noPagingWhileLoading() = runComposeUiTest {
+        val results = (1L..3L).map { SearchResult(item.copy(id = it), Highlighted("Walked the dog", emptyList())) }
+        show(SearchUiState(filter = SearchFilter(text = "dog"), phase = SearchUiState.Phase.LOADING, results = results))
+        waitForIdle()
+        assertEquals(0, loadMores)
+    }
+
+    @Test fun aFailedPageOffersTryAgain() = runComposeUiTest {
+        val results = (1L..3L).map { SearchResult(item.copy(id = it), Highlighted("Walked the dog", emptyList())) }
+        show(SearchUiState(filter = SearchFilter(text = "dog"), phase = SearchUiState.Phase.DONE, results = results, moreFailed = true))
+        waitForIdle()
+        assertEquals(0, loadMores)
+        onNodeWithText("Couldn't load more. Try again").performClick()
+        assertEquals(1, loadMores)
+    }
+
     @Test fun suggestionsShowingLoadNoMorePages() = runComposeUiTest {
         val results = (1L..3L).map { SearchResult(item.copy(id = it), Highlighted("Walked the dog", emptyList())) }
         show(SearchUiState(filter = SearchFilter(text = "@m"), phase = SearchUiState.Phase.DONE, results = results, people = listOf(sam, mira)), TextFieldState("@m"))

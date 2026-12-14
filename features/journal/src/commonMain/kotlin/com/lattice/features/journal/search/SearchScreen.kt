@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,10 +56,8 @@ fun SearchScreen(
     // Starts from the restored filter's text, so the box shows what is being searched.
     val textState = rememberTextFieldState(initialText = state.filter.text)
     LaunchedEffect(textState) { snapshotFlow { textState.text.toString() }.collect(viewModel::onText) }
-    var resumedOnce by remember { mutableStateOf(false) }
     LifecycleResumeEffect(viewModel) {
-        // The first resume is the screen opening, which already searched; later ones pick up entries saved meanwhile.
-        if (resumedOnce) viewModel.refresh() else resumedOnce = true
+        viewModel.onScreenResumed()
         onPauseOrDispose { }
     }
     SearchContent(
@@ -119,8 +118,10 @@ internal fun SearchContent(
         }
         // Not while suggestions replace the rows: nothing is laid out then, so "near the end" would load every page.
         val listing = suggestions.isEmpty()
-        LaunchedEffect(nearEnd, listing, state.results.size) {
-            if (listing && nearEnd && state.results.isNotEmpty() && !state.endReached) onLoadMore()
+        // Keyed on the phase too, so a reload that ends with the same rows still lets paging go on; a failed page waits for Try again.
+        val ready = state.phase == SearchUiState.Phase.DONE && !state.moreFailed
+        LaunchedEffect(nearEnd, listing, ready, state.results.size) {
+            if (listing && ready && nearEnd && state.results.isNotEmpty() && !state.endReached) onLoadMore()
         }
 
         LazyColumn(
@@ -155,8 +156,15 @@ internal fun SearchContent(
                     state.failed -> item(key = "failed") { EmptyState("Search didn't work. Try again.", Modifier.padding(top = Spacing.screen)) }
                     state.phase == SearchUiState.Phase.DONE && state.results.isEmpty() ->
                         item(key = "none") { EmptyState("No entries match", Modifier.padding(top = Spacing.screen)) }
-                    else -> items(state.results, key = { it.item.id }) { r ->
-                        EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, showDate = true, text = r.text)
+                    else -> {
+                        items(state.results, key = { it.item.id }) { r ->
+                            EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, showDate = true, text = r.text)
+                        }
+                        if (state.moreFailed) {
+                            item(key = "more-failed") {
+                                TextButton(onClick = onLoadMore) { Text("Couldn't load more. Try again") }
+                            }
+                        }
                     }
                 }
             }

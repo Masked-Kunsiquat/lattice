@@ -52,6 +52,7 @@ class SearchViewModel(
         val results: List<SearchResult> = emptyList(),
         val endReached: Boolean = false,
         val failed: Boolean = false,
+        val moreFailed: Boolean = false,
     )
 
     private val filter = MutableStateFlow(restore())
@@ -61,7 +62,9 @@ class SearchViewModel(
 
     /** Bumped by every first-page load, so a page that loads for an older one is dropped. */
     private var generation = 0
-    private var loadingMore = false
+    /** The generation a page is loading for, if any: a page for an older filter never blocks the current one. */
+    private var loadingFor: Int? = null
+    private var resumedOnce = false
 
     val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places) { f, p, everyone, placeList ->
         SearchUiState(
@@ -70,6 +73,7 @@ class SearchViewModel(
             results = p.results,
             endReached = p.endReached,
             failed = p.failed,
+            moreFailed = p.moreFailed,
             people = everyone,
             places = placeList,
             zone = clock.timeZone(),
@@ -101,24 +105,38 @@ class SearchViewModel(
         filter.value = next.copy(text = text.value)
     }
 
-    /** Appends the next page; ignored while one is loading, before the first page, or at the end. */
+    /** Appends the next page (or retries a failed one); ignored while one is loading, before the first page, or at the end. */
     fun loadMore() {
         val current = page.value
-        if (loadingMore || current.phase != SearchUiState.Phase.DONE || current.endReached || current.failed) return
-        loadingMore = true
-        val f = filter.value
         val gen = generation
+        if (loadingFor == gen || current.phase != SearchUiState.Phase.DONE || current.endReached || current.failed) return
+        loadingFor = gen
+        page.value = current.copy(moreFailed = false)
+        val f = filter.value
         viewModelScope.launch {
             try {
                 val r = search.search(f, SEARCH_PAGE, current.results.size)
-                if (gen != generation || r !is DataResult.Success) return@launch
-                val known = current.results.mapTo(HashSet()) { it.item.id }
-                val more = r.data.filter { it.id !in known }.map { result(it, f) }
-                page.value = current.copy(results = current.results + more, endReached = r.data.size < SEARCH_PAGE)
+                if (gen != generation) return@launch
+                page.value = if (r is DataResult.Success) {
+                    val known = current.results.mapTo(HashSet()) { it.item.id }
+                    val more = r.data.filter { it.id !in known }.map { result(it, f) }
+                    current.copy(results = current.results + more, endReached = r.data.size < SEARCH_PAGE, moreFailed = false)
+                } else {
+                    current.copy(moreFailed = true)
+                }
             } finally {
-                loadingMore = false
+                if (loadingFor == gen) loadingFor = null
             }
         }
+    }
+
+    /**
+     * The screen came to the front. The first time is its opening, which already searched; later
+     * ones (back from an entry that may have changed) search again. Kept here, not in the
+     * composition, because the screen leaves composition while an entry is open.
+     */
+    fun onScreenResumed() {
+        if (resumedOnce) refresh() else resumedOnce = true
     }
 
     /** Runs the search again (the screen came back to the front), keeping as many rows as are shown. */

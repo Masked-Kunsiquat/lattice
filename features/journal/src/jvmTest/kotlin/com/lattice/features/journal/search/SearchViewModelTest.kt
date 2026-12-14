@@ -1,6 +1,8 @@
 package com.lattice.features.journal.search
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.room.useWriterConnection
+import androidx.room.execSQL
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
@@ -121,6 +123,30 @@ class SearchViewModelTest {
         v.refresh()
         val s = v.settled { it.results.size == 500 }
         assertTrue(!s.endReached, "a capped reload is not the end")
+    }
+
+    @Test fun theFirstResumeIsTheOpeningLaterOnesRefresh() {
+        entry("Walked the dog", 10)
+        val v = vm()
+        v.onText("dog")
+        v.settled { it.results.size == 1 }
+        entry("Dog park again")
+        v.onScreenResumed()
+        assertEquals(1, v.settled { true }.results.size)
+        v.onScreenResumed()
+        assertEquals(2, v.settled { it.results.size == 2 }.results.size)
+    }
+
+    @Test fun aFailedPageSaysSo() {
+        repeat(60) { entry("walk $it", it) }
+        val v = vm()
+        v.onText("walk")
+        v.settled { it.results.size == 50 }
+        // The search index gone: the next page's query fails (people and places still read fine).
+        await { db.useWriterConnection { it.execSQL("DROP TABLE entries_fts") } }
+        v.loadMore()
+        val s = v.settled { it.moreFailed }
+        assertEquals(50, s.results.size)
     }
 
     @Test fun filterSurvivesProcessDeath() {

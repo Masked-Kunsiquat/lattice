@@ -20,6 +20,8 @@ data class SearchUiState(
     val results: List<SearchResult> = emptyList(),
     val endReached: Boolean = false,
     val failed: Boolean = false,
+    /** The next page could not load; the rows shown stay, and the list offers to try again. */
+    val moreFailed: Boolean = false,
     val people: List<PersonSummary> = emptyList(),
     val places: List<String> = emptyList(),
     val zone: TimeZone = TimeZone.UTC,
