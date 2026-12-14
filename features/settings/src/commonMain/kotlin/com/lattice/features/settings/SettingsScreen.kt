@@ -24,6 +24,8 @@ fun SettingsScreen(
     onCategories: () -> Unit,
     onLabels: () -> Unit,
     modifier: Modifier = Modifier,
+    /** True when automatic backups have stopped: the Data row says so instead of its usual subtitle. */
+    backupsStopped: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
@@ -32,7 +34,7 @@ fun SettingsScreen(
         SettingsRow("Suggestions", "Detail suggestions from entries, on this phone", onSuggestions)
         SettingsRow("People: Categories", "Detail categories on a person's page", onCategories)
         SettingsRow("People: Labels", "Relationship labels", onLabels)
-        SettingsRow("Data", "Export or import everything", onData)
+        SettingsRow("Data", if (backupsStopped) "Backups stopped" else "Export or import everything", onData)
     }
 }
 

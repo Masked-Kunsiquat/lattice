@@ -24,6 +24,12 @@ interface AutoBackupSettings {
     /** How many photos the last automatic backup had to leave out (unreadable files); 0 when none. */
     val lastPhotosLeftOut: Flow<Int>
 
+    /** When the current folder was chosen; null when off, or chosen before Lattice recorded it. */
+    val folderSetAt: Flow<Instant?>
+
+    /** When an automatic backup last gave up after its retries; null if none has. */
+    val lastFailure: Flow<Instant?>
+
     /** Turns automatic backup on for [uri], or off for null. Throws if the folder cannot be used. */
     suspend fun setFolder(uri: String?)
 }

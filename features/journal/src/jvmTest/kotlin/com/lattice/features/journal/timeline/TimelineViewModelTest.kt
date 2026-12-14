@@ -1,5 +1,6 @@
 package com.lattice.features.journal.timeline
 
+import com.lattice.features.journal.TestViewModels
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -34,16 +35,19 @@ class TimelineViewModelTest {
     private lateinit var vm: TimelineViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
+    private val vms = TestViewModels()
+
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")), InMemoryPhotoStore())
-        vm = TimelineViewModel(journal, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))
+        vm = vms.track(TimelineViewModel(journal, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        // Stops every ViewModel the test made, so none outlives it and leaks into a later test.
+        vms.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }

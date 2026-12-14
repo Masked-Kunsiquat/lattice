@@ -26,6 +26,12 @@ import com.lattice.reminders.ReminderStore
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import com.lattice.core.ui.theme.LatticeTheme
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
 import com.lattice.shared.App
@@ -42,6 +48,9 @@ const val ACTION_OPEN_TODAY = "com.lattice.action.OPEN_TODAY"
 
 private const val TAG = "MainActivity"
 
+/** Saved-state key for a shortcut [App] has not consumed yet. */
+private const val KEY_PENDING_SHORTCUT = "pending_shortcut"
+
 /** Single-activity entry point. Hosts the shared [App] and routes launcher shortcuts into it. */
 class MainActivity : ComponentActivity() {
 
@@ -57,44 +66,71 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        documentIo = DocumentIo(this)
+        documentIo = DocumentIo(this, get())
         // The inbox is a process-wide single: it keeps a result that arrives while the activity is recreated.
         photoPickerIo = PhotoPickerIo(this, get())
         notificationAccess = AndroidNotificationAccess(this)
-        // Only on a fresh start, so rotation doesn't re-navigate.
-        if (savedInstanceState == null) _pendingShortcut.value = intent.toShortcut()
+        // Only on a fresh start, so rotation doesn't re-navigate; a shortcut not yet consumed (the
+        // activity was recreated while the database opened) comes back from the saved state.
+        _pendingShortcut.value = if (savedInstanceState == null) {
+            intent.toShortcut()
+        } else {
+            savedInstanceState.getString(KEY_PENDING_SHORTCUT)
+                ?.let { name -> AppShortcut.entries.firstOrNull { it.name == name } }
+                ?.let(::ShortcutRequest)
+        }
         enableEdgeToEdge()
-        if (databaseUnopenable()) {
-            setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
-            return
+        // A plain surface while the database opens: the Keystore unwrap and SQLCipher's key
+        // derivation (and on first launch, creation and seeding) must not hold the main thread.
+        setContent { LatticeTheme { Surface(Modifier.fillMaxSize()) {} } }
+        val freshStart = savedInstanceState == null
+        lifecycleScope.launch {
+            val unopenable = withContext(Dispatchers.IO) { databaseUnopenable() }
+            if (unopenable) {
+                keyLost = true
+                setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
+                return@launch
+            }
+            // Same as the shortcut: a recreated activity gets the launch intent again, and must not
+            // repeat a debug command (another digest, another backup).
+            if (freshStart) runDebugHooks(intent)
+            setContent {
+                App(
+                    pendingShortcut = pendingShortcut,
+                    onShortcutConsumed = { _pendingShortcut.value = null },
+                    documents = documentIo.actions,
+                    photoPicker = photoPickerIo.picker,
+                    onImportCompleted = ::restartAfterImport,
+                    notifications = notificationAccess,
+                )
+            }
+            ready = true
         }
-        // Same as the shortcut: a recreated activity gets the launch intent again, and must not
-        // repeat a debug command (another digest, another backup).
-        if (savedInstanceState == null) runDebugHooks(intent)
-        setContent {
-            App(
-                pendingShortcut = pendingShortcut,
-                onShortcutConsumed = { _pendingShortcut.value = null },
-                documents = documentIo.actions,
-                photoPicker = photoPickerIo.picker,
-                onImportCompleted = ::restartAfterImport,
-                notifications = notificationAccess,
-            )
-        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Cleared by onShortcutConsumed, so a consumed shortcut is never replayed.
+        _pendingShortcut.value?.let { outState.putString(KEY_PENDING_SHORTCUT, it.shortcut.name) }
     }
 
     // The activity is singleTop: a shortcut tapped while running arrives here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (keyLost) return
+        // While the database is still opening, App() picks the shortcut up when it appears; debug
+        // commands need the database, so they only run once it is open.
         _pendingShortcut.value = intent.toShortcut()
-        runDebugHooks(intent)
+        if (ready) runDebugHooks(intent)
     }
 
     private var keyLost = false
 
+    /** True once the database is open and [App] is shown. */
+    private var ready = false
+
     /**
-     * Opens the database before any UI, so a lost key (the database came over in a device transfer
+     * Opens the database (off the main thread, before [App] is shown), so a lost key (the database came over in a device transfer
      * or restore, its key did not) or a key that does not match the database shows [KeyLostScreen]
      * instead of crashing in the first `koinViewModel()`, on every start. Koin wraps the failure in
      * InstanceCreationException; [isUnopenableDatabase] searches the cause chain. Any other failure
@@ -103,12 +139,11 @@ class MainActivity : ComponentActivity() {
     private fun databaseUnopenable(): Boolean {
         try {
             get<LatticeDatabase>() // Koin builds it; reading the key happens here
-            LatticeDatabase.checkOpens(this) // the same singleton: open the connection
+            LatticeDatabase.checkOpens(applicationContext) // the same singleton; the app context, so a slow open never holds this activity
             return false
         } catch (e: Exception) {
             if (!e.isUnopenableDatabase()) throw e
             Log.w(TAG, "database cannot be opened with this device's key; showing the recovery screen", e)
-            keyLost = true
             return true
         }
     }

@@ -2,6 +2,7 @@ package com.lattice.features.journal.checkin
 
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.LatticeDatabase
@@ -27,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import kotlin.test.assertNotNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,6 +45,9 @@ class CheckInViewModelTest {
     private lateinit var vm: CheckInViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
+    /** Every ViewModel a test builds; their scopes are cancelled before Main is reset (a late Room emission would resume on it). */
+    private val built = mutableListOf<CheckInViewModel>()
+
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
@@ -50,13 +55,14 @@ class CheckInViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle())
+        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle()).also { built += it }
         // Keep the WhileSubscribed state flow hot.
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
         scope.cancel()
+        built.forEach { it.viewModelScope.cancel() }
         db.close()
         Dispatchers.resetMain()
     }
@@ -223,4 +229,89 @@ class CheckInViewModelTest {
     }
 
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
+
+    private fun checkIn(handle: SavedStateHandle) =
+        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle).also {
+            built += it
+            it.state.onEach { }.launchIn(scope)
+        }
+
+    @Test fun checkInFormComesBackAfterRecreation() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        val coffee = trackerId("coffee")
+        val walk = trackerId("walk")
+        val sam = await { ok(people.create("Sam", "sam")) }
+        first.selectFace(Face.GOOD)
+        first.selectEnergy(EnergyStep.HIGH)
+        first.tapTracker(walk)
+        first.tapTracker(coffee)
+        first.tapTracker(coffee)
+        first.toggleWith(sam)
+        first.setMode(sam, ContactMode.CALL)
+        first.setNote("n")
+
+        val second = checkIn(handle)
+        val s = await {
+            second.state.first { st -> st.board.isNotEmpty() && st.people.any { it.id == sam } }
+        }
+        assertEquals(Face.GOOD, s.face)
+        assertEquals(EnergyStep.HIGH, s.energy)
+        assertTrue(s.board.single { it.id == walk }.active)
+        assertEquals(2, s.board.single { it.id == coffee }.count)
+        val chip = s.people.single { it.id == sam }
+        assertTrue(chip.selected)
+        assertEquals(ContactMode.CALL, chip.mode)
+        assertEquals("n", s.note)
+    }
+
+    @Test fun emptyCheckInSavesNoDraft() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        await { c.state.first { it.board.isNotEmpty() } }
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
+
+    @Test fun savedCheckInClearsTheDraft() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.selectFace(Face.GOOD)
+        assertNotNull(handle.get<String>("checkin_draft"))
+        c.save()
+        await { c.state.first { it.saved } }
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
+
+    @Test fun overCapNoteIsNotSaved() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.setNote("x".repeat(100_001))
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
+
+    @Test fun escapedNoteOverTheCapIsNotSaved() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.setNote("\n".repeat(60_000))
+        assertEquals(null, handle.get<String>("checkin_draft"))
+    }
+
+    @Test fun goingOverTheCapKeepsTheLastCheckInThatFit() {
+        val handle = SavedStateHandle()
+        val c = checkIn(handle)
+        c.setNote("fits")
+        c.setNote("x".repeat(100_001))
+        val second = checkIn(handle)
+        assertEquals("fits", await { second.state.first { it.board.isNotEmpty() } }.note)
+    }
+
+    @Test fun nonFiniteValueIsNotKept() {
+        loaded()
+        val valued = await { trackers.board().first().first { it.kind == com.lattice.core.data.db.TrackerKind.VALUE }.id }
+        vm.setTrackerValue(valued, 7.5)
+        vm.setTrackerValue(valued, Double.POSITIVE_INFINITY)
+        vm.setTrackerValue(valued, Double.NaN)
+        assertEquals(null, vm.state.value.board.first { it.id == valued }.value)
+    }
 }

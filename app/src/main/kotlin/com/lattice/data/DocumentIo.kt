@@ -21,57 +21,49 @@ private const val ZIP_MIME = "application/zip"
  * import's other attachments. Construct it in the activity's `onCreate` (launchers must be
  * registered before the activity is started).
  *
- * The pending callback lives in this object, so a picker result that arrives after the activity
- * was recreated (rotation, or process death while the picker was open) is dropped: the user just
- * picks again. Nothing is written or read without a fresh pick.
+ * The pending callbacks live in [DocumentCallbacks], outside the activity, so a result that arrives
+ * after a recreation (rotation, a dark-mode switch) still reaches the screen's callback. After
+ * process death while a picker was open it is dropped: the owner picks again. Nothing is written
+ * or read without a fresh pick.
  */
-class DocumentIo(activity: ComponentActivity) {
+class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCallbacks) {
     // The application's resolver: the write/read lambdas can outlive the activity (the ViewModel
     // runs them), and must not keep it alive.
     private val resolver = activity.applicationContext.contentResolver
-    private var onCreated: ((Uri) -> Unit)? = null
-    private var onOpened: ((Uri) -> Unit)? = null
-    private var onFolder: ((Uri) -> Unit)? = null
 
     private val createLauncher: ActivityResultLauncher<String> =
         activity.registerForActivityResult(ActivityResultContracts.CreateDocument(ZIP_MIME)) { uri ->
-            val callback = onCreated
-            onCreated = null
-            if (uri != null) callback?.invoke(uri)
+            callbacks.create.deliver(uri)
         }
 
     private val openLauncher: ActivityResultLauncher<Array<String>> =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            val callback = onOpened
-            onOpened = null
-            if (uri != null) callback?.invoke(uri)
+            callbacks.open.deliver(uri)
         }
 
     private val folderLauncher: ActivityResultLauncher<Uri?> =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            val callback = onFolder
-            onFolder = null
-            if (uri != null) callback?.invoke(uri)
+            callbacks.folder.deliver(uri)
         }
 
     val actions = DocumentActions(
         createDocument = { suggestedName, onPicked ->
-            onCreated = { uri -> onPicked { block -> write(uri, block) } }
+            callbacks.create.expect { uri -> onPicked { block -> write(uri, block) } }
             createLauncher.launch(suggestedName)
         },
         openDocument = { onPicked ->
-            onOpened = { uri -> onPicked { block -> read(uri, block) } }
+            callbacks.open.expect { uri -> onPicked { block -> read(uri, block) } }
             // A zip export. Some providers label it octet-stream; the importer checks the content.
             openLauncher.launch(arrayOf(ZIP_MIME, "application/octet-stream"))
         },
         // The persistable permission is taken by BackupFolderStore.setFolder, not here.
         pickFolder = { onPicked ->
-            onFolder = { uri -> onPicked(uri.toString()) }
+            callbacks.folder.expect { uri -> onPicked(uri.toString()) }
             folderLauncher.launch(null)
         },
         // The Daylio import's other attachments: one-off writes, so no persistable permission.
         createInFolder = { onPicked ->
-            onFolder = { tree -> onPicked { name, mime, block -> createIn(tree, name, mime, block) } }
+            callbacks.folder.expect { tree -> onPicked { name, mime, block -> createIn(tree, name, mime, block) } }
             folderLauncher.launch(null)
         },
     )

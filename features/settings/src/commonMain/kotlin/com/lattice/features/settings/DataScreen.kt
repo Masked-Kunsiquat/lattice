@@ -49,7 +49,11 @@ fun DataScreen(
     val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
     val enabled = documents != null && !state.busy && !state.imported
     // Each time the screen comes back, ask again whether an import's photos are still unrestored.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshPhotoRecovery() }
+    // And whether automatic backup has stopped: days may have passed with nothing else changing.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshPhotoRecovery()
+        viewModel.recheckBackupHealth()
+    }
 
     Scaffold(
         modifier = modifier,
@@ -123,6 +127,14 @@ fun DataScreen(
             }
             auto.error?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+            auto.stoppedMessage?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("auto-backup-stopped"),
+                )
             }
             if (auto.folderUri != null) {
                 Text("Folder: ${folderLabel(auto.folderUri!!)}", style = MaterialTheme.typography.bodyMedium)

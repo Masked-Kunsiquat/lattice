@@ -30,6 +30,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
@@ -106,18 +109,42 @@ class EntryEditorViewModel(
     private var started = false
     private var entryId: Long? = null
 
+    init {
+        // Mirror the unsaved form into the saved state, so a background kill doesn't lose it. Nothing
+        // is touched before the load, which reads it first.
+        viewModelScope.launch {
+            // Only the saved fields: photo, error and saving flags don't re-encode the draft.
+            _state.filter { it.loaded }
+                .map { s -> if (!s.saved && s.isDirty) EditorDraft.of(s.text, s.mood, s.occurredAt) else null }
+                .distinctUntilChanged()
+                .collect { draft ->
+                    if (draft == null) {
+                        savedState.remove<String>(EDITOR_DRAFT_KEY)
+                        return@collect
+                    }
+                    val encoded = draft.encode()
+                    // Over the cap the last draft that fit stays: a kill then loses only the newest text.
+                    if (encoded.length <= DRAFT_TEXT_CAP) savedState[EDITOR_DRAFT_KEY] = encoded
+                }
+        }
+    }
+
     /** Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless. */
     fun load(id: Long?) {
         if (started) return
         started = true
         entryId = id
+        // A form kept from before a background kill: the owner was editing, so it wins.
+        val draft = EditorDraft.decode(savedState[EDITOR_DRAFT_KEY])
         if (id == null) {
             val now = clock.now()
             _state.update {
                 it.copy(
                     loaded = true,
                     isNew = true,
-                    occurredAt = now,
+                    text = draft?.text ?: it.text,
+                    mood = if (draft != null) draft.mood else it.mood,
+                    occurredAt = draft?.occurredAt ?: now,
                     zone = clock.timeZone(),
                     baseline = EditorBaseline(it.text, it.mood, now),
                 )
@@ -143,9 +170,9 @@ class EntryEditorViewModel(
                         loaded = true,
                         isNew = false,
                         isCheckIn = item.kind == EntryKind.CHECKIN,
-                        text = item.text,
-                        mood = item.mood,
-                        occurredAt = item.occurredAt,
+                        text = draft?.text ?: item.text,
+                        mood = if (draft != null) draft.mood else item.mood,
+                        occurredAt = draft?.occurredAt ?: item.occurredAt,
                         zone = clock.timeZone(),
                         trackers = item.trackers,
                         withPeople = item.withPeople,

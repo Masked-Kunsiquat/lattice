@@ -65,7 +65,7 @@ class BackupWorker(
             if (maintenance.hasPendingSwap()) {
                 Log.w(TAG, "an import's photo swap is still pending; backup deferred (attempt ${runAttemptCount + 1})")
                 // Same cap as other errors: then wait for the next day. Never a recorded success.
-                return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.success()
+                return retryOrGiveUp()
             }
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
@@ -82,11 +82,19 @@ class BackupWorker(
         } catch (e: BackupTooLargeException) {
             // An import would refuse this backup; retrying cannot shrink it. Nothing is recorded.
             Log.w(TAG, "backup is too large to restore; not written")
+            recordFailure()
             Result.failure()
         } catch (e: Exception) {
             Log.w(TAG, "backup failed (attempt ${runAttemptCount + 1})", e)
-            if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.success()
+            retryOrGiveUp()
         }
+    }
+
+    /** Retries until [MAX_ATTEMPTS]; the last attempt records the failure (the Data screen shows it) and stops for today. */
+    private suspend fun retryOrGiveUp(): Result {
+        if (runAttemptCount + 1 < MAX_ATTEMPTS) return Result.retry()
+        recordFailure()
+        return Result.success()
     }
 
     /** Streams the export into [sink] and returns how many photos it left out. */
@@ -106,9 +114,24 @@ class BackupWorker(
         }
     }
 
+    /**
+     * Records that automatic backup gave up, for the Data screen. Best effort: a preferences write
+     * that fails is logged, not thrown, so the run still ends as decided.
+     */
+    private suspend fun recordFailure() {
+        try {
+            store.recordFailure(clock.now())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not record the failed backup", e)
+        }
+    }
+
     private suspend fun lost(): Result {
         Log.w(TAG, "backup folder is no longer usable; clearing it")
         store.markLost()
+        recordFailure()
         return Result.success()
     }
 }

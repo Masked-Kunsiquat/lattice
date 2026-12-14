@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.features.journal.TestViewModels
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
@@ -43,6 +44,8 @@ class EntryEditorViewModelTest {
     private val now = Instant.parse("2026-12-04T12:00:00Z")
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
+    private val vms = TestViewModels()
+
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         val clock = FixedAppClock(now)
@@ -50,12 +53,13 @@ class EntryEditorViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle())
+        vm = vms.track(EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle()))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        // Stops every ViewModel the test made, so none outlives it and leaks into a later test.
+        vms.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -293,7 +297,7 @@ class EntryEditorViewModelTest {
         assertEquals(id, s.savedId)
         assertTrue(s.isNew)
 
-        val edit = EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle())
+        val edit = vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle()))
         edit.load(id)
         await { edit.state.first { it.loaded } }
         edit.setText("second")
@@ -301,5 +305,106 @@ class EntryEditorViewModelTest {
         val e = await { edit.state.first { it.saved } }
         assertEquals(id, e.savedId)
         assertFalse(e.isNew)
+    }
+
+    private fun editor(handle: SavedStateHandle) =
+        vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle))
+
+    private fun EntryEditorViewModel.loaded(): EntryEditorUiState = await { state.first { it.loaded } }
+
+    @Test fun newEntryDraftComesBackAfterRecreation() {
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null)
+        first.loaded()
+        first.setText("half written")
+        first.setMood(Mood(0.5, -1.0))
+
+        val second = editor(handle)
+        second.load(null)
+        val s = second.loaded()
+        assertEquals("half written", s.text)
+        assertEquals(Mood(0.5, -1.0), s.mood)
+        assertTrue(s.isDirty)
+    }
+
+    @Test fun existingEntryDraftWinsOverTheDatabase() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("saved text")
+        vm.save()
+        until { it.saved }
+        val id = await { journal.timeline().first().single() }.id
+
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(id)
+        first.loaded()
+        first.setText("edited")
+
+        val second = editor(handle)
+        second.load(id)
+        val s = second.loaded()
+        assertEquals("edited", s.text)
+        assertTrue(s.isDirty)
+        assertEquals("saved text", s.baseline?.text)
+    }
+
+    @Test fun cleanEditorSavesNoDraft() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("saved text")
+        vm.save()
+        until { it.saved }
+        val id = await { journal.timeline().first().single() }.id
+
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(id)
+        edit.loaded()
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
+
+    @Test fun savingClearsTheDraft() {
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("about to save")
+        assertNotNull(handle.get<String>("editor_draft"))
+        edit.save()
+        await { edit.state.first { it.saved } }
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
+
+    @Test fun overCapTextIsNotSaved() {
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("x".repeat(100_001))
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
+
+    @Test fun escapedTextOverTheCapIsNotSaved() {
+        // 60,000 newlines are under the character cap but encode to over 120,000 characters.
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("\n".repeat(60_000))
+        assertEquals(null, handle.get<String>("editor_draft"))
+    }
+
+    @Test fun goingOverTheCapKeepsTheLastDraftThatFit() {
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(null)
+        edit.loaded()
+        edit.setText("fits")
+        edit.setText("x".repeat(100_001))
+        val second = editor(handle)
+        second.load(null)
+        assertEquals("fits", second.loaded().text)
     }
 }

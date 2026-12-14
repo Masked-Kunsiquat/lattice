@@ -30,7 +30,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 
 /** What the user has entered so far; the screen state is this joined with the board and people. */
 private data class Form(
@@ -54,6 +59,45 @@ private data class Form(
 
 private const val RECENT_PEOPLE = 8
 
+/** The `SavedStateHandle` key of the check-in's unsaved form. */
+private const val CHECKIN_DRAFT_KEY = "checkin_draft"
+
+/** [Form]'s fields the owner entered, as kept in the saved state across a background kill. Enums by name. */
+@Serializable
+private data class SavedForm(
+    val face: String? = null,
+    val energy: String? = null,
+    val taps: List<SavedTap> = emptyList(),
+    val with: List<SavedWith> = emptyList(),
+    val note: String = "",
+)
+
+@Serializable private data class SavedTap(val trackerId: Long, val value: Double?)
+
+@Serializable private data class SavedWith(val personId: Long, val mode: String?)
+
+private fun Form.isEmpty() = face == null && energy == null && taps.isEmpty() && with.isEmpty() && note.isEmpty()
+
+private fun Form.toSavedForm() = SavedForm(
+    face = face?.name,
+    energy = energy?.name,
+    taps = taps.map { (id, v) -> SavedTap(id, v) },
+    with = with.map { (id, mode) -> SavedWith(id, mode?.name) },
+    note = note,
+)
+
+/** Null for a missing or unreadable draft; an unknown enum name restores as null (or drops its person's mode). */
+private fun readSavedForm(saved: String?): Form? {
+    val d = saved?.let { runCatching { Json.decodeFromString(SavedForm.serializer(), it) }.getOrNull() } ?: return null
+    return Form(
+        face = Face.entries.firstOrNull { it.name == d.face },
+        energy = EnergyStep.entries.firstOrNull { it.name == d.energy },
+        taps = d.taps.associate { it.trackerId to it.value },
+        with = d.with.associate { w -> w.personId to ContactMode.entries.firstOrNull { it.name == w.mode } },
+        note = d.note,
+    )
+}
+
 class CheckInViewModel(
     private val journal: JournalRepository,
     trackers: TrackerRepository,
@@ -68,6 +112,22 @@ class CheckInViewModel(
     private val queuedPhotos = mutableListOf<suspend () -> ByteArray>()
 
     init {
+        // A form kept from before a background kill comes back first, then is mirrored on every change.
+        readSavedForm(savedState[CHECKIN_DRAFT_KEY])?.let { kept -> form.value = kept }
+        viewModelScope.launch {
+            // Only the saved fields: photo, error and saving flags don't re-encode the draft.
+            form.map { f -> if (f.saved || f.isEmpty()) null else f.toSavedForm() }
+                .distinctUntilChanged()
+                .collect { saved ->
+                    if (saved == null) {
+                        savedState.remove<String>(CHECKIN_DRAFT_KEY)
+                        return@collect
+                    }
+                    val encoded = Json.encodeToString(SavedForm.serializer(), saved)
+                    // Over the cap the last form that fit stays: a kill then loses only the newest text.
+                    if (encoded.length <= DRAFT_TEXT_CAP) savedState[CHECKIN_DRAFT_KEY] = encoded
+                }
+        }
         // After a recreation, the photos staged so far come back from the saved state.
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY)
         if (saved != null) {
@@ -150,8 +210,10 @@ class CheckInViewModel(
     fun resetTracker(id: Long) = form.update { it.copy(taps = it.taps - id) }
 
     /** Sets a value tracker's number; null removes the tap. */
+    /** A value that isn't finite ("1e309" parses as infinity) counts as no value: JSON and the backup can't hold it. */
     fun setTrackerValue(id: Long, value: Double?) = form.update { f ->
-        f.copy(taps = if (value == null) f.taps - id else f.taps + (id to value))
+        val kept = value?.takeIf { it.isFinite() }
+        f.copy(taps = if (kept == null) f.taps - id else f.taps + (id to kept))
     }
 
     fun toggleWith(personId: Long) = form.update { f ->
