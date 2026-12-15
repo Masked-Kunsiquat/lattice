@@ -297,6 +297,21 @@ class DaylioImporterTest {
     }
 
     @Test
+    fun distinctPhotosOverTheWriteCapAreRefusedToo() = runTest {
+        // Each member's first copy has no known size before it is stored: checked after it instead.
+        val capped = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = DAYLIO_PHOTO_CAP, photoWriteCap = JPEG.size + 4L, photosReady = { true })
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1)), entry(2, 1_650_100_000_000L, assets = listOf(2))),
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('b'), 1)),
+        )
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG, "p/${checksum('b')}" to JPEG + byteArrayOf(1)))
+        val result = capped.import(backup, rowsFor(doc), open, walker)
+        assertEquals(DAYLIO_TOO_MUCH_PHOTO_DATA, assertIs<DataResult.Error>(result).throwable.message)
+        assertEquals(0, dao.entries().size)
+        assertEquals(0, dao.photos().size)
+    }
+
+    @Test
     fun photoDataUnderTheWriteCapComesIn() = runTest {
         val copy = JPEG.size.toLong()
         val capped = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = DAYLIO_PHOTO_CAP, photoWriteCap = copy * 3, photosReady = { true })

@@ -115,14 +115,17 @@ class DaylioImporter internal constructor(
                     val refs = ArrayDeque<PhotoRef>()
                     repeat(uses[asset.id] ?: 0) {
                         if (bytes != null) {
-                            // Checked before each copy: past the cap the import stops, and the copies
-                            // already stored have no rows (the sweep removes them).
+                            // Checked before each copy of a member whose copy size is known, and after
+                            // every copy (a member's first has no size until it is stored), so the rows
+                            // never commit over the cap. Copies already stored have no rows: the sweep
+                            // removes them, and at most one copy goes past the cap first.
                             if (photoBytes + perCopy > photoWriteCap) throw AppError.ValidationError.InvalidInput(DAYLIO_TOO_MUCH_PHOTO_DATA)
                             storeOne(bytes)?.let { (ref, size) ->
                                 refs.addLast(ref)
                                 photoBytes += size
                                 perCopy = size
                             }
+                            if (photoBytes > photoWriteCap) throw AppError.ValidationError.InvalidInput(DAYLIO_TOO_MUCH_PHOTO_DATA)
                         }
                         onProgress(++done, total)
                     }
