@@ -44,12 +44,14 @@ fun Face.label(): String = when (this) {
 /**
  * A row of five face buttons, worst to best. Each is a 48dp+ touch target. [selected] is
  * highlighted; tapping a face calls [onSelect] (the timeline uses it to start a check-in).
+ * [label] names the row for TalkBack when a screen has more than one ("From mood: Good").
  */
 @Composable
 fun MoodFaces(
     selected: Face?,
     onSelect: (Face) -> Unit,
     modifier: Modifier = Modifier,
+    label: String? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -62,7 +64,7 @@ fun MoodFaces(
                 modifier = Modifier
                     .widthIn(min = 56.dp)
                     .heightIn(min = 56.dp)
-                    .semantics { contentDescription = face.label() }
+                    .semantics { contentDescription = label?.let { "$it: ${face.label()}" } ?: face.label() }
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(face) }),
                 shape = CircleShape,
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,

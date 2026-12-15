@@ -126,6 +126,14 @@ class MoreFiltersViewModelTest {
         assertEquals(SearchFilter(), v.settled { true }.draft)
     }
 
+    @Test fun aFailedCountSaysSo() {
+        entry("Walked the dog")
+        // The search index gone: the count's query fails.
+        await { db.useWriterConnection { it.execSQL("DROP TABLE entries_fts") } }
+        val s = vm(handleFor(SearchFilter(text = "dog"))).settled { it.countFailed }
+        assertEquals(null, s.count)
+    }
+
     @Test fun offersTrackersPlacesAndContexts() {
         entry("Bench ~park +work")
         val s = vm(handleFor(SearchFilter())).settled { it.trackers.isNotEmpty() && it.places.isNotEmpty() }

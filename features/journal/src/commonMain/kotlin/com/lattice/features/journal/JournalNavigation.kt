@@ -115,20 +115,26 @@ data class MoreFiltersDestination(val filter: String)
 /** The key screen B sets on screen A's entry when "Show N entries" is tapped: the filter as JSON. */
 const val MORE_FILTERS_RESULT = "more_filters_result"
 
+/** Opens screen B over search; ignored unless search is on top (a tap on a screen already leaving). */
 fun NavController.openMoreFilters(filter: SearchFilter) {
+    if (currentBackStackEntry?.destination?.hasRoute<SearchDestination>() != true) return
     navigate(MoreFiltersDestination(Json.encodeToString(filter))) { launchSingleTop = true }
 }
 
-/** Hands screen B's filter to the search screen under it and goes back there. */
+/**
+ * Hands screen B's filter to the search screen under it and goes back there. Only while screen B is
+ * on top, so a second tap (or one after Back) never hands it to another screen or pops search.
+ */
 fun NavController.returnMoreFilters(filter: SearchFilter) {
+    if (currentBackStackEntry?.destination?.hasRoute<MoreFiltersDestination>() != true) return
     previousBackStackEntry?.savedStateHandle?.set(MORE_FILTERS_RESULT, Json.encodeToString(filter))
     popBackStack()
 }
 
 fun NavGraphBuilder.moreFiltersScreen(onShow: (SearchFilter) -> Unit, onBack: () -> Unit) {
-    composable<MoreFiltersDestination> { entry ->
-        // A second tap while the screen leaves would hand the filter to the screen under search and pop it too.
-        MoreFiltersScreen(onShow = resumedOnly(entry.lifecycle, onShow), onBack = onBack)
+    composable<MoreFiltersDestination> {
+        // Not resumedOnly: a tap during the enter transition must work. returnMoreFilters guards a second tap.
+        MoreFiltersScreen(onShow = onShow, onBack = onBack)
     }
 }
 
@@ -211,4 +217,9 @@ fun NavGraphBuilder.checkInScreen(onDone: () -> Unit) {
     composable<CheckInDestination> { entry ->
         CheckInScreen(face = entry.toRoute<CheckInDestination>().face, onDone = onDone)
     }
+}
+
+/** Leaves screen B without its filters. Does nothing once it is gone (Back tapped while Show leaves). */
+fun NavController.leaveMoreFilters() {
+    popBackStack<MoreFiltersDestination>(inclusive = true)
 }

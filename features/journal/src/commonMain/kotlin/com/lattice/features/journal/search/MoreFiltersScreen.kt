@@ -30,6 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.search.DateRange
@@ -69,8 +71,9 @@ fun MoreFiltersScreen(
 }
 
 /** The button: "Done" for an empty draft, "No entries match" (disabled) at 0, else "Show N entries". */
-internal fun showLabel(draft: SearchFilter, count: Int?): String = when {
+internal fun showLabel(draft: SearchFilter, count: Int?, countFailed: Boolean = false): String = when {
     draft.isEmpty -> "Done"
+    count == null && countFailed -> "Couldn't count. Show entries"
     count == null -> "Show entries"
     count == 0 -> "No entries match"
     count == 1 -> "Show 1 entry"
@@ -104,7 +107,7 @@ internal fun MoreFiltersContent(
                 onClick = { onShow(f) },
                 enabled = f.isEmpty || state.count != 0,
                 modifier = Modifier.fillMaxWidth().padding(Spacing.screen),
-            ) { Text(showLabel(f, state.count)) }
+            ) { Text(showLabel(f, state.count, state.countFailed)) }
         },
     ) { padding ->
         Column(
@@ -128,7 +131,8 @@ internal fun MoreFiltersContent(
                             selected = pf.how == how,
                             onClick = { onEdit { it.withHow(pf.personId, how) } },
                             shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                            modifier = Modifier.testTag("how-${pf.personId}-$how"),
+                            // Each person has a row of these: the name says whose it is.
+                            modifier = Modifier.testTag("how-${pf.personId}-$how").semantics { contentDescription = "$name: ${label.lowercase()}" },
                         ) { Text(label) }
                     }
                 }
@@ -136,9 +140,9 @@ internal fun MoreFiltersContent(
 
             Section("Mood")
             Text("From", style = MaterialTheme.typography.labelLarge)
-            MoodFaces(selected = f.mood?.from, onSelect = { face -> onEdit { it.withMoodEnd(face, it.mood?.to) } })
+            MoodFaces(selected = f.mood?.from, label = "From mood", onSelect = { face -> onEdit { it.withMoodEnd(face, it.mood?.to) } })
             Text("To", style = MaterialTheme.typography.labelLarge)
-            MoodFaces(selected = f.mood?.to, onSelect = { face -> onEdit { it.withMoodEnd(it.mood?.from, face) } })
+            MoodFaces(selected = f.mood?.to, label = "To mood", onSelect = { face -> onEdit { it.withMoodEnd(it.mood?.from, face) } })
             FilterChip(selected = f.mood == null, onClick = { onEdit { it.withMoodEnd(null, null) } }, label = { Text("Any mood") })
 
             Section("Trackers")
@@ -154,16 +158,19 @@ internal fun MoreFiltersContent(
                 AssistChip(onClick = { addingTracker = true }, label = { Text("+ Add tracker") })
             }
 
+            // The draft's own too: one no entry uses any more (or a list that failed to load) must still show, to be removed.
+            val places = (state.places + f.places.sorted()).distinct()
+            val contexts = (state.contexts + f.contexts.sorted()).distinct()
             Section("Places")
-            if (state.places.isEmpty()) EmptyState("No places yet. Add ~place to an entry.")
+            if (places.isEmpty()) EmptyState("No places yet. Add ~place to an entry.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                state.places.forEach { p -> FilterChip(selected = p in f.places, onClick = { onEdit { it.togglePlace(p) } }, label = { Text("~$p") }) }
+                places.forEach { p -> FilterChip(selected = p in f.places, onClick = { onEdit { it.togglePlace(p) } }, label = { Text("~$p") }) }
             }
 
             Section("Contexts")
-            if (state.contexts.isEmpty()) EmptyState("No contexts yet. Add +context to an entry.")
+            if (contexts.isEmpty()) EmptyState("No contexts yet. Add +context to an entry.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                state.contexts.forEach { c -> FilterChip(selected = c in f.contexts, onClick = { onEdit { it.toggleContext(c) } }, label = { Text("+$c") }) }
+                contexts.forEach { c -> FilterChip(selected = c in f.contexts, onClick = { onEdit { it.toggleContext(c) } }, label = { Text("+$c") }) }
             }
 
             Section("Kind")

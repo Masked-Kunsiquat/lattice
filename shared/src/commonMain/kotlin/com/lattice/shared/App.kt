@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.journal.returnMoreFilters
 import com.lattice.features.journal.openMoreFilters
+import com.lattice.features.journal.leaveMoreFilters
 import com.lattice.features.journal.moreFiltersScreen
 import com.lattice.features.journal.searchScreen
 import com.lattice.features.journal.SearchDestination
@@ -143,7 +144,7 @@ fun App(
                     )
                     moreFiltersScreen(
                         onShow = { navController.returnMoreFilters(it) },
-                        onBack = { navController.popBackStack() },
+                        onBack = { navController.leaveMoreFilters() },
                     )
                     entryScreen(
                         onEdit = { navController.navigate(EntryEditorDestination(it)) },

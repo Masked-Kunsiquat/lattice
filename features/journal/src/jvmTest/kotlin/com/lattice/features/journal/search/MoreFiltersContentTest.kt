@@ -1,6 +1,13 @@
 package com.lattice.features.journal.search
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
@@ -130,4 +137,33 @@ class MoreFiltersContentTest {
         onNodeWithText("Add").assertIsEnabled().performClick()
         assertEquals(TrackerCondition(1, TrackerTest.Below(6.5)), added)
     }
+
+    @Test fun aPlaceOrContextNoLongerInUseStillShowsAndCanBeRemoved() = runComposeUiTest {
+        show(MoreFiltersUiState(draft = SearchFilter(places = setOf("cafe"), contexts = setOf("gym")), places = listOf("park")))
+        onNodeWithText("+gym").performScrollTo().assertExists()
+        onNodeWithText("~cafe").performScrollTo().performClick()
+        assertEquals(emptySet(), draft.places)
+    }
+
+    @Test fun aFailedCountSaysSoAndStillShows() = runComposeUiTest {
+        val f = SearchFilter(kind = EntryKind.ENTRY)
+        show(MoreFiltersUiState(draft = f, countFailed = true))
+        onNodeWithText("Couldn't count. Show entries").assertIsEnabled().performClick()
+        assertEquals(listOf(f), shown)
+    }
+
+    @Test fun talkBackLabels() = runComposeUiTest {
+        show(MoreFiltersUiState(draft = SearchFilter(people = listOf(PersonFilter(1, PersonFilter.How.EITHER))), people = listOf(sam)))
+        onNodeWithContentDescription("From mood: Good").assertExists()
+        onNodeWithContentDescription("To mood: Good").assertExists()
+        onNodeWithTag("how-1-WITH").assert(hasContentDescription("Sam Ito: with"))
+    }
+
+    @Test fun theTrackerDialogReadsWell() = runComposeUiTest {
+        setContent { LatticeTheme { TrackerConditionDialog(listOf(sleep, coffee), onAdd = {}, onDismiss = {}) } }
+        onNodeWithText("☕ Coffee").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        onNodeWithText("😴 Sleep").performClick()
+        onNodeWithTag("tracker-amount").assert(hasText("Amount"))
+    }
 }
+
