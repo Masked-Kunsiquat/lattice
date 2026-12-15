@@ -102,22 +102,24 @@ class PersonViewModelTest {
     @Test fun saveRenamesAndKeepsOldHandleAsAlias() {
         val sam = create("Sam", "sam")
         vm.open(sam)
-        var saved = false
-        vm.save("Samuel", "samuel") { saved = true }
+        // The callback runs on the save's own thread, after the state the test waits for.
+        val saved = CompletableDeferred<Unit>()
+        vm.save("Samuel", "samuel") { saved.complete(Unit) }
         val s = await { vm.state.first { it.page?.person?.displayName == "Samuel" } }
         assertEquals(listOf("samuel", "sam"), s.page!!.handles.map { it.handle })
-        assertEquals(true, saved)
+        await { saved.await() }
         assertNull(vm.editError.value)
     }
 
     @Test fun renameToOwnCurrentHandleSucceeds() {
         val sam = create("Sam", "sam")
         vm.open(sam)
-        var saved = false
-        vm.save("Samuel", "sam") { saved = true }
+        // The callback runs on the save's own thread, after the state the test waits for.
+        val saved = CompletableDeferred<Unit>()
+        vm.save("Samuel", "sam") { saved.complete(Unit) }
         val s = await { vm.state.first { it.page?.person?.displayName == "Samuel" } }
         assertEquals(listOf("sam"), s.page!!.handles.map { it.handle })
-        assertEquals(true, saved)
+        await { saved.await() }
         assertNull(vm.editError.value)
     }
 
@@ -126,11 +128,12 @@ class PersonViewModelTest {
         vm.open(sam)
         vm.save("Sam", "samuel") { }
         await { vm.state.first { it.page?.handles?.firstOrNull()?.handle == "samuel" } }
-        var saved = false
-        vm.save("Sam", "sam") { saved = true }
+        // The callback runs on the save's own thread, after the state the test waits for.
+        val saved = CompletableDeferred<Unit>()
+        vm.save("Sam", "sam") { saved.complete(Unit) }
         val s = await { vm.state.first { it.page?.handles?.firstOrNull()?.handle == "sam" } }
         assertEquals(listOf("sam", "samuel"), s.page!!.handles.map { it.handle })
-        assertEquals(true, saved)
+        await { saved.await() }
         assertNull(vm.editError.value)
     }
 
