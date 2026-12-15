@@ -1,0 +1,47 @@
+# Lattice
+
+[![CI](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/ci.yml)
+
+A local-first Android journal: mood check-ins, free-text entries, people and trackers. No account, no cloud, no network permission. Everything stays on the phone, encrypted.
+
+## Features
+
+- **Journal**: a timeline of check-ins and free-text entries. `@person`, `~place` and `+context` in the text are picked up on save.
+- **Check-ins**: a mood face plus a board of trackers (toggles, counts and values such as hours of sleep), with "Today so far".
+- **Search**: entry text, people, mood range, places, contexts, kind, dates and tracker conditions.
+- **People**: who you were with and who you mentioned, plus notes, likes, dislikes and labels, and a daily Today digest.
+- **Photos**: stripped of metadata and stored encrypted.
+- **Suggestions**: optional, on supported phones; Gemini Nano runs on the device and suggests details about people from an entry.
+- **Backups**: zip export and import, daily automatic backups to a folder you choose, and import from Daylio.
+
+## Privacy
+
+- The database is SQLCipher, with its key wrapped by the Android Keystore.
+- Each photo file is encrypted with AES-256-GCM.
+- The APK requests no `INTERNET` permission, and CI checks that it doesn't.
+- Android backup and device transfer are off.
+
+## Tech stack
+
+Kotlin Multiplatform and Compose Multiplatform (Android today; JVM and iOS compile in CI), Room KMP with SQLCipher, Koin, Kermit, Coil, WorkManager and ML Kit GenAI (Gemini Nano).
+
+```
+app/               Android entry point, workers, ML Kit
+shared/            App() and navigation
+core/data          database, repositories, backup, search, Daylio import
+core/ui            theme and shared components
+core/ai            Nano contracts and prompts
+core/sample        debug-only sample data
+features/journal   timeline, editor, check-in, search, photos
+features/people    people, Today digest
+features/settings  settings, reminders, data
+```
+
+## Building
+
+```bash
+./gradlew assembleDebug    # debug build: com.lattice.debug, a separate app with its own data
+./gradlew test             # JVM and Android host tests
+```
+
+Release builds are signed by `tools/build-release.sh` locally, and by `release.yml` when a `v*` tag is pushed to `main`. See [CHANGELOG.md](CHANGELOG.md) for releases.
