@@ -12,6 +12,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.lattice.features.journal.photos.PhotoViewerDestination
+import com.lattice.core.data.search.SearchFilter
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,6 +40,8 @@ class NavOptionsTest {
                 composable<EntryEditorDestination> {}
                 composable<EntryDestination> {}
                 composable<PhotoViewerDestination> {}
+                composable<SearchDestination> {}
+                composable<MoreFiltersDestination> {}
             }
         }
         runOnIdle { block(nav) }
@@ -122,4 +126,51 @@ class NavOptionsTest {
         tap(2)
         assertEquals(listOf(1), opened)
     }
+
+    private fun NavHostController.onTop(): String = currentBackStackEntry!!.destination.route.orEmpty()
+
+    @Test fun oddCharactersSurviveTheMoreFiltersRoute() = withNav { nav ->
+        val f = SearchFilter(text = "\"the dog\" 100% a/b?c#d&e=1 + ~x 😀 é", places = setOf("café/bar?"))
+        nav.navigate(SearchDestination)
+        nav.openMoreFilters(f)
+        val route = nav.currentBackStackEntry!!.toRoute<MoreFiltersDestination>()
+        assertEquals(f, Json.decodeFromString<SearchFilter>(route.filter))
+    }
+
+    @Test fun showTwiceHandsBackOnceAndLeavesSearchOpen() = withNav { nav ->
+        val f = SearchFilter(places = setOf("cafe"))
+        nav.navigate(SearchDestination)
+        nav.openMoreFilters(SearchFilter())
+        nav.returnMoreFilters(f)
+        nav.currentBackStackEntry!!.savedStateHandle.remove<String>(MORE_FILTERS_RESULT)
+        nav.returnMoreFilters(f)
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<SearchDestination>(), nav.onTop())
+        assertEquals(null, nav.currentBackStackEntry!!.savedStateHandle.get<String>(MORE_FILTERS_RESULT), "a second Show is ignored")
+    }
+
+    @Test fun backRightAfterShowLeavesSearchOpen() = withNav { nav ->
+        nav.navigate(SearchDestination)
+        nav.openMoreFilters(SearchFilter())
+        nav.returnMoreFilters(SearchFilter(places = setOf("cafe")))
+        nav.leaveMoreFilters()
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<SearchDestination>(), nav.onTop())
+        assertTrue(nav.currentBackStackEntry!!.savedStateHandle.get<String>(MORE_FILTERS_RESULT) != null, "the filter handed back is kept")
+    }
+
+    @Test fun backFromALeavingMoreFiltersNeverClosesWhatOpenedOverIt() = withNav { nav ->
+        nav.navigate(SearchDestination)
+        nav.openMoreFilters(SearchFilter())
+        // Something opens over More filters (the "Check in" shortcut, say), then a late Back reaches More filters.
+        nav.navigate(EntryDestination(5))
+        nav.leaveMoreFilters()
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryDestination>(), nav.onTop())
+    }
+
+    @Test fun moreFiltersOpensOnlyFromSearch() = withNav { nav ->
+        nav.navigate(SearchDestination)
+        nav.navigate(EntryDestination(5))
+        nav.openMoreFilters(SearchFilter())
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryDestination>(), nav.onTop())
+    }
 }
+

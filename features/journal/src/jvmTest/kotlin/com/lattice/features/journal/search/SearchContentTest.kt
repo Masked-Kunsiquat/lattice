@@ -1,6 +1,19 @@
 package com.lattice.features.journal.search
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import kotlinx.serialization.json.Json
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -143,4 +156,54 @@ class SearchContentTest {
         assertEquals(LocalDate(2026, 12, 4), filters.single().dates?.from)
         assertEquals(LocalDate(2026, 12, 10), filters.single().dates?.to)
     }
+
+    @Test fun aChipReadsAsRemoveNotTimes() = runComposeUiTest {
+        show(SearchUiState(filter = SearchFilter(places = setOf("cafe")), phase = SearchUiState.Phase.DONE))
+        val chip = onNode(hasText("~cafe", substring = true))
+        chip.assert(SemanticsMatcher("click label is Remove ~cafe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Remove ~cafe" })
+        chip.assert(SemanticsMatcher("no ×") { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().none { "×" in it.text } })
+    }
+
+    @Test fun aLongPasteIsCutNotRefused() = runComposeUiTest {
+        val text = TextFieldState()
+        show(SearchUiState(), text)
+        onNodeWithTag("search-field").performTextInput("word ".repeat(300))
+        waitForIdle()
+        assertEquals(SEARCH_TEXT_CAP, text.text.length)
+    }
+
+    @Test fun theBoxTakesFocusOnlyOnTheFirstOpening() = runComposeUiTest {
+        var focusOnOpen by mutableStateOf(true)
+        var shown by mutableStateOf(true)
+        var requests = 0
+        setContent {
+            val holder = rememberSaveableStateHolder()
+            // Like the back stack: the screen leaves composition while another is on top, its saved state kept.
+            if (shown) holder.SaveableStateProvider("search") { FocusOnFirstOpening(focusOnOpen) { requests++ } }
+        }
+        waitForIdle()
+        assertEquals(1, requests)
+        shown = false
+        waitForIdle()
+        shown = true
+        waitForIdle()
+        assertEquals(1, requests, "coming back is not opening")
+        // The last chip removed: the filter is empty again, but the screen is not opening.
+        focusOnOpen = false
+        waitForIdle()
+        focusOnOpen = true
+        waitForIdle()
+        assertEquals(1, requests, "an emptied filter is not opening")
+    }
+
+    @Test fun aHandedBackFilterIsAppliedAndAlwaysCleared() {
+        val applied = mutableListOf<SearchFilter>()
+        var cleared = 0
+        takeMoreFiltersResult(Json.encodeToString(SearchFilter(places = setOf("cafe"))), { applied += it }, { cleared++ })
+        takeMoreFiltersResult("not json", { applied += it }, { cleared++ })
+        takeMoreFiltersResult(null, { applied += it }, { cleared++ })
+        assertEquals(listOf(SearchFilter(places = setOf("cafe"))), applied)
+        assertEquals(2, cleared)
+    }
 }
+

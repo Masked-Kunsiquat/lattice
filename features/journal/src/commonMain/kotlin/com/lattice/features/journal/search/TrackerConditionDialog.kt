@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
@@ -55,7 +56,7 @@ internal fun TrackerConditionDialog(
                         Text(
                             "${t.emoji} ${t.label}",
                             style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.fillMaxWidth().clickable { pickedId = t.id; negative = false; amount = "" }.padding(vertical = Spacing.item),
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { pickedId = t.id; negative = false; amount = "" }.padding(vertical = Spacing.item),
                         )
                     }
                 } else {
@@ -73,6 +74,7 @@ internal fun TrackerConditionDialog(
                             value = amount,
                             onValueChange = { amount = it.take(12) },
                             singleLine = true,
+                            label = { Text("Amount") },
                             suffix = picked.unit?.let { u -> { Text(u) } },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth().testTag("tracker-amount"),

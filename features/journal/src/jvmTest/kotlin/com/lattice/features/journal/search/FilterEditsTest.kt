@@ -71,6 +71,14 @@ class FilterEditsTest {
         assertNull(parseAmount("abc"))
         assertNull(parseAmount("-1"))
         assertNull(parseAmount("NaN"))
+        // A grouping comma is not a decimal point: "1,000" must not search for 1.
+        assertNull(parseAmount("1,000"))
+        assertNull(parseAmount("1.000,5"))
+        assertNull(parseAmount("1,000.5"))
+        assertEquals(1.25, parseAmount("1,25"))
+        // No one groups thousands after a 0: a three-digit fraction is still a decimal.
+        assertEquals(0.125, parseAmount("0,125"))
+        assertNull(parseAmount("12,500"))
     }
 
     @Test fun trackerChipLabels() {

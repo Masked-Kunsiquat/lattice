@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,6 +39,13 @@ internal const val SEARCH_PAGE = 50
  */
 internal const val SEARCH_TEXT_CAP = 1_000
 
+/** Where text is cut to [SEARCH_TEXT_CAP]: never inside a surrogate pair. */
+internal fun searchTextCut(s: CharSequence): Int = when {
+    s.length <= SEARCH_TEXT_CAP -> s.length
+    s[SEARCH_TEXT_CAP - 1].isHighSurrogate() -> SEARCH_TEXT_CAP - 1
+    else -> SEARCH_TEXT_CAP
+}
+
 /** How long typing must pause before the text is searched. */
 internal const val TYPING_DEBOUNCE_MS = 200L
 
@@ -56,8 +62,10 @@ class SearchViewModel(
     trackers: TrackerRepository,
     private val clock: AppClock,
 ) : ViewModel() {
+    /** A page of results; [filter] is the one it was searched for (null: none yet). */
     private data class Page(
         val phase: SearchUiState.Phase,
+        val filter: SearchFilter? = null,
         val results: List<SearchResult> = emptyList(),
         val endReached: Boolean = false,
         val failed: Boolean = false,
@@ -74,8 +82,18 @@ class SearchViewModel(
     /** The generation a page is loading for, if any: a page for an older filter never blocks the current one. */
     private var loadingFor: Int? = null
     private var resumedOnce = false
+    /** The screen is not on top (an entry or More filters is). */
+    private var away = false
+    /** Filters were handed back while away: they searched (or needed nothing), so the coming resume skips its refresh. */
+    private var skipNextRefresh = false
 
-    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places, trackers.all()) { f, p, everyone, placeList, trackerList ->
+    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places, trackers.all()) { f, loaded, everyone, placeList, trackerList ->
+        // A page searched for another filter is never shown under this one: it loads from nothing (a refresh keeps its filter, so its rows stay).
+        val p = when {
+            loaded.filter == f -> loaded
+            f.isEmpty -> Page(SearchUiState.Phase.IDLE)
+            else -> Page(SearchUiState.Phase.LOADING)
+        }
         SearchUiState(
             filter = f,
             phase = p.phase,
@@ -92,7 +110,8 @@ class SearchViewModel(
 
     init {
         viewModelScope.launch {
-            text.drop(1).debounce(TYPING_DEBOUNCE_MS).collect { t -> filter.update { it.copy(text = t) } }
+            // The first value is the filter's own text: applying it again changes nothing (equal values are skipped).
+            text.debounce(TYPING_DEBOUNCE_MS).collect { t -> filter.update { it.copy(text = t) } }
         }
         viewModelScope.launch {
             filter.collectLatest { f ->
@@ -107,7 +126,7 @@ class SearchViewModel(
 
     /** The search box's text; it is searched once typing pauses. */
     fun onText(value: String) {
-        text.value = value.take(SEARCH_TEXT_CAP)
+        text.value = value.take(searchTextCut(value))
     }
 
     /** Applies [next] at once, keeping the box's latest text (typed text is the box's to set). */
@@ -122,10 +141,11 @@ class SearchViewModel(
     fun loadMore() {
         val current = page.value
         val gen = generation
-        if (loadingFor == gen || current.phase != SearchUiState.Phase.DONE || current.endReached || current.failed) return
+        val f = filter.value
+        // Not on a page of an older filter: its next rows would be appended under this one.
+        if (loadingFor == gen || current.filter != f || current.phase != SearchUiState.Phase.DONE || current.endReached || current.failed) return
         loadingFor = gen
         page.value = current.copy(moreFailed = false)
-        val f = filter.value
         viewModelScope.launch {
             try {
                 val r = search.search(f, SEARCH_PAGE, current.results.size)
@@ -146,10 +166,31 @@ class SearchViewModel(
     /**
      * The screen came to the front. The first time is its opening, which already searched; later
      * ones (back from an entry that may have changed) search again. Kept here, not in the
-     * composition, because the screen leaves composition while an entry is open.
+     * composition, because the screen leaves composition while an entry is open. [filtersHandedBack]:
+     * screen B handed filters back, which search on their own.
      */
-    fun onScreenResumed() {
-        if (resumedOnce) refresh() else resumedOnce = true
+    fun onScreenResumed(filtersHandedBack: Boolean = false) {
+        // Back from More filters with its filters, pending or already taken: [takeHandBack] searches what is needed.
+        val skip = filtersHandedBack || skipNextRefresh
+        skipNextRefresh = false
+        away = false
+        if (resumedOnce && !skip) refresh()
+        resumedOnce = true
+    }
+
+    fun onScreenPaused() {
+        away = true
+    }
+
+    /**
+     * Screen B's filters, handed back. A changed filter searches at once. An unchanged one searches
+     * nothing (screen B changes no entries), unless its search had failed: that one tries again.
+     */
+    fun takeHandBack(next: SearchFilter) {
+        val before = filter.value
+        setFilter(next)
+        if (filter.value == before && page.value.failed) refresh()
+        if (away) skipNextRefresh = true
     }
 
     /** Runs the search again (the screen came back to the front), keeping as many rows as are shown. */
@@ -173,17 +214,18 @@ class SearchViewModel(
     private suspend fun firstPage(f: SearchFilter, size: Int) {
         val gen = ++generation
         if (f.isEmpty) {
-            page.value = Page(SearchUiState.Phase.IDLE)
+            page.value = Page(SearchUiState.Phase.IDLE, f)
             return
         }
-        page.update { it.copy(phase = SearchUiState.Phase.LOADING) }
+        // The same filter again (a refresh) keeps its rows while it loads; another one starts from nothing.
+        page.update { if (it.filter == f) it.copy(phase = SearchUiState.Phase.LOADING, failed = false) else Page(SearchUiState.Phase.LOADING, f) }
         // The repository returns at most MAX_SEARCH_PAGE rows, so a longer reload is not the end when it fills that.
         val asked = minOf(size, MAX_SEARCH_PAGE)
         val r = search.search(f, asked, 0)
         if (gen != generation) return
         page.value = when (r) {
-            is DataResult.Success -> Page(SearchUiState.Phase.DONE, r.data.map { result(it, f) }, endReached = r.data.size < asked)
-            else -> Page(SearchUiState.Phase.DONE, endReached = true, failed = true)
+            is DataResult.Success -> Page(SearchUiState.Phase.DONE, f, r.data.map { result(it, f) }, endReached = r.data.size < asked)
+            else -> Page(SearchUiState.Phase.DONE, f, endReached = true, failed = true)
         }
     }
 
