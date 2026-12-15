@@ -11,6 +11,7 @@ import com.lattice.core.data.util.DataResult
  * A [BackupTransfer] with scripted results. [export] writes [exportBytes] to the sink and
  * returns [exportResult]; [prepareImport] reads the whole source into [importedBytes] and
  * returns [prepareResult]; [commitImport] and [discard] record the import they were given.
+ * [commitImport] first waits for [commitGate] when one is set.
  * [discard] first waits for [discardGate] when one is set, then throws [discardFailure] when one is set.
  */
 class FakeBackupTransfer : BackupTransfer {
@@ -18,6 +19,7 @@ class FakeBackupTransfer : BackupTransfer {
     var exportResult: DataResult<ExportReport> = DataResult.Success(ExportReport(photosLeftOut = 0))
     var prepareResult: DataResult<PreparedImport>? = null
     var commitResult: DataResult<Unit> = DataResult.Success(Unit)
+    var commitGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var discardGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var discardFailure: Throwable? = null
 
@@ -48,6 +50,7 @@ class FakeBackupTransfer : BackupTransfer {
 
     override suspend fun commitImport(prepared: PreparedImport): DataResult<Unit> {
         committed += prepared
+        commitGate?.await()
         return commitResult
     }
 
