@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -73,6 +74,11 @@ class CheckInViewModelTest {
     }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    // The form is mirrored into the saved state by its own coroutine, which can still be running on a
+    // database thread when a state the test waited for arrives: wait for the mirror, never read it once.
+    private fun awaitSaved(handle: SavedStateHandle, key: String, ready: (String?) -> Boolean): String? =
+        await { while (!ready(handle.get<String>(key))) delay(5); handle.get<String>(key) }
 
     private fun loaded(): CheckInUiState = await { vm.state.first { it.board.isNotEmpty() } }
 
@@ -256,6 +262,7 @@ class CheckInViewModelTest {
         first.toggleWith(sam)
         first.setMode(sam, ContactMode.CALL)
         first.setNote("n")
+        awaitSaved(handle, "checkin_draft") { it?.contains("\"n\"") == true }
 
         val second = checkIn(handle)
         val s = await {
@@ -285,7 +292,7 @@ class CheckInViewModelTest {
         assertNotNull(handle.get<String>("checkin_draft"))
         c.save()
         await { c.state.first { it.saved } }
-        assertEquals(null, handle.get<String>("checkin_draft"))
+        assertEquals(null, awaitSaved(handle, "checkin_draft") { it == null })
     }
 
     @Test fun overCapNoteIsNotSaved() {
@@ -307,6 +314,7 @@ class CheckInViewModelTest {
         val c = checkIn(handle)
         c.setNote("fits")
         c.setNote("x".repeat(100_001))
+        awaitSaved(handle, "checkin_draft") { it?.contains("fits") == true }
         val second = checkIn(handle)
         assertEquals("fits", await { second.state.first { it.board.isNotEmpty() } }.note)
     }
@@ -382,14 +390,14 @@ class CheckInViewModelTest {
         await { first.state.first { it.board.isNotEmpty() } }
         first.selectFace(Face.GOOD)
         first.setNote("before home")
-        val kept = handle.get<String>("checkin_draft")!!
+        val kept = awaitSaved(handle, "checkin_draft") { it?.contains("before home") == true }!!
         first.save()
         await { first.state.first { it.saved } }
         // What Android kept at onStop, while the save was still running: the form and the save marker.
         val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to handle.get<String>("checkin_saving")!!))
         val second = checkIn(stale)
         assertTrue(await { second.state.first { it.saved } }.saved)
-        assertNull(stale.get<String>("checkin_draft"))
+        assertNull(awaitSaved(stale, "checkin_draft") { it == null })
         assertEquals(1, await { journal.timeline().first() }.size)
     }
 
@@ -415,7 +423,7 @@ class CheckInViewModelTest {
         first.setNote("fits")
         // Too long to keep: the draft keeps "fits", the marker what was saved.
         first.setNote("x".repeat(100_001))
-        val kept = handle.get<String>("checkin_draft")!!
+        val kept = awaitSaved(handle, "checkin_draft") { it?.contains("fits") == true }!!
         first.save()
         await { first.state.first { it.saved } }
         val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to handle.get<String>("checkin_saving")!!))
@@ -430,7 +438,7 @@ class CheckInViewModelTest {
         await { first.state.first { it.board.isNotEmpty() } }
         first.selectFace(Face.GOOD)
         first.setNote("before home")
-        val kept = handle.get<String>("checkin_draft")!!
+        val kept = awaitSaved(handle, "checkin_draft") { it?.contains("before home") == true }!!
         val marker = SaveMarker(clock.now().toEpochMilliseconds(), "before home".hashCode(), Face.GOOD.valence, null)
         val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to marker.encode()))
         val second = checkIn(stale)

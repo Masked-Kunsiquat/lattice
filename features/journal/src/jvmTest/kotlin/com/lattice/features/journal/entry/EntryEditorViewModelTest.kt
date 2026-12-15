@@ -21,6 +21,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -71,6 +72,11 @@ class EntryEditorViewModelTest {
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
     private fun until(pred: (EntryEditorUiState) -> Boolean) = await { vm.state.first(pred) }
+
+    // The form is mirrored into the saved state by its own coroutine, which can still be running on a
+    // database thread when a state the test waited for arrives: wait for the mirror, never read it once.
+    private fun awaitSaved(handle: SavedStateHandle, key: String, ready: (String?) -> Boolean): String? =
+        await { while (!ready(handle.get<String>(key))) delay(5); handle.get<String>(key) }
 
     @Test fun cannotSaveEmpty() {
         vm.load(null)
@@ -323,6 +329,7 @@ class EntryEditorViewModelTest {
         first.loaded()
         first.setText("half written")
         first.setMood(Mood(0.5, -1.0))
+        awaitSaved(handle, "editor_draft") { it?.contains("half written") == true && it.contains("0.5") }
 
         val second = editor(handle)
         second.load(null)
@@ -345,6 +352,7 @@ class EntryEditorViewModelTest {
         first.load(id)
         first.loaded()
         first.setText("edited")
+        awaitSaved(handle, "editor_draft") { it?.contains("edited") == true }
 
         val second = editor(handle)
         second.load(id)
@@ -378,7 +386,7 @@ class EntryEditorViewModelTest {
         assertNotNull(handle.get<String>("editor_draft"))
         edit.save()
         await { edit.state.first { it.saved } }
-        assertEquals(null, handle.get<String>("editor_draft"))
+        assertEquals(null, awaitSaved(handle, "editor_draft") { it == null })
     }
 
     @Test fun overCapTextIsNotSaved() {
@@ -418,7 +426,7 @@ class EntryEditorViewModelTest {
         first.load(null)
         first.loaded()
         first.setText("before home")
-        val kept = handle.get<String>("editor_draft")!!
+        val kept = awaitSaved(handle, "editor_draft") { it?.contains("before home") == true }!!
         first.save()
         await { first.state.first { it.saved } }
         // What Android kept at onStop, while the save was still running: the draft and the save marker.
@@ -426,7 +434,7 @@ class EntryEditorViewModelTest {
         val second = editor(stale)
         second.load(null)
         assertTrue(await { second.state.first { it.saved } }.saved)
-        assertNull(stale.get<String>("editor_draft"))
+        assertNull(awaitSaved(stale, "editor_draft") { it == null })
         assertEquals(1, await { journal.timeline().first() }.size)
     }
 
@@ -436,7 +444,7 @@ class EntryEditorViewModelTest {
         first.load(null)
         first.loaded()
         first.setText("before home")
-        val kept = handle.get<String>("editor_draft")!!
+        val kept = awaitSaved(handle, "editor_draft") { it?.contains("before home") == true }!!
         val marker = SaveMarker(now.toEpochMilliseconds(), "before home".hashCode(), null, now.toEpochMilliseconds())
         val stale = SavedStateHandle(mapOf("editor_draft" to kept, "editor_saving" to marker.encode()))
         val second = editor(stale)
@@ -457,7 +465,7 @@ class EntryEditorViewModelTest {
         first.setText("fits")
         // Too long to keep: the draft keeps "fits", the marker what was saved.
         first.setText("x".repeat(100_001))
-        val kept = handle.get<String>("editor_draft")!!
+        val kept = awaitSaved(handle, "editor_draft") { it?.contains("fits") == true }!!
         first.save()
         await { first.state.first { it.saved } }
         val stale = SavedStateHandle(mapOf("editor_draft" to kept, "editor_saving" to handle.get<String>("editor_saving")!!))
