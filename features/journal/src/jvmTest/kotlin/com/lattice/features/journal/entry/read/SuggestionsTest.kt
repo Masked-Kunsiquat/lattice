@@ -180,12 +180,14 @@ class SuggestionsTest {
         create("Sam", "sam")
         val id = entry("@sam loves figs.")
         val vm = newVm(enabled = false)
-        val s = vm.openReady(id, suggest = true)
+        vm.openReady(id, suggest = true)
+        // The flag is dropped right after the update that made it decidable, on that update's thread:
+        // wait for it rather than reading the state once (times out if it is never dropped).
+        val s = vm.until { !it.suggest }
         assertEquals(0, suggester.requests.size)
         assertFalse(s.showFindDetails)
         assertFalse(s.canFindDetails)
-        assertFalse(vm.state.value.suggest)
-        assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
+        assertEquals(SuggestionCardState.Hidden, s.card)
     }
 
     @Test fun capsPeopleAndSentences() {
