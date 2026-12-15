@@ -283,10 +283,12 @@ internal fun <T> copyCompletedBackup(
     deleteSource()
 }
 
-/** Deletes [uri], ignoring any failure (the callers say why that is safe). */
+/** Deletes [uri], ignoring any failure but cancellation (the callers say why that is safe). */
 private fun deleteQuietly(resolver: ContentResolver, uri: Uri) {
     try {
         DocumentsContract.deleteDocument(resolver, uri)
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Exception) {
         // Ignored on purpose.
     }
