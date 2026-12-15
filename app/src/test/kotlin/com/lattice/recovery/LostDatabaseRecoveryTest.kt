@@ -24,8 +24,8 @@ class LostDatabaseRecoveryTest {
         return File(databases, "lattice.db") to File(noBackup, "db.key")
     }
 
-    private fun photoDir(db: File) = File(db.parentFile.parentFile, "photos")
-    private fun photoKey(db: File) = File(db.parentFile.parentFile, "no_backup/photo.key")
+    private fun photoDir(db: File) = File(db.parentFile!!.parentFile, "photos")
+    private fun photoKey(db: File) = File(db.parentFile!!.parentFile, "no_backup/photo.key")
 
     @Test fun startFreshSetsPhotosAside() {
         val (db, key) = dirs()
@@ -147,7 +147,7 @@ class LostDatabaseRecoveryTest {
             assertFalse(File(db.parentFile, name).exists())
             assertEquals("data:$name", File(db.parentFile, "$name.lost-$now").readText())
         }
-        assertEquals(names.map { "$it.lost-$now" }.sorted(), db.parentFile.list()!!.sorted())
+        assertEquals(names.map { "$it.lost-$now" }.sorted(), db.parentFile!!.list()!!.sorted())
         assertEquals(1, keyDropped)
     }
 

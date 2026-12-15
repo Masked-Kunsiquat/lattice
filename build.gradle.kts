@@ -1,8 +1,23 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
+buildscript {
+    dependencies {
+        constraints {
+            // AGP 9.5.3 brings Bouncy Castle 1.80.2 onto the build classpath (GHSA-9pwp-9qqc-pr26,
+            // GHSA-qp49-qgx5-5m26, fixed in 1.85). Build-time only: nothing here ships in the APK.
+            // Lint's own tool classpath gets the same pin in subprojects below. Drop both once
+            // AGP's own version is past it.
+            listOf("bcprov", "bcpkix", "bcutil").forEach { artifact ->
+                classpath("org.bouncycastle:$artifact-jdk18on:1.87") {
+                    because("AGP 9.5.3's 1.80.2 has open advisories")
+                }
+            }
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -19,13 +34,23 @@ plugins {
 // Aggregate iOS compile check for KMP modules (main sources for both iOS targets,
 // test sources for the simulator). Wiring uses task paths (strings), so it is lazy
 // and independent of project evaluation order.
-val iosCompileCheck by tasks.registering {
+val iosCompileCheck = tasks.register("iosCompileCheck") {
     group = "verification"
     description = "Compiles every Kotlin Multiplatform module for iOS (arm64 device + simulator)."
 }
 
 subprojects {
     val subproject = this
+    // Same Bouncy Castle pin as the buildscript block, for AGP's per-module tool classpaths
+    // (androidLintTool pulls it in through sdk-common).
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.bouncycastle" && requested.name.endsWith("-jdk18on")) {
+                useVersion("1.87")
+                because("AGP 9.5.3's 1.80.2 has open advisories")
+            }
+        }
+    }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         iosCompileCheck.configure {
             dependsOn(
@@ -37,7 +62,7 @@ subprojects {
         }
         // Coverage (#75): every KMP module measures its JVM tests, merged into the root report.
         pluginManager.apply("org.jetbrains.kotlinx.kover")
-        rootProject.dependencies.add("kover", subproject)
+        rootProject.dependencies.add("kover", rootProject.dependencies.project(subproject.path))
     }
 }
 

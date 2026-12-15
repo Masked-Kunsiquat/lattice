@@ -14,6 +14,14 @@ on:
 permissions:
   contents: read
 
+# Only what ships counts as a runtime dependency: the app's release runtime classpath (the library
+# modules' dependencies flow into it). Everything else (AGP, lint, the Kotlin compiler, KSP, test
+# classpaths, the debug-only sample seeder) is reported with development scope, so Dependabot still
+# shows it but dependency-review.yml, which fails on runtime scope only, does not block on it.
+env:
+  DEPENDENCY_GRAPH_RUNTIME_INCLUDE_PROJECTS: '^:app$'
+  DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: '^releaseRuntimeClasspath$'
+
 concurrency:
   group: dependency-graph-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

@@ -22,5 +22,11 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: moderate
+          # What ships in the APK; build tools are development scope (see dependency-graph.yml).
+          fail-on-scopes: runtime
+          # Temporary: Guava 32.0.0-jre ships through ML Kit (kotlinx-coroutines-guava). The advisory
+          # is a deserialization bug and Lattice deserializes nothing with Guava. The ML Kit 1.0.0
+          # update (#85, #86) pins Guava 33.7.2-android and removes this line.
+          allow-ghsas: GHSA-xxph-c9ww-hj94
           retry-on-snapshot-warnings: true
           retry-on-snapshot-warnings-timeout: 600
