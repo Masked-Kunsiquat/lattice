@@ -108,6 +108,11 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.guava) {
+            because("ML Kit brings Guava 32.0.0-jre, which has GHSA-xxph-c9ww-hj94; 33.7.2-android fixes it")
+        }
+    }
     implementation(project(":core:ai"))
     implementation(project(":core:data"))
     implementation(project(":core:ui"))

@@ -1,8 +1,10 @@
 package com.lattice.ai
 
 import co.touchlab.kermit.Logger
+import com.google.mlkit.genai.common.ExperimentalGenAiApi
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
+import com.google.mlkit.genai.prompt.Feature
 import com.google.mlkit.genai.prompt.GenerateContentRequest
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
@@ -62,16 +64,20 @@ class MlKitDetailSuggester(
         }
     }
 
-    /** The typed reply, or null to fall back to plain text. */
+    /**
+     * The typed reply, or null to fall back to plain text. Structured output is experimental in ML Kit
+     * 1.0.0; if it changes or goes away, the plain-text reply still works.
+     */
+    @OptIn(ExperimentalGenAiApi::class)
     private suspend fun generateStructured(
         model: GenerativeModel,
         request: GenerateContentRequest,
     ): NanoDetailReply? {
         val available = try {
-            model.isStructuredOutputFeatureAvailable()
+            Feature.STRUCTURED_OUTPUT in model.getAvailableFeatures()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            log.d { "isStructuredOutputFeatureAvailable failed (${e.describe()}); using plain text" }
+            log.d { "getAvailableFeatures failed (${e.describe()}); using plain text" }
             false
         }
         if (!available) return null
