@@ -1,0 +1,24 @@
+name: Dependency submit
+
+# Submits a pull request's Gradle dependency graph, uploaded as an artifact by
+# dependency-graph.yml. Runs no code from the pull request: it only downloads the artifact and
+# calls the dependency submission API, so it is the only place with a write token.
+on:
+  workflow_run:
+    workflows: ['Dependency graph']
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  submit:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Submit the dependency graph
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: download-and-submit
