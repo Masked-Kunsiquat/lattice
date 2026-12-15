@@ -1,6 +1,6 @@
 [versions]
 koin-bom = "4.2.2"
-agp = "9.1.0"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 # Coverage reports only (#75): no threshold fails the build.
@@ -99,7 +99,6 @@ mlkit-genai-schema-compiler = { group = "com.google.mlkit", name = "genai-schema
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

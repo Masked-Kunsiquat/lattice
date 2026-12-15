@@ -2,7 +2,6 @@
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -19,7 +18,7 @@ plugins {
 // Aggregate iOS compile check for KMP modules (main sources for both iOS targets,
 // test sources for the simulator). Wiring uses task paths (strings), so it is lazy
 // and independent of project evaluation order.
-val iosCompileCheck by tasks.registering {
+val iosCompileCheck = tasks.register("iosCompileCheck") {
     group = "verification"
     description = "Compiles every Kotlin Multiplatform module for iOS (arm64 device + simulator)."
 }
@@ -37,7 +36,7 @@ subprojects {
         }
         // Coverage (#75): every KMP module measures its JVM tests, merged into the root report.
         pluginManager.apply("org.jetbrains.kotlinx.kover")
-        rootProject.dependencies.add("kover", subproject)
+        rootProject.dependencies.add("kover", rootProject.dependencies.project(subproject.path))
     }
 }
 

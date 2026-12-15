@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
@@ -80,15 +79,21 @@ android {
         }
     }
 
-    // Rename release APKs to lattice-<versionName>.apk
-    applicationVariants.configureEach {
-        if (buildType.name == "release") {
-            val version = versionName
-            outputs.configureEach {
-                val apkOutput = this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl
-                apkOutput?.outputFileName = "lattice-$version.apk"
-            }
+}
+
+// Release APKs are also copied to build/outputs/lattice/lattice-<versionName>.apk (release.yml and
+// tools/build-release.sh pick them up there). AGP 9's variant API cannot rename an output in place.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val apkDir = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK)
+        val versionName = variant.outputs.single().versionName
+        val taskSuffix = variant.name.replaceFirstChar { it.uppercase() }
+        val copyApk = tasks.register<Copy>("copy${taskSuffix}LatticeApk") {
+            from(apkDir) { include("*.apk") }
+            into(layout.buildDirectory.dir("outputs/lattice"))
+            rename { "lattice-${versionName.get()}.apk" }
         }
+        tasks.matching { it.name == "assemble$taskSuffix" }.configureEach { finalizedBy(copyApk) }
     }
 }
 
