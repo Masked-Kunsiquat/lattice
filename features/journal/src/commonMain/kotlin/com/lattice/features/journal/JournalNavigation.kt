@@ -219,7 +219,11 @@ fun NavGraphBuilder.checkInScreen(onDone: () -> Unit) {
     }
 }
 
-/** Leaves screen B without its filters. Does nothing once it is gone (Back tapped while Show leaves). */
+/**
+ * Leaves screen B without its filters, only while it is on top: once it is gone (Back tapped while
+ * Show leaves) or covered (a check-in opened over it), a late Back changes nothing.
+ */
 fun NavController.leaveMoreFilters() {
-    popBackStack<MoreFiltersDestination>(inclusive = true)
+    if (currentBackStackEntry?.destination?.hasRoute<MoreFiltersDestination>() != true) return
+    popBackStack()
 }

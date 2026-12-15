@@ -82,6 +82,10 @@ class SearchViewModel(
     /** The generation a page is loading for, if any: a page for an older filter never blocks the current one. */
     private var loadingFor: Int? = null
     private var resumedOnce = false
+    /** The screen is not on top (an entry or More filters is). */
+    private var away = false
+    /** Filters were handed back while away: they searched (or needed nothing), so the coming resume skips its refresh. */
+    private var skipNextRefresh = false
 
     val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places, trackers.all()) { f, loaded, everyone, placeList, trackerList ->
         // A page searched for another filter is never shown under this one: it loads from nothing (a refresh keeps its filter, so its rows stay).
@@ -166,9 +170,27 @@ class SearchViewModel(
      * screen B handed filters back, which search on their own.
      */
     fun onScreenResumed(filtersHandedBack: Boolean = false) {
-        // Back from More filters with its filters: they replace this filter at once, so searching it again is wasted.
-        if (resumedOnce && !filtersHandedBack) refresh()
+        // Back from More filters with its filters, pending or already taken: [takeHandBack] searches what is needed.
+        val skip = filtersHandedBack || skipNextRefresh
+        skipNextRefresh = false
+        away = false
+        if (resumedOnce && !skip) refresh()
         resumedOnce = true
+    }
+
+    fun onScreenPaused() {
+        away = true
+    }
+
+    /**
+     * Screen B's filters, handed back. A changed filter searches at once. An unchanged one searches
+     * nothing (screen B changes no entries), unless its search had failed: that one tries again.
+     */
+    fun takeHandBack(next: SearchFilter) {
+        val before = filter.value
+        setFilter(next)
+        if (filter.value == before && page.value.failed) refresh()
+        if (away) skipNextRefresh = true
     }
 
     /** Runs the search again (the screen came back to the front), keeping as many rows as are shown. */

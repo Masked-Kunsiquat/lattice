@@ -40,8 +40,8 @@ internal fun SearchFilter.clearedKeepingText(): SearchFilter = SearchFilter(text
 
 /**
  * A typed amount: a comma decimal works; anything that isn't a finite number of zero or more is null.
- * A comma that may group thousands ("1,000", or with a point as well) is refused rather than read as
- * a decimal point, which would search for 1.
+ * A comma that may group thousands ("1,000", "12,500", or with a point as well) is refused rather
+ * than read as a decimal point, which would search for 1. "0,125" is a decimal: no one groups after 0.
  */
 internal fun parseAmount(s: String): Double? {
     val t = s.trim()
@@ -49,7 +49,7 @@ internal fun parseAmount(s: String): Double? {
     return t.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 }
 
-private val THOUSANDS = Regex(",\\d{3}(\\D|$)")
+private val THOUSANDS = Regex("^[1-9]\\d{0,2}(,\\d{3})+$")
 
 /** A tracker condition as a chip: "😴 Sleep at least 6", "No ☕ Coffee". A tracker gone since reads "A tracker". */
 internal fun trackerChipLabel(c: TrackerCondition, tracker: TrackerEntity?): String {

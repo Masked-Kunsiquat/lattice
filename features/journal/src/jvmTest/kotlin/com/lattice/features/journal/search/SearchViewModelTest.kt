@@ -150,6 +150,42 @@ class SearchViewModelTest {
         assertEquals(1, v.settled { true }.results.size)
     }
 
+    @Test fun aHandBackBeforeTheResumeSearchesOnce() {
+        entry("Walked the dog", 10)
+        val v = vm()
+        v.onText("dog")
+        v.settled { it.results.size == 1 }
+        v.onScreenResumed()
+        v.onScreenPaused()
+        // The hand-back is taken (and its key cleared) before the screen resumes.
+        v.takeHandBack(SearchFilter(text = "dog", kind = com.lattice.core.data.db.EntryKind.ENTRY))
+        v.settled { it.filter.kind != null }
+        entry("Dog park again")
+        v.onScreenResumed()
+        assertEquals(1, v.settled { true }.results.size, "the resume searched again")
+        // A later return (from an entry) still refreshes.
+        v.onScreenPaused()
+        v.onScreenResumed()
+        assertEquals(2, v.settled { it.results.size == 2 }.results.size)
+    }
+
+    @Test fun anUnchangedHandBackRetriesAFailedSearch() {
+        entry("Walked the dog")
+        val v = vm()
+        v.onText("dog")
+        v.settled { it.results.size == 1 }
+        await { db.useWriterConnection { it.execSQL("DROP TABLE entries_fts") } }
+        v.refresh()
+        v.settled { it.failed }
+        val seen = mutableListOf<SearchUiState>()
+        v.state.onEach { seen += it }.launchIn(scope)
+        v.onScreenPaused()
+        v.onScreenResumed(filtersHandedBack = true)
+        v.takeHandBack(v.state.value.filter)
+        v.settled { true }
+        assertTrue(seen.any { it.phase == SearchUiState.Phase.LOADING }, "the failed search was not tried again")
+    }
+
     @Test fun aNewFilterNeverShowsTheOldResults() {
         entry("Walked the dog")
         val v = vm()

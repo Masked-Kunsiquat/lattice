@@ -76,6 +76,9 @@ class FilterEditsTest {
         assertNull(parseAmount("1.000,5"))
         assertNull(parseAmount("1,000.5"))
         assertEquals(1.25, parseAmount("1,25"))
+        // No one groups thousands after a 0: a three-digit fraction is still a decimal.
+        assertEquals(0.125, parseAmount("0,125"))
+        assertNull(parseAmount("12,500"))
     }
 
     @Test fun trackerChipLabels() {

@@ -65,10 +65,10 @@ fun SearchScreen(
     val handedBack by rememberUpdatedState(moreFiltersResult != null)
     LifecycleResumeEffect(viewModel) {
         viewModel.onScreenResumed(filtersHandedBack = handedBack)
-        onPauseOrDispose { }
+        onPauseOrDispose { viewModel.onScreenPaused() }
     }
     // Screen B's filters, handed back through this screen's back-stack entry: applied once, keeping the box text.
-    LaunchedEffect(moreFiltersResult) { takeMoreFiltersResult(moreFiltersResult, viewModel::setFilter, onMoreFiltersHandled) }
+    LaunchedEffect(moreFiltersResult) { takeMoreFiltersResult(moreFiltersResult, viewModel::takeHandBack, onMoreFiltersHandled) }
     SearchContent(
         state = state,
         textState = textState,

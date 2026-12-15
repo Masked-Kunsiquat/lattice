@@ -157,6 +157,15 @@ class NavOptionsTest {
         assertTrue(nav.currentBackStackEntry!!.savedStateHandle.get<String>(MORE_FILTERS_RESULT) != null, "the filter handed back is kept")
     }
 
+    @Test fun backFromALeavingMoreFiltersNeverClosesWhatOpenedOverIt() = withNav { nav ->
+        nav.navigate(SearchDestination)
+        nav.openMoreFilters(SearchFilter())
+        // Something opens over More filters (the "Check in" shortcut, say), then a late Back reaches More filters.
+        nav.navigate(EntryDestination(5))
+        nav.leaveMoreFilters()
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryDestination>(), nav.onTop())
+    }
+
     @Test fun moreFiltersOpensOnlyFromSearch() = withNav { nav ->
         nav.navigate(SearchDestination)
         nav.navigate(EntryDestination(5))
