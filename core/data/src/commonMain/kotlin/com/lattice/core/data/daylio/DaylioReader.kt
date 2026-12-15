@@ -60,6 +60,8 @@ suspend fun readDaylio(
             // Two members with one path: the importer could read a different copy from the one checked here.
             if (!paths.add(path)) throw DaylioFormatException(DAYLIO_DAMAGED)
             if (path.endsWith(".daylio", ignoreCase = true)) {
+                // Two backups in one file: which one is meant can't be told, so neither is used.
+                if (json != null) throw DaylioFormatException(DAYLIO_DAMAGED)
                 json = member.readUpTo(jsonCap) ?: throw DaylioFormatException(DAYLIO_DAMAGED)
             } else {
                 heads[path.substringAfterLast('/')] = path to member.readHead(16)
@@ -95,9 +97,15 @@ internal fun sniff(head: ByteArray): Pair<AssetKind, String> {
     return AssetKind.OTHER to "bin"
 }
 
-/** Reads the rest of the stream if it has at most [limit] bytes; null (having read [limit] + 1) otherwise. */
-internal fun BackupSource.readUpTo(limit: Int): ByteArray? {
-    var out = ByteArray(minOf(limit + 1, 64 * 1024).coerceAtLeast(1))
+/**
+ * Reads the rest of the stream if it has at most [limit] bytes; null (having read [limit] + 1) otherwise.
+ * The buffer doubles but never past [limit], and a buffer the data fills exactly is returned as is:
+ * a member near the limit costs about 1.5× its size at the last growth, never a second full copy.
+ * [onAllocate] sees each array's size (a test seam).
+ */
+internal fun BackupSource.readUpTo(limit: Int, onAllocate: (Int) -> Unit = {}): ByteArray? {
+    fun alloc(size: Int) = ByteArray(size).also { onAllocate(size) }
+    var out = alloc(minOf(limit, 64 * 1024))
     var size = 0
     val buffer = ByteArray(64 * 1024)
     while (true) {
@@ -105,11 +113,15 @@ internal fun BackupSource.readUpTo(limit: Int): ByteArray? {
         if (n < 0) break
         if (n == 0) continue
         if (size + n > limit) return null
-        if (size + n > out.size) out = out.copyOf(maxOf(out.size * 2, size + n).coerceAtMost(limit))
+        if (size + n > out.size) {
+            val grown = alloc(maxOf(out.size * 2, size + n).coerceAtMost(limit))
+            out.copyInto(grown, 0, 0, size)
+            out = grown
+        }
         buffer.copyInto(out, size, 0, n)
         size += n
     }
-    return out.copyOf(size)
+    return if (size == out.size) out else out.copyOf(size).also { onAllocate(size) }
 }
 
 /** The first [count] bytes (fewer if the stream is shorter). The rest is left unread. */

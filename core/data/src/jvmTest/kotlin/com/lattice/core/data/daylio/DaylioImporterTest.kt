@@ -279,6 +279,79 @@ class DaylioImporterTest {
     }
 
     @Test
+    fun photoDataOverTheWriteCapIsRefusedWithNothingWritten() = runTest {
+        // One image on six entries: six stored copies. The cap allows two (the store reports what it wrote).
+        val copy = JPEG.size.toLong()
+        val capped = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = DAYLIO_PHOTO_CAP, photoWriteCap = copy * 2 + 1, photosReady = { true })
+        val doc = document(
+            entries = (1..6).map { entry(it.toLong(), 1_650_000_000_000L + it * 60_000L, assets = listOf(1)) },
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1)),
+        )
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        val result = capped.import(backup, rowsFor(doc), open, walker)
+        assertEquals(DAYLIO_TOO_MUCH_PHOTO_DATA, assertIs<DataResult.Error>(result).throwable.message)
+        // Checked before each copy: the third would pass the cap, so only two were written.
+        assertEquals(2, store.adds)
+        assertEquals(0, dao.entries().size)
+        assertEquals(0, dao.photos().size)
+    }
+
+    @Test
+    fun photoDataUnderTheWriteCapComesIn() = runTest {
+        val copy = JPEG.size.toLong()
+        val capped = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = DAYLIO_PHOTO_CAP, photoWriteCap = copy * 3, photosReady = { true })
+        val doc = document(
+            entries = (1..3).map { entry(it.toLong(), 1_650_000_000_000L + it * 60_000L, assets = listOf(1)) },
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1)),
+        )
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        val report = ok(capped.import(backup, rowsFor(doc), open, walker))
+        assertEquals(DaylioImportReport(entries = 3, photosLeftOut = 0), report)
+        assertEquals(3, dao.photos().size)
+    }
+
+    @Test
+    fun progressEndsAtItsTotalWithSharedAndLeftOutPhotos() = runTest {
+        val small = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = 64, photosReady = { true })
+        val doc = document(
+            entries = listOf(
+                entry(1, 1_650_000_000_000L, assets = listOf(1, 2, 3)),
+                entry(2, 1_650_100_000_000L, assets = listOf(1, 3)),
+            ),
+            // 1 and 2 share one member; 3 is too big to read.
+            assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('a'), 1), DaylioAssetRow(3, checksum('b'), 1)),
+        )
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG, "p/${checksum('b')}" to JPEG + ByteArray(10_000)))
+        val seen = mutableListOf<Pair<Int, Int>>()
+        val report = ok(small.import(backup, rowsFor(doc), open, walker) { done, total -> seen += done to total })
+        val total = seen.first().second
+        assertEquals(5, total)
+        assertEquals(total to total, seen.last())
+        assertTrue(seen.all { it.second == total && it.first <= total })
+        assertEquals(seen.map { it.first }.sorted(), seen.map { it.first })
+        assertEquals(2, report.photosLeftOut)
+    }
+
+    @Test
+    fun aLatticeExportAndImportKeepsTheDuplicateRule() = runTest {
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L), entry(2, 1_650_100_000_000L)))
+        ok(run(doc))
+        // Export from this journal and import into a fresh one: occurred_at stays exact to the millisecond.
+        val exported = com.lattice.core.data.backup.BackupCodec.encode(com.lattice.core.data.backup.BackupRepository(f.db, f.clock).snapshot())
+        val other = RepoFixture()
+        try {
+            ok(com.lattice.core.data.backup.BackupRepository(other.db, other.clock).replaceAll(com.lattice.core.data.backup.BackupCodec.decode(exported)))
+            val again = DaylioImporter(other.db, other.journal, InMemoryPhotoStore(), other.clock)
+            val open = openBytes(zip(doc))
+            val result = again.import(readDaylio(open, walker), defaultRows(doc, other.trackers.all().first()), open, walker)
+            assertEquals(DAYLIO_ALREADY_IMPORTED, assertIs<DataResult.Error>(result).throwable.message)
+            assertEquals(2, other.db.backupDao().entries().size)
+        } finally {
+            other.close()
+        }
+    }
+
+    @Test
     fun twoActivitiesOnOneCountTrackerCountTwice() = runTest {
         val count = f.trackers.all().first().first { it.kind == com.lattice.core.data.db.TrackerKind.COUNT && !it.archived }
         val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10, 11))))
