@@ -74,7 +74,15 @@ data class DataUiState(
     val importedMessage: String? = null,
     /** Set when start-up recovery left an import's photos unrestored ([PhotoRecoveryStatus]). */
     val photoRecoveryMessage: String? = null,
-)
+    /** A confirmed import is being written: the rows may be replaced at any moment (#28). */
+    val committing: Boolean = false,
+) {
+    /**
+     * Back stays on the screen while an import is written and after it: leaving would cancel the
+     * import with its rows maybe replaced and no restart, so stale state could save over them.
+     */
+    val holdsBack: Boolean get() = committing || imported
+}
 
 /** The restart dialog after an import whose photos are in place. */
 const val IMPORT_COMPLETE_MESSAGE = "Import complete"
@@ -370,7 +378,7 @@ class DataViewModel(
     fun confirmImport() {
         val prepared = pending ?: return
         pending = null
-        _state.update { it.copy(busy = true, pendingImport = null, message = null) }
+        _state.update { it.copy(busy = true, committing = true, pendingImport = null, message = null) }
         viewModelScope.launch {
             // From here the transfer owns the staging: a failed commit cleans up after itself.
             when (val result = transfer.commitImport(prepared)) {
@@ -384,11 +392,12 @@ class DataViewModel(
                         false
                     }
                     val message = if (photosPending) IMPORT_PHOTOS_PENDING_MESSAGE else IMPORT_COMPLETE_MESSAGE
-                    _state.update { it.copy(busy = false, imported = true, importedMessage = message) }
+                    _state.update { it.copy(busy = false, committing = false, imported = true, importedMessage = message) }
                 }
                 is DataResult.Error -> _state.update {
                     it.copy(
                         busy = false,
+                        committing = false,
                         message = "Import failed: ${result.throwable.rootMessage()}. Nothing was changed.",
                     )
                 }

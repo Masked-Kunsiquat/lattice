@@ -174,6 +174,35 @@ class DataViewModelTest {
         assertTrue(transfer.discarded.isEmpty())
     }
 
+    @Test fun anImportHoldsBackFromConfirmUntilTheRestart() {
+        // #28: leaving mid-commit would cancel it with the rows maybe replaced and no restart.
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transfer.commitGate = gate
+        transfer.prepareResult = DataResult.Success(prepared())
+        pick()
+        assertFalse(await { vm.state.first { it.pendingImport != null } }.holdsBack)
+        vm.confirmImport()
+        assertTrue(await { vm.state.first { it.committing } }.holdsBack)
+        gate.complete(Unit)
+        val done = await { vm.state.first { it.imported } }
+        assertTrue(done.holdsBack) // the restart dialog: nothing may keep the old data
+    }
+
+    @Test fun aFailedImportLetsBackGoAgain() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        transfer.commitGate = gate
+        transfer.commitResult = DataResult.Error(IllegalStateException("no"))
+        transfer.prepareResult = DataResult.Success(prepared())
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        assertTrue(await { vm.state.first { it.committing } }.holdsBack)
+        gate.complete(Unit)
+        val failed = await { vm.state.first { !it.busy && it.message != null } }
+        assertFalse(failed.committing)
+        assertFalse(failed.holdsBack)
+    }
+
     @Test fun aCompletedImportSaysSo() {
         transfer.prepareResult = DataResult.Success(prepared())
         pick()

@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
 import org.koin.compose.viewmodel.koinViewModel
@@ -47,6 +50,12 @@ fun DataScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
     val enabled = documents != null && !state.busy && !state.imported
+    // An import being written, or written and waiting for the restart: stay (#28).
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = state.holdsBack,
+        onBackCompleted = { /* the import must finish and the app restart */ },
+    )
     // Each time the screen comes back, ask again whether an import's photos are still unrestored.
     // And whether automatic backup has stopped: days may have passed with nothing else changing.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -58,6 +67,7 @@ fun DataScreen(
         modifier = modifier,
         title = "Data",
         onBack = onBack,
+        backEnabled = !state.holdsBack,
     ) { padding ->
         Column(
             modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
