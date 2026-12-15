@@ -126,13 +126,15 @@ internal fun searchTerms(text: String): List<SearchTerm> {
 
 /**
  * Drops separators after a word's last letter or digit: `"walk.*"` is the exact word `walk` to
- * FTS4, because the `*` follows the `.`, not the word.
+ * FTS4, because the `*` follows the `.`, not the word. A trailing accent the index drops goes too,
+ * so one typed after the punctuation (`walk.` + U+0301) does not shield it.
  */
 private fun trimTrailingSeparators(word: String): String {
     var end = word.length
     while (end > 0) {
         val start = if (end >= 2 && word[end - 1].isLowSurrogate() && word[end - 2].isHighSurrogate()) end - 2 else end - 1
-        if (!isIndexSeparator(codePointAt(word, start))) break
+        val cp = codePointAt(word, start)
+        if (!isIndexSeparator(cp) && !isIndexDiacritic(cp)) break
         end = start
     }
     return word.substring(0, end)

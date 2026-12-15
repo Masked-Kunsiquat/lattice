@@ -53,6 +53,10 @@ class SearchFilterTest {
         assertEquals("\"rock'n*\"", matchExpression("rock'n"))
     }
 
+    @Test fun anAccentAfterTrailingPunctuationKeepsThePrefix() {
+        assertEquals("\"walk*\"", matchExpression("walk.́"))
+    }
+
     @Test fun filterRoundTripsAsJson() {
         val filter = SearchFilter(
             text = "walk \"the dog\"",
