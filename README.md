@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Masked-Kunsiquat/lattice)](https://github.com/Masked-Kunsiquat/lattice/releases/latest)
+[![CodeQL](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/codeql)
+[![AI security scan](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/ai-scan/badge.svg?branch=main)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/ai-scan)
 
 A local-first Android journal: mood check-ins, free-text entries, people and trackers. No account, no cloud, no network permission. Everything stays on the phone, encrypted.
 
