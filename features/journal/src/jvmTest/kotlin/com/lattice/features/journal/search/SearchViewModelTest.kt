@@ -174,16 +174,18 @@ class SearchViewModelTest {
         val v = vm()
         v.onText("dog")
         v.settled { it.results.size == 1 }
-        await { db.useWriterConnection { it.execSQL("DROP TABLE entries_fts") } }
+        // The index moved away: the search fails. Moved back, only a new try can find the entry again.
+        await { db.useWriterConnection { it.execSQL("ALTER TABLE entries_fts RENAME TO entries_fts_away") } }
         v.refresh()
         v.settled { it.failed }
-        val seen = mutableListOf<SearchUiState>()
-        v.state.onEach { seen += it }.launchIn(scope)
+        await { db.useWriterConnection { it.execSQL("ALTER TABLE entries_fts_away RENAME TO entries_fts") } }
         v.onScreenPaused()
         v.onScreenResumed(filtersHandedBack = true)
         v.takeHandBack(v.state.value.filter)
-        v.settled { true }
-        assertTrue(seen.any { it.phase == SearchUiState.Phase.LOADING }, "the failed search was not tried again")
+        // Checked by the outcome, not by catching LOADING: the state keeps only the latest value, so a
+        // quick retry's LOADING can be skipped. Without a retry the search stays failed and this times out.
+        val s = v.settled { !it.failed }
+        assertEquals(1, s.results.size, "the failed search was not tried again")
     }
 
     @Test fun aNewFilterNeverShowsTheOldResults() {
