@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.daylio.ActivityChoice
 import com.lattice.core.data.daylio.ActivityRow
 import com.lattice.core.data.daylio.CreateFile
+import com.lattice.core.data.daylio.DAYLIO_ALREADY_IMPORTED
 import com.lattice.core.data.daylio.DAYLIO_DAMAGED
+import com.lattice.core.data.daylio.DAYLIO_NOT_A_BACKUP
+import com.lattice.core.data.daylio.DAYLIO_TOO_MUCH_PHOTO_DATA
 import com.lattice.core.data.daylio.DaylioBackup
 import com.lattice.core.data.daylio.DaylioFormatException
 import com.lattice.core.data.daylio.DaylioImportReport
@@ -44,9 +47,17 @@ sealed interface DaylioImportState {
         val groups: List<DaylioTagGroup>,
         val sleepAvailable: Boolean,
         val existingTrackers: List<TrackerEntity>,
+        /** Why the last import attempt stopped; the rows are kept so it can be tried again. */
+        val error: String? = null,
     ) : DaylioImportState
 
-    data class Importing(val done: Int, val total: Int) : DaylioImportState
+    data class Importing(val done: Int, val total: Int) : DaylioImportState {
+        /** Every photo is stored (or there are none): the entries are being written. */
+        val addingEntries: Boolean get() = done >= total
+    }
+
+    /** The other attachments are being copied into the folder the owner picked. */
+    data object SavingAttachments : DaylioImportState
 
     /** The import is written; [count] other attachments can be saved to a folder. */
     data class Attachments(val report: DaylioImportReport, val count: Int) : DaylioImportState
@@ -118,15 +129,15 @@ class DaylioImportViewModel(
                                 .sortedBy { it.archived },
                         )
                     }
-                    is DataResult.Error -> DaylioImportState.Failed(summary.throwable.userMessage())
-                    DataResult.Loading -> DaylioImportState.Reading
+                    is DataResult.Error -> DaylioImportState.Failed(summary.throwable.userMessage(READ_FAILED))
+                    DataResult.Loading -> error("summarize returned Loading")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DaylioFormatException) {
                 DaylioImportState.Failed(e.message ?: DAYLIO_DAMAGED)
             } catch (e: Exception) {
-                DaylioImportState.Failed(e.userMessage())
+                DaylioImportState.Failed(e.userMessage(READ_FAILED))
             }
         }
     }
@@ -149,9 +160,10 @@ class DaylioImportViewModel(
         return copy(choice = ActivityChoice.SleepHours(hours))
     }
 
+    /** Any change to the choices clears the last attempt's error. */
     private fun updateRows(change: (ActivityRow) -> ActivityRow) {
         val mapping = _state.value as? DaylioImportState.Mapping ?: return
-        _state.value = mapping.copy(rows = mapping.rows.map(change))
+        _state.value = mapping.copy(rows = mapping.rows.map(change), error = null)
     }
 
     /**
@@ -175,8 +187,13 @@ class DaylioImportViewModel(
                     } else {
                         DaylioImportState.Done(result.data)
                     }
-                is DataResult.Error -> DaylioImportState.Failed(result.throwable.userMessage())
-                DataResult.Loading -> _state.value
+                is DataResult.Error -> {
+                    // Nothing was written. A problem with the file itself means choosing another
+                    // one; anything else keeps the mapping, so a retry doesn't mean redoing every row.
+                    val message = result.throwable.userMessage(IMPORT_FAILED)
+                    if (message in FILE_ERRORS) DaylioImportState.Failed(message) else mapping.copy(error = message)
+                }
+                DataResult.Loading -> error("import returned Loading")
             }
         }
     }
@@ -187,7 +204,7 @@ class DaylioImportViewModel(
         val backup = backup ?: return
         val open = open ?: return
         val zip = zip ?: return
-        _state.value = DaylioImportState.Importing(0, 0)
+        _state.value = DaylioImportState.SavingAttachments
         viewModelScope.launch {
             val message = when (val saved = saveOtherAttachments(backup, open, zip, create)) {
                 is DataResult.Success -> "${plural(saved.data, "other attachment", "other attachments")} saved."
@@ -212,9 +229,15 @@ class DaylioImportViewModel(
     }
 }
 
-/** A user-facing message: an [AppError]'s own (validation copy), or a generic one. */
-private fun Throwable.userMessage(): String = when (this) {
+private const val READ_FAILED = "Couldn't read this file. Try again."
+private const val IMPORT_FAILED = "The import didn't finish. Try again." // the mapping banner adds that nothing was added
+
+/** Problems with the file itself: the screen goes back to choosing a file. */
+private val FILE_ERRORS = setOf(DAYLIO_ALREADY_IMPORTED, DAYLIO_TOO_MUCH_PHOTO_DATA, DAYLIO_DAMAGED, DAYLIO_NOT_A_BACKUP)
+
+/** A user-facing message: an [AppError]'s own (validation copy), or [fallback]. */
+private fun Throwable.userMessage(fallback: String): String = when (this) {
     is AppError.ValidationError -> message ?: DAYLIO_DAMAGED
     is DaylioFormatException -> message ?: DAYLIO_DAMAGED
-    else -> "The import didn't finish. Nothing was added. Try again."
+    else -> fallback
 }

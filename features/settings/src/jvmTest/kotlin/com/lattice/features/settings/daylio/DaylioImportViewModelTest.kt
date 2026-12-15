@@ -121,6 +121,98 @@ class DaylioImportViewModelTest {
         assertEquals("This Daylio backup is already in your journal.", s.message)
     }
 
+    private suspend fun sleepId(): Long = trackers.all().first().single { it.tag == "sleep" }.id
+
+    @Test fun anImportErrorKeepsTheMappingWithABanner() {
+        vm.onFilePicked(opener(backupZip()))
+        val before = mapping()
+        vm.setChoice(10, ActivityChoice.Place)
+        // The Sleep tracker goes away after the mapping was made: the import refuses, nothing is written.
+        await { trackers.setArchived(sleepId(), true) }
+        vm.startImport()
+        val m = await { vm.state.first { it is DaylioImportState.Mapping && it.error != null } } as DaylioImportState.Mapping
+        assertTrue(m.error!!.startsWith("The Sleep tracker is missing"))
+        // The rows and the owner's choices are still there to change and try again.
+        assertEquals(before.rows.map { it.tagId }, m.rows.map { it.tagId })
+        assertEquals(ActivityChoice.Place, m.rows.single { it.tagId == 10L }.choice)
+        // Choosing again clears the banner.
+        vm.setChoice(12, ActivityChoice.Skip)
+        assertEquals(null, (vm.state.value as DaylioImportState.Mapping).error)
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Done } }
+    }
+
+    @Test fun aFileErrorAtImportGoesBackToTheStartAndResets() {
+        vm.onFilePicked(opener(backupZip()))
+        mapping()
+        // Another screen imports the same backup meanwhile: this one is refused as a duplicate.
+        val other = DaylioImportViewModel(importer, trackers, JavaZipWalker())
+        other.onFilePicked(opener(backupZip()))
+        await { other.state.first { it is DaylioImportState.Mapping } }
+        other.startImport()
+        await { other.state.first { it is DaylioImportState.Done } }
+        vm.startImport()
+        val failed = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
+        assertEquals("This Daylio backup is already in your journal.", failed.message)
+        vm.reset()
+        assertEquals(DaylioImportState.Idle, vm.state.value)
+    }
+
+    @Test fun aFileThatCantBeReadSaysSo() {
+        vm.onFilePicked { _ -> throw java.io.IOException("the provider went away") }
+        val s = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
+        assertEquals("Couldn't read this file. Try again.", s.message)
+    }
+
+    @Test fun aPickWhileImportingIsIgnored() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val bytes = backupZip()
+        var opens = 0
+        val slow: OpenFile = { block ->
+            // The import opens the file a second time to read its photos: hold it there.
+            if (++opens == 2) gate.await()
+            opener(bytes)(block)
+        }
+        vm.onFilePicked(slow)
+        mapping()
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Importing } }
+        vm.onFilePicked(opener("not a zip".encodeToByteArray()))
+        assertTrue(vm.state.value is DaylioImportState.Importing)
+        gate.complete(Unit)
+        await { vm.state.first { it is DaylioImportState.Done } }
+    }
+
+    @Test fun sleepHoursAreNotOfferedWithoutTheSleepTracker() {
+        await { trackers.setArchived(sleepId(), true) }
+        vm.onFilePicked(opener(backupZip()))
+        val m = mapping()
+        assertFalse(m.sleepAvailable)
+        assertEquals(ActivityChoice.NewTracker, m.rows.single { it.tagId == 12L }.choice)
+        vm.setChoice(12, ActivityChoice.SleepHours(7.0))
+        assertEquals(ActivityChoice.NewTracker, (vm.state.value as DaylioImportState.Mapping).rows.single { it.tagId == 12L }.choice)
+    }
+
+    @Test fun afterThePhotosTheProgressSaysEntries() {
+        assertEquals(false, DaylioImportState.Importing(1, 3).addingEntries)
+        assertEquals(true, DaylioImportState.Importing(3, 3).addingEntries)
+        // No photos at all: straight to the entries.
+        assertEquals(true, DaylioImportState.Importing(0, 0).addingEntries)
+    }
+
+    @Test fun savingAttachmentsHasItsOwnStep() {
+        vm.onFilePicked(opener(backupZip(withOther = true)))
+        mapping()
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Attachments } }
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val create: CreateFile = { _, _, write -> gate.await(); write(BackupSink { _, _, _ -> }) }
+        vm.saveAttachments(create)
+        assertEquals(DaylioImportState.SavingAttachments, vm.state.value)
+        gate.complete(Unit)
+        await { vm.state.first { it is DaylioImportState.Done } }
+    }
+
     @Test fun setGroupChangesEveryRowInGroup() {
         vm.onFilePicked(opener(backupZip()))
         mapping()

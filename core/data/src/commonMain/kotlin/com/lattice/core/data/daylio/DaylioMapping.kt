@@ -24,8 +24,9 @@ sealed interface ActivityChoice {
 }
 
 /**
- * One used Daylio activity on the mapping screen. [clashLabel] is the label of an existing count or
- * value tracker with the same name, shown so the owner sees why the new tracker's label differs.
+ * One used Daylio activity on the mapping screen. [clashLabel] is the label of an existing tracker
+ * with the same name (any kind: a row that defaulted to a toggle can be switched to "New tracker"),
+ * shown so the owner sees why the new tracker's label differs.
  */
 data class ActivityRow(
     val tagId: Long,
@@ -48,7 +49,7 @@ fun sleepTracker(trackers: List<TrackerEntity>): TrackerEntity? =
  * The mapping screen's rows with their defaults, in Daylio's group order then activity order;
  * activities no entry uses are left out. Defaults: an hour range → sleep hours (only when
  * [sleepTracker] exists); a name matching a TOGGLE tracker's label or tag → that tracker;
- * anything else → a new tracker, flagged when a count or value tracker has the name.
+ * anything else → a new tracker. Every row records a same-name tracker as its [ActivityRow.clashLabel].
  */
 fun defaultRows(doc: DaylioDocument, trackers: List<TrackerEntity>): List<ActivityRow> {
     val uses = doc.dayEntries.flatMap { it.tags.distinct() }.groupingBy { it }.eachCount()
@@ -62,7 +63,8 @@ fun defaultRows(doc: DaylioDocument, trackers: List<TrackerEntity>): List<Activi
         .map { tag ->
             val hours = sleepHours(tag.name)
             val toggle = trackers.firstOrNull { it.kind == TrackerKind.TOGGLE && named(it, tag.name) }
-            val clash = trackers.firstOrNull { it.kind != TrackerKind.TOGGLE && named(it, tag.name) }
+            // Any same-name tracker, the matched toggle included: a new tracker made instead gets "(Daylio)".
+            val clash = trackers.firstOrNull { it.kind != TrackerKind.TOGGLE && named(it, tag.name) } ?: toggle
             val choice = when {
                 hours != null && sleep != null -> ActivityChoice.SleepHours(hours)
                 toggle != null -> ActivityChoice.ExistingTracker(toggle.id)
@@ -75,7 +77,7 @@ fun defaultRows(doc: DaylioDocument, trackers: List<TrackerEntity>): List<Activi
                 uses = uses.getValue(tag.id),
                 archived = tag.archived,
                 choice = choice,
-                clashLabel = if (choice == ActivityChoice.NewTracker) clash?.label else null,
+                clashLabel = clash?.label,
             )
         }
 }
