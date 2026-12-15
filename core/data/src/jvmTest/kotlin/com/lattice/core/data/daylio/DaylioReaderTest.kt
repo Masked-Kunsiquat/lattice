@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** A file that can be opened any number of times. */
 internal fun openBytes(bytes: ByteArray): OpenFile = { block ->
@@ -122,6 +123,62 @@ class DaylioReaderTest {
         }
         assertEquals(DAYLIO_DAMAGED, e.message)
     }
+
+    @Test
+    fun twoJsonMembersAreRefused() = runTest {
+        // Which one is the backup? Refused rather than letting the last one win.
+        val second = DaylioFixtures.bytes(document(entries = listOf(entry(9, 1_660_000_000_000L))), base64 = true)
+        val e = assertFailsWith<DaylioFormatException> {
+            readDaylio(openBytes(zip(document(), mapOf("other.daylio" to second))), walker)
+        }
+        assertEquals(DAYLIO_DAMAGED, e.message)
+    }
+
+    @Test
+    fun readUpToKeepsExactlyTheLimit() {
+        for (size in listOf(0, 1, 64 * 1024, 64 * 1024 + 1, 200_000)) {
+            val data = ByteArray(size) { it.toByte() }
+            val got = sourceOf(data).readUpTo(size)
+            assertEquals(size, got?.size, "size $size")
+            assertTrue(data.contentEquals(got))
+            assertEquals(null, sourceOf(data + 1).readUpTo(size), "size $size + 1")
+        }
+    }
+
+    @Test
+    fun aFullReadReturnsItsBufferWithoutACopy() {
+        // At the limit the buffer is already the exact size: no second array of the same size.
+        val limit = 200_000
+        val allocations = mutableListOf<Int>()
+        val got = sourceOf(ByteArray(limit)).readUpTo(limit, onAllocate = { allocations += it })
+        assertEquals(limit, got?.size)
+        // Grows no further than the limit, and allocates a limit-sized array once (no final copy).
+        assertTrue(allocations.all { it <= limit }, "grew past the limit: $allocations")
+        assertEquals(1, allocations.count { it == limit }, "copied at the end: $allocations")
+    }
+
+    private fun sourceOf(bytes: ByteArray): com.lattice.core.data.backup.BackupSource {
+        var pos = 0
+        return com.lattice.core.data.backup.BackupSource { buffer ->
+            if (pos >= bytes.size) -1 else {
+                val n = minOf(buffer.size, bytes.size - pos)
+                bytes.copyInto(buffer, 0, pos, pos + n)
+                pos += n
+                n
+            }
+        }
+    }
+
+    @Test
+    fun anErrorFromTheVisitorPassesThroughUnchanged() = runTest {
+        // A failing write in saveOtherAttachments (a provider's IllegalArgumentException) is not a damaged file.
+        val e = assertFailsWith<IllegalArgumentException> {
+            walker.walk(openBytesSource(zip(document()))) { _, _ -> throw IllegalArgumentException("the folder refused the file") }
+        }
+        assertEquals("the folder refused the file", e.message)
+    }
+
+    private fun openBytesSource(bytes: ByteArray) = sourceOf(bytes)
 
     @Test
     fun aRepeatedMemberPathIsDamaged() = runTest {

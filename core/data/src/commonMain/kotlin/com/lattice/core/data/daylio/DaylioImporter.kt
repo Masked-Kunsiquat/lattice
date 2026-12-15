@@ -25,6 +25,15 @@ const val DAYLIO_ALREADY_IMPORTED = "This Daylio backup is already in your journ
 /** The largest photo member read for `PhotoStore.add`, which refuses anything bigger anyway. */
 const val DAYLIO_PHOTO_CAP: Int = 50 * 1024 * 1024
 
+/**
+ * The most photo data one import may write (2 GB, the size a `.daylio` file may have). Each use of
+ * an image gets its own stored copy, so a backup that puts one image on many entries could
+ * otherwise fill the phone (code scanning alert 3, #78).
+ */
+const val DAYLIO_PHOTO_WRITE_CAP: Long = DAYLIO_ZIP_CAP
+
+const val DAYLIO_TOO_MUCH_PHOTO_DATA = "This backup has more photo data than Lattice can import."
+
 /** What the confirm dialog counts: entries, image attachments, and other attachments. */
 data class DaylioSummary(val entries: Int, val photos: Int, val others: Int)
 
@@ -44,6 +53,7 @@ class DaylioImporter internal constructor(
     private val clock: AppClock,
     private val photoCap: Int,
     private val photosReady: suspend () -> Boolean,
+    private val photoWriteCap: Long = DAYLIO_PHOTO_WRITE_CAP,
 ) {
     /**
      * [photosReady] waits for start-up photo recovery and says whether photos can be stored now
@@ -91,6 +101,7 @@ class DaylioImporter internal constructor(
         val byPath = images.groupBy { it.path }
         val stored = HashMap<Long, ArrayDeque<PhotoRef>>()
         var done = 0
+        var photoBytes = 0L
         onProgress(0, total)
         try {
             open { source ->
@@ -98,10 +109,24 @@ class DaylioImporter internal constructor(
                 val assets = byPath[path]?.filter { it.id !in stored } ?: return@walk
                 if (assets.isEmpty()) return@walk
                 val bytes = member.readUpTo(photoCap)
+                // What a copy of this member takes on disk, once the first one is stored.
+                var perCopy = 0L
                 for (asset in assets) {
                     val refs = ArrayDeque<PhotoRef>()
                     repeat(uses[asset.id] ?: 0) {
-                        if (bytes != null) storeOne(bytes)?.let(refs::addLast)
+                        if (bytes != null) {
+                            // Checked before each copy of a member whose copy size is known, and after
+                            // every copy (a member's first has no size until it is stored), so the rows
+                            // never commit over the cap. Copies already stored have no rows: the sweep
+                            // removes them, and at most one copy goes past the cap first.
+                            if (photoBytes + perCopy > photoWriteCap) throw AppError.ValidationError.InvalidInput(DAYLIO_TOO_MUCH_PHOTO_DATA)
+                            storeOne(bytes)?.let { (ref, size) ->
+                                refs.addLast(ref)
+                                photoBytes += size
+                                perCopy = size
+                            }
+                            if (photoBytes > photoWriteCap) throw AppError.ValidationError.InvalidInput(DAYLIO_TOO_MUCH_PHOTO_DATA)
+                        }
                         onProgress(++done, total)
                     }
                     stored[asset.id] = refs
@@ -123,12 +148,12 @@ class DaylioImporter internal constructor(
     }
 
     /**
-     * Stores one copy. Null when the store refuses the photo for good ([PHOTO_CANT_ADD]: too big or
+     * Stores one copy: its ref and the bytes it took. Null when the store refuses the photo for good ([PHOTO_CANT_ADD]: too big or
      * undecodable), which leaves it out; any other error (a full disk, a key failure, a swap that
      * started) aborts the import before its transaction, so nothing is half-imported.
      */
-    private suspend fun storeOne(bytes: ByteArray): PhotoRef? = when (val result = photoStore.add(bytes)) {
-        is DataResult.Success -> PhotoRef(result.data.fileName, result.data.width, result.data.height)
+    private suspend fun storeOne(bytes: ByteArray): Pair<PhotoRef, Long>? = when (val result = photoStore.add(bytes)) {
+        is DataResult.Success -> PhotoRef(result.data.fileName, result.data.width, result.data.height) to result.data.storedBytes
         is DataResult.Error -> {
             val e = result.throwable
             if (e is AppError.ValidationError.InvalidInput && e.message == PHOTO_CANT_ADD) null else throw e

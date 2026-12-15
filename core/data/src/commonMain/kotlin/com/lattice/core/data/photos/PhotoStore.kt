@@ -2,8 +2,11 @@ package com.lattice.core.data.photos
 
 import com.lattice.core.data.util.DataResult
 
-/** A photo written by [PhotoStore.add]: its file name (no path) and the stored pixel size. */
-data class StoredPhoto(val fileName: String, val width: Int, val height: Int)
+/**
+ * A photo written by [PhotoStore.add]: its file name (no path), the stored pixel size, and
+ * [storedBytes], what it took on disk (both files), so a bulk import can bound what it writes.
+ */
+data class StoredPhoto(val fileName: String, val width: Int, val height: Int, val storedBytes: Long)
 
 enum class PhotoVariant { FULL, THUMB }
 

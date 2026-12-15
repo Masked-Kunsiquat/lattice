@@ -52,7 +52,7 @@ class AndroidPhotoStore(
                     files.write(files.dir, name, PhotoVariant.FULL, full)
                     files.write(files.dir, name, PhotoVariant.THUMB, thumb)
                 }
-                DataResult.Success(StoredPhoto(name, processed.width, processed.height))
+                DataResult.Success(StoredPhoto(name, processed.width, processed.height, (full.size + thumb.size).toLong()))
             } catch (e: CancellationException) {
                 files.delete(listOf(name))
                 throw e

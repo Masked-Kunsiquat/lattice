@@ -25,7 +25,7 @@ class InMemoryPhotoStore : PhotoStore {
         if (fail) return DataResult.Error(AppError.ValidationError.InvalidInput(PHOTO_CANT_ADD))
         val name = UUID.randomUUID().toString()
         files[name] = bytes
-        return DataResult.Success(StoredPhoto(name, 100, 80))
+        return DataResult.Success(StoredPhoto(name, 100, 80, bytes.size.toLong()))
     }
 
     override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? = files[fileName]

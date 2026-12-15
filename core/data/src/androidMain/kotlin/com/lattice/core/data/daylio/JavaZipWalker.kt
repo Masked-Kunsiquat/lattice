@@ -5,6 +5,7 @@ import androidx.annotation.RequiresApi
 import com.lattice.core.data.backup.BackupSource
 import dalvik.system.ZipPathValidator
 import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ensureActive
 import java.io.EOFException
 import java.io.IOException
@@ -53,7 +54,30 @@ class JavaZipWalker internal constructor(
                 val skip = ByteArray(64 * 1024)
                 while (true) {
                     val entry = zip.nextEntry ?: break
-                    if (!entry.isDirectory) visit(entry.name, BackupSource { buffer -> count(zip.read(buffer).coerceAtLeast(-1)) })
+                    if (!entry.isDirectory) {
+                        // The member's own read errors are the zip's (damaged); anything else the
+                        // visitor throws (a folder refusing a file) is its own and passes through as is.
+                        val member = BackupSource { buffer ->
+                            try {
+                                count(zip.read(buffer).coerceAtLeast(-1))
+                            } catch (e: IOException) {
+                                throw ZipReadFailure(e)
+                            } catch (e: IllegalArgumentException) {
+                                throw ZipReadFailure(e)
+                            }
+                        }
+                        try {
+                            visit(entry.name, member)
+                        } catch (e: ZipReadFailure) {
+                            throw e
+                        } catch (e: DaylioFormatException) {
+                            throw e
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            throw VisitorFailure(e)
+                        }
+                    }
                     // Drain what the visitor left here, under the same budget and cancellably, rather
                     // than letting nextEntry inflate it unbounded.
                     while (true) {
@@ -62,6 +86,12 @@ class JavaZipWalker internal constructor(
                     }
                 }
             }
+        } catch (e: VisitorFailure) {
+            throw e.cause
+        } catch (e: ZipReadFailure) {
+            val cause = e.cause
+            if (cause is IOException && cause !is ZipException && cause !is EOFException && !counted.exceeded) throw cause
+            throw DaylioFormatException(DAYLIO_DAMAGED, cause)
         } catch (e: DaylioFormatException) {
             throw e
         } catch (e: ZipException) {
@@ -109,6 +139,12 @@ internal object ZipPaths {
         )
     }
 }
+
+/** An error from reading a member's bytes: decided as the zip's own errors are. */
+private class ZipReadFailure(override val cause: Exception) : RuntimeException(cause)
+
+/** An error the visitor threw itself: rethrown unchanged, never read as a damaged file. */
+private class VisitorFailure(override val cause: Exception) : RuntimeException(cause)
 
 private class SourceStream(private val source: BackupSource) : InputStream() {
     override fun read(): Int {
