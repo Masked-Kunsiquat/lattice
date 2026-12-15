@@ -11,6 +11,11 @@ buildscript {
                     because("AGP 9.5.3's 1.80.2 has open advisories")
                 }
             }
+            // Kover's HTML report renders through FreeMarker 2.3.32 (GHSA-27j2-h3m2-8237, a template path traversal): fixed in 2.3.35.
+            // Build-time only, and its templates are Kover's own. Drop once Kover brings 2.3.35 or later.
+            classpath("org.freemarker:freemarker:2.3.35") {
+                because("Kover 0.9.11 brings 2.3.32, which has an open advisory")
+            }
         }
     }
 }
