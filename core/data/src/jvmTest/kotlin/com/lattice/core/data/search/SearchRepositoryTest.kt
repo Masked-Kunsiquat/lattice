@@ -1,5 +1,6 @@
 package com.lattice.core.data.search
 
+import com.lattice.core.data.db.ContextKind
 import androidx.room.useReaderConnection
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.backup.BackupRepository
@@ -66,6 +67,24 @@ class SearchRepositoryTest {
             assertIs<DataResult.Success<*>>(search.search(SearchFilter(text = typed)), typed)
             assertIs<DataResult.Success<*>>(search.count(SearchFilter(text = typed)), typed)
         }
+        // A quote or star alone is no word, so nothing to search for.
+        assertEquals(0, ok(search.count(SearchFilter(text = "\""))))
+        assertEquals(0, ok(search.count(SearchFilter(text = "*"))))
+        // OR is a word like any other: every word must be there.
+        val both = entry("rain or sun", "2026-12-02T10:00:00Z")
+        entry("rain and sun", "2026-12-03T10:00:00Z")
+        assertEquals(listOf(both), ids(SearchFilter(text = "rain OR sun")))
+    }
+
+    @Test fun trailingPunctuationStillMatchesAPrefix() = runBlocking {
+        val id = entry("Walking home")
+        assertEquals(listOf(id), ids(SearchFilter(text = "walk.")))
+    }
+
+    @Test fun aLimitOutsideTheRangeIsClamped() = runBlocking {
+        repeat(3) { entry("walk $it", "2026-12-0${it + 1}T10:00:00Z") }
+        assertEquals(1, ok(search.search(SearchFilter(text = "walk"), limit = -1)).size)
+        assertEquals(1, ok(search.search(SearchFilter(text = "walk"), limit = 0)).size)
     }
 
     @Test fun aPastedNoteStillSearches() = runBlocking {
@@ -83,6 +102,15 @@ class SearchRepositoryTest {
         assertIs<DataResult.Success<*>>(search.search(SearchFilter(text = "foo\u0000bar")))
         val decomposed = entry("ca\u0301fe stop", "2026-12-02T10:00:00Z")
         assertEquals(listOf(decomposed), ids(SearchFilter(text = "cafe")))
+    }
+
+    @Test fun usedTokensMostUsedFirst() = runBlocking {
+        entry("Bench ~park", "2026-12-01T10:00:00Z")
+        entry("Swings ~park +work", "2026-12-02T10:00:00Z")
+        entry("Kites ~park", "2026-12-03T10:00:00Z")
+        entry("Sofa ~home +work", "2026-12-04T10:00:00Z")
+        assertEquals(listOf("park", "home"), ok(search.usedTokens(ContextKind.PLACE)))
+        assertEquals(listOf("work"), ok(search.usedTokens(ContextKind.CONTEXT)))
     }
 
     @Test fun emptyFilterReturnsNothing() = runBlocking {
@@ -177,8 +205,14 @@ class SearchRepositoryTest {
         val doc = BackupRepository(f.db, f.clock).snapshot()
         val other = RepoFixture()
         try {
+            // Over rows of its own, one with the same id but other text: the index follows the restored text.
+            other.journal.saveEntry(null, EntryDraft("Canoe trip", null, at("2026-12-01T10:00:00Z")))
+            other.journal.saveEntry(null, EntryDraft("Rowing", null, at("2026-12-02T10:00:00Z")))
             ok(BackupRepository(other.db, other.clock).replaceAll(doc))
-            assertEquals(1, ok(SearchRepository(other.db, other.journal).search(SearchFilter(text = "kayak"))).size)
+            val there = SearchRepository(other.db, other.journal)
+            assertEquals(1, ok(there.search(SearchFilter(text = "kayak"))).size)
+            assertEquals(0, ok(there.search(SearchFilter(text = "canoe"))).size)
+            assertEquals(0, ok(there.search(SearchFilter(text = "rowing"))).size)
         } finally {
             other.close()
         }

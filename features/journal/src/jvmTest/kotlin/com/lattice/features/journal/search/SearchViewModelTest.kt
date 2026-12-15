@@ -1,0 +1,203 @@
+package com.lattice.features.journal.search
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.room.useWriterConnection
+import androidx.room.execSQL
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.data.search.SearchRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.DataResult
+import com.lattice.features.journal.TestViewModels
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModelTest {
+    private val now = Instant.parse("2026-12-10T12:00:00Z")
+    private val clock = FixedAppClock(now)
+    private lateinit var db: LatticeDatabase
+    private lateinit var journal: JournalRepository
+    private lateinit var people: PeopleRepository
+    private lateinit var search: SearchRepository
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val vms = TestViewModels()
+
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        db = inMemoryLatticeDatabase()
+        journal = JournalRepository(db, clock, InMemoryPhotoStore())
+        people = PeopleRepository(db, journal, clock)
+        search = SearchRepository(db, journal)
+    }
+
+    @AfterTest fun tearDown() {
+        vms.clear(scope)
+        db.close()
+        Dispatchers.resetMain()
+    }
+
+    private fun vm(handle: SavedStateHandle = SavedStateHandle()): SearchViewModel =
+        vms.track(SearchViewModel(handle, search, people, clock)).also { it.state.onEach { }.launchIn(scope) }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
+    private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
+
+    private fun entry(text: String, minutesAgo: Int = 0): Long =
+        await { ok(journal.saveEntry(null, EntryDraft(text, null, now - minutesAgo.minutes))) }
+
+    private fun SearchViewModel.settled(check: (SearchUiState) -> Boolean): SearchUiState =
+        await { state.first { it.phase != SearchUiState.Phase.LOADING && check(it) } }
+
+    @Test fun emptyFilterIsIdle() {
+        entry("Walked the dog")
+        val s = vm().settled { true }
+        assertEquals(SearchUiState.Phase.IDLE, s.phase)
+        assertTrue(s.results.isEmpty())
+    }
+
+    @Test fun typingSearchesAfterTheDebounce() {
+        val id = entry("Walked the dog")
+        entry("Rainy afternoon", 5)
+        val v = vm()
+        v.onText("walk")
+        val s = v.settled { it.results.isNotEmpty() }
+        assertEquals(listOf(id), s.results.map { it.item.id })
+        assertEquals(listOf(0..3), s.results.single().text.ranges)
+    }
+
+    @Test fun noMatchIsDoneAndEmpty() {
+        entry("Walked the dog")
+        val v = vm()
+        v.onText("kayak")
+        val s = v.settled { it.phase == SearchUiState.Phase.DONE }
+        assertTrue(s.results.isEmpty())
+    }
+
+    @Test fun pagesOfFifty() {
+        repeat(120) { entry("walk number $it", it) }
+        val v = vm()
+        v.onText("walk")
+        assertEquals(50, v.settled { it.results.isNotEmpty() }.results.size)
+        v.loadMore()
+        assertEquals(100, v.settled { it.results.size > 50 }.results.size)
+        v.loadMore()
+        val s = v.settled { it.results.size > 100 }
+        assertEquals(120, s.results.size)
+        assertTrue(s.endReached)
+        assertEquals(120, s.results.map { it.item.id }.toSet().size)
+    }
+
+    @Test fun refreshPastFiveHundredKeepsPaging() {
+        repeat(560) { entry("walk $it", it) }
+        val v = vm()
+        v.onText("walk")
+        v.settled { it.results.isNotEmpty() }
+        while (v.state.value.results.size < 550) {
+            val before = v.state.value.results.size
+            v.loadMore()
+            v.settled { it.results.size > before }
+        }
+        v.refresh()
+        val s = v.settled { it.results.size == 500 }
+        assertTrue(!s.endReached, "a capped reload is not the end")
+    }
+
+    @Test fun theFirstResumeIsTheOpeningLaterOnesRefresh() {
+        entry("Walked the dog", 10)
+        val v = vm()
+        v.onText("dog")
+        v.settled { it.results.size == 1 }
+        entry("Dog park again")
+        v.onScreenResumed()
+        assertEquals(1, v.settled { true }.results.size)
+        v.onScreenResumed()
+        assertEquals(2, v.settled { it.results.size == 2 }.results.size)
+    }
+
+    @Test fun aFailedPageSaysSo() {
+        repeat(60) { entry("walk $it", it) }
+        val v = vm()
+        v.onText("walk")
+        v.settled { it.results.size == 50 }
+        // The search index gone: the next page's query fails (people and places still read fine).
+        await { db.useWriterConnection { it.execSQL("DROP TABLE entries_fts") } }
+        v.loadMore()
+        val s = v.settled { it.moreFailed }
+        assertEquals(50, s.results.size)
+    }
+
+    @Test fun filterSurvivesProcessDeath() {
+        val id = entry("Walked the dog")
+        val handle = SavedStateHandle()
+        val first = vm(handle)
+        first.onText("dog")
+        first.settled { it.results.isNotEmpty() }
+        val again = vm(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
+        val s = again.settled { it.results.isNotEmpty() }
+        assertEquals("dog", s.filter.text)
+        assertEquals(listOf(id), s.results.map { it.item.id })
+    }
+
+    @Test fun refreshSeesAnEntrySavedMeanwhile() {
+        entry("Walked the dog", 10)
+        val v = vm()
+        v.onText("dog")
+        v.settled { it.results.size == 1 }
+        entry("Dog park again")
+        v.refresh()
+        assertEquals(2, v.settled { it.results.size == 2 }.results.size)
+    }
+
+    @Test fun suggestPeopleMatchesHandleOrNameArchivedLast() {
+        val mike = await { ok(people.create("Mike Ross", "mike")) }
+        await { ok(people.create("Mira Calder", "mira")) }
+        await { ok(people.create("Sam Ito", "sam")) }
+        await { people.setArchived(mike, true) }
+        val v = vm()
+        v.settled { it.people.size == 3 }
+        assertEquals(listOf("Mira Calder", "Mike Ross"), v.suggestPeople("mi").map { it.displayName })
+        assertEquals(listOf("Sam Ito"), v.suggestPeople("ito").map { it.displayName })
+    }
+
+    @Test fun onlyTheLastTextCounts() {
+        val dog = entry("Walked the dog")
+        entry("A quiet afternoon", 5)
+        val v = vm()
+        v.onText("a")
+        v.onText("walk")
+        val s = v.settled { it.filter.text == "walk" && it.phase == SearchUiState.Phase.DONE }
+        assertEquals(listOf(dog), s.results.map { it.item.id })
+    }
+
+    @Test fun aChipAppliesAtOnceAndKeepsTheText() {
+        val sam = await { ok(people.create("Sam Ito", "sam")) }
+        val v = vm()
+        v.onText("walk")
+        v.setFilter(SearchFilter(people = listOf(PersonFilter(sam, PersonFilter.How.EITHER))))
+        val s = v.settled { it.filter.people.isNotEmpty() }
+        assertEquals("walk", s.filter.text)
+    }
+}

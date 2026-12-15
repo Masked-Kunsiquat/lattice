@@ -1,6 +1,8 @@
 package com.lattice.features.journal.timeline
 
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,22 +23,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
-import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.emoji
-import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
-import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
-import com.lattice.features.journal.photos.TimelinePhotos
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Instant
 
 /** The Journal start screen: a face row that starts a check-in, then the days, newest first. */
 @Composable
@@ -45,11 +39,12 @@ fun TimelineScreen(
     onFace: (Face) -> Unit,
     onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TimelineViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, modifier)
+    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, onSearch, modifier)
 }
 
 @Composable
@@ -59,6 +54,7 @@ internal fun TimelineContent(
     onFace: (Face) -> Unit,
     onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     photo: PhotoSlot = ThumbnailSlot,
 ) {
@@ -77,7 +73,12 @@ internal fun TimelineContent(
         ) {
             item(key = "faces") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("How are you?", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("How are you?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onSearch, modifier = Modifier.semantics { contentDescription = "Search" }) {
+                            Text("\uD83D\uDD0D")
+                        }
+                    }
                     MoodFaces(selected = null, onSelect = onFace)
                 }
             }
@@ -92,7 +93,7 @@ internal fun TimelineContent(
             state.days.forEach { day ->
                 item(key = "day-${day.date}") { DayHeader(day, today) }
                 items(day.items, key = { it.id }) { item ->
-                    ItemRow(item, state, photo, onClick = { onOpen(item.id) })
+                    EntryRow(item, state.zone, photo, onClick = { onOpen(item.id) })
                 }
             }
         }
@@ -112,32 +113,5 @@ private fun DayHeader(day: DaySection, today: LocalDate) {
             color = MaterialTheme.colorScheme.primary,
         )
         day.averageValence?.let { Text(Face.nearest(it).emoji()) }
-    }
-}
-
-@Composable
-private fun ItemRow(item: TimelineItem, state: TimelineUiState, photo: PhotoSlot, onClick: () -> Unit) {
-    val time = item.occurredAt.toLocalDateTime(state.zone).time
-    Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(formatTime(time.hour, time.minute), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            item.mood?.let { Text(Face.nearest(it.valence).emoji()) }
-            if (item.kind == EntryKind.CHECKIN) Text("Check-in", style = MaterialTheme.typography.labelMedium)
-        }
-        if (item.text.isNotBlank()) {
-            Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 4)
-        }
-        TimelinePhotos(item.photos, photo)
-        val extras = buildList {
-            item.trackers.forEach { t -> add(buildString { append(t.emoji).append(' ').append(t.tag); t.value?.let { append(' ').append(formatValue(it)) } }) }
-            if (item.withPeople.isNotEmpty()) add("with " + item.withPeople.joinToString { it.displayName })
-        }
-        if (extras.isNotEmpty()) {
-            Text(extras.joinToString("  "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
     }
 }

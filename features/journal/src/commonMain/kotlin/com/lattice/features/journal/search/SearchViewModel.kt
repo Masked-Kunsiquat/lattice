@@ -1,0 +1,187 @@
+package com.lattice.features.journal.search
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.db.ContextKind
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.search.MAX_SEARCH_PAGE
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.data.search.SearchRepository
+import com.lattice.core.data.search.highlight
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
+
+/** The saved-state key holding the filter as JSON, so it survives process death. */
+internal const val SEARCH_FILTER_KEY = "search_filter"
+
+internal const val SEARCH_PAGE = 50
+
+/** How long typing must pause before the text is searched. */
+internal const val TYPING_DEBOUNCE_MS = 200L
+
+/**
+ * The journal search (#39, screen A). Holds one [SearchFilter]: typed text applies after
+ * [TYPING_DEBOUNCE_MS], everything else ([setFilter]) at once. Results load [SEARCH_PAGE] at a
+ * time; a newer filter always wins over a slower older query. Never logs the text or results.
+ */
+@OptIn(FlowPreview::class)
+class SearchViewModel(
+    private val handle: SavedStateHandle,
+    private val search: SearchRepository,
+    people: PeopleRepository,
+    private val clock: AppClock,
+) : ViewModel() {
+    private data class Page(
+        val phase: SearchUiState.Phase,
+        val results: List<SearchResult> = emptyList(),
+        val endReached: Boolean = false,
+        val failed: Boolean = false,
+        val moreFailed: Boolean = false,
+    )
+
+    private val filter = MutableStateFlow(restore())
+    private val text = MutableStateFlow(filter.value.text)
+    private val page = MutableStateFlow(Page(if (filter.value.isEmpty) SearchUiState.Phase.IDLE else SearchUiState.Phase.LOADING))
+    private val places = MutableStateFlow<List<String>>(emptyList())
+
+    /** Bumped by every first-page load, so a page that loads for an older one is dropped. */
+    private var generation = 0
+    /** The generation a page is loading for, if any: a page for an older filter never blocks the current one. */
+    private var loadingFor: Int? = null
+    private var resumedOnce = false
+
+    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places) { f, p, everyone, placeList ->
+        SearchUiState(
+            filter = f,
+            phase = p.phase,
+            results = p.results,
+            endReached = p.endReached,
+            failed = p.failed,
+            moreFailed = p.moreFailed,
+            people = everyone,
+            places = placeList,
+            zone = clock.timeZone(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState(filter = filter.value, zone = clock.timeZone()))
+
+    init {
+        viewModelScope.launch {
+            text.drop(1).debounce(TYPING_DEBOUNCE_MS).collect { t -> filter.update { it.copy(text = t) } }
+        }
+        viewModelScope.launch {
+            filter.collectLatest { f ->
+                handle[SEARCH_FILTER_KEY] = Json.encodeToString(f)
+                firstPage(f, SEARCH_PAGE)
+            }
+        }
+        loadPlaces()
+    }
+
+    fun today(): LocalDate = clock.today()
+
+    /** The search box's text; it is searched once typing pauses. */
+    fun onText(value: String) {
+        text.value = value
+    }
+
+    /** Applies [next] at once, keeping the box's latest text (typed text is the box's to set). */
+    fun setFilter(next: SearchFilter) {
+        filter.value = next.copy(text = text.value)
+    }
+
+    /** Appends the next page (or retries a failed one); ignored while one is loading, before the first page, or at the end. */
+    fun loadMore() {
+        val current = page.value
+        val gen = generation
+        if (loadingFor == gen || current.phase != SearchUiState.Phase.DONE || current.endReached || current.failed) return
+        loadingFor = gen
+        page.value = current.copy(moreFailed = false)
+        val f = filter.value
+        viewModelScope.launch {
+            try {
+                val r = search.search(f, SEARCH_PAGE, current.results.size)
+                if (gen != generation) return@launch
+                page.value = if (r is DataResult.Success) {
+                    val known = current.results.mapTo(HashSet()) { it.item.id }
+                    val more = r.data.filter { it.id !in known }.map { result(it, f) }
+                    current.copy(results = current.results + more, endReached = r.data.size < SEARCH_PAGE, moreFailed = false)
+                } else {
+                    current.copy(moreFailed = true)
+                }
+            } finally {
+                if (loadingFor == gen) loadingFor = null
+            }
+        }
+    }
+
+    /**
+     * The screen came to the front. The first time is its opening, which already searched; later
+     * ones (back from an entry that may have changed) search again. Kept here, not in the
+     * composition, because the screen leaves composition while an entry is open.
+     */
+    fun onScreenResumed() {
+        if (resumedOnce) refresh() else resumedOnce = true
+    }
+
+    /** Runs the search again (the screen came back to the front), keeping as many rows as are shown. */
+    fun refresh() {
+        val f = filter.value
+        val size = maxOf(SEARCH_PAGE, page.value.results.size)
+        viewModelScope.launch { firstPage(f, size) }
+        loadPlaces()
+    }
+
+    /** People whose handle, or a word of whose name, starts with [prefix]: live people first. */
+    fun suggestPeople(prefix: String): List<PersonSummary> {
+        val p = prefix.lowercase()
+        if (p.isEmpty()) return emptyList()
+        return state.value.people
+            .filter { person -> person.handle.lowercase().startsWith(p) || person.displayName.lowercase().split(' ').any { it.startsWith(p) } }
+            .sortedBy { it.archived }
+            .take(5)
+    }
+
+    private suspend fun firstPage(f: SearchFilter, size: Int) {
+        val gen = ++generation
+        if (f.isEmpty) {
+            page.value = Page(SearchUiState.Phase.IDLE)
+            return
+        }
+        page.update { it.copy(phase = SearchUiState.Phase.LOADING) }
+        // The repository returns at most MAX_SEARCH_PAGE rows, so a longer reload is not the end when it fills that.
+        val asked = minOf(size, MAX_SEARCH_PAGE)
+        val r = search.search(f, asked, 0)
+        if (gen != generation) return
+        page.value = when (r) {
+            is DataResult.Success -> Page(SearchUiState.Phase.DONE, r.data.map { result(it, f) }, endReached = r.data.size < asked)
+            else -> Page(SearchUiState.Phase.DONE, endReached = true, failed = true)
+        }
+    }
+
+    private fun loadPlaces() {
+        viewModelScope.launch {
+            (search.usedTokens(ContextKind.PLACE) as? DataResult.Success)?.let { places.value = it.data }
+        }
+    }
+
+    private fun result(item: TimelineItem, f: SearchFilter) = SearchResult(item, highlight(item.text, f.text))
+
+    private fun restore(): SearchFilter =
+        handle.get<String>(SEARCH_FILTER_KEY)?.let { runCatching { Json.decodeFromString<SearchFilter>(it) }.getOrNull() } ?: SearchFilter()
+}
