@@ -4,7 +4,8 @@ buildscript {
         constraints {
             // AGP 9.5.3 brings Bouncy Castle 1.80.2 onto the build classpath (GHSA-9pwp-9qqc-pr26,
             // GHSA-qp49-qgx5-5m26, fixed in 1.85). Build-time only: nothing here ships in the APK.
-            // Drop this once AGP's own version is past it.
+            // Lint's own tool classpath gets the same pin in subprojects below. Drop both once
+            // AGP's own version is past it.
             listOf("bcprov", "bcpkix", "bcutil").forEach { artifact ->
                 classpath("org.bouncycastle:$artifact-jdk18on:1.87") {
                     because("AGP 9.5.3's 1.80.2 has open advisories")
@@ -40,6 +41,16 @@ val iosCompileCheck = tasks.register("iosCompileCheck") {
 
 subprojects {
     val subproject = this
+    // Same Bouncy Castle pin as the buildscript block, for AGP's per-module tool classpaths
+    // (androidLintTool pulls it in through sdk-common).
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.bouncycastle" && requested.name.endsWith("-jdk18on")) {
+                useVersion("1.87")
+                because("AGP 9.5.3's 1.80.2 has open advisories")
+            }
+        }
+    }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         iosCompileCheck.configure {
             dependsOn(
