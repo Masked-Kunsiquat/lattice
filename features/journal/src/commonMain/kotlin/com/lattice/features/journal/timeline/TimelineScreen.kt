@@ -1,5 +1,6 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.TextButton
@@ -76,7 +77,7 @@ internal fun TimelineContent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("How are you?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         TextButton(onClick = onSearch, modifier = Modifier.semantics { contentDescription = "Search" }) {
-                            Text("\uD83D\uDD0D")
+                            Text("\uD83D\uDD0D", Modifier.clearAndSetSemantics { })
                         }
                     }
                     MoodFaces(selected = null, onSelect = onFace)

@@ -101,7 +101,7 @@ fun NavGraphBuilder.searchScreen(onOpen: (Long) -> Unit, onMoreFilters: (SearchF
         SearchScreen(
             onOpen = onOpen,
             onMoreFilters = onMoreFilters,
-            moreFiltersResult = result?.let { runCatching { Json.decodeFromString<SearchFilter>(it) }.getOrNull() },
+            moreFiltersResult = result,
             onMoreFiltersHandled = { entry.savedStateHandle[MORE_FILTERS_RESULT] = null },
             onBack = onBack,
         )

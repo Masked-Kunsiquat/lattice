@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
@@ -85,7 +88,14 @@ internal fun SearchChips(
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
     ) {
         chips.forEach { chip ->
-            InputChip(selected = true, onClick = { onFilter(chip.without) }, label = { Text(chip.label) }, trailingIcon = { Text("×") })
+            InputChip(
+                selected = true,
+                onClick = { onFilter(chip.without) },
+                label = { Text(chip.label) },
+                // Read as "Remove …", not "times".
+                trailingIcon = { Text("×", Modifier.clearAndSetSemantics { }) },
+                modifier = Modifier.semantics { onClick(label = "Remove ${chip.label}") { onFilter(chip.without); true } },
+            )
         }
         Box {
             AssistChip(onClick = { menu = true }, label = { Text("+ Filter") })

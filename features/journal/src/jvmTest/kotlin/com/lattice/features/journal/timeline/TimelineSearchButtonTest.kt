@@ -1,6 +1,9 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -26,6 +29,8 @@ class TimelineSearchButtonTest {
                 )
             }
         }
+        // Read once, as "Search": the emoji is not read as well.
+        onNodeWithContentDescription("Search").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
         onNodeWithContentDescription("Search").performClick()
         assertEquals(1, opened)
     }

@@ -39,6 +39,13 @@ internal const val SEARCH_PAGE = 50
  */
 internal const val SEARCH_TEXT_CAP = 1_000
 
+/** Where text is cut to [SEARCH_TEXT_CAP]: never inside a surrogate pair. */
+internal fun searchTextCut(s: CharSequence): Int = when {
+    s.length <= SEARCH_TEXT_CAP -> s.length
+    s[SEARCH_TEXT_CAP - 1].isHighSurrogate() -> SEARCH_TEXT_CAP - 1
+    else -> SEARCH_TEXT_CAP
+}
+
 /** How long typing must pause before the text is searched. */
 internal const val TYPING_DEBOUNCE_MS = 200L
 
@@ -115,7 +122,7 @@ class SearchViewModel(
 
     /** The search box's text; it is searched once typing pauses. */
     fun onText(value: String) {
-        text.value = value.take(SEARCH_TEXT_CAP)
+        text.value = value.take(searchTextCut(value))
     }
 
     /** Applies [next] at once, keeping the box's latest text (typed text is the box's to set). */

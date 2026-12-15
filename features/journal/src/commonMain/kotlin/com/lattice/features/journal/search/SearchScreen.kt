@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -44,6 +44,7 @@ import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
 import com.lattice.features.journal.timeline.EntryRow
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Journal search (#39, screen A): a search box, filter chips and the matching entries. */
@@ -51,7 +52,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SearchScreen(
     onOpen: (Long) -> Unit,
     onMoreFilters: (SearchFilter) -> Unit,
-    moreFiltersResult: SearchFilter?,
+    moreFiltersResult: String?,
     onMoreFiltersHandled: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -61,14 +62,13 @@ fun SearchScreen(
     // Starts from the restored filter's text, so the box shows what is being searched.
     val textState = rememberTextFieldState(initialText = state.filter.text)
     LaunchedEffect(textState) { snapshotFlow { textState.text.toString() }.collect(viewModel::onText) }
+    val handedBack by rememberUpdatedState(moreFiltersResult != null)
     LifecycleResumeEffect(viewModel) {
-        viewModel.onScreenResumed()
+        viewModel.onScreenResumed(filtersHandedBack = handedBack)
         onPauseOrDispose { }
     }
     // Screen B's filters, handed back through this screen's back-stack entry: applied once, keeping the box text.
-    LaunchedEffect(moreFiltersResult) {
-        moreFiltersResult?.let { viewModel.setFilter(it); onMoreFiltersHandled() }
-    }
+    LaunchedEffect(moreFiltersResult) { takeMoreFiltersResult(moreFiltersResult, viewModel::setFilter, onMoreFiltersHandled) }
     SearchContent(
         state = state,
         textState = textState,
@@ -105,7 +105,7 @@ internal fun SearchContent(
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val focus = remember { FocusRequester() }
-    if (focusOnOpen) LaunchedEffect(Unit) { focus.requestFocus() }
+    FocusOnFirstOpening(focusOnOpen) { focus.requestFocus() }
 
     val at = atWord(textState)
     val suggestions = at?.let { suggestPeople(it.prefix) }.orEmpty()
@@ -116,7 +116,7 @@ internal fun SearchContent(
                 state = textState,
                 placeholder = { Text("Words, @people") },
                 lineLimits = TextFieldLineLimits.SingleLine,
-                inputTransformation = InputTransformation.maxLength(SEARCH_TEXT_CAP),
+                inputTransformation = CutToSearchCap,
                 modifier = Modifier.fillMaxWidth().padding(end = Spacing.screen).focusRequester(focus).testTag("search-field"),
             )
         },
@@ -201,4 +201,28 @@ internal fun atWord(textState: TextFieldState): AtWord? {
     while (end < text.length && !text[end].isWhitespace()) end++
     if (end - start < 2 || text[start] != '@') return null
     return AtWord(start, end, text.substring(start + 1, end))
+}
+
+/** Screen B's hand-back ([json]): applied if it reads as a filter, and cleared either way, so a bad one never lingers. */
+internal fun takeMoreFiltersResult(json: String?, apply: (SearchFilter) -> Unit, clear: () -> Unit) {
+    if (json == null) return
+    runCatching { Json.decodeFromString<SearchFilter>(json) }.getOrNull()?.let(apply)
+    clear()
+}
+
+/** Text past [SEARCH_TEXT_CAP] is cut (never half a surrogate pair), so a long paste keeps its start instead of being refused. */
+internal val CutToSearchCap = InputTransformation {
+    val cut = searchTextCut(asCharSequence())
+    if (cut < length) replace(cut, length, "")
+}
+
+/**
+ * Runs [request] (the box takes focus) once, when the screen first opens with [focusOnOpen]. Coming
+ * back to the screen, or a filter emptied later, is not opening: the keyboard stays down.
+ */
+@Composable
+internal fun FocusOnFirstOpening(focusOnOpen: Boolean, request: () -> Unit) {
+    val atOpening = rememberSaveable { focusOnOpen }
+    var done by rememberSaveable { mutableStateOf(false) }
+    if (atOpening && !done) LaunchedEffect(Unit) { request(); done = true }
 }
