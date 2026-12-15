@@ -3,6 +3,8 @@ koin-bom = "4.2.2"
 agp = "9.1.0"
 kotlin = "2.4.21"
 ksp = "2.3.14"
+# Coverage reports only (#75): no threshold fails the build.
+kover = "0.9.11"
 composeBom = "2026.03.00"
 androidxCore = "1.18.0"
 androidxLifecycle = "2.10.0"
@@ -107,3 +109,4 @@ android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.
 room = { id = "androidx.room", version.ref = "room" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 android-lint = { id = "com.android.lint", version.ref = "agp" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
