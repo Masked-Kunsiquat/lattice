@@ -151,6 +151,14 @@ interface BackupDao {
     @Query("DELETE FROM entries")
     suspend fun deleteEntries()
 
+    /**
+     * Forgets every AUTOINCREMENT counter. Called by `replaceAll` after its deletes, when every
+     * counted table is empty: the inserts then set each counter from the imported ids, so an earlier
+     * import's huge id cannot outlive a clean restore (code scanning alert #2).
+     */
+    @Query("DELETE FROM sqlite_sequence")
+    suspend fun resetIdCounters()
+
     // --- Inserts with the given ids (parents first) ---
 
     @Insert suspend fun insertEntries(rows: List<EntryEntity>)

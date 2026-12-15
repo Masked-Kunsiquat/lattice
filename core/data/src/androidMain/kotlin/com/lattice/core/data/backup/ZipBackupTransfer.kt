@@ -72,6 +72,7 @@ class ZipBackupTransfer(
     private val awaitReady: suspend () -> Unit,
     private val zipCap: Long = MAX_ZIP_BYTES,
     private val jsonCap: Long = MAX_JSON_BYTES,
+    private val imageCap: Long = MAX_IMAGE_BYTES,
 ) : BackupTransfer {
     private val root: File get() = files.root
 
@@ -98,6 +99,8 @@ class ZipBackupTransfer(
         if (swap.hasPendingSwap()) return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
         val out = SinkStream(sink, zipCap)
         var jsonTooBig = false
+        // What an import unpacks: the stored photos plus the raw backup.json, held to the same cap.
+        var unpacked = 0L
         return try {
             val doc = rows.snapshot()
             var leftOut = 0
@@ -121,6 +124,8 @@ class ZipBackupTransfer(
                             this.crc = crc.value
                         },
                     )
+                    unpacked += plain.size
+                    if (unpacked > zipCap) throw BackupTooLargeException(ZIP_TOO_LARGE)
                     zip.write(plain)
                     zip.closeEntry()
                     kept += row
@@ -131,6 +136,9 @@ class ZipBackupTransfer(
                     jsonTooBig = true
                     throw BackupTooLargeException(JSON_TOO_LARGE)
                 }
+                // An import also holds photos plus the raw JSON to the zip cap (the JSON deflates,
+                // so the zip alone can fit when they don't).
+                if (unpacked + json.size > zipCap) throw BackupTooLargeException(ZIP_TOO_LARGE)
                 zip.putNextEntry(ZipEntry(JSON_ENTRY))
                 zip.write(json)
                 zip.closeEntry()
@@ -142,6 +150,7 @@ class ZipBackupTransfer(
             DataResult.Error(
                 when {
                     jsonTooBig -> BackupTooLargeException(JSON_TOO_LARGE)
+                    e is BackupTooLargeException -> e
                     out.exceeded -> BackupTooLargeException(ZIP_TOO_LARGE)
                     e is AppError -> e
                     else -> AppError.Unexpected(e)
@@ -214,6 +223,14 @@ class ZipBackupTransfer(
         val sizes = HashMap<String, Pair<Int, Int>>() // backup name -> processed width, height
         val fresh = HashMap<String, String>() // backup name -> staged (fresh) name
         val unusable = HashSet<String>() // images seen before backup.json that could not be staged
+        // Bytes unpacked so far: held to the file cap, as real exports store their images uncompressed
+        // and a few small, highly compressed entries must not unpack to far more (alert #1).
+        var unpacked = 0L
+        fun unpacked(bytes: ByteArray): ByteArray {
+            unpacked += bytes.size
+            if (unpacked > zipCap) throw BackupFormatException(TOO_BIG)
+            return bytes
+        }
         while (true) {
             val entry = try {
                 zip.nextEntry
@@ -225,7 +242,7 @@ class ZipBackupTransfer(
             val path = entry.name
             if (path == JSON_ENTRY && !entry.isDirectory) {
                 if (doc != null) throw BackupFormatException(DAMAGED_ZIP)
-                val bytes = zip.readCapped(jsonCap) ?: throw BackupFormatException(TOO_BIG)
+                val bytes = unpacked(zip.readCapped(jsonCap) ?: throw BackupFormatException(TOO_BIG))
                 val decoded = BackupCodec.decode(bytes)
                 val names = decoded.photos.map { it.fileName }.toSet()
                 // Images staged before backup.json that no row lists are dropped now.
@@ -240,8 +257,11 @@ class ZipBackupTransfer(
                 ?.takeUnless { entry.isDirectory }
                 ?: throw BackupFormatException(UNEXPECTED_ENTRY)
             if (name in sizes || name in unusable) throw BackupFormatException(DAMAGED_ZIP)
+            // Every image is read here, with the cap, and over it the import is refused: an entry left
+            // unread would be inflated in full, uncapped, by the next nextEntry (code scanning alert #1).
+            val bytes = unpacked(zip.readCapped(imageCap) ?: throw BackupFormatException(IMAGE_TOO_LARGE))
             if (wanted != null && name !in wanted) continue // an image no row lists: ignored
-            val processed = zip.readCapped(MAX_IMAGE_BYTES)?.let(::process)
+            val processed = process(bytes)
             if (processed == null) {
                 // Only an image a row lists must be usable; one before backup.json may be an extra.
                 if (wanted != null) throw BackupFormatException(BAD_IMAGE)
@@ -425,7 +445,7 @@ class ZipBackupTransfer(
         const val MAX_JSON_BYTES: Long = 64L * 1024 * 1024
 
         /** An image entry larger than this is refused; [PhotoProcessor] refuses such a source anyway. */
-        private const val MAX_IMAGE_BYTES: Long = 50L * 1024 * 1024
+        const val MAX_IMAGE_BYTES: Long = 50L * 1024 * 1024
 
         private const val JSON_ENTRY = "backup.json"
         private const val PHOTOS_PREFIX = "photos/"
@@ -440,6 +460,7 @@ class ZipBackupTransfer(
         private const val NO_JSON = "This zip has no backup.json, so it isn't a Lattice export."
         private const val UNEXPECTED_ENTRY = "This zip holds files a Lattice export never has, so it can't be imported."
         private const val MISSING_IMAGE = "This Lattice export is missing one of its photos, so it can't be imported."
+        private const val IMAGE_TOO_LARGE = "One of the photos in this export is too large (over 50 MB), so it can't be imported."
         private const val BAD_IMAGE = "One of the photos in this export can't be read, so it can't be imported."
         private const val KEY_FAILED = "Photos can't be unlocked right now, so the import can't continue. Try again."
         private const val SWAP_PENDING = "Photos from an earlier import are still being put in place. Restart Lattice and try again"
@@ -448,12 +469,13 @@ class ZipBackupTransfer(
     }
 }
 
-/** Reads up to [cap] bytes to the end; null if there are more. */
-private fun InputStream.readCapped(cap: Long): ByteArray? {
+/** Reads up to [cap] bytes to the end; null if there are more. Stops when the caller is cancelled. */
+private suspend fun InputStream.readCapped(cap: Long): ByteArray? {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(BUFFER_SIZE)
     var total = 0L
     while (true) {
+        currentCoroutineContext().ensureActive()
         val n = read(buffer)
         if (n < 0) return out.toByteArray()
         total += n

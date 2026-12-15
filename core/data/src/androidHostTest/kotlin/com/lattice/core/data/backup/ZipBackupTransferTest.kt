@@ -62,6 +62,7 @@ class ZipBackupTransferTest {
     private fun transfer(
         zipCap: Long = ZipBackupTransfer.MAX_ZIP_BYTES,
         jsonCap: Long = ZipBackupTransfer.MAX_JSON_BYTES,
+        imageCap: Long = ZipBackupTransfer.MAX_IMAGE_BYTES,
         processor: com.lattice.core.data.photos.PhotoProcessor = this.processor,
     ) = ZipBackupTransfer(
         rows = rows,
@@ -74,6 +75,7 @@ class ZipBackupTransferTest {
         awaitReady = { readyCalls++; readyHook() },
         zipCap = zipCap,
         jsonCap = jsonCap,
+        imageCap = imageCap,
     )
 
     @AfterTest
@@ -300,6 +302,47 @@ class ZipBackupTransferTest {
         assertRefused(transfer().prepareImport(source(zip("photos/$A.jpg" to image(A)))))
         // A listed image the processor refuses.
         assertRefused(transfer().prepareImport(source(zip("backup.json" to json(document(listOf(row(1, A)))), "photos/$A.jpg" to byteArrayOf()))))
+    }
+
+    @Test
+    fun anOversizeImageAfterTheJournalIsRefusedNotUnpacked() = runTest {
+        // Code scanning alert #1: a skipped entry was inflated in full by the next nextEntry, with
+        // no cap: it is now read with the image cap, and over it the import is refused.
+        val cap = image(A).size.toLong()
+        assertRefused(transfer(imageCap = cap).prepareImport(source(zip("backup.json" to json(document(emptyList())), "photos/$C.jpg" to ByteArray(cap.toInt() + 1)))))
+    }
+
+    @Test
+    fun anOversizeImageBeforeTheJournalIsRefused() = runTest {
+        val cap = image(A).size.toLong()
+        val bytes = zip(
+            "photos/$C.jpg" to ByteArray(cap.toInt() + 1),
+            "backup.json" to json(document(listOf(row(1, A)))),
+            "photos/$A.jpg" to image(A),
+        )
+        assertRefused(transfer(imageCap = cap).prepareImport(source(bytes)))
+    }
+
+    @Test
+    fun theUnpackedTotalIsCappedLikeTheFile() = runTest {
+        // Many entries under the image cap still may not unpack to more than the file cap: zeros
+        // compress to almost nothing, so the zip itself stays far under it.
+        val bytes = zip(
+            "backup.json" to json(document(emptyList())),
+            "photos/$A.jpg" to ByteArray(600),
+            "photos/$B.jpg" to ByteArray(600),
+            "photos/$C.jpg" to ByteArray(600),
+        )
+        val cap = 1_500L
+        assertTrue(bytes.size < cap)
+        assertRefused(transfer(zipCap = cap, jsonCap = cap).prepareImport(source(bytes)))
+    }
+
+    @Test
+    fun imagesAtTheCapAreRead() = runTest {
+        val cap = image(A).size.toLong()
+        val bytes = zip("photos/$A.jpg" to image(A), "backup.json" to json(document(listOf(row(1, A)))), "photos/$C.jpg" to ByteArray(cap.toInt()))
+        assertIs<DataResult.Success<PreparedImport>>(transfer(imageCap = cap).prepareImport(source(bytes)))
     }
 
     @Test
@@ -641,6 +684,19 @@ class ZipBackupTransferTest {
         assertIs<BackupTooLargeException>(assertIs<DataResult.Error>(tinyJson.export { _, _, _ -> }).throwable)
         // At a cap it fits, it succeeds.
         exportBytes(transfer(zipCap = 1_000_000))
+    }
+
+    @Test
+    fun anExportThatWouldUnpackPastTheCapFails() = runTest {
+        // CodeRabbit on #81: import holds photos plus the raw backup.json to the zip cap, so an
+        // export whose zip fits only because backup.json compresses could never be restored.
+        store(A)
+        val doc = document(listOf(row(1, A)))
+        rows.doc = doc.copy(entries = doc.entries.map { it.copy(text = "a".repeat(5_000)) })
+        val (zipped, _) = exportBytes(transfer())
+        assertTrue(zipped.size < 5_000) // the zip fits a cap the unpacked bytes don't
+        val error = assertIs<DataResult.Error>(transfer(zipCap = 5_000).export { _, _, _ -> })
+        assertIs<BackupTooLargeException>(error.throwable)
     }
 
     @Test
