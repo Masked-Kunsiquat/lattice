@@ -1,5 +1,6 @@
 package com.lattice.features.people.page
 
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -281,7 +281,7 @@ fun PersonContent(
                 )
                 stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
                 item(key = "tabs") {
-                    TabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
+                    SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
                         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("With (${page.withHistory.size})") })
                         Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Mentioned (${page.mentionedIn.size})") })
                     }

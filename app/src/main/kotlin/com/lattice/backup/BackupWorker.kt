@@ -185,14 +185,15 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
                             ?: throw IOException("could not create the backup file")
                     },
                     openTarget = ::openForWriting,
-                    deleteTarget = { runCatching { DocumentsContract.deleteDocument(resolver, it) } },
+                    // A failed delete only leaves an old backup in the folder: the next run tries again.
+                    deleteTarget = { deleteQuietly(resolver, it) },
                     deleteSource = { delete(tmp) },
                 )
             }
         } catch (e: Exception) {
             // A completed .tmp the copy could not replace is kept: it may be the only full backup
             // (the next run deletes it before writing a new one).
-            if (!tmpComplete) runCatching { DocumentsContract.deleteDocument(resolver, tmp) }
+            if (!tmpComplete) deleteQuietly(resolver, tmp)
             throw e
         }
 
@@ -280,4 +281,13 @@ internal fun <T> copyCompletedBackup(
         }
     }
     deleteSource()
+}
+
+/** Deletes [uri], ignoring any failure (the callers say why that is safe). */
+private fun deleteQuietly(resolver: ContentResolver, uri: Uri) {
+    try {
+        DocumentsContract.deleteDocument(resolver, uri)
+    } catch (_: Exception) {
+        // Ignored on purpose.
+    }
 }

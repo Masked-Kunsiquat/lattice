@@ -50,7 +50,8 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
 
             // Photos are decrypted in memory and handed to Coil; coil-compose only, no coil-network module.
-            implementation(libs.coil.compose)
+            // api: PhotoImage's public signature takes Coil's ImageLoader (Kotlin 2.5 checks callers see it).
+            api(libs.coil.compose)
             implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {

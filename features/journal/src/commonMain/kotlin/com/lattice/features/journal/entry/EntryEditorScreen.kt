@@ -1,5 +1,13 @@
 package com.lattice.features.journal.entry
 
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -27,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -154,7 +162,20 @@ internal fun EntryEditorContent(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
-    val transformation = rememberTokenTransformation()
+    val highlighting = rememberTokenHighlighting()
+    val field = rememberTextFieldState(state.text)
+    // The text the field last handed to the view model: when it comes back as state.text it is an
+    // echo, and the field (maybe already a keystroke ahead) is left alone.
+    val sent = remember { SentText() }
+    // A change from the view model itself (an entry or a kept draft loading) replaces the field's text.
+    LaunchedEffect(state.text) {
+        if (state.text != sent.value && field.text.toString() != state.text) field.setTextAndPlaceCursorAtEnd(state.text)
+    }
+    val latestOnText by rememberUpdatedState(onText)
+    // Only edits go to the view model: never the first frame, which may predate the loaded text.
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.drop(1).collect { sent.value = it; latestOnText(it) }
+    }
     val local = state.occurredAt.toLocalDateTime(state.zone)
 
     SubPageScaffold(
@@ -180,13 +201,14 @@ internal fun EntryEditorContent(
             }
 
             OutlinedTextField(
-                value = state.text,
-                onValueChange = onText,
+                state = field,
                 label = { Text(if (state.isCheckIn) "Note" else "Write") },
                 supportingText = { Text("@person  #tracker(value)  +context  ~place") },
-                visualTransformation = transformation,
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 6,
+                outputTransformation = highlighting,
+                // The view model ignores edits while a save runs or is being checked.
+                readOnly = state.saving || state.settling,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6),
+                modifier = Modifier.fillMaxWidth().testTag("entry-text"),
             )
 
             if (state.isCheckIn) {
@@ -315,7 +337,10 @@ private fun UnknownHandlesSheet(
     val names = remember { mutableStateMapOf<String, String>() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
@@ -350,3 +375,6 @@ private fun UnknownHandlesSheet(
 
 private fun LocalDate.atUtcMidnightMillis(): Long =
     LocalDateTime(this, LocalTime(0, 0)).toInstant(TimeZone.UTC).toEpochMilliseconds()
+
+/** The editor field's last text sent to the view model (plain, not state: reading it recomposes nothing). */
+private class SentText(var value: String? = null)

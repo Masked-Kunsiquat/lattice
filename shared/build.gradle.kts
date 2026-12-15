@@ -47,7 +47,8 @@ kotlin {
             implementation(project(":features:people"))
             implementation(project(":features:settings"))
 
-            implementation(libs.jetbrains.navigation.compose)
+            // api: App()'s public signature takes a NavHostController (Kotlin 2.5 checks callers see it).
+            api(libs.jetbrains.navigation.compose)
             implementation(libs.jetbrains.lifecycle.runtime.compose)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.coroutines.core)
