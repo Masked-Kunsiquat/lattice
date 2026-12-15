@@ -687,6 +687,19 @@ class ZipBackupTransferTest {
     }
 
     @Test
+    fun anExportThatWouldUnpackPastTheCapFails() = runTest {
+        // CodeRabbit on #81: import holds photos plus the raw backup.json to the zip cap, so an
+        // export whose zip fits only because backup.json compresses could never be restored.
+        store(A)
+        val doc = document(listOf(row(1, A)))
+        rows.doc = doc.copy(entries = doc.entries.map { it.copy(text = "a".repeat(5_000)) })
+        val (zipped, _) = exportBytes(transfer())
+        assertTrue(zipped.size < 5_000) // the zip fits a cap the unpacked bytes don't
+        val error = assertIs<DataResult.Error>(transfer(zipCap = 5_000).export { _, _, _ -> })
+        assertIs<BackupTooLargeException>(error.throwable)
+    }
+
+    @Test
     fun aPhotoFreeImportWhoseRowsCommittedBeforeAnErrorSucceeds() = runTest {
         store(A)
         rows.doc = document(listOf(row(1, A)))

@@ -99,6 +99,8 @@ class ZipBackupTransfer(
         if (swap.hasPendingSwap()) return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
         val out = SinkStream(sink, zipCap)
         var jsonTooBig = false
+        // What an import unpacks: the stored photos plus the raw backup.json, held to the same cap.
+        var unpacked = 0L
         return try {
             val doc = rows.snapshot()
             var leftOut = 0
@@ -122,6 +124,8 @@ class ZipBackupTransfer(
                             this.crc = crc.value
                         },
                     )
+                    unpacked += plain.size
+                    if (unpacked > zipCap) throw BackupTooLargeException(ZIP_TOO_LARGE)
                     zip.write(plain)
                     zip.closeEntry()
                     kept += row
@@ -132,6 +136,9 @@ class ZipBackupTransfer(
                     jsonTooBig = true
                     throw BackupTooLargeException(JSON_TOO_LARGE)
                 }
+                // An import also holds photos plus the raw JSON to the zip cap (the JSON deflates,
+                // so the zip alone can fit when they don't).
+                if (unpacked + json.size > zipCap) throw BackupTooLargeException(ZIP_TOO_LARGE)
                 zip.putNextEntry(ZipEntry(JSON_ENTRY))
                 zip.write(json)
                 zip.closeEntry()
@@ -143,6 +150,7 @@ class ZipBackupTransfer(
             DataResult.Error(
                 when {
                     jsonTooBig -> BackupTooLargeException(JSON_TOO_LARGE)
+                    e is BackupTooLargeException -> e
                     out.exceeded -> BackupTooLargeException(ZIP_TOO_LARGE)
                     e is AppError -> e
                     else -> AppError.Unexpected(e)
