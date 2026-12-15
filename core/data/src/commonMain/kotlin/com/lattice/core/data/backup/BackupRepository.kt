@@ -49,9 +49,10 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
      * database exactly as it was ([DataResult.Error]). The seed trackers are replaced by the
      * file's trackers, not re-seeded.
      *
-     * Ids: the tables use AUTOINCREMENT. Inserting an explicit id raises `sqlite_sequence` to at
-     * least that id, and the deletes never lower it, so later inserts get ids past every imported
-     * one.
+     * Ids: the tables use AUTOINCREMENT. After the deletes every counter is forgotten
+     * (`sqlite_sequence`; deletes alone never lower it), and inserting an explicit id raises its
+     * table's counter to at least that id, so later inserts get ids past every imported one and an
+     * earlier import's ids leave nothing behind.
      */
     override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = dataCall {
         db.writeTransaction {
@@ -73,6 +74,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.deleteRelationshipLabels()
             dao.deleteDetailCategories()
             dao.deleteEntries()
+            dao.resetIdCounters()
 
             dao.insertEntries(doc.entries.map { it.toEntity() })
             dao.insertPhotos(doc.photos.map { it.toEntity() })

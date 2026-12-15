@@ -18,6 +18,13 @@ class BackupFormatException(val reason: String, cause: Throwable? = null) : Exce
  * file it returns is structurally sound; the database is still the final check (foreign keys,
  * unique tags) inside `BackupRepository.replaceAll`'s one transaction.
  */
+/**
+ * The largest id a backup may hold (2^53). Lattice's own ids are nowhere near it; an id near
+ * Long.MAX_VALUE would push SQLite's AUTOINCREMENT counter to its end, and every later insert into
+ * that table would fail (code scanning alert #2).
+ */
+const val MAX_BACKUP_ID: Long = 1L shl 53
+
 object BackupCodec {
     private val json = Json {
         encodeDefaults = true
@@ -80,9 +87,10 @@ object BackupCodec {
     private fun damaged(detail: String): Nothing =
         throw BackupFormatException("This Lattice export is incomplete or damaged: $detail.")
 
-    /** The ids of one list, refused unless every id is positive and none repeats. */
+    /** The ids of one list, refused unless every id is positive, at most [MAX_BACKUP_ID], and none repeats. */
     private fun uniquePositive(name: String, ids: List<Long>): Set<Long> {
         if (ids.any { it <= 0 }) damaged("$name has an id that is not positive")
+        if (ids.any { it > MAX_BACKUP_ID }) damaged("$name has an id that is too large")
         val set = ids.toSet()
         if (set.size != ids.size) damaged("$name has a repeated id")
         return set

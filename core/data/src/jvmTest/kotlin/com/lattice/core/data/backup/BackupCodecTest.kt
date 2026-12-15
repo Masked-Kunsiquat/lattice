@@ -151,6 +151,34 @@ class BackupCodecTest {
         }
     }
 
+    /** [people] and nothing that points at a person. */
+    private fun BackupDocument.withOnlyPeople(vararg people: PersonRow) = copy(
+        people = people.toList(), personHandles = emptyList(), contacts = emptyList(), mentions = emptyList(),
+        details = emptyList(), dates = emptyList(), gifts = emptyList(), personLabels = emptyList(),
+        personLinks = emptyList(), stayInTouch = emptyList(),
+    )
+
+    @Test fun aCleanImportResetsTheIdCounters() = runTest {
+        // Code scanning alert #2: an import with a huge id raised the counters, and a later clean
+        // import kept them there (deletes never lower sqlite_sequence).
+        val doc = backup.snapshot()
+        val huge = doc.withOnlyPeople(PersonRow(5_000_000, "Big", 1, false))
+        assertIs<DataResult.Success<Unit>>(backup.replaceAll(huge))
+        val clean = doc.withOnlyPeople(PersonRow(2, "Sam", 1, false))
+        assertIs<DataResult.Success<Unit>>(backup.replaceAll(clean))
+        assertEquals(3, ok(f.people.create("Jo", "jo")))
+    }
+
+    @Test fun anIdPastTheCeilingIsRefused() = runTest {
+        val doc = backup.snapshot()
+        for (id in listOf(Long.MAX_VALUE, MAX_BACKUP_ID + 1)) {
+            val json = BackupCodec.encode(doc.withOnlyPeople(PersonRow(id, "Big", 1, false)))
+            assertFailsWith<BackupFormatException> { BackupCodec.decode(json) }
+        }
+        val atCeiling = BackupCodec.encode(doc.withOnlyPeople(PersonRow(MAX_BACKUP_ID, "Big", 1, false)))
+        BackupCodec.decode(atCeiling)
+    }
+
     @Test fun importReplacesEverythingIncludingLaterCheckIns() = runTest {
         val exported = BackupCodec.encode(backup.snapshot())
         ok(f.journal.saveCheckIn(CheckInDraft(Mood(-1.0, null), emptyList(), emptyList(), "added after export")))
