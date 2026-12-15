@@ -11,6 +11,13 @@ updates:
     groups:
       gradle-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # CodeQL cannot analyse Kotlin 2.5 yet; Kotlin stays on 2.4 until it can (#94).
+      # Kotlin's libraries and its Gradle plugins (not org.jetbrains.kotlinx).
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">= 2.5.0"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: [">= 2.5.0"]
     labels: [dependencies]
 
   - package-ecosystem: github-actions
