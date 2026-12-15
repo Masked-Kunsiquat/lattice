@@ -12,6 +12,8 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.android.lint) apply false
     alias(libs.plugins.compose.multiplatform) apply false
+    // Applied here for the merged report (koverHtmlReport, koverXmlReport, koverLog).
+    alias(libs.plugins.kover)
 }
 
 // Aggregate iOS compile check for KMP modules (main sources for both iOS targets,
@@ -32,6 +34,34 @@ subprojects {
                 // Test sources too (simulator only: same sources, so one target is enough).
                 "${subproject.path}:compileTestKotlinIosSimulatorArm64",
             )
+        }
+        // Coverage (#75): every KMP module measures its JVM tests, merged into the root report.
+        pluginManager.apply("org.jetbrains.kotlinx.kover")
+        rootProject.dependencies.add("kover", subproject)
+    }
+}
+
+// Coverage is a report for finding untested code, never a gate: no verify rules.
+kover {
+    reports {
+        filters {
+            excludes {
+                // Generated code: Room's DAO and database implementations, Compose resources
+                // and lambdas, and the unicode61 tables made by tools/gen_index_chars.py.
+                classes(
+                    "*_Impl",
+                    "*_Impl$*",
+                    "*Constructor",
+                    "*ComposableSingletons*",
+                    "com.lattice.core.data.search.IndexChars*",
+                )
+                packages(
+                    "*.generated.resources",
+                    // Test fixtures that live in main source sets (inMemoryLatticeDatabase and friends).
+                    "com.lattice.core.data.testing",
+                    "com.lattice.core.data.db.testing",
+                )
+            }
         }
     }
 }
