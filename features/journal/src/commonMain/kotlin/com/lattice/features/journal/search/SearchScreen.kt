@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +50,9 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun SearchScreen(
     onOpen: (Long) -> Unit,
+    onMoreFilters: (SearchFilter) -> Unit,
+    moreFiltersResult: SearchFilter?,
+    onMoreFiltersHandled: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = koinViewModel(),
@@ -60,6 +65,10 @@ fun SearchScreen(
         viewModel.onScreenResumed()
         onPauseOrDispose { }
     }
+    // Screen B's filters, handed back through this screen's back-stack entry: applied once, keeping the box text.
+    LaunchedEffect(moreFiltersResult) {
+        moreFiltersResult?.let { viewModel.setFilter(it); onMoreFiltersHandled() }
+    }
     SearchContent(
         state = state,
         textState = textState,
@@ -69,6 +78,7 @@ fun SearchScreen(
         onText = viewModel::onText,
         onFilter = viewModel::setFilter,
         onLoadMore = viewModel::loadMore,
+        onMoreFilters = { onMoreFilters(viewModel.filterWithBoxText()) },
         onRetry = viewModel::refresh,
         suggestPeople = viewModel::suggestPeople,
         modifier = modifier,
@@ -86,6 +96,7 @@ internal fun SearchContent(
     onText: (String) -> Unit,
     onFilter: (SearchFilter) -> Unit,
     onLoadMore: () -> Unit,
+    onMoreFilters: () -> Unit,
     onRetry: () -> Unit,
     suggestPeople: (String) -> List<PersonSummary>,
     modifier: Modifier = Modifier,
@@ -105,6 +116,7 @@ internal fun SearchContent(
                 state = textState,
                 placeholder = { Text("Words, @people") },
                 lineLimits = TextFieldLineLimits.SingleLine,
+                inputTransformation = InputTransformation.maxLength(SEARCH_TEXT_CAP),
                 modifier = Modifier.fillMaxWidth().padding(end = Spacing.screen).focusRequester(focus).testTag("search-field"),
             )
         },
@@ -133,7 +145,7 @@ internal fun SearchContent(
             verticalArrangement = Arrangement.spacedBy(Spacing.tight),
         ) {
             item(key = "chips") {
-                SearchChips(chipsFor(state.filter, state.people, today), onFilter, onPick = { picker = it })
+                SearchChips(chipsFor(state.filter, state.people, state.trackers, today), onFilter, onPick = { picker = it }, onMoreFilters = onMoreFilters)
             }
             if (suggestions.isNotEmpty()) {
                 items(suggestions, key = { "person-${it.id}" }) { person ->

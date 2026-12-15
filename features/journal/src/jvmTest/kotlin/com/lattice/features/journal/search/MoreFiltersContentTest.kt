@@ -1,0 +1,133 @@
+package com.lattice.features.journal.search
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.data.search.TrackerCondition
+import com.lattice.core.data.search.TrackerTest
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class MoreFiltersContentTest {
+    private val sam = PersonSummary(1, "Sam Ito", "sam", null)
+    private val sleep = TrackerEntity(id = 1, tag = "sleep", label = "Sleep", emoji = "😴", kind = TrackerKind.VALUE, unit = "h", onBoard = true, boardOrder = 0)
+    private val coffee = TrackerEntity(id = 2, tag = "coffee", label = "Coffee", emoji = "☕", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 1)
+    private val today = LocalDate(2026, 12, 10)
+
+    private var draft = SearchFilter()
+    private var shown = mutableListOf<SearchFilter>()
+    private var cleared = 0
+
+    private fun androidx.compose.ui.test.ComposeUiTest.show(state: MoreFiltersUiState) {
+        draft = state.draft
+        setContent {
+            LatticeTheme {
+                MoreFiltersContent(
+                    state = state,
+                    today = today,
+                    onBack = {},
+                    onEdit = { draft = it(draft) },
+                    onClear = { cleared++ },
+                    onShow = { shown += it },
+                )
+            }
+        }
+    }
+
+    @Test fun buttonCopy() {
+        assertEquals("Done", showLabel(SearchFilter(), null))
+        assertEquals("Show entries", showLabel(SearchFilter(kind = EntryKind.ENTRY), null))
+        assertEquals("No entries match", showLabel(SearchFilter(kind = EntryKind.ENTRY), 0))
+        assertEquals("Show 1 entry", showLabel(SearchFilter(kind = EntryKind.ENTRY), 1))
+        assertEquals("Show 12 entries", showLabel(SearchFilter(kind = EntryKind.ENTRY), 12))
+    }
+
+    @Test fun customRanges() {
+        val dec1 = 1764547200000L // 2025-12-01T00:00Z
+        val dec5 = dec1 + 4 * 86_400_000L
+        val one = LocalDate(2025, 12, 1)
+        val five = LocalDate(2025, 12, 5)
+        assertEquals(com.lattice.core.data.search.DateRange(one, five), customRange(dec1, dec5))
+        assertEquals(com.lattice.core.data.search.DateRange(one, five), customRange(dec5, dec1))
+        assertEquals(com.lattice.core.data.search.DateRange(one, one), customRange(dec1, null))
+        assertEquals(com.lattice.core.data.search.DateRange(five, five), customRange(null, dec5))
+        assertEquals(null, customRange(null, null))
+    }
+
+    @Test fun noMatchesDisablesTheButton() = runComposeUiTest {
+        show(MoreFiltersUiState(draft = SearchFilter(kind = EntryKind.ENTRY), count = 0))
+        onNodeWithText("No entries match").assertIsNotEnabled()
+    }
+
+    @Test fun showHandsTheDraftBack() = runComposeUiTest {
+        val f = SearchFilter(text = "walk", kind = EntryKind.ENTRY)
+        show(MoreFiltersUiState(draft = f, count = 3))
+        onNodeWithText("Show 3 entries").assertIsEnabled().performClick()
+        assertEquals(listOf(f), shown)
+    }
+
+    @Test fun tappingAPersonAddsThemAndTheToggleSetsHow() = runComposeUiTest {
+        show(MoreFiltersUiState(people = listOf(sam)))
+        onNodeWithText("Sam Ito").performScrollTo().performClick()
+        assertEquals(listOf(PersonFilter(1, PersonFilter.How.EITHER)), draft.people)
+    }
+
+    @Test fun theHowToggle() = runComposeUiTest {
+        show(MoreFiltersUiState(draft = SearchFilter(people = listOf(PersonFilter(1, PersonFilter.How.EITHER))), people = listOf(sam)))
+        onNodeWithTag("how-1-WITH").performScrollTo().performClick()
+        assertEquals(listOf(PersonFilter(1, PersonFilter.How.WITH)), draft.people)
+    }
+
+    @Test fun aPlaceChipToggles() = runComposeUiTest {
+        show(MoreFiltersUiState(places = listOf("park", "home")))
+        onNodeWithText("~park").performScrollTo().performClick()
+        assertEquals(setOf("park"), draft.places)
+    }
+
+    @Test fun clearCallsClear() = runComposeUiTest {
+        show(MoreFiltersUiState(draft = SearchFilter(kind = EntryKind.ENTRY)))
+        onNodeWithText("Clear").performClick()
+        assertEquals(1, cleared)
+    }
+
+    @Test fun aTrackerConditionShowsWithItsX() = runComposeUiTest {
+        show(MoreFiltersUiState(draft = SearchFilter(trackers = listOf(TrackerCondition(2, TrackerTest.Had))), trackers = listOf(sleep, coffee)))
+        onNodeWithText("☕ Coffee", substring = true).performScrollTo().performClick()
+        assertEquals(emptyList(), draft.trackers)
+    }
+
+    @Test fun aToggleTrackerOffersHadOrNot() = runComposeUiTest {
+        var added: TrackerCondition? = null
+        setContent { LatticeTheme { TrackerConditionDialog(listOf(sleep, coffee), onAdd = { added = it }, onDismiss = {}) } }
+        onNodeWithText("☕ Coffee").performClick()
+        onNodeWithText("Didn't have it").performClick()
+        onNodeWithText("Add").performClick()
+        assertEquals(TrackerCondition(2, TrackerTest.DidNotHave), added)
+    }
+
+    @Test fun aValueTrackerNeedsANumber() = runComposeUiTest {
+        var added: TrackerCondition? = null
+        setContent { LatticeTheme { TrackerConditionDialog(listOf(sleep, coffee), onAdd = { added = it }, onDismiss = {}) } }
+        onNodeWithText("😴 Sleep").performClick()
+        onNodeWithText("Under").performClick()
+        onNodeWithText("Add").assertIsNotEnabled()
+        onNodeWithTag("tracker-amount").performTextInput("6,5")
+        onNodeWithText("Add").assertIsEnabled().performClick()
+        assertEquals(TrackerCondition(1, TrackerTest.Below(6.5)), added)
+    }
+}

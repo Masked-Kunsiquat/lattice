@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.PersonFilter
@@ -31,7 +32,7 @@ import kotlinx.datetime.LocalDate
 internal data class FilterChip(val label: String, val without: SearchFilter)
 
 /** Every part of [filter] screen A shows as a chip, in a stable order. The text stays in the box. */
-internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, today: LocalDate): List<FilterChip> = buildList {
+internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, trackers: List<TrackerEntity>, today: LocalDate): List<FilterChip> = buildList {
     filter.people.forEach { p ->
         val name = people.firstOrNull { it.id == p.personId }?.displayName ?: "Someone"
         val label = when (p.how) {
@@ -44,6 +45,9 @@ internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, today: 
     filter.mood?.let { m ->
         val label = if (m.from == m.to) m.from.emoji() else "${minOf(m.from, m.to).emoji()}–${maxOf(m.from, m.to).emoji()}"
         add(FilterChip(label, filter.copy(mood = null)))
+    }
+    filter.trackers.forEach { c ->
+        add(FilterChip(trackerChipLabel(c, trackers.firstOrNull { it.id == c.trackerId }), filter.minusTracker(c.trackerId)))
     }
     filter.places.sorted().forEach { add(FilterChip("~$it", filter.copy(places = filter.places - it))) }
     filter.contexts.sorted().forEach { add(FilterChip("+$it", filter.copy(contexts = filter.contexts - it))) }
@@ -66,12 +70,13 @@ private fun LocalDate.minusDays(n: Int): LocalDate = LocalDate.fromEpochDays(toE
 /** Which quick picker is open. */
 internal enum class Picker { PERSON, MOOD, PLACE, KIND, DATES }
 
-/** The chip row: each active filter with a ×, then "+ Filter" and "More filters" (screen B, PR 3). */
+/** The chip row: each active filter with a ×, then "+ Filter" and "More filters" (screen B). */
 @Composable
 internal fun SearchChips(
     chips: List<FilterChip>,
     onFilter: (SearchFilter) -> Unit,
     onPick: (Picker) -> Unit,
+    onMoreFilters: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -89,6 +94,6 @@ internal fun SearchChips(
                     .forEach { (label, picker) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onPick(picker) }) }
             }
         }
-        AssistChip(onClick = {}, enabled = false, label = { Text("More filters") })
+        AssistChip(onClick = onMoreFilters, label = { Text("More filters") })
     }
 }

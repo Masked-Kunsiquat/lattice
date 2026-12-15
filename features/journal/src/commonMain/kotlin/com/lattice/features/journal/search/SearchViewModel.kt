@@ -7,6 +7,7 @@ import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.search.MAX_SEARCH_PAGE
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
@@ -32,6 +33,13 @@ internal const val SEARCH_FILTER_KEY = "search_filter"
 
 internal const val SEARCH_PAGE = 50
 
+/**
+ * The most text the box holds. Only the first 32 words count anyway, and the text is kept in saved
+ * state up to three times (the box, the filter, screen B's route and draft): a pasted note must not
+ * overflow the Bundle when the app goes to the background.
+ */
+internal const val SEARCH_TEXT_CAP = 1_000
+
 /** How long typing must pause before the text is searched. */
 internal const val TYPING_DEBOUNCE_MS = 200L
 
@@ -45,6 +53,7 @@ class SearchViewModel(
     private val handle: SavedStateHandle,
     private val search: SearchRepository,
     people: PeopleRepository,
+    trackers: TrackerRepository,
     private val clock: AppClock,
 ) : ViewModel() {
     private data class Page(
@@ -66,7 +75,7 @@ class SearchViewModel(
     private var loadingFor: Int? = null
     private var resumedOnce = false
 
-    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places) { f, p, everyone, placeList ->
+    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places, trackers.all()) { f, p, everyone, placeList, trackerList ->
         SearchUiState(
             filter = f,
             phase = p.phase,
@@ -76,6 +85,7 @@ class SearchViewModel(
             moreFailed = p.moreFailed,
             people = everyone,
             places = placeList,
+            trackers = trackerList,
             zone = clock.timeZone(),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SearchUiState(filter = filter.value, zone = clock.timeZone()))
@@ -97,13 +107,16 @@ class SearchViewModel(
 
     /** The search box's text; it is searched once typing pauses. */
     fun onText(value: String) {
-        text.value = value
+        text.value = value.take(SEARCH_TEXT_CAP)
     }
 
     /** Applies [next] at once, keeping the box's latest text (typed text is the box's to set). */
     fun setFilter(next: SearchFilter) {
         filter.value = next.copy(text = text.value)
     }
+
+    /** The filter with what the box shows now, typed text not yet searched included: screen B counts with it. */
+    fun filterWithBoxText(): SearchFilter = filter.value.copy(text = text.value)
 
     /** Appends the next page (or retries a failed one); ignored while one is loading, before the first page, or at the end. */
     fun loadMore() {
