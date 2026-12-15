@@ -13,7 +13,11 @@ plugins {
 kotlin {
     android {
         namespace = "com.lattice.features.journal"
-        compileSdk = libs.versions.compileSdk.get().toInt()
+        compileSdk {
+            version = release(libs.versions.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.compileSdkMinor.get().toInt()
+            }
+        }
         minSdk = libs.versions.minSdk.get().toInt()
 
         withHostTestBuilder {}
@@ -69,7 +73,8 @@ kotlin {
             implementation(libs.koin.test)
             // Headless Compose UI tests (runComposeUiTest) on the desktop JVM.
             implementation(libs.compose.mp.ui.test)
-            implementation(compose.desktop.currentOs)
+            // Compose 1.13 publishes desktop binaries for every OS in ui itself (replaces compose.desktop.currentOs).
+            implementation(libs.compose.mp.ui)
             // A real Dispatchers.Main (Swing): Compose desktop (e.g. ModalBottomSheet) dispatches to Main,
             // and without it a late animation step crashes after the test ends and fails the next one.
             implementation(libs.kotlinx.coroutines.swing)
