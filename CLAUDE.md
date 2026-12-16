@@ -110,6 +110,7 @@ Screens share one look through `core/ui`; build new screens from it, never by co
 - **A list with nothing to show** uses `EmptyState(text)`.
 - **Colours and type** come from `MaterialTheme` (`LatticeTheme`), never literal colours (the photo viewer's black is the exception). New code spaces with `Spacing` (`screen`, `item`, `tight`) instead of literal dp.
 - **Icons** are text or emoji ("Back", "⋮", 📓); there is no Material icon dependency.
+- **Screen text** lives in each module's `src/commonMain/composeResources/values/strings.xml` (Compose resources, `androidResources { enable = true }`; an internal `Res` in `com.lattice.<module>.resources`), read with `stringResource` / `pluralStringResource` (a count uses `<plurals>`, never an `if` on 1); the Android-only app uses `res/values/strings.xml`. Text in a `semantics {}` block is read in the composable first. Messages that view models and the data layer produce are still Kotlin strings until #110. Dates and times are formatted in code.
 
 When a second screen needs the same piece (a row, a chip, a picker), move it into `core/ui` rather than copying it.
 

@@ -6,6 +6,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.lattice.core.ui.resources.Res
+import com.lattice.core.ui.resources.cancel
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The yes/no confirmation every destructive action goes through: [title], an optional [text], the
@@ -18,7 +21,7 @@ fun ConfirmDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissText: String = "Cancel",
+    dismissText: String = stringResource(Res.string.cancel),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,

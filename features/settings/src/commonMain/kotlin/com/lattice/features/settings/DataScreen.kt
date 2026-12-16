@@ -1,5 +1,10 @@
 package com.lattice.features.settings
 
+import com.lattice.features.settings.resources.data_auto_backup_explainer
+import com.lattice.features.settings.resources.data_folder
+import com.lattice.features.settings.resources.data_last_backup
+import com.lattice.features.settings.resources.data_last_backup_none
+import com.lattice.features.settings.resources.data_replace_warning
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +35,30 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.data_auto_backup
+import com.lattice.features.settings.resources.data_auto_backup_load_error
+import com.lattice.features.settings.resources.data_auto_backup_off
+import com.lattice.features.settings.resources.data_change_folder
+import com.lattice.features.settings.resources.data_choose_folder
+import com.lattice.features.settings.resources.data_daylio_button
+import com.lattice.features.settings.resources.data_daylio_explainer
+import com.lattice.features.settings.resources.data_export
+import com.lattice.features.settings.resources.data_export_button
+import com.lattice.features.settings.resources.data_export_explainer
+import com.lattice.features.settings.resources.data_export_warning
+import com.lattice.features.settings.resources.data_import
+import com.lattice.features.settings.resources.data_import_button
+import com.lattice.features.settings.resources.data_import_explainer
+import com.lattice.features.settings.resources.data_replace_confirm
+import com.lattice.features.settings.resources.data_replace_title
+import com.lattice.features.settings.resources.data_restart
+import com.lattice.features.settings.resources.data_restart_explainer
+import com.lattice.features.settings.resources.data_unavailable
+import com.lattice.features.settings.resources.ok
+import com.lattice.features.settings.resources.retry
+import com.lattice.features.settings.resources.settings_data
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Export and import. Import replaces everything after an [AlertDialog] confirmation that shows the
@@ -65,7 +94,7 @@ fun DataScreen(
 
     SubPageScaffold(
         modifier = modifier,
-        title = "Data",
+        title = stringResource(Res.string.settings_data),
         onBack = onBack,
         backEnabled = !state.holdsBack,
     ) { padding ->
@@ -78,52 +107,51 @@ fun DataScreen(
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
 
-            Text("Export", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.data_export), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Saves all your entries, check-ins, people, trackers and photos to one zip file.",
+                stringResource(Res.string.data_export_explainer),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "The file is not encrypted. Anyone who opens it can read your journal, so keep it somewhere private.",
+                stringResource(Res.string.data_export_warning),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
             Button(
                 onClick = { documents?.createDocument(viewModel.exportFileName()) { write -> viewModel.export(write) } },
                 enabled = enabled,
-            ) { Text("Export to file") }
+            ) { Text(stringResource(Res.string.data_export_button)) }
 
-            Text("Import", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(stringResource(Res.string.data_import), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             Text(
-                "Replaces everything in Lattice with the contents of a Lattice export file (a .zip). You'll be asked to confirm first.",
+                stringResource(Res.string.data_import_explainer),
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedButton(
                 onClick = { documents?.openDocument { read -> viewModel.importFrom(read) } },
                 enabled = enabled,
-            ) { Text("Import from file") }
+            ) { Text(stringResource(Res.string.data_import_button)) }
             if (onDaylioImport != null && documents != null) {
                 Text(
-                    "Adds the history from a Daylio backup (.daylio) to your journal. Nothing here is replaced.",
+                    stringResource(Res.string.data_daylio_explainer),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedButton(onClick = onDaylioImport, enabled = enabled) { Text("Import from Daylio") }
+                OutlinedButton(onClick = onDaylioImport, enabled = enabled) { Text(stringResource(Res.string.data_daylio_button)) }
             }
 
-            Text("Automatic backup folder", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(stringResource(Res.string.data_auto_backup), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             Text(
-                "Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 " +
-                    "lattice-backup files there. It never touches other files. Backups are not encrypted.",
+                stringResource(Res.string.data_auto_backup_explainer),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (auto.loadError) {
                 Text(
-                    "Couldn't read the automatic backup settings.",
+                    stringResource(Res.string.data_auto_backup_load_error),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("auto-backup-load-error"),
                 )
-                OutlinedButton(onClick = viewModel::retryAutoBackupLoad) { Text("Retry") }
+                OutlinedButton(onClick = viewModel::retryAutoBackupLoad) { Text(stringResource(Res.string.retry)) }
             }
             auto.lostMessage?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -140,9 +168,9 @@ fun DataScreen(
                 )
             }
             if (auto.folderUri != null) {
-                Text("Folder: ${folderLabel(auto.folderUri!!)}", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.data_folder, folderLabel(auto.folderUri!!)), style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Last backup: ${auto.lastBackupText ?: "none yet"}",
+                    stringResource(Res.string.data_last_backup, auto.lastBackupText ?: stringResource(Res.string.data_last_backup_none)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 auto.leftOutMessage?.let {
@@ -152,20 +180,20 @@ fun DataScreen(
             if (!auto.loadError) OutlinedButton(
                 onClick = { documents?.pickFolder { uri -> viewModel.chooseBackupFolder(uri) } },
                 enabled = documents != null,
-            ) { Text(if (auto.folderUri == null) "Choose backup folder" else "Change backup folder") }
+            ) { Text(if (auto.folderUri == null) stringResource(Res.string.data_choose_folder) else stringResource(Res.string.data_change_folder)) }
             if (auto.folderUri != null) {
-                TextButton(onClick = viewModel::clearBackupFolder) { Text("Turn off automatic backup") }
+                TextButton(onClick = viewModel::clearBackupFolder) { Text(stringResource(Res.string.data_auto_backup_off)) }
             }
 
             if (documents == null) {
-                Text("Export and import are not available on this device.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.data_unavailable), style = MaterialTheme.typography.bodySmall)
             }
 
             state.message?.let { message ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(message, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = viewModel::clearMessage) { Text("OK") }
+                        TextButton(onClick = viewModel::clearMessage) { Text(stringResource(Res.string.ok)) }
                     }
                 }
             }
@@ -174,11 +202,10 @@ fun DataScreen(
 
     state.pendingImport?.let { preview ->
         ConfirmDialog(
-            title = "Replace everything?",
-            text = preview.question + "\n\nEverything in Lattice now is deleted and cannot be recovered. " +
-                "Export first if you want to keep it." +
+            title = stringResource(Res.string.data_replace_title),
+            text = preview.question + "\n\n" + stringResource(Res.string.data_replace_warning) +
                 (preview.photoWarning?.let { "\n\n$it" } ?: ""),
-            confirmText = "Replace everything",
+            confirmText = stringResource(Res.string.data_replace_confirm),
             onConfirm = viewModel::confirmImport,
             onDismiss = viewModel::cancelImport,
         )
@@ -193,11 +220,11 @@ fun DataScreen(
                     if (state.importedMessage == IMPORT_PHOTOS_PENDING_MESSAGE) {
                         IMPORT_PHOTOS_PENDING_DETAIL
                     } else {
-                        "Lattice will restart to load the imported data."
+                        stringResource(Res.string.data_restart_explainer)
                     },
                 )
             },
-            confirmButton = { TextButton(onClick = onImportCompleted) { Text("Restart") } },
+            confirmButton = { TextButton(onClick = onImportCompleted) { Text(stringResource(Res.string.data_restart)) } },
         )
     }
 }

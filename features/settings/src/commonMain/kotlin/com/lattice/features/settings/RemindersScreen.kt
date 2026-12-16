@@ -43,6 +43,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.ui.components.SubPageScaffold
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.cancel
+import com.lattice.features.settings.resources.ok
+import com.lattice.features.settings.resources.reminders_checkin
+import com.lattice.features.settings.resources.reminders_checkin_time
+import com.lattice.features.settings.resources.reminders_digest
+import com.lattice.features.settings.resources.reminders_digest_time
+import com.lattice.features.settings.resources.reminders_load_error
+import com.lattice.features.settings.resources.reminders_notifications_off
+import com.lattice.features.settings.resources.reminders_open_settings
+import com.lattice.features.settings.resources.reminders_pause
+import com.lattice.features.settings.resources.reminders_paused_until
+import com.lattice.features.settings.resources.reminders_pause_day
+import com.lattice.features.settings.resources.reminders_pause_week
+import com.lattice.features.settings.resources.reminders_resume
+import com.lattice.features.settings.resources.reminders_time
+import com.lattice.features.settings.resources.retry
+import com.lattice.features.settings.resources.settings_reminders
+import org.jetbrains.compose.resources.stringResource
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -102,7 +121,7 @@ fun RemindersContent(
 ) {
     SubPageScaffold(
         modifier = modifier,
-        title = "Reminders",
+        title = stringResource(Res.string.settings_reminders),
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -111,8 +130,8 @@ fun RemindersContent(
                 modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp).testTag("reminders-load-error"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Couldn't read reminder settings.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = actions::retryLoad) { Text("Retry") }
+                Text(stringResource(Res.string.reminders_load_error), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = actions::retryLoad) { Text(stringResource(Res.string.retry)) }
             }
             return@SubPageScaffold
         }
@@ -134,24 +153,24 @@ fun RemindersContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Notifications are off for Lattice", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onOpenSettings) { Text("Open settings") }
+                    Text(stringResource(Res.string.reminders_notifications_off), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.reminders_open_settings)) }
                 }
                 HorizontalDivider()
             }
 
-            SwitchRow("Daily digest", "digest-switch", state.digestEnabled, actions::setDigestEnabled)
-            TimeRow("digest-time", "Digest time", state.digestMinute, actions::setDigestMinute)
+            SwitchRow(stringResource(Res.string.reminders_digest), "digest-switch", state.digestEnabled, actions::setDigestEnabled)
+            TimeRow("digest-time", stringResource(Res.string.reminders_digest_time), state.digestMinute, actions::setDigestMinute)
 
-            Text("Pause the digest", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.reminders_pause), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { actions.pauseDays(1) }) { Text("1 day") }
-                OutlinedButton(onClick = { actions.pauseDays(7) }) { Text("1 week") }
-                OutlinedButton(onClick = actions::resume) { Text("Resume") }
+                OutlinedButton(onClick = { actions.pauseDays(1) }) { Text(stringResource(Res.string.reminders_pause_day)) }
+                OutlinedButton(onClick = { actions.pauseDays(7) }) { Text(stringResource(Res.string.reminders_pause_week)) }
+                OutlinedButton(onClick = actions::resume) { Text(stringResource(Res.string.reminders_resume)) }
             }
             state.pausedUntil?.let {
                 Text(
-                    "Paused until ${formatPauseDate(it)}",
+                    stringResource(Res.string.reminders_paused_until, formatPauseDate(it)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("paused-until"),
@@ -159,8 +178,8 @@ fun RemindersContent(
             }
             HorizontalDivider()
 
-            SwitchRow("Check-in reminder", "checkin-switch", state.checkInEnabled, actions::setCheckInEnabled)
-            TimeRow("checkin-time", "Check-in reminder time", state.checkInMinute, actions::setCheckInMinute)
+            SwitchRow(stringResource(Res.string.reminders_checkin), "checkin-switch", state.checkInEnabled, actions::setCheckInEnabled)
+            TimeRow("checkin-time", stringResource(Res.string.reminders_checkin_time), state.checkInMinute, actions::setCheckInMinute)
         }
     }
 }
@@ -192,7 +211,7 @@ private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text("Time", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics { })
+        Text(stringResource(Res.string.reminders_time), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics { })
         TextButton(
             onClick = { open = true },
             modifier = Modifier.testTag(tag).semantics { contentDescription = "$name, $time" },
@@ -205,9 +224,9 @@ private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Uni
             title = { Text(name) },
             text = { TimePicker(state = picker) },
             confirmButton = {
-                TextButton(onClick = { onPick(picker.hour * 60 + picker.minute); open = false }) { Text("OK") }
+                TextButton(onClick = { onPick(picker.hour * 60 + picker.minute); open = false }) { Text(stringResource(Res.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }

@@ -12,4 +12,15 @@
     <string name="snooze_all_tomorrow">Snooze all until tomorrow</string>
     <string name="check_in_reminder_title">Check in</string>
     <string name="check_in_reminder_text">How was today? Tap to check in.</string>
+
+    <!-- The screen shown when the journal can't be opened with this device's key (KeyLostScreen). -->
+    <string name="key_lost_title">Can\'t open your journal</string>
+    <string name="key_lost_explainer">Lattice can\'t open your journal on this device. Its encryption key is missing or doesn\'t match. This happens after moving to a new phone or restoring the device. If you haven\'t done either, try again first.</string>
+    <string name="key_lost_start_fresh_hint">You can also start fresh and then import a backup or export file from Settings → Data. Your old journal is set aside on this device, not deleted.</string>
+    <string name="key_lost_start_fresh_failed">Couldn\'t start fresh. Please try again.</string>
+    <string name="key_lost_try_again">Try again</string>
+    <string name="key_lost_start_fresh">Start fresh</string>
+    <string name="key_lost_confirm_title">Start fresh?</string>
+    <string name="key_lost_confirm_text">Lattice will open with an empty journal. The old journal and its key are set aside on this device, not deleted.</string>
+    <string name="cancel">Cancel</string>
 </resources>

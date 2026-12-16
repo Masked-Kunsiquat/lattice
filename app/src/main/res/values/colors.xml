@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#19120A</color>
+    <!-- The "Check in" launcher shortcut: the theme's primaryContainer and onPrimaryContainer
+         (core/ui ColorLattice.kt), fixed, since a shortcut icon can't follow the app theme. -->
+    <color name="shortcut_icon_background">#F59E0B</color>
+    <color name="shortcut_icon_foreground">#613B00</color>
 </resources>

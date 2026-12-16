@@ -39,6 +39,34 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.ui.components.SubPageScaffold
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.cancel
+import com.lattice.features.settings.resources.save
+import com.lattice.features.settings.resources.settings_tracker_board
+import com.lattice.features.settings.resources.tracker_add
+import com.lattice.features.settings.resources.tracker_archive
+import com.lattice.features.settings.resources.tracker_edit
+import com.lattice.features.settings.resources.tracker_edit_title
+import com.lattice.features.settings.resources.tracker_emoji
+import com.lattice.features.settings.resources.tracker_error_label
+import com.lattice.features.settings.resources.tracker_error_other
+import com.lattice.features.settings.resources.tracker_error_tag
+import com.lattice.features.settings.resources.tracker_error_tag_taken
+import com.lattice.features.settings.resources.tracker_kind_count
+import com.lattice.features.settings.resources.tracker_kind_toggle
+import com.lattice.features.settings.resources.tracker_kind_value
+import com.lattice.features.settings.resources.tracker_label
+import com.lattice.features.settings.resources.tracker_on_board_switch
+import com.lattice.features.settings.resources.tracker_restore
+import com.lattice.features.settings.resources.tracker_save_failed
+import com.lattice.features.settings.resources.tracker_tag
+import com.lattice.features.settings.resources.tracker_unit
+import com.lattice.features.settings.resources.tracker_board_hint
+import com.lattice.features.settings.resources.tracker_on_board
+import com.lattice.features.settings.resources.tracker_off_board
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.settings.resources.tracker_archived_count
+import org.jetbrains.compose.resources.pluralStringResource
 
 /** The tracker board editor: order with up/down, edit, archive and restore, and add. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,12 +84,12 @@ fun TrackerBoardEditor(
 
     SubPageScaffold(
         modifier = modifier,
-        title = "Tracker board",
+        title = stringResource(Res.string.settings_tracker_board),
         onBack = onBack,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearError(); adding = true },
-                text = { Text("Add tracker") },
+                text = { Text(stringResource(Res.string.tracker_add)) },
                 icon = { Text("+") },
             )
         },
@@ -72,7 +100,7 @@ fun TrackerBoardEditor(
         ) {
             item(key = "hint") {
                 Text(
-                    "Trackers marked \"on board\" appear on the check-in screen, in this order.",
+                    stringResource(Res.string.tracker_board_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -80,7 +108,7 @@ fun TrackerBoardEditor(
             }
             if (error == TrackerError.Other && !adding && editingId == null) {
                 item(key = "error") {
-                    Text("Could not save the change. Try again.", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.tracker_save_failed), color = MaterialTheme.colorScheme.error)
                 }
             }
             itemsIndexed(state.active, key = { _, t -> t.id }) { index, t ->
@@ -91,14 +119,14 @@ fun TrackerBoardEditor(
                     onUp = { viewModel.moveUp(t.id) },
                     onDown = { viewModel.moveDown(t.id) },
                     onEdit = { viewModel.clearError(); editingId = t.id },
-                    trailingLabel = "Archive",
+                    trailingLabel = stringResource(Res.string.tracker_archive),
                     onTrailing = { viewModel.archive(t.id) },
                 )
             }
             if (state.archived.isNotEmpty()) {
                 item(key = "archived-header") {
                     TextButton(onClick = { archivedOpen = !archivedOpen }) {
-                        Text((if (archivedOpen) "▾ " else "▸ ") + "Archived (${state.archived.size})")
+                        Text((if (archivedOpen) "▾ " else "▸ ") + pluralStringResource(Res.plurals.tracker_archived_count, state.archived.size, state.archived.size))
                     }
                 }
                 if (archivedOpen) {
@@ -110,7 +138,7 @@ fun TrackerBoardEditor(
                             onUp = {},
                             onDown = {},
                             onEdit = { viewModel.clearError(); editingId = t.id },
-                            trailingLabel = "Restore",
+                            trailingLabel = stringResource(Res.string.tracker_restore),
                             onTrailing = { viewModel.archive(t.id, archived = false) },
                             showMoves = false,
                         )
@@ -122,7 +150,7 @@ fun TrackerBoardEditor(
 
     if (adding) {
         TrackerEditDialog(
-            title = "Add tracker",
+            title = stringResource(Res.string.tracker_add),
             initial = null,
             error = error,
             onChange = viewModel::clearError,
@@ -133,7 +161,7 @@ fun TrackerBoardEditor(
     val editing = editingId?.let { id -> (state.active + state.archived).firstOrNull { it.id == id } }
     if (editing != null) {
         TrackerEditDialog(
-            title = "Edit tracker",
+            title = stringResource(Res.string.tracker_edit_title),
             initial = editing,
             error = error,
             onChange = viewModel::clearError,
@@ -160,11 +188,13 @@ private fun TrackerRow(
             Text(tracker.emoji, style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(40.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(tracker.label, style = MaterialTheme.typography.titleMedium)
+                val kind = tracker.kind.label()
+                val board = if (tracker.onBoard) stringResource(Res.string.tracker_on_board) else stringResource(Res.string.tracker_off_board)
                 Text(
                     buildString {
-                        append("#").append(tracker.tag).append(" · ").append(tracker.kind.label())
+                        append("#").append(tracker.tag).append(" · ").append(kind)
                         tracker.unit?.let { append(" (").append(it).append(")") }
-                        if (!tracker.archived) append(if (tracker.onBoard) " · on board" else " · off board")
+                        if (!tracker.archived) append(" · ").append(board)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -176,24 +206,26 @@ private fun TrackerRow(
             }
         }
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = onEdit) { Text("Edit") }
+            TextButton(onClick = onEdit) { Text(stringResource(Res.string.tracker_edit)) }
             TextButton(onClick = onTrailing) { Text(trailingLabel) }
         }
         HorizontalDivider()
     }
 }
 
+@Composable
 private fun TrackerKind.label(): String = when (this) {
-    TrackerKind.TOGGLE -> "toggle"
-    TrackerKind.COUNT -> "count"
-    TrackerKind.VALUE -> "value"
+    TrackerKind.TOGGLE -> stringResource(Res.string.tracker_kind_toggle)
+    TrackerKind.COUNT -> stringResource(Res.string.tracker_kind_count)
+    TrackerKind.VALUE -> stringResource(Res.string.tracker_kind_value)
 }
 
+@Composable
 private fun TrackerError.message(): String = when (this) {
-    TrackerError.InvalidTag -> "Use letters, digits and _ only."
-    TrackerError.TagTaken -> "That tag is already used by another tracker."
-    TrackerError.BlankLabel -> "Enter a label."
-    TrackerError.Other -> "Could not save. Try again."
+    TrackerError.InvalidTag -> stringResource(Res.string.tracker_error_tag)
+    TrackerError.TagTaken -> stringResource(Res.string.tracker_error_tag_taken)
+    TrackerError.BlankLabel -> stringResource(Res.string.tracker_error_label)
+    TrackerError.Other -> stringResource(Res.string.tracker_error_other)
 }
 
 /** Add ([initial] null) or edit a tracker. The tag can only be set when adding. */
@@ -224,7 +256,7 @@ private fun TrackerEditDialog(
                 OutlinedTextField(
                     value = tag,
                     onValueChange = { tag = it; onChange() },
-                    label = { Text("Tag") },
+                    label = { Text(stringResource(Res.string.tracker_tag)) },
                     prefix = { Text("#") },
                     enabled = initial == null,
                     singleLine = true,
@@ -234,7 +266,7 @@ private fun TrackerEditDialog(
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it; onChange() },
-                    label = { Text("Label") },
+                    label = { Text(stringResource(Res.string.tracker_label)) },
                     singleLine = true,
                     isError = error == TrackerError.BlankLabel,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -242,7 +274,7 @@ private fun TrackerEditDialog(
                 OutlinedTextField(
                     value = emoji,
                     onValueChange = { emoji = it.take(16); onChange() },
-                    label = { Text("Emoji") },
+                    label = { Text(stringResource(Res.string.tracker_emoji)) },
                     singleLine = true,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -253,7 +285,7 @@ private fun TrackerEditDialog(
                 OutlinedTextField(
                     value = unit,
                     onValueChange = { unit = it; onChange() },
-                    label = { Text("Unit (optional)") },
+                    label = { Text(stringResource(Res.string.tracker_unit)) },
                     singleLine = true,
                     enabled = kind != TrackerKind.TOGGLE,
                 )
@@ -265,15 +297,15 @@ private fun TrackerEditDialog(
                         .testTag("on-board-switch"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("On board", modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.tracker_on_board_switch), modifier = Modifier.weight(1f))
                     Switch(checked = onBoard, onCheckedChange = null)
                 }
                 error?.let { Text(it.message(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(TrackerDraft(tag, label, emoji, kind, unit, onBoard)) }) { Text("Save") }
+            TextButton(onClick = { onSave(TrackerDraft(tag, label, emoji, kind, unit, onBoard)) }) { Text(stringResource(Res.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.lattice.R
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.theme.LatticeTheme
 
@@ -39,51 +41,45 @@ fun KeyLostScreen(onTryAgain: () -> Unit, onStartFresh: () -> Boolean) {
                 modifier = Modifier.safeDrawingPadding().padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Can't open your journal", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.key_lost_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Lattice can't open your journal on this device. Its encryption key is missing " +
-                        "or doesn't match. This happens after moving to a new phone or restoring the " +
-                        "device. If you haven't done either, try again first.",
+                    stringResource(R.string.key_lost_explainer),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    "You can also start fresh and then import a backup or export file from " +
-                        "Settings → Data. Your old journal is set aside on this device, not deleted.",
+                    stringResource(R.string.key_lost_start_fresh_hint),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 if (failed) {
                     Text(
-                        "Couldn't start fresh. Please try again.",
+                        stringResource(R.string.key_lost_start_fresh_failed),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
                 Button(
                     onClick = onTryAgain,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text("Try again") }
+                ) { Text(stringResource(R.string.key_lost_try_again)) }
                 OutlinedButton(
                     onClick = { confirm = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text("Start fresh") }
+                ) { Text(stringResource(R.string.key_lost_start_fresh)) }
             }
         }
         if (confirm) {
             AlertDialog(
                 onDismissRequest = { confirm = false },
-                title = { Text("Start fresh?") },
+                title = { Text(stringResource(R.string.key_lost_confirm_title)) },
                 text = {
-                    Text(
-                        "Lattice will open with an empty journal. The old journal and its key are set " +
-                            "aside on this device, not deleted.",
-                    )
+                    Text(stringResource(R.string.key_lost_confirm_text))
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         confirm = false
                         failed = !onStartFresh()
-                    }) { Text("Start fresh") }
+                    }) { Text(stringResource(R.string.key_lost_start_fresh)) }
                 },
-                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
             )
         }
     }

@@ -13,6 +13,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.settings_categories
+import com.lattice.features.settings.resources.settings_categories_summary
+import com.lattice.features.settings.resources.settings_labels
+import com.lattice.features.settings.resources.settings_labels_summary
+import com.lattice.features.settings.resources.settings_reminders
+import com.lattice.features.settings.resources.settings_reminders_summary
+import com.lattice.features.settings.resources.settings_suggestions_summary
+import com.lattice.features.settings.resources.settings_title
+import com.lattice.features.settings.resources.settings_tracker_board
+import com.lattice.features.settings.resources.settings_tracker_board_summary
+import com.lattice.features.settings.resources.suggestions_title
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.settings.resources.settings_backups_stopped
+import com.lattice.features.settings.resources.settings_data
+import com.lattice.features.settings.resources.settings_data_summary
 
 /** The Settings tab: links to the tracker board editor and to export/import. */
 @Composable
@@ -28,13 +44,13 @@ fun SettingsScreen(
     backupsStopped: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
-        SettingsRow("Tracker board", "Add, edit, reorder and archive trackers", onTrackerBoard)
-        SettingsRow("Reminders", "Daily digest and check-in reminder", onReminders)
-        SettingsRow("Suggestions", "Detail suggestions from entries, on this phone", onSuggestions)
-        SettingsRow("People: Categories", "Detail categories on a person's page", onCategories)
-        SettingsRow("People: Labels", "Relationship labels", onLabels)
-        SettingsRow("Data", if (backupsStopped) "Backups stopped" else "Export or import everything", onData)
+        Text(stringResource(Res.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+        SettingsRow(stringResource(Res.string.settings_tracker_board), stringResource(Res.string.settings_tracker_board_summary), onTrackerBoard)
+        SettingsRow(stringResource(Res.string.settings_reminders), stringResource(Res.string.settings_reminders_summary), onReminders)
+        SettingsRow(stringResource(Res.string.suggestions_title), stringResource(Res.string.settings_suggestions_summary), onSuggestions)
+        SettingsRow(stringResource(Res.string.settings_categories), stringResource(Res.string.settings_categories_summary), onCategories)
+        SettingsRow(stringResource(Res.string.settings_labels), stringResource(Res.string.settings_labels_summary), onLabels)
+        SettingsRow(stringResource(Res.string.settings_data), if (backupsStopped) stringResource(Res.string.settings_backups_stopped) else stringResource(Res.string.settings_data_summary), onData)
     }
 }
 

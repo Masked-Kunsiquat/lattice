@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="face_awful">Awful</string>
+    <string name="face_bad">Bad</string>
+    <string name="face_meh">Meh</string>
+    <string name="face_good">Good</string>
+    <string name="face_great">Great</string>
+    <string name="photo_unavailable">This photo can't be opened</string>
+</resources>

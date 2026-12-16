@@ -4,16 +4,16 @@
     android:viewportWidth="48"
     android:viewportHeight="48">
     <path
-        android:fillColor="#3F51B5"
+        android:fillColor="@color/shortcut_icon_background"
         android:pathData="M24,24m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="@color/shortcut_icon_foreground"
         android:pathData="M17,19m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="@color/shortcut_icon_foreground"
         android:pathData="M31,19m-2.5,0a2.5,2.5 0,1 1,5 0a2.5,2.5 0,1 1,-5 0" />
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="@color/shortcut_icon_foreground"
         android:strokeWidth="2.5"
         android:strokeLineCap="round"
         android:pathData="M15,28 Q24,37 33,28" />
