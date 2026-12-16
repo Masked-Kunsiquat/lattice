@@ -29,6 +29,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.retry
+import com.lattice.features.settings.resources.suggestions_load_error
+import com.lattice.features.settings.resources.suggestions_switch
+import com.lattice.features.settings.resources.suggestions_title
+import com.lattice.features.settings.resources.try_again
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -59,7 +66,7 @@ fun SuggestionsContent(
 ) {
     SubPageScaffold(
         modifier = modifier,
-        title = "Suggestions",
+        title = stringResource(Res.string.suggestions_title),
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -68,8 +75,8 @@ fun SuggestionsContent(
                 modifier = Modifier.padding(padding).fillMaxSize().padding(16.dp).testTag("suggestions-load-error"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Couldn't read the suggestions setting.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = actions::retryLoad) { Text("Retry") }
+                Text(stringResource(Res.string.suggestions_load_error), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = actions::retryLoad) { Text(stringResource(Res.string.retry)) }
             }
             return@SubPageScaffold
         }
@@ -94,7 +101,7 @@ fun SuggestionsContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    "Suggest details from entries (Gemini Nano, on this phone)",
+                    stringResource(Res.string.suggestions_switch),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -108,7 +115,7 @@ fun SuggestionsContent(
                     modifier = Modifier.testTag("nano-status"),
                 )
                 if (it is NanoStatus.Failed) {
-                    OutlinedButton(onClick = actions::retrySetup, modifier = Modifier.testTag("nano-retry")) { Text("Try again") }
+                    OutlinedButton(onClick = actions::retrySetup, modifier = Modifier.testTag("nano-retry")) { Text(stringResource(Res.string.try_again)) }
                 }
             }
         }

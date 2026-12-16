@@ -16,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import com.lattice.core.ui.resources.Res
+import com.lattice.core.ui.resources.back
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The frame of every sub-page: a top bar with a "Back" text button, the [title] and [actions],
@@ -94,7 +97,7 @@ fun SubPageScaffold(
                         enabled = backEnabled,
                         modifier = if (backTag != null) Modifier.testTag(backTag) else Modifier,
                         colors = if (backColor == Color.Unspecified) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColors(contentColor = backColor),
-                    ) { Text("Back") }
+                    ) { Text(stringResource(Res.string.back)) }
                 },
                 actions = actions,
                 colors = barColors,

@@ -1,5 +1,9 @@
 package com.lattice.features.settings
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -9,18 +13,24 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalTestApi::class)
 class PhotoRecoveryNoticeTest {
+    @Test fun theDialogSaysWhatIsPendingAndOkDismissesIt() = runComposeUiTest {
+        val notice = PhotoRecoveryNotice { true }
+        setContent { PhotoRecoveryNoticeDialog(notice) }
+        onNodeWithText("Photos not restored yet").assertExists()
+        onNodeWithText("Some photos from your last import are still being restored. Restart Lattice to try again.").assertExists()
+        onNodeWithText("OK").performClick()
+        waitForIdle()
+        onNodeWithText("Photos not restored yet").assertDoesNotExist()
+    }
+
     @Test fun aPendingRecoveryIsShownOnceAndThenDismissed() = runTest {
         var asks = 0
         val notice = PhotoRecoveryNotice { asks++; true }
         assertFalse(notice.visible.value)
         notice.check()
         assertTrue(notice.visible.value)
-        assertEquals("Photos not restored yet", PHOTO_RECOVERY_NOTICE_TITLE)
-        assertEquals(
-            "Some photos from your last import are still being restored. Restart Lattice to try again.",
-            PHOTO_RECOVERY_NOTICE_TEXT,
-        )
         notice.dismiss()
         assertFalse(notice.visible.value)
         // Once per process start: a new screen (or a recreated activity) asks nothing again.

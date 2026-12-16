@@ -22,6 +22,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.resources.Res
+import com.lattice.core.ui.resources.face_awful
+import com.lattice.core.ui.resources.face_bad
+import com.lattice.core.ui.resources.face_good
+import com.lattice.core.ui.resources.face_great
+import com.lattice.core.ui.resources.face_meh
+import org.jetbrains.compose.resources.stringResource
 
 /** The emoji for a mood [Face]. */
 fun Face.emoji(): String = when (this) {
@@ -33,12 +40,13 @@ fun Face.emoji(): String = when (this) {
 }
 
 /** The spoken label for a mood [Face]. */
+@Composable
 fun Face.label(): String = when (this) {
-    Face.AWFUL -> "Awful"
-    Face.BAD -> "Bad"
-    Face.MEH -> "Meh"
-    Face.GOOD -> "Good"
-    Face.GREAT -> "Great"
+    Face.AWFUL -> stringResource(Res.string.face_awful)
+    Face.BAD -> stringResource(Res.string.face_bad)
+    Face.MEH -> stringResource(Res.string.face_meh)
+    Face.GOOD -> stringResource(Res.string.face_good)
+    Face.GREAT -> stringResource(Res.string.face_great)
 }
 
 /**
@@ -60,11 +68,13 @@ fun MoodFaces(
     ) {
         Face.entries.forEach { face ->
             val isSelected = face == selected
+            val spoken = face.label()
+            val description = label?.let { "$it: $spoken" } ?: spoken
             Surface(
                 modifier = Modifier
                     .widthIn(min = 56.dp)
                     .heightIn(min = 56.dp)
-                    .semantics { contentDescription = label?.let { "$it: ${face.label()}" } ?: face.label() }
+                    .semantics { contentDescription = description }
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(face) }),
                 shape = CircleShape,
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,

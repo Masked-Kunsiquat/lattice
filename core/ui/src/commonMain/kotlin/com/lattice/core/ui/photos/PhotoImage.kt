@@ -23,17 +23,18 @@ import coil3.compose.AsyncImagePainter
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import org.koin.compose.koinInject
+import com.lattice.core.ui.resources.Res
+import com.lattice.core.ui.resources.photo_unavailable
+import org.jetbrains.compose.resources.stringResource
 
 /** How many times a failed photo is loaded again before it stays failed. */
 internal const val PHOTO_RETRIES = 3
 
 /** Shown, and announced, in place of a photo that cannot be read or decoded. */
-const val PHOTO_UNAVAILABLE = "This photo can't be opened"
-
 /**
- * A stored photo, decrypted in memory. Shows [PHOTO_UNAVAILABLE] when it cannot be read or decoded.
+ * A stored photo, decrypted in memory. Shows "This photo can't be opened" when it cannot be read or decoded.
  *
- * [contentDescription] is announced in both states (with [PHOTO_UNAVAILABLE] after it when the photo
+ * [contentDescription] is announced in both states (with that text after it when the photo
  * failed). Pass null only under a parent that describes its photos itself (the timeline's "N photos"
  * row): the photo then exposes nothing to accessibility, the error text included.
  *
@@ -60,13 +61,14 @@ fun PhotoImage(
         }
     }
     if (failed) {
-        val label = contentDescription?.let { "$it. $PHOTO_UNAVAILABLE" }
+        val unavailable = stringResource(Res.string.photo_unavailable)
+        val label = contentDescription?.let { "$it. $unavailable" }
         Box(
             modifier.clearAndSetSemantics { if (label != null) this.contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                PHOTO_UNAVAILABLE,
+                unavailable,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

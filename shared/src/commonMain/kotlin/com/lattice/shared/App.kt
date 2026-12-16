@@ -55,6 +55,11 @@ import androidx.navigation.NavOptions
 import androidx.navigation.navOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import com.lattice.shared.resources.Res
+import com.lattice.shared.resources.tab_journal
+import com.lattice.shared.resources.tab_people
+import com.lattice.shared.resources.tab_settings
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The shared root: theme, a [Scaffold] with the bottom bar (shown on top-level tabs only) and the
@@ -107,19 +112,19 @@ fun App(
                             selected = onJournalTab,
                             onClick = { if (!onJournalTab) navController.navigate(TimelineDestination, tabOptions()) },
                             icon = { Text("\uD83D\uDCD3") },
-                            label = { Text("Journal") },
+                            label = { Text(stringResource(Res.string.tab_journal)) },
                         )
                         NavigationBarItem(
                             selected = onPeopleTab,
                             onClick = { if (!onPeopleTab) navController.navigate(PeopleDestination, tabOptions()) },
                             icon = { Text("\uD83D\uDC65") },
-                            label = { Text("People") },
+                            label = { Text(stringResource(Res.string.tab_people)) },
                         )
                         NavigationBarItem(
                             selected = onSettingsTab,
                             onClick = { if (!onSettingsTab) navController.navigate(SettingsDestination, tabOptions()) },
                             icon = { Text("\u2699\uFE0F") },
-                            label = { Text("Settings") },
+                            label = { Text(stringResource(Res.string.tab_settings)) },
                         )
                     }
                 }

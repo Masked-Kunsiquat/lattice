@@ -1,5 +1,22 @@
 package com.lattice.features.settings.daylio
 
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.daylio_adding_photos
+import com.lattice.features.settings.resources.daylio_attachments_text
+import com.lattice.features.settings.resources.daylio_save_attachments
+import com.lattice.features.settings.resources.daylio_restart_explainer
+import com.lattice.features.settings.resources.daylio_intro
+import com.lattice.features.settings.resources.daylio_mapping_error
+import com.lattice.features.settings.resources.daylio_entries
+import com.lattice.features.settings.resources.daylio_photos
+import com.lattice.features.settings.resources.daylio_others
+import com.lattice.features.settings.resources.daylio_archived_in_daylio
+import com.lattice.features.settings.resources.daylio_same_name
+import com.lattice.features.settings.resources.daylio_tracker
+import com.lattice.features.settings.resources.daylio_sleep_hours_n
+import com.lattice.features.settings.resources.daylio_archived
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +62,26 @@ import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.settings.DocumentActions
 import kotlinx.serialization.Serializable
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.settings.resources.data_daylio_button
+import com.lattice.features.settings.resources.data_import
+import com.lattice.features.settings.resources.data_restart
+import com.lattice.features.settings.resources.daylio_adding_entries
+import com.lattice.features.settings.resources.daylio_attachments_title
+import com.lattice.features.settings.resources.daylio_choose
+import com.lattice.features.settings.resources.daylio_choose_another
+import com.lattice.features.settings.resources.daylio_confirm_title
+import com.lattice.features.settings.resources.daylio_context
+import com.lattice.features.settings.resources.daylio_done_title
+import com.lattice.features.settings.resources.daylio_imported
+import com.lattice.features.settings.resources.daylio_mapping_hint
+import com.lattice.features.settings.resources.daylio_new_tracker
+import com.lattice.features.settings.resources.daylio_place
+import com.lattice.features.settings.resources.daylio_reading
+import com.lattice.features.settings.resources.daylio_saving_attachments
+import com.lattice.features.settings.resources.daylio_set_all
+import com.lattice.features.settings.resources.daylio_skip
+import com.lattice.features.settings.resources.daylio_sleep_hours
+import com.lattice.features.settings.resources.daylio_unavailable
 
 /** Import from a Daylio backup (reached from the Data screen). */
 @Serializable
@@ -77,14 +114,14 @@ fun DaylioImportScreen(
 
     SubPageScaffold(
         modifier = modifier,
-        title = "Import from Daylio",
+        title = stringResource(Res.string.data_daylio_button),
         onBack = onBack,
         backEnabled = !holding,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (val s = state) {
                 DaylioImportState.Idle -> Intro(enabled = documents != null, onPick = { pick() })
-                DaylioImportState.Reading -> Working("Reading the backup…", null)
+                DaylioImportState.Reading -> Working(stringResource(Res.string.daylio_reading), null)
                 is DaylioImportState.Failed -> Intro(
                     enabled = documents != null,
                     error = s.message,
@@ -98,12 +135,12 @@ fun DaylioImportScreen(
                 )
                 is DaylioImportState.Importing ->
                     if (s.addingEntries) {
-                        Working("Adding entries…", null)
+                        Working(stringResource(Res.string.daylio_adding_entries), null)
                     } else {
-                        Working("Adding photos: ${s.done} of ${s.total}", s.done.toFloat() / s.total)
+                        Working(stringResource(Res.string.daylio_adding_photos, s.done, s.total), s.done.toFloat() / s.total)
                     }
-                DaylioImportState.SavingAttachments -> Working("Saving the other attachments…", null)
-                is DaylioImportState.Attachments, is DaylioImportState.Done -> Working("Imported.", 1f)
+                DaylioImportState.SavingAttachments -> Working(stringResource(Res.string.daylio_saving_attachments), null)
+                is DaylioImportState.Attachments, is DaylioImportState.Done -> Working(stringResource(Res.string.daylio_imported), 1f)
             }
         }
     }
@@ -111,46 +148,41 @@ fun DaylioImportScreen(
     val mapping = state as? DaylioImportState.Mapping
     if (confirming && mapping != null) {
         ConfirmDialog(
-            title = "Import from Daylio?",
+            title = stringResource(Res.string.daylio_confirm_title),
             text = confirmQuestion(mapping.summary),
-            confirmText = "Import",
+            confirmText = stringResource(Res.string.data_import),
             onConfirm = { confirming = false; viewModel.startImport() },
             onDismiss = { confirming = false },
         )
     }
 
     (state as? DaylioImportState.Attachments)?.let { a ->
-        val things = if (a.count == 1) "1 other attachment" else "${a.count} other attachments"
         AlertDialog(
             onDismissRequest = { /* Save or Skip: the file may not be readable after the restart */ },
-            title = { Text("Other attachments") },
+            title = { Text(stringResource(Res.string.daylio_attachments_title)) },
             text = {
-                Text(
-                    "The backup also holds $things (a video or audio clip, for example). " +
-                        "Lattice can save ${if (a.count == 1) "it" else "them"} to a folder you choose, unencrypted. " +
-                        "Nothing is saved unless you pick a folder.",
-                )
+                Text(pluralStringResource(Res.plurals.daylio_attachments_text, a.count, a.count))
             },
             confirmButton = {
                 TextButton(onClick = { documents?.createInFolder { create -> viewModel.saveAttachments(create) } }) {
-                    Text("Save $things…")
+                    Text(pluralStringResource(Res.plurals.daylio_save_attachments, a.count, a.count))
                 }
             },
-            dismissButton = { TextButton(onClick = viewModel::skipAttachments) { Text("Skip") } },
+            dismissButton = { TextButton(onClick = viewModel::skipAttachments) { Text(stringResource(Res.string.daylio_skip)) } },
         )
     }
 
     (state as? DaylioImportState.Done)?.let { done ->
         AlertDialog(
             onDismissRequest = { /* must restart: the screens still hold the old journal */ },
-            title = { Text("Import complete") },
+            title = { Text(stringResource(Res.string.daylio_done_title)) },
             text = {
                 Text(
-                    listOfNotNull(done.message, done.attachmentsMessage, "Lattice will restart to load the imported entries.")
+                    listOfNotNull(done.message, done.attachmentsMessage, stringResource(Res.string.daylio_restart_explainer))
                         .joinToString("\n\n"),
                 )
             },
-            confirmButton = { TextButton(onClick = onImportCompleted) { Text("Restart") } },
+            confirmButton = { TextButton(onClick = onImportCompleted) { Text(stringResource(Res.string.data_restart)) } },
         )
     }
 }
@@ -159,13 +191,12 @@ fun DaylioImportScreen(
 private fun Intro(enabled: Boolean, onPick: () -> Unit, error: String? = null) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Adds the entries, activities and photos from a Daylio backup (.daylio) to your journal. " +
-                "Nothing in Lattice is replaced. Next you choose what each Daylio activity becomes.",
+            stringResource(Res.string.daylio_intro),
             style = MaterialTheme.typography.bodyMedium,
         )
         error?.let { ErrorCard(it) }
-        Button(onClick = onPick, enabled = enabled) { Text(if (error == null) "Choose Daylio backup" else "Choose another file") }
-        if (!enabled) Text("Importing files is not available on this device.", style = MaterialTheme.typography.bodySmall)
+        Button(onClick = onPick, enabled = enabled) { Text(if (error == null) stringResource(Res.string.daylio_choose) else stringResource(Res.string.daylio_choose_another)) }
+        if (!enabled) Text(stringResource(Res.string.daylio_unavailable), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -199,17 +230,20 @@ private fun MappingList(
     val trackers = state.existingTrackers
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.error?.let { error ->
-            item(key = "error") { ErrorCard("$error Nothing was added; your choices are kept.") }
+            item(key = "error") { ErrorCard(stringResource(Res.string.daylio_mapping_error, error)) }
         }
         item {
             val s = state.summary
             Text(
-                "${s.entries} ${if (s.entries == 1) "entry" else "entries"} · ${s.photos} ${if (s.photos == 1) "photo" else "photos"}" +
-                    if (s.others > 0) " · ${s.others} other" else "",
+                listOfNotNull(
+                    pluralStringResource(Res.plurals.daylio_entries, s.entries, s.entries),
+                    pluralStringResource(Res.plurals.daylio_photos, s.photos, s.photos),
+                    if (s.others > 0) stringResource(Res.string.daylio_others, s.others) else null,
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "Choose what each activity becomes. Places and contexts are added to the entry's note.",
+                stringResource(Res.string.daylio_mapping_hint),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -222,7 +256,7 @@ private fun MappingList(
                     Text(group.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     val sleep = state.sleepAvailable && rows.any { sleepHours(it.name) != null }
                     ChoiceMenu(
-                        label = "Set all to…",
+                        label = stringResource(Res.string.daylio_set_all),
                         options = groupOptions(sleep),
                         onPick = { onGroup(group.id, it) },
                     )
@@ -231,7 +265,7 @@ private fun MappingList(
             items(rows, key = { it.tagId }) { row -> ActivityLine(row, trackers, state.sleepAvailable, onChoice) }
         }
         item {
-            Button(onClick = onImport, modifier = Modifier.padding(top = 16.dp)) { Text("Import") }
+            Button(onClick = onImport, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(Res.string.data_import)) }
         }
     }
 }
@@ -248,7 +282,8 @@ private fun ActivityLine(
             Column(Modifier.weight(1f)) {
                 Text(row.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "${row.uses} ${if (row.uses == 1) "entry" else "entries"}" + if (row.archived) " · archived in Daylio" else "",
+                    pluralStringResource(Res.plurals.daylio_entries, row.uses, row.uses) +
+                        if (row.archived) " · " + stringResource(Res.string.daylio_archived_in_daylio) else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -262,7 +297,7 @@ private fun ActivityLine(
         val clash = row.clashLabel
         if (clash != null && row.choice == ActivityChoice.NewTracker) {
             Text(
-                "Same name as your $clash tracker",
+                stringResource(Res.string.daylio_same_name, clash),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -285,32 +320,35 @@ private fun ChoiceMenu(label: String, options: List<Pair<String, ActivityChoice>
 
 private fun hoursText(h: Double): String = if (h % 1.0 == 0.0) h.toLong().toString() else h.toString()
 
+@Composable
 private fun choiceLabel(choice: ActivityChoice, trackers: List<TrackerEntity>): String = when (choice) {
     is ActivityChoice.ExistingTracker -> trackers.firstOrNull { it.id == choice.trackerId }
-        ?.let { "${it.emoji} ${it.label}" } ?: "Tracker"
-    ActivityChoice.NewTracker -> "New tracker"
-    is ActivityChoice.SleepHours -> "Sleep hours (${hoursText(choice.hours)} h)"
-    ActivityChoice.Place -> "Place"
-    ActivityChoice.Context -> "Context"
-    ActivityChoice.Skip -> "Skip"
+        ?.let { "${it.emoji} ${it.label}" } ?: stringResource(Res.string.daylio_tracker)
+    ActivityChoice.NewTracker -> stringResource(Res.string.daylio_new_tracker)
+    is ActivityChoice.SleepHours -> stringResource(Res.string.daylio_sleep_hours_n, hoursText(choice.hours))
+    ActivityChoice.Place -> stringResource(Res.string.daylio_place)
+    ActivityChoice.Context -> stringResource(Res.string.daylio_context)
+    ActivityChoice.Skip -> stringResource(Res.string.daylio_skip)
 }
 
+@Composable
 private fun rowOptions(trackers: List<TrackerEntity>, sleepHours: Double?): List<Pair<String, ActivityChoice>> = buildList {
     for (t in trackers) {
-        add("${t.emoji} ${t.label}${if (t.archived) " (archived)" else ""}" to ActivityChoice.ExistingTracker(t.id))
+        add("${t.emoji} ${t.label}" + (if (t.archived) " " + stringResource(Res.string.daylio_archived) else "") to ActivityChoice.ExistingTracker(t.id))
     }
-    add("New tracker" to ActivityChoice.NewTracker)
-    if (sleepHours != null) add("Sleep hours (${hoursText(sleepHours)} h)" to ActivityChoice.SleepHours(sleepHours))
-    add("Place" to ActivityChoice.Place)
-    add("Context" to ActivityChoice.Context)
-    add("Skip" to ActivityChoice.Skip)
+    add(stringResource(Res.string.daylio_new_tracker) to ActivityChoice.NewTracker)
+    if (sleepHours != null) add(stringResource(Res.string.daylio_sleep_hours_n, hoursText(sleepHours)) to ActivityChoice.SleepHours(sleepHours))
+    add(stringResource(Res.string.daylio_place) to ActivityChoice.Place)
+    add(stringResource(Res.string.daylio_context) to ActivityChoice.Context)
+    add(stringResource(Res.string.daylio_skip) to ActivityChoice.Skip)
 }
 
+@Composable
 private fun groupOptions(sleep: Boolean): List<Pair<String, ActivityChoice>> = buildList {
-    add("New tracker" to ActivityChoice.NewTracker)
+    add(stringResource(Res.string.daylio_new_tracker) to ActivityChoice.NewTracker)
     // Each hour-range row gets its own hours; the group's other rows keep their choice.
-    if (sleep) add("Sleep hours" to ActivityChoice.SleepHours(0.0))
-    add("Place" to ActivityChoice.Place)
-    add("Context" to ActivityChoice.Context)
-    add("Skip" to ActivityChoice.Skip)
+    if (sleep) add(stringResource(Res.string.daylio_sleep_hours) to ActivityChoice.SleepHours(0.0))
+    add(stringResource(Res.string.daylio_place) to ActivityChoice.Place)
+    add(stringResource(Res.string.daylio_context) to ActivityChoice.Context)
+    add(stringResource(Res.string.daylio_skip) to ActivityChoice.Skip)
 }

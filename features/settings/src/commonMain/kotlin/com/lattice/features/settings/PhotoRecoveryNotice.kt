@@ -14,10 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.compose.koinInject
-
-const val PHOTO_RECOVERY_NOTICE_TITLE = "Photos not restored yet"
-const val PHOTO_RECOVERY_NOTICE_TEXT =
-    "Some photos from your last import are still being restored. Restart Lattice to try again."
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.ok
+import com.lattice.features.settings.resources.photo_recovery_text
+import com.lattice.features.settings.resources.photo_recovery_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The app-wide notice that start-up recovery left an import's photos unrestored, so it is seen
@@ -58,9 +59,9 @@ fun PhotoRecoveryNoticeDialog(notice: PhotoRecoveryNotice = koinInject()) {
     if (visible) {
         AlertDialog(
             onDismissRequest = notice::dismiss,
-            title = { Text(PHOTO_RECOVERY_NOTICE_TITLE) },
-            text = { Text(PHOTO_RECOVERY_NOTICE_TEXT) },
-            confirmButton = { TextButton(onClick = notice::dismiss) { Text("OK") } },
+            title = { Text(stringResource(Res.string.photo_recovery_title)) },
+            text = { Text(stringResource(Res.string.photo_recovery_text)) },
+            confirmButton = { TextButton(onClick = notice::dismiss) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }

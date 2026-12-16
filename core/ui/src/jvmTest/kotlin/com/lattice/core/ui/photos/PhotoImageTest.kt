@@ -50,10 +50,10 @@ class PhotoImageTest {
             }
         }
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithContentDescription("Photo 1 of 2. $PHOTO_UNAVAILABLE").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithContentDescription("Photo 1 of 2. This photo can't be opened").fetchSemanticsNodes().isNotEmpty()
         }
         // What accessibility reads (the merged tree): the error text is not announced on its own.
-        onNodeWithText(PHOTO_UNAVAILABLE).assertDoesNotExist()
+        onNodeWithText("This photo can't be opened").assertDoesNotExist()
     }
 
     @Test fun aFailedPhotoWithoutALabelAnnouncesNothing() = runComposeUiTest {
@@ -70,12 +70,12 @@ class PhotoImageTest {
             }
         }
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithContentDescription("Photo. $PHOTO_UNAVAILABLE").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithContentDescription("Photo. This photo can't be opened").fetchSemanticsNodes().isNotEmpty()
         }
         waitForIdle()
         // What accessibility reads (the merged tree): the error text is not announced on its own.
-        onNodeWithText(PHOTO_UNAVAILABLE).assertDoesNotExist()
-        onNodeWithContentDescription("2 photos").assert(hasText(PHOTO_UNAVAILABLE).not())
+        onNodeWithText("This photo can't be opened").assertDoesNotExist()
+        onNodeWithContentDescription("2 photos").assert(hasText("This photo can't be opened").not())
     }
 
     @Test fun loaderHasNoDiskCache() {
@@ -131,7 +131,7 @@ class PhotoImageTest {
             LatticeTheme { PhotoImage(PhotoRef(name, 8, 6), PhotoVariant.THUMB, "Photo", imageLoader = loader) }
         }
         waitUntil(timeoutMillis = 5_000) {
-            onAllNodesWithContentDescription("Photo. $PHOTO_UNAVAILABLE").fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithContentDescription("Photo. This photo can't be opened").fetchSemanticsNodes().isNotEmpty()
         }
         store.healthy = true
         mainClock.advanceTimeBy(1_100)
