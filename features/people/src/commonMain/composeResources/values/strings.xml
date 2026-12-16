@@ -18,8 +18,9 @@
     <string name="gift_bought">Bought</string>
     <string name="gift_given">Given</string>
     <string name="stay_in_touch_off">Stay in touch: off</string>
+    <string name="stay_in_touch_every_week">every week</string>
     <plurals name="stay_in_touch_every">
-        <item quantity="one">every week</item>
+        <item quantity="one">every %1$d week</item>
         <item quantity="other">every %1$d weeks</item>
     </plurals>
     <string name="stay_in_touch_last_with">last with %1$s</string>

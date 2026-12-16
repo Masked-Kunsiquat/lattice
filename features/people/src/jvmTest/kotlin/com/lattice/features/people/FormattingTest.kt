@@ -8,6 +8,7 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.repository.StayInTouchView
 import kotlinx.datetime.LocalDate
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -63,5 +64,17 @@ class FormattingTest {
             text { formatStayInTouch(StayInTouchView(3, LocalDate(2026, 11, 28), LocalDate(2026, 12, 19), false)) },
         )
         assertEquals("Stay in touch: every week", text { formatStayInTouch(StayInTouchView(1, null, LocalDate(2026, 12, 11), false)) })
+    }
+
+    /** Russian counts 21 as "one": the line must still say 21, never "every week" (#112 review). With no Russian
+     *  text yet, the English "one" form is used, so it reads "21 week". */
+    @Test fun stayInTouchKeepsTheNumberWhereOneIsNotOne() {
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("ru"))
+        try {
+            assertEquals("Stay in touch: every 21 week", text { formatStayInTouch(StayInTouchView(21, null, LocalDate(2026, 12, 11), false)) })
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 }

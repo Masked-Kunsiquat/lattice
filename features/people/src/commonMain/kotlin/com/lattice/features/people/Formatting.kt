@@ -16,6 +16,7 @@ import com.lattice.features.people.resources.gift_bought
 import com.lattice.features.people.resources.gift_given
 import com.lattice.features.people.resources.stay_in_touch_off
 import com.lattice.features.people.resources.stay_in_touch_every
+import com.lattice.features.people.resources.stay_in_touch_every_week
 import com.lattice.features.people.resources.stay_in_touch_last_with
 import com.lattice.features.people.resources.stay_in_touch_line
 import org.jetbrains.compose.resources.pluralStringResource
@@ -86,7 +87,12 @@ internal fun formatGiftRow(gift: Gift): String {
 @Composable
 internal fun formatStayInTouch(view: StayInTouchView?): String {
     if (view == null) return stringResource(Res.string.stay_in_touch_off)
-    val every = pluralStringResource(Res.plurals.stay_in_touch_every, view.everyWeeks, view.everyWeeks)
+    // 1 is its own phrase. The plural keeps the number in every form: a locale's "one" can be 21 (Russian).
+    val every = if (view.everyWeeks == 1) {
+        stringResource(Res.string.stay_in_touch_every_week)
+    } else {
+        pluralStringResource(Res.plurals.stay_in_touch_every, view.everyWeeks, view.everyWeeks)
+    }
     val last = view.lastWith?.let { " · " + stringResource(Res.string.stay_in_touch_last_with, formatShortDate(it)) }.orEmpty()
     return stringResource(Res.string.stay_in_touch_line, every + last)
 }
