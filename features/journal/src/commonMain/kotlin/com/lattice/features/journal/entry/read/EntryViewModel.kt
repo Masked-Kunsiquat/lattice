@@ -226,6 +226,9 @@ class EntryViewModel(
                 // search retries and reads the new names; if the search lands first, this update
                 // renames its card.
                 if (item != null) currentPeople = everyone.associate { it.id to PersonRef(it.id, it.displayName) }
+                // Before the entry is published: whoever sees the changed text also sees the old
+                // card gone, and a failed save can no longer put a row back beside it.
+                if (item != null) dropCardIfEntryChanged(item)
                 _state.update {
                     if (item == null) {
                         it.copy(loaded = true, notFound = true, entry = null)
@@ -241,7 +244,6 @@ class EntryViewModel(
                         )
                     }
                 }
-                if (item != null) dropCardIfEntryChanged(item)
                 evaluateSuggest()
             }
         }
@@ -452,6 +454,9 @@ class EntryViewModel(
         if (_state.value.suggest) suggestHandled()
         val job = findJob ?: return
         if (!job.isActive) return
+        // The search publishes its card and then still has a step to run (the "nothing found"
+        // message): once the card is out it is left to finish, and only a search still running stops.
+        if (_state.value.card !is SuggestionCardState.Loading) return
         job.cancel()
         findJob = null
         runKey = null

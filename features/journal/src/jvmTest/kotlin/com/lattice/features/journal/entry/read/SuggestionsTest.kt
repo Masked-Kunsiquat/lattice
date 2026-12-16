@@ -147,6 +147,7 @@ class SuggestionsTest {
         vm.open(id, suggest = true)
         vm.ready()
         assertEquals(1, suggester.requests.size)
+        // No race: suggestHandled() clears the flag before the search that makes the card starts.
         assertFalse(vm.state.value.suggest)
 
         // A second ViewModel for the same back-stack entry (process death, restored back stack)
@@ -173,6 +174,7 @@ class SuggestionsTest {
         vm.requestSuggest()
         vm.ready()
         assertEquals(1, suggester.requests.size)
+        // No race: suggestHandled() clears the flag before the search that makes the card starts.
         assertFalse(vm.state.value.suggest)
     }
 
@@ -271,6 +273,7 @@ class SuggestionsTest {
         assertEquals("loves figs", saved.text)
         assertEquals(id, saved.sourceEntryId)
         assertEquals(likesId(), saved.categoryId)
+        // No race: a save's message is its last update, after the card.
         assertEquals(listOf("plays chess"), (vm.state.value.card as SuggestionCardState.Ready).perPerson.single().items.map { it.text })
 
         // Dismissing the last row hides the card and saves nothing.
@@ -305,6 +308,7 @@ class SuggestionsTest {
         vm.saveSuggestion(sam, item, "  Figs  ", vm.target(item.category))
         vm.until { it.message != null }
         assertEquals(listOf("Figs"), details(sam).map { it.text })
+        // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
     }
 
@@ -387,6 +391,7 @@ class SuggestionsTest {
             vm.dismissCard()
         }
         assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
     }
 
@@ -431,6 +436,7 @@ class SuggestionsTest {
         vm.findDetails()
         assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
         assertEquals(0, suggester.requests.size)
+        // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
     }
 
@@ -679,6 +685,7 @@ class SuggestionsTest {
         vm.resumeSuggestions()
         vm.ready()
         assertEquals(1, suggester.requests.size)
+        // No race: suggestHandled() clears the flag before the search that makes the card starts.
         assertFalse(vm.state.value.suggest)
     }
 
@@ -723,6 +730,7 @@ class SuggestionsTest {
         val ready = vm.ready()
         // A card that is not searching is left alone.
         vm.stopSuggestions()
+        // The search may still be finishing its last step: stopSuggestions leaves a published card alone.
         assertEquals(ready, vm.state.value.card)
     }
 
@@ -750,9 +758,12 @@ class SuggestionsTest {
             vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
             assertEquals(SuggestionCardState.Hidden, vm.state.value.card) // the last row is out while it saves
             ok(await { secondJournal.saveEntry(id, EntryDraft("@sam plays chess.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+            // The card is invalidated before the changed entry is published, so once the text is
+            // seen the failed save below cannot put its row back.
             vm.until { it.entry?.text == "@sam plays chess." }
         }
         assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
     }
 
