@@ -1,7 +1,6 @@
 package com.lattice.features.settings.daylio
 
 import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.daylio_adding_photos
 import com.lattice.features.settings.resources.daylio_attachments_text
 import com.lattice.features.settings.resources.daylio_save_attachments
 import com.lattice.features.settings.resources.daylio_restart_explainer
@@ -9,7 +8,6 @@ import com.lattice.features.settings.resources.daylio_intro
 import com.lattice.features.settings.resources.daylio_mapping_error
 import com.lattice.features.settings.resources.daylio_entries
 import com.lattice.features.settings.resources.daylio_photos
-import com.lattice.features.settings.resources.daylio_others
 import com.lattice.features.settings.resources.daylio_archived_in_daylio
 import com.lattice.features.settings.resources.daylio_same_name
 import com.lattice.features.settings.resources.daylio_tracker
@@ -82,6 +80,8 @@ import com.lattice.features.settings.resources.daylio_set_all
 import com.lattice.features.settings.resources.daylio_skip
 import com.lattice.features.settings.resources.daylio_sleep_hours
 import com.lattice.features.settings.resources.daylio_unavailable
+import com.lattice.features.settings.resources.daylio_adding_photos
+import com.lattice.features.settings.resources.daylio_others
 
 /** Import from a Daylio backup (reached from the Data screen). */
 @Serializable
@@ -137,7 +137,7 @@ fun DaylioImportScreen(
                     if (s.addingEntries) {
                         Working(stringResource(Res.string.daylio_adding_entries), null)
                     } else {
-                        Working(stringResource(Res.string.daylio_adding_photos, s.done, s.total), s.done.toFloat() / s.total)
+                        Working(pluralStringResource(Res.plurals.daylio_adding_photos, s.total, s.done, s.total), s.done.toFloat() / s.total)
                     }
                 DaylioImportState.SavingAttachments -> Working(stringResource(Res.string.daylio_saving_attachments), null)
                 is DaylioImportState.Attachments, is DaylioImportState.Done -> Working(stringResource(Res.string.daylio_imported), 1f)
@@ -238,7 +238,7 @@ private fun MappingList(
                 listOfNotNull(
                     pluralStringResource(Res.plurals.daylio_entries, s.entries, s.entries),
                     pluralStringResource(Res.plurals.daylio_photos, s.photos, s.photos),
-                    if (s.others > 0) stringResource(Res.string.daylio_others, s.others) else null,
+                    if (s.others > 0) pluralStringResource(Res.plurals.daylio_others, s.others, s.others) else null,
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
             )

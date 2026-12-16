@@ -62,10 +62,11 @@ import com.lattice.features.settings.resources.tracker_save_failed
 import com.lattice.features.settings.resources.tracker_tag
 import com.lattice.features.settings.resources.tracker_unit
 import com.lattice.features.settings.resources.tracker_board_hint
-import com.lattice.features.settings.resources.tracker_archived_count
 import com.lattice.features.settings.resources.tracker_on_board
 import com.lattice.features.settings.resources.tracker_off_board
 import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.settings.resources.tracker_archived_count
+import org.jetbrains.compose.resources.pluralStringResource
 
 /** The tracker board editor: order with up/down, edit, archive and restore, and add. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,7 +126,7 @@ fun TrackerBoardEditor(
             if (state.archived.isNotEmpty()) {
                 item(key = "archived-header") {
                     TextButton(onClick = { archivedOpen = !archivedOpen }) {
-                        Text((if (archivedOpen) "▾ " else "▸ ") + stringResource(Res.string.tracker_archived_count, state.archived.size))
+                        Text((if (archivedOpen) "▾ " else "▸ ") + pluralStringResource(Res.plurals.tracker_archived_count, state.archived.size, state.archived.size))
                     }
                 }
                 if (archivedOpen) {

@@ -5,8 +5,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.daylio_adding_photos
 import com.lattice.features.settings.resources.daylio_attachments_text
 import com.lattice.features.settings.resources.daylio_entries
+import com.lattice.features.settings.resources.daylio_others
 import com.lattice.features.settings.resources.daylio_photos
 import com.lattice.features.settings.resources.daylio_save_attachments
 import org.jetbrains.compose.resources.PluralStringResource
@@ -44,5 +46,15 @@ class DaylioPluralsTest {
             2,
             "The backup also holds 2 other attachments (a video or audio clip, for example). Lattice can save them to a folder you choose, unencrypted. Nothing is saved unless you pick a folder.",
         )
+    }
+
+    @Test fun otherCountInTheSummary() {
+        shows(Res.plurals.daylio_others, 1, "1 other")
+        shows(Res.plurals.daylio_others, 4, "4 other")
+    }
+
+    @Test fun photoProgressCountsTheTotal() = runComposeUiTest {
+        setContent { Text(pluralStringResource(Res.plurals.daylio_adding_photos, 12, 3, 12)) }
+        onNodeWithText("Adding photos: 3 of 12").assertExists()
     }
 }
