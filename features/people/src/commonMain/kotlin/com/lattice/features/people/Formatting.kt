@@ -1,11 +1,26 @@
 package com.lattice.features.people
 
+import androidx.compose.runtime.Composable
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.data.repository.StayInTouchView
 import kotlinx.datetime.LocalDate
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.date_today
+import com.lattice.features.people.resources.date_in_days
+import com.lattice.features.people.resources.date_turns
+import com.lattice.features.people.resources.date_years
+import com.lattice.features.people.resources.gift_idea
+import com.lattice.features.people.resources.gift_bought
+import com.lattice.features.people.resources.gift_given
+import com.lattice.features.people.resources.stay_in_touch_off
+import com.lattice.features.people.resources.stay_in_touch_every
+import com.lattice.features.people.resources.stay_in_touch_last_with
+import com.lattice.features.people.resources.stay_in_touch_line
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -23,17 +38,16 @@ internal fun formatShortDate(date: LocalDate, today: LocalDate): String =
     if (date.year == today.year) formatShortDate(date) else "${formatShortDate(date)}, ${date.year}"
 
 /** `(today)`, `(in 1 day)`, `(in 99 days)`. */
-internal fun formatDaysUntil(days: Int): String = when (days) {
-    0 -> "(today)"
-    1 -> "(in 1 day)"
-    else -> "(in $days days)"
-}
+@Composable
+internal fun formatDaysUntil(days: Int): String =
+    if (days == 0) stringResource(Res.string.date_today) else pluralStringResource(Res.plurals.date_in_days, days, days)
 
 /**
  * One date row: `🎂 Birthday · Mar 14 (in 99 days) · turns 37`. A yearly date shows its next
  * month and day; a once-date shows its full date, and no "in N days" once it has passed. Only a
  * birthday "turns"; another dated yearly date shows its count of years.
  */
+@Composable
 internal fun formatDateRow(view: PersonDateView): String {
     val d = view.date
     val birthday = DateMath.isBirthday(d.label)
@@ -44,17 +58,21 @@ internal fun formatDateRow(view: PersonDateView): String {
         d.repeatsYearly -> "${formatShortDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
         else -> "${formatDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
     }
-    val age = view.turns?.takeIf { d.repeatsYearly }?.let { if (birthday) "turns $it" else if (it == 1) "1 year" else "$it years" }
+    val age = view.turns?.takeIf { d.repeatsYearly }?.let {
+        if (birthday) stringResource(Res.string.date_turns, it) else pluralStringResource(Res.plurals.date_years, it, it)
+    }
     return prefix + listOfNotNull(d.label, whenText, age).joinToString(" · ")
 }
 
+@Composable
 internal fun GiftStatus.label(): String = when (this) {
-    GiftStatus.IDEA -> "Idea"
-    GiftStatus.BOUGHT -> "Bought"
-    GiftStatus.GIVEN -> "Given"
+    GiftStatus.IDEA -> stringResource(Res.string.gift_idea)
+    GiftStatus.BOUGHT -> stringResource(Res.string.gift_bought)
+    GiftStatus.GIVEN -> stringResource(Res.string.gift_given)
 }
 
 /** `Idea · That cookbook · Birthday`, or `Given · Board game · Christmas · Dec 25, 2026`. */
+@Composable
 internal fun formatGiftRow(gift: Gift): String {
     val date = when (gift.status) {
         GiftStatus.IDEA -> null
@@ -65,9 +83,10 @@ internal fun formatGiftRow(gift: Gift): String {
 }
 
 /** `Stay in touch: every 3 weeks · last with Nov 28`, or `Stay in touch: off`. */
+@Composable
 internal fun formatStayInTouch(view: StayInTouchView?): String {
-    if (view == null) return "Stay in touch: off"
-    val every = if (view.everyWeeks == 1) "every week" else "every ${view.everyWeeks} weeks"
-    val last = view.lastWith?.let { " · last with ${formatShortDate(it)}" }.orEmpty()
-    return "Stay in touch: $every$last"
+    if (view == null) return stringResource(Res.string.stay_in_touch_off)
+    val every = pluralStringResource(Res.plurals.stay_in_touch_every, view.everyWeeks, view.everyWeeks)
+    val last = view.lastWith?.let { " · " + stringResource(Res.string.stay_in_touch_last_with, formatShortDate(it)) }.orEmpty()
+    return stringResource(Res.string.stay_in_touch_line, every + last)
 }

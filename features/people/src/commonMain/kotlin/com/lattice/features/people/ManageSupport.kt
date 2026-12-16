@@ -27,6 +27,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.name
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.save
 
 /**
  * Runs [step]; a failure becomes [message] (a validation error's own words, else [fallback]).
@@ -66,15 +71,15 @@ internal fun NameDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(Res.string.name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("name-field"),
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(name) }, modifier = Modifier.testTag("name-save")) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave(name) }, modifier = Modifier.testTag("name-save")) { Text(stringResource(Res.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

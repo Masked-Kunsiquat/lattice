@@ -37,6 +37,16 @@ import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.features.people.today.TodayViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.people_add
+import com.lattice.features.people.resources.people_all
+import com.lattice.features.people.resources.people_none
+import com.lattice.features.people.resources.people_none_with_label
+import com.lattice.features.people.resources.today_title
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.people_archived_count
+import com.lattice.features.people.resources.people_last_with
+import com.lattice.features.people.resources.people_no_check_ins
 
 /**
  * The People tab: everyone by last contact, archived people in a collapsed section, and label
@@ -68,7 +78,7 @@ fun PeopleListScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearEditError(); adding = true },
-                text = { Text("Add person") },
+                text = { Text(stringResource(Res.string.people_add)) },
                 icon = { Text("+") },
             )
         },
@@ -85,9 +95,9 @@ fun PeopleListScreen(
                 item(key = "empty") {
                     EmptyState(
                         if (state.labelFilter != null) {
-                            "No one has this label yet."
+                            stringResource(Res.string.people_none_with_label)
                         } else {
-                            "No people yet. Add someone to keep track of when you last saw them."
+                            stringResource(Res.string.people_none)
                         },
                     )
                 }
@@ -96,7 +106,7 @@ fun PeopleListScreen(
             if (state.archived.isNotEmpty()) {
                 item(key = "archived-header") {
                     Text(
-                        (if (archivedOpen) "\u25BE " else "\u25B8 ") + "Archived (${state.archived.size})",
+                        (if (archivedOpen) "\u25BE " else "\u25B8 ") + stringResource(Res.string.people_archived_count, state.archived.size),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth().clickable { archivedOpen = !archivedOpen }.padding(vertical = 16.dp),
@@ -111,7 +121,7 @@ fun PeopleListScreen(
 
     if (adding) {
         PersonEditDialog(
-            title = "Add person",
+            title = stringResource(Res.string.people_add),
             initialName = "",
             initialHandle = "",
             error = editError,
@@ -131,9 +141,9 @@ internal fun TodayAction(count: Int, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = onClick, modifier = Modifier.testTag("people-today")) {
             if (count > 0) {
-                BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text("Today") }
+                BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text(stringResource(Res.string.today_title)) }
             } else {
-                Text("Today")
+                Text(stringResource(Res.string.today_title))
             }
         }
     }
@@ -146,7 +156,7 @@ internal fun LabelFilters(labels: List<RelationshipLabel>, selected: Long?, onSe
         FilterChip(
             selected = selected == null,
             onClick = { onSelect(null) },
-            label = { Text("All") },
+            label = { Text(stringResource(Res.string.people_all)) },
             modifier = Modifier.testTag("filter-all"),
         )
         labels.forEach { label ->
@@ -166,7 +176,7 @@ private fun PersonRow(person: PersonSummary, onClick: () -> Unit) {
         Text(person.displayName, style = MaterialTheme.typography.titleMedium)
         Text("@${person.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         Text(
-            person.lastWith?.let { "last with: ${formatDate(it)}" } ?: "no check-ins with them yet",
+            person.lastWith?.let { stringResource(Res.string.people_last_with, formatDate(it)) } ?: stringResource(Res.string.people_no_check_ins),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -40,6 +40,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.labels_add
+import com.lattice.features.people.resources.labels_add_button
+import com.lattice.features.people.resources.labels_delete_text
+import com.lattice.features.people.resources.labels_delete_title
+import com.lattice.features.people.resources.labels_rename
+import com.lattice.features.people.resources.labels_title
+import com.lattice.features.people.resources.rename
+import org.jetbrains.compose.resources.stringResource
 
 /** What the labels screen can do. [LabelsViewModel] implements it; tests pass a fake. */
 interface LabelsActions {
@@ -162,7 +172,7 @@ fun LabelsContent(
 
     SubPageScaffold(
         modifier = modifier,
-        title = "Labels",
+        title = stringResource(Res.string.labels_title),
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -172,11 +182,11 @@ fun LabelsContent(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(label.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).testTag("label-${label.id}"))
                         TextButton(onClick = { open(LabelDialog.Rename(label)) }, modifier = Modifier.testTag("label-rename-${label.id}")) {
-                            Text("Rename")
+                            Text(stringResource(Res.string.rename))
                         }
                         if (label.builtinKey == null) {
                             TextButton(onClick = { open(LabelDialog.Delete(label)) }, modifier = Modifier.testTag("label-delete-${label.id}")) {
-                                Text("Delete")
+                                Text(stringResource(Res.string.delete))
                             }
                         }
                     }
@@ -185,7 +195,7 @@ fun LabelsContent(
             }
             item(key = "add") {
                 TextButton(onClick = { open(LabelDialog.Add) }, modifier = Modifier.testTag("labels-add").padding(horizontal = 4.dp)) {
-                    Text("+ Add label")
+                    Text(stringResource(Res.string.labels_add_button))
                 }
             }
         }
@@ -193,18 +203,18 @@ fun LabelsContent(
 
     when (val d = dialog) {
         null -> Unit
-        LabelDialog.Add -> NameDialog("Add label", "", message, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
+        LabelDialog.Add -> NameDialog(stringResource(Res.string.labels_add), "", message, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
         is LabelDialog.Rename -> NameDialog(
-            "Rename label",
+            stringResource(Res.string.labels_rename),
             d.label.name,
             message,
             onSave = { name -> actions.rename(d.label.id, name, closer()) },
             onDismiss = ::close,
         )
         is LabelDialog.Delete -> ConfirmDialog(
-            title = "Delete \"${d.label.name}\"?",
-            text = "It is removed from everyone who has it. Their pages and entries stay.",
-            confirmText = "Delete",
+            title = stringResource(Res.string.labels_delete_title, d.label.name),
+            text = stringResource(Res.string.labels_delete_text),
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { actions.delete(d.label.id); close() },
             onDismiss = ::close,
         )

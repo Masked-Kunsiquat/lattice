@@ -20,6 +20,16 @@ import androidx.compose.material3.MaterialTheme
 import com.lattice.core.data.repository.isTokenName
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.edit_error_handle
+import com.lattice.features.people.resources.edit_error_handle_taken
+import com.lattice.features.people.resources.edit_error_name
+import com.lattice.features.people.resources.edit_error_other
+import com.lattice.features.people.resources.handle
+import com.lattice.features.people.resources.name
+import com.lattice.features.people.resources.save
+import org.jetbrains.compose.resources.stringResource
 
 /** Why an add or edit was rejected. */
 sealed interface EditError {
@@ -43,11 +53,12 @@ internal fun DataResult<*>.editErrorOrNull(): EditError? = when (this) {
     DataResult.Loading -> null
 }
 
+@Composable
 private fun EditError.message(): String = when (this) {
-    EditError.InvalidName -> "Enter a name."
-    EditError.InvalidHandle -> "Use letters, digits and _ only."
-    EditError.HandleTaken -> "That handle is already taken."
-    EditError.Other -> "Could not save. Try again."
+    EditError.InvalidName -> stringResource(Res.string.edit_error_name)
+    EditError.InvalidHandle -> stringResource(Res.string.edit_error_handle)
+    EditError.HandleTaken -> stringResource(Res.string.edit_error_handle_taken)
+    EditError.Other -> stringResource(Res.string.edit_error_other)
 }
 
 /**
@@ -79,7 +90,7 @@ fun PersonEditDialog(
                         if (!handleEdited) handle = suggestHandle(it)
                         onChange()
                     },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(Res.string.name)) },
                     singleLine = true,
                     isError = error == EditError.InvalidName,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
@@ -92,7 +103,7 @@ fun PersonEditDialog(
                         handleEdited = true
                         onChange()
                     },
-                    label = { Text("Handle") },
+                    label = { Text(stringResource(Res.string.handle)) },
                     prefix = { Text("@") },
                     singleLine = true,
                     isError = error == EditError.InvalidHandle || error == EditError.HandleTaken,
@@ -109,8 +120,8 @@ fun PersonEditDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, handle) }, enabled = name.isNotBlank() && handle.isNotBlank()) { Text("Save") }
+            TextButton(onClick = { onSave(name, handle) }, enabled = name.isNotBlank() && handle.isNotBlank()) { Text(stringResource(Res.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

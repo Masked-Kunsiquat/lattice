@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The person page's date, gift and stay-in-touch rows (Formatting.kt) -->
+    <string name="date_today">(today)</string>
+    <plurals name="date_in_days">
+        <item quantity="one">(in %1$d day)</item>
+        <item quantity="other">(in %1$d days)</item>
+    </plurals>
+    <string name="date_turns">turns %1$d</string>
+    <plurals name="date_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+    <string name="gift_idea">Idea</string>
+    <string name="gift_bought">Bought</string>
+    <string name="gift_given">Given</string>
+    <string name="stay_in_touch_off">Stay in touch: off</string>
+    <plurals name="stay_in_touch_every">
+        <item quantity="one">every week</item>
+        <item quantity="other">every %1$d weeks</item>
+    </plurals>
+    <string name="stay_in_touch_last_with">last with %1$s</string>
+    <string name="stay_in_touch_line">Stay in touch: %1$s</string>
+    <string name="people_archived_count">Archived (%1$d)</string>
+    <string name="people_last_with">last with: %1$s</string>
+    <string name="people_no_check_ins">no check-ins with them yet</string>
+    <string name="detail_delete_text">“%1$s” is removed from this page. Your entries stay as they are.</string>
+    <string name="stay_in_touch_title">Stay in touch with %1$s</string>
+    <string name="today_snoozed_until">until %1$s</string>
+    <string name="stay_in_touch_weeks_error">Choose between 1 and 52 weeks.</string>
+    <string name="people_add">Add person</string>
+    <string name="people_none_with_label">No one has this label yet.</string>
+    <string name="people_none">No people yet. Add someone to keep track of when you last saw them.</string>
+    <string name="today_title">Today</string>
+    <string name="people_all">All</string>
+    <string name="edit_error_name">Enter a name.</string>
+    <string name="edit_error_handle">Use letters, digits and _ only.</string>
+    <string name="edit_error_handle_taken">That handle is already taken.</string>
+    <string name="edit_error_other">Could not save. Try again.</string>
+    <string name="name">Name</string>
+    <string name="handle">Handle</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="today_nothing">Nothing today.</string>
+    <string name="today_snoozed">Snoozed</string>
+    <string name="detail_delete_title">Delete this detail?</string>
+    <string name="delete">Delete</string>
+    <string name="detail">Detail</string>
+    <string name="stay_in_touch_off_choice">Off</string>
+    <string name="stay_in_touch_every_n">Every N weeks</string>
+    <string name="stay_in_touch_weeks">Weeks (1–52)</string>
+    <!-- Categories -->
+    <string name="categories_title">Categories</string>
+    <string name="categories_hidden_hint">Hidden categories keep their details but don't show on person pages.</string>
+    <string name="categories_count_failed">Could not check what is in "%1$s". Nothing was deleted.</string>
+    <string name="categories_add_button">+ Add category</string>
+    <string name="categories_add">Add category</string>
+    <string name="categories_rename">Rename category</string>
+    <string name="categories_delete_text">The details are removed from every person's page. Your entries stay as they are.</string>
+    <string name="categories_delete_empty">No one has details in it.</string>
+    <string name="categories_delete_title_empty">Delete "%1$s"?</string>
+    <plurals name="categories_delete_title">
+        <item quantity="one">Delete "%1$s" and its %2$d detail?</item>
+        <item quantity="other">Delete "%1$s" and its %2$d details?</item>
+    </plurals>
+    <string name="categories_hidden">(hidden)</string>
+    <string name="categories_show">Show</string>
+    <string name="categories_hide">Hide</string>
+    <!-- Labels -->
+    <string name="labels_title">Labels</string>
+    <string name="rename">Rename</string>
+    <string name="labels_add_button">+ Add label</string>
+    <string name="labels_add">Add label</string>
+    <string name="labels_rename">Rename label</string>
+    <string name="labels_delete_title">Delete "%1$s"?</string>
+    <string name="labels_delete_text">It is removed from everyone who has it. Their pages and entries stay.</string>
+    <!-- Gifts -->
+    <string name="gift_date_error">Write a date like 2026-12-04, or leave it empty if you don't know it.</string>
+    <string name="gift_delete_title">Delete this gift?</string>
+    <string name="gift_delete_text">“%1$s” is removed from this page.</string>
+    <string name="gift_add">Add a gift idea</string>
+    <string name="gift_edit">Edit gift</string>
+    <string name="gift_given_before">You've given %1$s: %2$s</string>
+    <string name="gift">Gift</string>
+    <string name="gift_occasion">Occasion (optional)</string>
+    <string name="gift_bought_on">Bought on</string>
+    <string name="gift_given_on">Given on</string>
+    <string name="gift_mark_bought">Mark bought</string>
+    <string name="gift_mark_given">Mark given</string>
+    <string name="date_placeholder">YYYY-MM-DD</string>
+    <string name="date_optional_hint">Empty if you don't know.</string>
+    <!-- Dates -->
+    <string name="date_delete_title">Delete this date?</string>
+    <string name="date_delete_text">“%1$s” and its reminder are removed.</string>
+    <string name="date_add">Add a date</string>
+    <string name="date_edit">Edit date</string>
+    <string name="label">Label</string>
+    <string name="date_day">Day</string>
+    <string name="date_year_optional">Year (optional)</string>
+    <string name="date_year">Year</string>
+    <string name="date_yearly">Yearly</string>
+    <string name="date_once">Once</string>
+    <string name="date_heads_up">Heads-up (days before)</string>
+    <string name="date_heads_up_hint">0 is the day itself; empty for no reminder.</string>
+    <!-- Relationships -->
+    <string name="link_title">Link %1$s to…</string>
+    <string name="link_nobody">There is no one else to link yet.</string>
+    <string name="link_add">Link %1$s and %2$s</string>
+    <string name="link_edit">Edit link</string>
+    <string name="link_is">%1$s is %2$s's…</string>
+    <!-- Person page sections -->
+    <string name="detail_from_entry">from your entry%1$s ›</string>
+    <string name="relationships">Relationships</string>
+    <string name="manage_categories">Manage categories</string>
+    <string name="handles_also">also %1$s</string>
+    <string name="person_last_with">Last with: %1$s</string>
+    <string name="person_no_check_ins">No check-ins with them yet</string>
+    <string name="person_archived">Archived</string>
+    <!-- Person page -->
+    <string name="edit">Edit</string>
+    <string name="person_archive">Archive</string>
+    <string name="person_unarchive">Unarchive</string>
+    <string name="person_tab_with">With (%1$d)</string>
+    <string name="person_tab_mentioned">Mentioned (%1$d)</string>
+    <string name="person_with_empty">No check-ins with them yet.</string>
+    <string name="person_mentioned_empty">Not mentioned in any entry yet.</string>
+    <string name="detail_add_to">Add to %1$s</string>
+    <string name="detail_edit">Edit detail</string>
+    <string name="unlink_title">Unlink %1$s?</string>
+    <string name="unlink_text">The link between %1$s and %2$s is removed from both pages. Both people stay.</string>
+    <string name="unlink">Unlink</string>
+    <string name="person_edit">Edit person</string>
+    <string name="person_delete_title">Delete %1$s?</string>
+    <string name="person_delete_text">Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.</string>
+    <string name="section_dates">Dates</string>
+    <string name="section_gifts">Gifts</string>
+    <string name="section_add">+ Add</string>
+    <string name="section_add_date">+ Add a date</string>
+    <string name="section_add_to">+ Add to %1$s</string>
+    <string name="section_add_gift">+ Add a gift idea</string>
+    <string name="section_add_label">+ Add label</string>
+    <string name="section_add_link">+ Add link</string>
+    <string name="move_up">↑ Up</string>
+    <string name="move_down">↓ Down</string>
+    <string name="manage_labels">Manage labels</string>
+    <string name="today_snooze_tomorrow">Tomorrow</string>
+    <string name="today_snooze_week">1 week</string>
+    <string name="today_unsnooze">Unsnooze</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.lattice.features.people
 
+import org.jetbrains.compose.resources.getString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.categories_add
+import com.lattice.features.people.resources.categories_add_button
+import com.lattice.features.people.resources.categories_count_failed
+import com.lattice.features.people.resources.categories_delete_empty
+import com.lattice.features.people.resources.categories_delete_text
+import com.lattice.features.people.resources.categories_delete_title
+import com.lattice.features.people.resources.categories_delete_title_empty
+import com.lattice.features.people.resources.categories_hidden
+import com.lattice.features.people.resources.categories_hidden_hint
+import com.lattice.features.people.resources.categories_hide
+import com.lattice.features.people.resources.categories_rename
+import com.lattice.features.people.resources.categories_show
+import com.lattice.features.people.resources.categories_title
+import com.lattice.features.people.resources.delete
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.move_down
+import com.lattice.features.people.resources.move_up
+import com.lattice.features.people.resources.rename
 
 /** What the categories screen can do. [CategoriesViewModel] implements it; tests pass a fake. */
 interface CategoriesActions {
@@ -184,14 +205,14 @@ fun CategoriesContent(
 
     SubPageScaffold(
         modifier = modifier,
-        title = "Categories",
+        title = stringResource(Res.string.categories_title),
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
             item(key = "intro") {
                 Text(
-                    "Hidden categories keep their details but don't show on person pages.",
+                    stringResource(Res.string.categories_hidden_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -210,7 +231,7 @@ fun CategoriesContent(
                             when (val count = actions.detailCount(category.id)) {
                                 // An unknown count must not read as "no details": say so and stop.
                                 is DataResult.Success -> open(CategoryDialog.Delete(category, count.data))
-                                else -> snackbar.showSnackbar("Could not check what is in \"${category.name}\". Nothing was deleted.")
+                                else -> snackbar.showSnackbar(getString(Res.string.categories_count_failed, category.name))
                             }
                         }
                     },
@@ -220,7 +241,7 @@ fun CategoriesContent(
                 TextButton(
                     onClick = { open(CategoryDialog.Add) },
                     modifier = Modifier.testTag("categories-add").padding(horizontal = 4.dp),
-                ) { Text("+ Add category") }
+                ) { Text(stringResource(Res.string.categories_add_button)) }
             }
         }
     }
@@ -228,14 +249,14 @@ fun CategoriesContent(
     when (val d = dialog) {
         null -> Unit
         CategoryDialog.Add -> NameDialog(
-            title = "Add category",
+            title = stringResource(Res.string.categories_add),
             initial = "",
             error = message,
             onSave = { name -> actions.add(name, closer()) },
             onDismiss = ::close,
         )
         is CategoryDialog.Rename -> NameDialog(
-            title = "Rename category",
+            title = stringResource(Res.string.categories_rename),
             initial = d.category.name,
             error = message,
             onSave = { name -> actions.rename(d.category.id, name, closer()) },
@@ -244,11 +265,11 @@ fun CategoriesContent(
         is CategoryDialog.Delete -> ConfirmDialog(
             title = deleteCategoryTitle(d.category.name, d.details),
             text = if (d.details > 0) {
-                "The details are removed from every person's page. Your entries stay as they are."
+                stringResource(Res.string.categories_delete_text)
             } else {
-                "No one has details in it."
+                stringResource(Res.string.categories_delete_empty)
             },
-            confirmText = "Delete",
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { actions.delete(d.category.id); close() },
             onDismiss = ::close,
         )
@@ -256,11 +277,13 @@ fun CategoriesContent(
 }
 
 /** `Delete "Hobbies" and its 2 details?`, or `Delete "Pets"?` when it is empty. */
-internal fun deleteCategoryTitle(name: String, details: Int): String = when (details) {
-    0 -> "Delete \"$name\"?"
-    1 -> "Delete \"$name\" and its 1 detail?"
-    else -> "Delete \"$name\" and its $details details?"
-}
+@Composable
+internal fun deleteCategoryTitle(name: String, details: Int): String =
+    if (details == 0) {
+        stringResource(Res.string.categories_delete_title_empty, name)
+    } else {
+        pluralStringResource(Res.plurals.categories_delete_title, details, name, details)
+    }
 
 @Composable
 private fun CategoryRow(
@@ -275,20 +298,20 @@ private fun CategoryRow(
     val id = category.id
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(
-            category.name + if (category.hidden) " (hidden)" else "",
+            category.name + if (category.hidden) " " + stringResource(Res.string.categories_hidden) else "",
             style = MaterialTheme.typography.bodyLarge,
             color = if (category.hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag("category-$id"),
         )
         Row {
-            if (canMoveUp) TextButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("category-up-$id")) { Text("↑ Up") }
-            if (canMoveDown) TextButton(onClick = { onMove(1) }, modifier = Modifier.testTag("category-down-$id")) { Text("↓ Down") }
+            if (canMoveUp) TextButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("category-up-$id")) { Text(stringResource(Res.string.move_up)) }
+            if (canMoveDown) TextButton(onClick = { onMove(1) }, modifier = Modifier.testTag("category-down-$id")) { Text(stringResource(Res.string.move_down)) }
             TextButton(onClick = onToggleHidden, modifier = Modifier.testTag("category-hide-$id")) {
-                Text(if (category.hidden) "Show" else "Hide")
+                Text(if (category.hidden) stringResource(Res.string.categories_show) else stringResource(Res.string.categories_hide))
             }
-            TextButton(onClick = onRename, modifier = Modifier.testTag("category-rename-$id")) { Text("Rename") }
+            TextButton(onClick = onRename, modifier = Modifier.testTag("category-rename-$id")) { Text(stringResource(Res.string.rename)) }
             if (category.builtinKey == null) {
-                TextButton(onClick = onDelete, modifier = Modifier.testTag("category-delete-$id")) { Text("Delete") }
+                TextButton(onClick = onDelete, modifier = Modifier.testTag("category-delete-$id")) { Text(stringResource(Res.string.delete)) }
             }
         }
         HorizontalDivider()

@@ -21,6 +21,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.save
+import com.lattice.features.people.resources.stay_in_touch_every_n
+import com.lattice.features.people.resources.stay_in_touch_off_choice
+import com.lattice.features.people.resources.stay_in_touch_weeks
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.stay_in_touch_title
+import com.lattice.features.people.resources.stay_in_touch_weeks_error
 
 /** Used when stay in touch was off and the owner picks "Every N weeks". */
 private const val DEFAULT_WEEKS = 4
@@ -40,23 +49,24 @@ internal fun StayInTouchDialog(
     var on by rememberSaveable { mutableStateOf(current != null) }
     var weeks by rememberSaveable { mutableStateOf((current?.everyWeeks ?: DEFAULT_WEEKS).toString()) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
+    val weeksOutOfRange = stringResource(Res.string.stay_in_touch_weeks_error)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Stay in touch with $personName") },
+        title = { Text(stringResource(Res.string.stay_in_touch_title, personName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !on,
                         onClick = { on = false; localError = null },
-                        label = { Text("Off") },
+                        label = { Text(stringResource(Res.string.stay_in_touch_off_choice)) },
                         modifier = Modifier.testTag("touch-off"),
                     )
                     FilterChip(
                         selected = on,
                         onClick = { on = true },
-                        label = { Text("Every N weeks") },
+                        label = { Text(stringResource(Res.string.stay_in_touch_every_n)) },
                         modifier = Modifier.testTag("touch-every"),
                     )
                 }
@@ -64,7 +74,7 @@ internal fun StayInTouchDialog(
                     value = weeks,
                     onValueChange = { weeks = it; localError = null },
                     enabled = on,
-                    label = { Text("Weeks (1–52)") },
+                    label = { Text(stringResource(Res.string.stay_in_touch_weeks)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("touch-weeks"),
@@ -79,12 +89,12 @@ internal fun StayInTouchDialog(
                         onSave(null)
                     } else {
                         val n = weeks.trim().toIntOrNull()
-                        if (n == null || n !in 1..52) localError = "Choose between 1 and 52 weeks." else onSave(n)
+                        if (n == null || n !in 1..52) localError = weeksOutOfRange else onSave(n)
                     }
                 },
                 modifier = Modifier.testTag("touch-save"),
-            ) { Text("Save") }
+            ) { Text(stringResource(Res.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

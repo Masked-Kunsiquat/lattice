@@ -28,6 +28,23 @@ import com.lattice.core.data.model.Gift
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.features.people.label
 import kotlinx.datetime.LocalDate
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.date_optional_hint
+import com.lattice.features.people.resources.date_placeholder
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.gift
+import com.lattice.features.people.resources.gift_add
+import com.lattice.features.people.resources.gift_bought_on
+import com.lattice.features.people.resources.gift_date_error
+import com.lattice.features.people.resources.gift_delete_text
+import com.lattice.features.people.resources.gift_delete_title
+import com.lattice.features.people.resources.gift_edit
+import com.lattice.features.people.resources.gift_given_before
+import com.lattice.features.people.resources.gift_given_on
+import com.lattice.features.people.resources.gift_occasion
+import com.lattice.features.people.resources.save
+import org.jetbrains.compose.resources.stringResource
 
 private val OCCASIONS = listOf("Birthday", "Anniversary", "Christmas", "Just because")
 
@@ -55,6 +72,7 @@ internal fun GiftDialog(
     var bought by rememberSaveable { mutableStateOf(initial?.boughtOn?.toString().orEmpty()) }
     var given by rememberSaveable { mutableStateOf(initial?.givenOn?.toString().orEmpty()) }
     var dateError by rememberSaveable { mutableStateOf<String?>(null) }
+    val unreadableDate = stringResource(Res.string.gift_date_error)
     var hint by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var confirming by rememberSaveable { mutableStateOf(false) }
 
@@ -73,9 +91,9 @@ internal fun GiftDialog(
 
     if (confirming && onDelete != null) {
         ConfirmDialog(
-            title = "Delete this gift?",
-            text = "“${initial?.text.orEmpty()}” is removed from this page.",
-            confirmText = "Delete",
+            title = stringResource(Res.string.gift_delete_title),
+            text = stringResource(Res.string.gift_delete_text, initial?.text.orEmpty()),
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { confirming = false; onDelete() },
             onDismiss = { confirming = false },
         )
@@ -84,12 +102,12 @@ internal fun GiftDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add a gift idea" else "Edit gift") },
+        title = { Text(if (initial == null) stringResource(Res.string.gift_add) else stringResource(Res.string.gift_edit)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (hint.isNotEmpty()) {
                     Text(
-                        "You've given $personName: ${hint.joinToString(", ")}",
+                        stringResource(Res.string.gift_given_before, personName, hint.joinToString(", ")),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -97,7 +115,7 @@ internal fun GiftDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Gift") },
+                    label = { Text(stringResource(Res.string.gift)) },
                     modifier = Modifier.fillMaxWidth().testTag("gift-text"),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,7 +127,7 @@ internal fun GiftDialog(
                 OutlinedTextField(
                     value = occasion,
                     onValueChange = { occasion = it },
-                    label = { Text("Occasion (optional)") },
+                    label = { Text(stringResource(Res.string.gift_occasion)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("gift-occasion"),
                 )
@@ -120,10 +138,10 @@ internal fun GiftDialog(
                         }
                     }
                     if (status != GiftStatus.IDEA) {
-                        DateField("Bought on", bought, "gift-bought") { bought = it; dateError = null }
+                        DateField(stringResource(Res.string.gift_bought_on), bought, "gift-bought") { bought = it; dateError = null }
                     }
                     if (status == GiftStatus.GIVEN) {
-                        DateField("Given on", given, "gift-given") { given = it; dateError = null }
+                        DateField(stringResource(Res.string.gift_given_on), given, "gift-given") { given = it; dateError = null }
                     }
                 }
                 (dateError ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -134,18 +152,18 @@ internal fun GiftDialog(
                 val boughtOn = parseDate(bought)
                 val givenOn = parseDate(given)
                 if (boughtOn is DateInput.Unreadable || givenOn is DateInput.Unreadable) {
-                    dateError = "Write a date like 2026-12-04, or leave it empty if you don't know it."
+                    dateError = unreadableDate
                 } else {
                     onSave(text, occasion.ifBlank { null }, status, boughtOn.dateOrNull(), givenOn.dateOrNull())
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("gift-delete")) { Text("Delete") }
+                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("gift-delete")) { Text(stringResource(Res.string.delete)) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
     )
@@ -157,8 +175,8 @@ private fun DateField(label: String, value: String, tag: String, onChange: (Stri
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
-        placeholder = { Text("YYYY-MM-DD") },
-        supportingText = { Text("Empty if you don't know.") },
+        placeholder = { Text(stringResource(Res.string.date_placeholder)) },
+        supportingText = { Text(stringResource(Res.string.date_optional_hint)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )

@@ -38,6 +38,27 @@ import com.lattice.features.people.formatGiftRow
 import com.lattice.features.people.formatShortDate
 import com.lattice.features.people.formatStayInTouch
 import kotlinx.datetime.LocalDate
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.detail_from_entry
+import com.lattice.features.people.resources.gift_mark_bought
+import com.lattice.features.people.resources.gift_mark_given
+import com.lattice.features.people.resources.handles_also
+import com.lattice.features.people.resources.manage_categories
+import com.lattice.features.people.resources.person_archived
+import com.lattice.features.people.resources.person_last_with
+import com.lattice.features.people.resources.person_no_check_ins
+import com.lattice.features.people.resources.relationships
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.section_add
+import com.lattice.features.people.resources.section_dates
+import com.lattice.features.people.resources.section_gifts
+import com.lattice.features.people.resources.section_add_date
+import com.lattice.features.people.resources.section_add_gift
+import com.lattice.features.people.resources.section_add_label
+import com.lattice.features.people.resources.section_add_link
+import com.lattice.features.people.resources.section_add_to
+import com.lattice.features.people.resources.edit
+import com.lattice.features.people.resources.unlink
 
 // Each section's first row (its header, or its lone "+ Add …" row when empty) carries the tag
 // "section-…", so tests can check the order of sections.
@@ -48,10 +69,10 @@ internal fun LazyListScope.datesSection(
     onEdit: (PersonDate) -> Unit,
 ) {
     if (dates.isEmpty()) {
-        item(key = "dates-add") { AddRow("+ Add a date", "section-dates", onAdd) }
+        item(key = "dates-add") { AddRow(stringResource(Res.string.section_add_date), "section-dates", onAdd) }
         return
     }
-    item(key = "dates-header") { SectionHeader("Dates", "section-dates", "add-dates", onAdd) }
+    item(key = "dates-header") { SectionHeader(stringResource(Res.string.section_dates), "section-dates", "add-dates", onAdd) }
     items(dates, key = { "date-${it.date.id}" }) { view ->
         Text(
             formatDateRow(view),
@@ -71,7 +92,7 @@ internal fun LazyListScope.categorySection(
 ) {
     val id = group.category.id
     if (group.details.isEmpty()) {
-        item(key = "category-$id-add") { AddRow("+ Add to ${group.category.name}", "section-category-$id", onAdd) }
+        item(key = "category-$id-add") { AddRow(stringResource(Res.string.section_add_to, group.category.name), "section-category-$id", onAdd) }
         return
     }
     item(key = "category-$id-header") { SectionHeader(group.category.name, "section-category-$id", "add-category-$id", onAdd) }
@@ -90,7 +111,7 @@ private fun DetailRow(detail: Detail, today: LocalDate, onEdit: () -> Unit, onOp
         if (entryId != null) {
             val date = detail.sourceDate?.let { " · ${formatShortDate(it, today)}" }.orEmpty()
             Text(
-                "from your entry$date ›",
+                stringResource(Res.string.detail_from_entry, date),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.testTag("detail-source-${detail.id}").clickable { onOpenEntry(entryId) }
@@ -108,10 +129,10 @@ internal fun LazyListScope.giftsSection(
     onStep: (Long, GiftStatus) -> Unit,
 ) {
     if (open.isEmpty() && history.isEmpty()) {
-        item(key = "gifts-add") { AddRow("+ Add a gift idea", "section-gifts", onAdd) }
+        item(key = "gifts-add") { AddRow(stringResource(Res.string.section_add_gift), "section-gifts", onAdd) }
         return
     }
-    item(key = "gifts-header") { SectionHeader("Gifts", "section-gifts", "add-gifts", onAdd) }
+    item(key = "gifts-header") { SectionHeader(stringResource(Res.string.section_gifts), "section-gifts", "add-gifts", onAdd) }
     items(open + history, key = { "gift-${it.id}" }) { gift -> GiftRow(gift, { onEdit(gift) }, onStep) }
 }
 
@@ -135,7 +156,7 @@ private fun GiftRow(gift: Gift, onEdit: () -> Unit, onStep: (Long, GiftStatus) -
         }
         if (next != null) {
             TextButton(onClick = { onStep(gift.id, next) }, modifier = Modifier.testTag("gift-step-${gift.id}")) {
-                Text(if (next == GiftStatus.BOUGHT) "Mark bought" else "Mark given")
+                Text(if (next == GiftStatus.BOUGHT) stringResource(Res.string.gift_mark_bought) else stringResource(Res.string.gift_mark_given))
             }
         }
     }
@@ -156,7 +177,7 @@ internal fun LazyListScope.relationshipsSection(
 ) {
     item(key = "relationships-header") {
         Text(
-            "Relationships",
+            stringResource(Res.string.relationships),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.fillMaxWidth().testTag("section-relationships").padding(horizontal = 16.dp, vertical = 8.dp),
         )
@@ -178,14 +199,14 @@ internal fun LazyListScope.relationshipsSection(
                 modifier = Modifier.weight(1f).testTag("link-${link.linkId}").clickable { onOpenPerson(link.otherId) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            TextButton(onClick = { onEditLink(link) }, modifier = Modifier.testTag("link-edit-${link.linkId}")) { Text("Edit") }
-            TextButton(onClick = { onUnlink(link) }, modifier = Modifier.testTag("link-unlink-${link.linkId}")) { Text("Unlink") }
+            TextButton(onClick = { onEditLink(link) }, modifier = Modifier.testTag("link-edit-${link.linkId}")) { Text(stringResource(Res.string.edit)) }
+            TextButton(onClick = { onUnlink(link) }, modifier = Modifier.testTag("link-unlink-${link.linkId}")) { Text(stringResource(Res.string.unlink)) }
         }
     }
     item(key = "relationships-add") {
         Row(modifier = Modifier.padding(horizontal = 4.dp)) {
-            TextButton(onClick = onAddLabel, modifier = Modifier.testTag("add-label")) { Text("+ Add label") }
-            TextButton(onClick = onAddLink, modifier = Modifier.testTag("add-link")) { Text("+ Add link") }
+            TextButton(onClick = onAddLabel, modifier = Modifier.testTag("add-label")) { Text(stringResource(Res.string.section_add_label)) }
+            TextButton(onClick = onAddLink, modifier = Modifier.testTag("add-link")) { Text(stringResource(Res.string.section_add_link)) }
         }
     }
 }
@@ -209,7 +230,7 @@ internal fun LazyListScope.stayInTouchSection(view: StayInTouchView?, onEdit: ()
 internal fun LazyListScope.manageCategoriesRow(onManage: () -> Unit) {
     item(key = "manage-categories") {
         TextButton(onClick = onManage, modifier = Modifier.testTag("manage-categories").padding(horizontal = 4.dp)) {
-            Text("Manage categories")
+            Text(stringResource(Res.string.manage_categories))
         }
     }
 }
@@ -221,7 +242,7 @@ private fun SectionHeader(title: String, tag: String, addTag: String, onAdd: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = onAdd, modifier = Modifier.testTag(addTag)) { Text("+ Add") }
+        TextButton(onClick = onAdd, modifier = Modifier.testTag(addTag)) { Text(stringResource(Res.string.section_add)) }
     }
 }
 
@@ -246,7 +267,7 @@ internal fun Header(
         primary?.let { Text("@${it.handle}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
         if (aliases.isNotEmpty()) {
             Text(
-                "also " + aliases.joinToString(", ") { "@${it.handle}" },
+                stringResource(Res.string.handles_also, aliases.joinToString(", ") { "@${it.handle}" }),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -271,11 +292,11 @@ internal fun Header(
             }
         }
         Text(
-            page.lastWith?.let { "Last with: ${formatDate(it)}" } ?: "No check-ins with them yet",
+            page.lastWith?.let { stringResource(Res.string.person_last_with, formatDate(it)) } ?: stringResource(Res.string.person_no_check_ins),
             style = MaterialTheme.typography.bodyMedium,
         )
         if (page.person.archived) {
-            Text("Archived", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.person_archived), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
