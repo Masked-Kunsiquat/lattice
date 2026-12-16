@@ -40,6 +40,25 @@ import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
 import kotlinx.datetime.LocalDate
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.detail_add_to
+import com.lattice.features.people.resources.detail_edit
+import com.lattice.features.people.resources.edit
+import com.lattice.features.people.resources.person_archive
+import com.lattice.features.people.resources.person_delete_text
+import com.lattice.features.people.resources.person_delete_title
+import com.lattice.features.people.resources.person_edit
+import com.lattice.features.people.resources.person_mentioned_empty
+import com.lattice.features.people.resources.person_unarchive
+import com.lattice.features.people.resources.person_with_empty
+import com.lattice.features.people.resources.unlink
+import com.lattice.features.people.resources.unlink_text
+import com.lattice.features.people.resources.unlink_title
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.person_tab_mentioned
+import com.lattice.features.people.resources.person_tab_with
+import org.jetbrains.compose.resources.pluralStringResource
 
 /**
  * What the person page can do. [PersonViewModel][com.lattice.features.people.PersonViewModel]
@@ -231,14 +250,14 @@ fun PersonContent(
             if (page != null) {
                 TextButton(onClick = { menuOpen = true }) { Text("⋮") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Edit") }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.edit)) }, onClick = {
                         menuOpen = false; actions.clearEditError(); editing = true
                     })
                     DropdownMenuItem(
-                        text = { Text(if (page.person.archived) "Unarchive" else "Archive") },
+                        text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
                         onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
                     )
-                    DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; confirmDelete = true })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = { menuOpen = false; confirmDelete = true })
                 }
             }
         },
@@ -282,14 +301,14 @@ fun PersonContent(
                 stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
-                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("With (${page.withHistory.size})") })
-                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Mentioned (${page.mentionedIn.size})") })
+                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })
+                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(pluralStringResource(Res.plurals.person_tab_mentioned, page.mentionedIn.size, page.mentionedIn.size)) })
                     }
                 }
                 if (items.isEmpty()) {
                     item(key = "empty") {
                         Text(
-                            if (tab == 0) "No check-ins with them yet." else "Not mentioned in any entry yet.",
+                            if (tab == 0) stringResource(Res.string.person_with_empty) else stringResource(Res.string.person_mentioned_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -306,7 +325,7 @@ fun PersonContent(
     when (val d = dialog) {
         null -> Unit
         is MemoryDialog.AddDetail -> DetailDialog(
-            title = "Add to ${visibleCategories.firstOrNull { it.id == d.categoryId }?.name.orEmpty()}",
+            title = stringResource(Res.string.detail_add_to, visibleCategories.firstOrNull { it.id == d.categoryId }?.name.orEmpty()),
             categories = visibleCategories,
             initialCategoryId = d.categoryId,
             initialText = "",
@@ -316,7 +335,7 @@ fun PersonContent(
             onDismiss = ::closeDialog,
         )
         is MemoryDialog.EditDetail -> DetailDialog(
-            title = "Edit detail",
+            title = stringResource(Res.string.detail_edit),
             categories = visibleCategories,
             initialCategoryId = d.detail.categoryId,
             initialText = d.detail.text,
@@ -395,11 +414,11 @@ fun PersonContent(
             onDismiss = ::closeDialog,
         )
         is MemoryDialog.Unlink -> ConfirmDialog(
-            title = "Unlink ${d.link.otherName}?",
-            text = "The link between $name and ${d.link.otherName} is removed from both pages. Both people stay.",
+            title = stringResource(Res.string.unlink_title, d.link.otherName),
+            text = stringResource(Res.string.unlink_text, name, d.link.otherName),
             onConfirm = { actions.unlink(d.link.linkId); closeDialog() },
             onDismiss = ::closeDialog,
-            confirmText = "Unlink",
+            confirmText = stringResource(Res.string.unlink),
         )
         MemoryDialog.StayInTouch -> StayInTouchDialog(
             personName = name,
@@ -412,7 +431,7 @@ fun PersonContent(
 
     if (editing && page != null) {
         PersonEditDialog(
-            title = "Edit person",
+            title = stringResource(Res.string.person_edit),
             initialName = page.person.displayName,
             initialHandle = page.handles.firstOrNull()?.handle.orEmpty(),
             error = editError,
@@ -423,10 +442,9 @@ fun PersonContent(
     }
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete $name?",
-            text = "Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. " +
-                "Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.",
-            confirmText = "Delete",
+            title = stringResource(Res.string.person_delete_title, name),
+            text = stringResource(Res.string.person_delete_text),
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { confirmDelete = false; actions.delete() },
             onDismiss = { confirmDelete = false },
         )

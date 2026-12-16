@@ -30,6 +30,17 @@ import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.repository.LINK_SUGGESTIONS
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.labels_title
+import com.lattice.features.people.resources.link_add
+import com.lattice.features.people.resources.link_edit
+import com.lattice.features.people.resources.link_is
+import com.lattice.features.people.resources.link_nobody
+import com.lattice.features.people.resources.link_title
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.manage_labels
+import com.lattice.features.people.resources.save
 
 /** A multi-select of every label; "Manage labels" leaves for the labels screen. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -45,7 +56,7 @@ internal fun LabelsDialog(
     var selected by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Labels") },
+        title = { Text(stringResource(Res.string.labels_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -59,12 +70,12 @@ internal fun LabelsDialog(
                         )
                     }
                 }
-                TextButton(onClick = onManage, modifier = Modifier.testTag("labels-manage")) { Text("Manage labels") }
+                TextButton(onClick = onManage, modifier = Modifier.testTag("labels-manage")) { Text(stringResource(Res.string.manage_labels)) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(selected) }, modifier = Modifier.testTag("labels-save")) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave(selected) }, modifier = Modifier.testTag("labels-save")) { Text(stringResource(Res.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -90,12 +101,12 @@ internal fun LinkDialog(
     if (chosen == null) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Link $personName to…") },
+            title = { Text(stringResource(Res.string.link_title, personName)) },
             text = {
                 Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     if (candidates.isEmpty()) {
                         Text(
-                            "There is no one else to link yet.",
+                            stringResource(Res.string.link_nobody),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -111,7 +122,7 @@ internal fun LinkDialog(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
         )
         return
     }
@@ -119,7 +130,7 @@ internal fun LinkDialog(
     val (otherId, otherName) = chosen
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editing == null) "Link $personName and $otherName" else "Edit link") },
+        title = { Text(if (editing == null) stringResource(Res.string.link_add, personName, otherName) else stringResource(Res.string.link_edit)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -134,14 +145,14 @@ internal fun LinkDialog(
                 OutlinedTextField(
                     value = otherIs,
                     onValueChange = { otherIs = it },
-                    label = { Text("$otherName is $personName's…") },
+                    label = { Text(stringResource(Res.string.link_is, otherName, personName)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("link-other-is"),
                 )
                 OutlinedTextField(
                     value = personIs,
                     onValueChange = { personIs = it },
-                    label = { Text("$personName is $otherName's…") },
+                    label = { Text(stringResource(Res.string.link_is, personName, otherName)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("link-person-is"),
                 )
@@ -149,10 +160,10 @@ internal fun LinkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(otherId, otherIs, personIs) }, modifier = Modifier.testTag("link-save")) { Text("Save") }
+            TextButton(onClick = { onSave(otherId, otherIs, personIs) }, modifier = Modifier.testTag("link-save")) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
-            Row { TextButton(onClick = onDismiss) { Text("Cancel") } }
+            Row { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
         },
     )
 }

@@ -23,6 +23,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.detail
+import com.lattice.features.people.resources.detail_delete_title
+import com.lattice.features.people.resources.save
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.detail_delete_text
 
 /**
  * Adds or edits a detail. The category chips move it between visible categories. [onDelete] is
@@ -46,9 +54,9 @@ internal fun DetailDialog(
 
     if (confirming && onDelete != null) {
         ConfirmDialog(
-            title = "Delete this detail?",
-            text = "“${initialText}” is removed from this page. Your entries stay as they are.",
-            confirmText = "Delete",
+            title = stringResource(Res.string.detail_delete_title),
+            text = stringResource(Res.string.detail_delete_text, initialText),
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { confirming = false; onDelete() },
             onDismiss = { confirming = false },
         )
@@ -63,7 +71,7 @@ internal fun DetailDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Detail") },
+                    label = { Text(stringResource(Res.string.detail)) },
                     modifier = Modifier.fillMaxWidth().testTag("detail-text"),
                 )
                 if (categories.size > 1) {
@@ -76,13 +84,13 @@ internal fun DetailDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(categoryId, text) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(categoryId, text) }) { Text(stringResource(Res.string.save)) } },
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("detail-delete")) { Text("Delete") }
+                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
     )

@@ -31,6 +31,23 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.features.people.monthName
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.date_add
+import com.lattice.features.people.resources.date_day
+import com.lattice.features.people.resources.date_delete_text
+import com.lattice.features.people.resources.date_delete_title
+import com.lattice.features.people.resources.date_edit
+import com.lattice.features.people.resources.date_heads_up
+import com.lattice.features.people.resources.date_heads_up_hint
+import com.lattice.features.people.resources.date_once
+import com.lattice.features.people.resources.date_year
+import com.lattice.features.people.resources.date_year_optional
+import com.lattice.features.people.resources.date_yearly
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.label
+import com.lattice.features.people.resources.save
+import org.jetbrains.compose.resources.stringResource
 
 private val LABEL_CHIPS = listOf("Birthday", "Anniversary")
 
@@ -68,9 +85,9 @@ internal fun DateDialog(
 
     if (confirming && onDelete != null) {
         ConfirmDialog(
-            title = "Delete this date?",
-            text = "“${initial?.label.orEmpty()}” and its reminder are removed.",
-            confirmText = "Delete",
+            title = stringResource(Res.string.date_delete_title),
+            text = stringResource(Res.string.date_delete_text, initial?.label.orEmpty()),
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { confirming = false; onDelete() },
             onDismiss = { confirming = false },
         )
@@ -79,13 +96,13 @@ internal fun DateDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add a date" else "Edit date") },
+        title = { Text(if (initial == null) stringResource(Res.string.date_add) else stringResource(Res.string.date_edit)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = label,
                     onValueChange = ::setLabel,
-                    label = { Text("Label") },
+                    label = { Text(stringResource(Res.string.label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("date-label"),
                 )
@@ -112,7 +129,7 @@ internal fun DateDialog(
                     OutlinedTextField(
                         value = day,
                         onValueChange = { day = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Day") },
+                        label = { Text(stringResource(Res.string.date_day)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f).testTag("date-day"),
@@ -121,20 +138,20 @@ internal fun DateDialog(
                 OutlinedTextField(
                     value = year,
                     onValueChange = { year = it.filter(Char::isDigit).take(4) },
-                    label = { Text(if (yearly) "Year (optional)" else "Year") },
+                    label = { Text(if (yearly) stringResource(Res.string.date_year_optional) else stringResource(Res.string.date_year)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("date-year"),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = yearly, onClick = { yearly = true }, label = { Text("Yearly") })
-                    FilterChip(selected = !yearly, onClick = { yearly = false }, label = { Text("Once") })
+                    FilterChip(selected = yearly, onClick = { yearly = true }, label = { Text(stringResource(Res.string.date_yearly)) })
+                    FilterChip(selected = !yearly, onClick = { yearly = false }, label = { Text(stringResource(Res.string.date_once)) })
                 }
                 OutlinedTextField(
                     value = headsUp,
                     onValueChange = { headsUp = it.filter(Char::isDigit).take(2); headsUpEdited = true },
-                    label = { Text("Heads-up (days before)") },
-                    supportingText = { Text("0 is the day itself; empty for no reminder.") },
+                    label = { Text(stringResource(Res.string.date_heads_up)) },
+                    supportingText = { Text(stringResource(Res.string.date_heads_up_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth().testTag("date-heads-up"),
@@ -152,14 +169,14 @@ internal fun DateDialog(
                     yearly,
                     headsUp.takeIf { it.isNotBlank() }?.let { it.toIntOrNull() ?: -1 },
                 )
-            }) { Text("Save") }
+            }) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("date-delete")) { Text("Delete") }
+                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("date-delete")) { Text(stringResource(Res.string.delete)) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
     )

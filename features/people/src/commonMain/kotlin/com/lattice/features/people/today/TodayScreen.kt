@@ -33,6 +33,15 @@ import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.people.formatDate
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.today_nothing
+import com.lattice.features.people.resources.today_snoozed
+import com.lattice.features.people.resources.today_title
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.today_snoozed_until
+import com.lattice.features.people.resources.today_snooze_tomorrow
+import com.lattice.features.people.resources.today_snooze_week
+import com.lattice.features.people.resources.today_unsnooze
 
 /** Today's reminders. Re-plans on every resume so the list is right after midnight. */
 @Composable
@@ -72,7 +81,7 @@ fun TodayContent(
     }
     SubPageScaffold(
         modifier = modifier,
-        title = "Today",
+        title = stringResource(Res.string.today_title),
         onBack = onBack,
         backTag = "today-back",
         snackbarHost = { SnackbarHost(snackbar) },
@@ -81,7 +90,7 @@ fun TodayContent(
             if (plan != null && plan.items.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
-                        "Nothing today.",
+                        stringResource(Res.string.today_nothing),
                         modifier = Modifier.padding(16.dp).testTag("today-empty"),
                     )
                 }
@@ -93,7 +102,7 @@ fun TodayContent(
                 if (plan.snoozed.isNotEmpty()) {
                     item(key = "snoozed-header") {
                         Text(
-                            "Snoozed",
+                            stringResource(Res.string.today_snoozed),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).testTag("today-snoozed"),
@@ -119,7 +128,7 @@ private fun ItemRow(item: TodayItem, snoozedUntil: LocalDate?, actions: TodayAct
             Text(DigestText.line(item), style = MaterialTheme.typography.bodyLarge)
             if (snoozedUntil != null) {
                 Text(
-                    "until ${formatDate(snoozedUntil)}",
+                    stringResource(Res.string.today_snoozed_until, formatDate(snoozedUntil)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -130,10 +139,10 @@ private fun ItemRow(item: TodayItem, snoozedUntil: LocalDate?, actions: TodayAct
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (snoozedUntil == null) {
-                TextButton(onClick = { actions.snooze(item.key, 1) }, modifier = Modifier.testTag("snooze-1-${item.key}")) { Text("Tomorrow") }
-                TextButton(onClick = { actions.snooze(item.key, 7) }, modifier = Modifier.testTag("snooze-7-${item.key}")) { Text("1 week") }
+                TextButton(onClick = { actions.snooze(item.key, 1) }, modifier = Modifier.testTag("snooze-1-${item.key}")) { Text(stringResource(Res.string.today_snooze_tomorrow)) }
+                TextButton(onClick = { actions.snooze(item.key, 7) }, modifier = Modifier.testTag("snooze-7-${item.key}")) { Text(stringResource(Res.string.today_snooze_week)) }
             } else {
-                TextButton(onClick = { actions.unsnooze(item.key) }, modifier = Modifier.testTag("unsnooze-${item.key}")) { Text("Unsnooze") }
+                TextButton(onClick = { actions.unsnooze(item.key) }, modifier = Modifier.testTag("unsnooze-${item.key}")) { Text(stringResource(Res.string.today_unsnooze)) }
             }
         }
         HorizontalDivider()
