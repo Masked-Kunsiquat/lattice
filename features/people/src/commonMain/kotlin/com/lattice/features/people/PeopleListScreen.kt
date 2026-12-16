@@ -44,9 +44,10 @@ import com.lattice.features.people.resources.people_none
 import com.lattice.features.people.resources.people_none_with_label
 import com.lattice.features.people.resources.today_title
 import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.people_archived_count
 import com.lattice.features.people.resources.people_last_with
 import com.lattice.features.people.resources.people_no_check_ins
+import com.lattice.features.people.resources.people_archived_count
+import org.jetbrains.compose.resources.pluralStringResource
 
 /**
  * The People tab: everyone by last contact, archived people in a collapsed section, and label
@@ -106,7 +107,7 @@ fun PeopleListScreen(
             if (state.archived.isNotEmpty()) {
                 item(key = "archived-header") {
                     Text(
-                        (if (archivedOpen) "\u25BE " else "\u25B8 ") + stringResource(Res.string.people_archived_count, state.archived.size),
+                        (if (archivedOpen) "\u25BE " else "\u25B8 ") + pluralStringResource(Res.plurals.people_archived_count, state.archived.size, state.archived.size),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth().clickable { archivedOpen = !archivedOpen }.padding(vertical = 16.dp),

@@ -10,7 +10,6 @@ import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.date_today
 import com.lattice.features.people.resources.date_in_days
-import com.lattice.features.people.resources.date_turns
 import com.lattice.features.people.resources.date_years
 import com.lattice.features.people.resources.gift_idea
 import com.lattice.features.people.resources.gift_bought
@@ -21,6 +20,7 @@ import com.lattice.features.people.resources.stay_in_touch_last_with
 import com.lattice.features.people.resources.stay_in_touch_line
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.date_turns
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -59,7 +59,7 @@ internal fun formatDateRow(view: PersonDateView): String {
         else -> "${formatDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
     }
     val age = view.turns?.takeIf { d.repeatsYearly }?.let {
-        if (birthday) stringResource(Res.string.date_turns, it) else pluralStringResource(Res.plurals.date_years, it, it)
+        if (birthday) pluralStringResource(Res.plurals.date_turns, it, it) else pluralStringResource(Res.plurals.date_years, it, it)
     }
     return prefix + listOfNotNull(d.label, whenText, age).joinToString(" · ")
 }

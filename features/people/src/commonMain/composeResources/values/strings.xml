@@ -6,7 +6,10 @@
         <item quantity="one">(in %1$d day)</item>
         <item quantity="other">(in %1$d days)</item>
     </plurals>
-    <string name="date_turns">turns %1$d</string>
+    <plurals name="date_turns">
+        <item quantity="one">turns %1$d</item>
+        <item quantity="other">turns %1$d</item>
+    </plurals>
     <plurals name="date_years">
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
@@ -21,7 +24,10 @@
     </plurals>
     <string name="stay_in_touch_last_with">last with %1$s</string>
     <string name="stay_in_touch_line">Stay in touch: %1$s</string>
-    <string name="people_archived_count">Archived (%1$d)</string>
+    <plurals name="people_archived_count">
+        <item quantity="one">Archived (%1$d)</item>
+        <item quantity="other">Archived (%1$d)</item>
+    </plurals>
     <string name="people_last_with">last with: %1$s</string>
     <string name="people_no_check_ins">no check-ins with them yet</string>
     <string name="detail_delete_text">“%1$s” is removed from this page. Your entries stay as they are.</string>
@@ -120,8 +126,14 @@
     <string name="edit">Edit</string>
     <string name="person_archive">Archive</string>
     <string name="person_unarchive">Unarchive</string>
-    <string name="person_tab_with">With (%1$d)</string>
-    <string name="person_tab_mentioned">Mentioned (%1$d)</string>
+    <plurals name="person_tab_with">
+        <item quantity="one">With (%1$d)</item>
+        <item quantity="other">With (%1$d)</item>
+    </plurals>
+    <plurals name="person_tab_mentioned">
+        <item quantity="one">Mentioned (%1$d)</item>
+        <item quantity="other">Mentioned (%1$d)</item>
+    </plurals>
     <string name="person_with_empty">No check-ins with them yet.</string>
     <string name="person_mentioned_empty">Not mentioned in any entry yet.</string>
     <string name="detail_add_to">Add to %1$s</string>

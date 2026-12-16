@@ -50,14 +50,15 @@ import com.lattice.features.people.resources.person_delete_text
 import com.lattice.features.people.resources.person_delete_title
 import com.lattice.features.people.resources.person_edit
 import com.lattice.features.people.resources.person_mentioned_empty
-import com.lattice.features.people.resources.person_tab_mentioned
-import com.lattice.features.people.resources.person_tab_with
 import com.lattice.features.people.resources.person_unarchive
 import com.lattice.features.people.resources.person_with_empty
 import com.lattice.features.people.resources.unlink
 import com.lattice.features.people.resources.unlink_text
 import com.lattice.features.people.resources.unlink_title
 import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.people.resources.person_tab_mentioned
+import com.lattice.features.people.resources.person_tab_with
+import org.jetbrains.compose.resources.pluralStringResource
 
 /**
  * What the person page can do. [PersonViewModel][com.lattice.features.people.PersonViewModel]
@@ -300,8 +301,8 @@ fun PersonContent(
                 stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
-                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(Res.string.person_tab_with, page.withHistory.size)) })
-                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(Res.string.person_tab_mentioned, page.mentionedIn.size)) })
+                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })
+                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(pluralStringResource(Res.plurals.person_tab_mentioned, page.mentionedIn.size, page.mentionedIn.size)) })
                     }
                 }
                 if (items.isEmpty()) {
