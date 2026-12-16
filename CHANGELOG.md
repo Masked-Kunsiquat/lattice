@@ -10,6 +10,33 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ---
 
+## [0.2.1] — 2026-12-16
+
+Fixes and hardening after the first release: safer imports (Lattice backups and Daylio), a mood grid you can see under wallpaper colours, and steadier "Find details".
+
+### Fixed
+- **Leaving the Data screen during an import** no longer cancels it half-done: Back waits until the import is written and the app restarts (#28).
+- **Daylio import:**
+  - an error that isn't about the file (a missing Sleep tracker, say) keeps your activity choices instead of sending you back to the start;
+  - a file that can't be read says so;
+  - after the photos, progress shows "Adding entries…";
+  - choosing "New tracker" for an activity that matches an existing toggle adds "(Daylio)" to its label instead of making a second tracker with the same name.
+- **The mood grid's axes and border** show under dynamic (wallpaper) colour, where they could vanish into the grid (#91).
+- **Find details:** leaving the entry just as suggestions arrive no longer replaces them with an error, and editing the entry drops the old suggestions before the new text shows.
+- **The editor** can't take typing while it is saving (that text was silently dropped before).
+- **Importing a Lattice backup:**
+  - a file with the same tracker tag twice is refused with a clear message before "Replace everything?", not with a database error after it;
+  - tags and handles typed in another case in a hand-edited file are lowercased so they match your text.
+
+### Security
+- **Imports are hardened against crafted files:**
+  - a Daylio backup can bring at most 2 GB of photos, and only one journal file;
+  - a Lattice backup can't hold ids large enough to break later saves;
+  - zip entries are size-checked while they're read.
+- **Dependency updates:** Guava (pinned past an advisory) and ML Kit GenAI 1.0 (the "Find details" model).
+
+---
+
 ## [0.2.0] — 2026-12-15
 
 The first published release. Lattice is a local-first journal: mood check-ins, free-text entries, people and trackers, all stored encrypted on the phone with no account and no network access. This release lists everything since the start of the project, headed by **journal search**, **photos**, **Daylio import**, **people memory**, **reminders** and on-device **Gemini Nano suggestions**.
