@@ -22,6 +22,14 @@ class StatsTest {
         assertNull(welch(List(20) { 0.5 }, List(20) { -0.5 }))
     }
 
+    /** 0.3 valence is 0.6 faces, which does not sum exactly: the variance comes out about 1e-33, not 0. */
+    @Test fun roundingNoiseIsNotADifference() {
+        val faces = 0.3 / 0.5
+        assertNull(welch(List(52) { faces }, List(313) { faces }))
+        val day = (0.3 + 0.3 + 0.3) / 3 / 0.5
+        assertNull(welch(List(52) { faces }, List(313) { if (it % 2 == 0) faces else day }))
+    }
+
     @Test fun tooFewValues() {
         assertNull(welch(listOf(1.0), listOf(1.0, 2.0)))
     }
