@@ -75,7 +75,7 @@ internal fun DaylioProblem.text(): UiText = when (this) {
  * cause chain, worded; otherwise the deepest cause's own message (technical, shown as it is), or
  * [fallback] when it has none.
  */
-internal fun Throwable.reasonText(fallback: String): UiText {
+internal fun Throwable.reasonText(fallback: UiText): UiText {
     var t: Throwable = this
     while (true) {
         when (t) {
@@ -85,7 +85,7 @@ internal fun Throwable.reasonText(fallback: String): UiText {
             is AppError.ValidationError.DaylioRefused -> return t.problem.text()
         }
         val next = t.cause
-        if (next == null || next === t) return UiText.Raw(t.message ?: fallback)
+        if (next == null || next === t) return t.message?.let(UiText::Raw) ?: fallback
         t = next
     }
 }

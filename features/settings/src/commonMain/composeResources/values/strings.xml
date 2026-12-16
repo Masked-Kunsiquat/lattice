@@ -146,6 +146,8 @@
     <string name="data_export_saved_left_out">Export saved. %1$s.</string>
     <string name="data_export_failed">Export failed: %1$s. Nothing was written.</string>
     <string name="data_read_failed_reason">Could not read the file: %1$s. Nothing was changed.</string>
+    <string name="data_unknown_error">unknown error</string>
+    <string name="data_database_error">database error</string>
     <string name="data_read_failed">Could not read the file. Nothing was changed.</string>
     <string name="data_refused">%1$s Nothing was changed.</string>
     <string name="data_import_failed">Import failed: %1$s. Nothing was changed.</string>

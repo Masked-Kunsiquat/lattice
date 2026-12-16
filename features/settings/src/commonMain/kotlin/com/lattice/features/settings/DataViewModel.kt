@@ -15,6 +15,8 @@ import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_backup_last_try
+import com.lattice.features.settings.resources.data_database_error
+import com.lattice.features.settings.resources.data_unknown_error
 import com.lattice.features.settings.resources.data_backup_none_yet
 import com.lattice.features.settings.resources.data_backup_stopped
 import com.lattice.features.settings.resources.data_entries_count
@@ -239,7 +241,7 @@ class DataViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                autoBackupError.value = uiText(Res.string.data_folder_failed, UiText.Raw(e.message ?: "unknown error"))
+                autoBackupError.value = uiText(Res.string.data_folder_failed, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))
             }
         }
     }
@@ -300,7 +302,7 @@ class DataViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                uiText(Res.string.data_export_failed, e.reasonText("unknown error"))
+                uiText(Res.string.data_export_failed, e.reasonText(uiText(Res.string.data_unknown_error)))
             }
             _state.update { it.copy(busy = false, message = message) }
         }
@@ -327,7 +329,7 @@ class DataViewModel(
             } catch (e: Exception) {
                 // The file was staged but closing or reading it failed afterwards: nothing may keep it.
                 discardStaged(result)
-                _state.update { it.copy(busy = false, message = uiText(Res.string.data_read_failed_reason, UiText.Raw(e.message ?: "unknown error"))) }
+                _state.update { it.copy(busy = false, message = uiText(Res.string.data_read_failed_reason, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))) }
                 return@launch
             }
             when (val r = result) {
@@ -362,7 +364,7 @@ class DataViewModel(
                     val message = if (e is BackupFormatException) {
                         uiText(Res.string.data_refused, e.text())
                     } else {
-                        uiText(Res.string.data_read_failed_reason, e.reasonText("database error"))
+                        uiText(Res.string.data_read_failed_reason, e.reasonText(uiText(Res.string.data_database_error)))
                     }
                     _state.update { it.copy(busy = false, pendingImport = null, message = message) }
                 }
@@ -417,7 +419,7 @@ class DataViewModel(
                     it.copy(
                         busy = false,
                         committing = false,
-                        message = uiText(Res.string.data_import_failed, result.throwable.reasonText("database error")),
+                        message = uiText(Res.string.data_import_failed, result.throwable.reasonText(uiText(Res.string.data_database_error))),
                     )
                 }
                 DataResult.Loading -> Unit
