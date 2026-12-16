@@ -376,8 +376,8 @@ class ZipBackupTransferTest {
         for (bytes in listOf(json(document(emptyList())), "hello".encodeToByteArray(), byteArrayOf())) {
             val error = assertIs<DataResult.Error>(transfer().prepareImport(source(bytes)))
             assertEquals(
-                "This file isn't a Lattice backup. Choose a Lattice export (.zip).",
-                assertIs<BackupFormatException>(error.throwable).message,
+                BackupProblem.NOT_A_ZIP,
+                assertIs<BackupFormatException>(error.throwable).problem,
             )
             assertNoStaging()
         }
@@ -678,10 +678,10 @@ class ZipBackupTransferTest {
         rows.doc = document(listOf(row(1, A)))
         val small = transfer(zipCap = 200)
         val error = assertIs<DataResult.Error>(small.export { _, _, _ -> })
-        assertIs<BackupTooLargeException>(error.throwable)
+        assertEquals(BackupPart.ZIP, assertIs<BackupTooLargeException>(error.throwable).part)
         // backup.json over the JSON cap is refused too.
         val tinyJson = transfer(jsonCap = 10)
-        assertIs<BackupTooLargeException>(assertIs<DataResult.Error>(tinyJson.export { _, _, _ -> }).throwable)
+        assertEquals(BackupPart.JSON, assertIs<BackupTooLargeException>(assertIs<DataResult.Error>(tinyJson.export { _, _, _ -> }).throwable).part)
         // At a cap it fits, it succeeds.
         exportBytes(transfer(zipCap = 1_000_000))
     }
@@ -813,7 +813,8 @@ class ZipBackupTransferTest {
         assertTrue(swap.hasPendingSwap())
         val before = rows.doc
 
-        assertIs<DataResult.Error>(t.commitImport(prepared))
+        val refused = assertIs<DataResult.Error>(t.commitImport(prepared)).throwable
+        assertEquals(BackupProblem.SWAP_PENDING, assertIs<BackupFormatException>(assertIs<AppError.Unexpected>(refused).cause).problem)
         assertEquals(before, rows.doc) // rows untouched
         assertTrue(old.isDirectory) // the stuck photos are not discarded
         assertNoStaging() // this import's never-committed staging is not left behind

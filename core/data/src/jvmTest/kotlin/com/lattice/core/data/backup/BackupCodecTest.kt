@@ -101,17 +101,26 @@ class BackupCodecTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val current = "\"formatVersion\":$BACKUP_FORMAT_VERSION"
         assertTrue(current in json)
-        fun message(text: String) = assertFailsWith<BackupFormatException> { BackupCodec.decode(text.bytes()) }.message.orEmpty()
-        assertEquals("This Lattice export has no valid format version.", message(json.replace(current, "\"formatVersion\":0")))
-        assertTrue("newer version" in message(json.replace(current, "\"formatVersion\":2")))
-        assertTrue("incomplete or damaged" in message(json.replace(",\"photos\":[]", "")))
+        fun refused(text: String) = assertFailsWith<BackupFormatException> { BackupCodec.decode(text.bytes()) }
+        assertEquals(BackupProblem.NO_VERSION, refused(json.replace(current, "\"formatVersion\":0")).problem)
+        assertEquals(BackupProblem.NEWER_VERSION, refused(json.replace(current, "\"formatVersion\":2")).problem)
+        assertEquals(BackupProblem.DAMAGED, refused(json.replace(",\"photos\":[]", "")).problem)
+    }
+
+    @Test fun newerFormatCarriesItsVersion() = runTest {
+        val json = BackupCodec.encode(backup.snapshot()).decodeToString()
+        val e = assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(json.replace("\"formatVersion\":$BACKUP_FORMAT_VERSION", "\"formatVersion\":7").bytes())
+        }
+        assertEquals(BackupProblem.NEWER_VERSION, e.problem)
+        assertEquals(7, e.version)
     }
 
     @Test fun rejectsOtherApp() = runTest {
         val json = BackupCodec.encode(backup.snapshot()).decodeToString()
         val bytes = json.replace("\"app\":\"lattice\"", "\"app\":\"hangr\"").bytes()
         val e = assertFailsWith<BackupFormatException> { BackupCodec.decode(bytes) }
-        assertTrue("Lattice" in e.reason)
+        assertEquals(BackupProblem.NOT_LATTICE, e.problem)
     }
 
     @Test fun importIsAtomic() = runTest {
@@ -257,7 +266,7 @@ class BackupCodecTest {
         val doc = backup.snapshot()
         val copy = doc.trackers.first().let { it.copy(id = 9_000, label = "Again") }
         val e = assertFailsWith<BackupFormatException> { BackupCodec.decode(BackupCodec.encode(doc.copy(trackers = doc.trackers + copy))) }
-        assertTrue(e.reason.contains("the tracker tag ${copy.tag} is repeated"), e.reason)
+        assertTrue(e.detail.orEmpty().contains("the tracker tag ${copy.tag} is repeated"), e.detail)
     }
 
     @Test fun tagsAndHandlesInAnotherCaseAreLowercased() = runTest {
@@ -306,7 +315,7 @@ class BackupCodecTest {
             val e = assertFailsWith<BackupFormatException>(bad) {
                 BackupCodec.decode(BackupCodec.encode(doc.copy(trackers = doc.trackers.map { if (it.id == walk.id) it.copy(tag = bad) else it })))
             }
-            assertTrue(e.reason.contains("tracker ${walk.id}"), e.reason)
+            assertTrue(e.detail.orEmpty().contains("tracker ${walk.id}"), e.detail)
         }
         val sam = doc.personHandles.first()
         assertFailsWith<BackupFormatException> {
@@ -329,7 +338,7 @@ class BackupCodecTest {
         val e = assertFailsWith<BackupFormatException> {
             BackupCodec.decode(encodeWithDate(goodDate.copy(month = 2, day = 30)))
         }
-        assertTrue("date 1 is invalid" in e.reason, e.reason)
+        assertTrue("date 1 is invalid" in e.detail.orEmpty(), e.detail)
     }
 
     @Test fun rejectsOnceDateWithoutYear() = runTest {
@@ -353,6 +362,6 @@ class BackupCodecTest {
         val e = assertFailsWith<BackupFormatException> {
             BackupCodec.decode("{\"formatVersion\":1,\"items\":[]}".bytes())
         }
-        assertTrue("Lattice" in e.reason, e.reason)
+        assertEquals(BackupProblem.NOT_LATTICE, e.problem)
     }
 }

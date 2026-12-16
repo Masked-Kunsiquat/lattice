@@ -42,7 +42,7 @@ import kotlin.uuid.Uuid
  *   fails with [BackupTooLargeException] once the zip passes [zipCap] or `backup.json` passes
  *   [jsonCap]: an import would refuse that file.
  * - **Import** ([prepareImport]) streams the input, which must be a zip: anything else is refused
- *   with [NOT_A_BACKUP] and nothing is staged. It first makes sure there is a photo key ([renewKeyIfUnusable]: only a
+ *   with [BackupProblem.NOT_A_ZIP] and nothing is staged. It first makes sure there is a photo key ([renewKeyIfUnusable]: only a
  *   missing key is replaced; a key that fails to unlock is an error), then re-processes each
  *   listed image through [processor] (so metadata is stripped and the thumbnails are rebuilt),
  *   encrypts both encodings and writes them to a new `photos-import-<millis>` folder under a
@@ -96,7 +96,7 @@ class ZipBackupTransfer(
             }
         }
         // Also a committed staging folder whose marker was lost and that recovery could not move.
-        if (swap.hasPendingSwap()) return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
+        if (swap.hasPendingSwap()) return DataResult.Error(AppError.Unexpected(BackupFormatException(BackupProblem.SWAP_PENDING)))
         val out = SinkStream(sink, zipCap)
         var jsonTooBig = false
         // What an import unpacks: the stored photos plus the raw backup.json, held to the same cap.
@@ -125,7 +125,7 @@ class ZipBackupTransfer(
                         },
                     )
                     unpacked += plain.size
-                    if (unpacked > zipCap) throw BackupTooLargeException(ZIP_TOO_LARGE)
+                    if (unpacked > zipCap) throw BackupTooLargeException(BackupPart.ZIP)
                     zip.write(plain)
                     zip.closeEntry()
                     kept += row
@@ -134,11 +134,11 @@ class ZipBackupTransfer(
                 // An import refuses a backup.json over its cap: such a backup could never be restored.
                 if (json.size > jsonCap) {
                     jsonTooBig = true
-                    throw BackupTooLargeException(JSON_TOO_LARGE)
+                    throw BackupTooLargeException(BackupPart.JSON)
                 }
                 // An import also holds photos plus the raw JSON to the zip cap (the JSON deflates,
                 // so the zip alone can fit when they don't).
-                if (unpacked + json.size > zipCap) throw BackupTooLargeException(ZIP_TOO_LARGE)
+                if (unpacked + json.size > zipCap) throw BackupTooLargeException(BackupPart.ZIP)
                 zip.putNextEntry(ZipEntry(JSON_ENTRY))
                 zip.write(json)
                 zip.closeEntry()
@@ -149,9 +149,9 @@ class ZipBackupTransfer(
         } catch (e: Exception) {
             DataResult.Error(
                 when {
-                    jsonTooBig -> BackupTooLargeException(JSON_TOO_LARGE)
+                    jsonTooBig -> BackupTooLargeException(BackupPart.JSON)
                     e is BackupTooLargeException -> e
-                    out.exceeded -> BackupTooLargeException(ZIP_TOO_LARGE)
+                    out.exceeded -> BackupTooLargeException(BackupPart.ZIP)
                     e is AppError -> e
                     else -> AppError.Unexpected(e)
                 },
@@ -174,7 +174,7 @@ class ZipBackupTransfer(
                 }
                 if (n > 0) input.unread(head, 0, n)
                 val isZip = n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
-                if (!isZip) throw BackupFormatException(NOT_A_BACKUP)
+                if (!isZip) throw BackupFormatException(BackupProblem.NOT_A_ZIP)
                 DataResult.Success(prepareZip(input))
             } catch (e: CancellationException) {
                 throw e
@@ -183,8 +183,8 @@ class ZipBackupTransfer(
             } catch (e: Exception) {
                 DataResult.Error(
                     when {
-                        counted.exceeded -> BackupFormatException(TOO_BIG, e)
-                        e is ZipException || e is EOFException -> BackupFormatException(DAMAGED_ZIP, e)
+                        counted.exceeded -> BackupFormatException(BackupProblem.TOO_BIG, cause = e)
+                        e is ZipException || e is EOFException -> BackupFormatException(BackupProblem.DAMAGED_ZIP, cause = e)
                         e is AppError -> e
                         else -> AppError.Unexpected(e)
                     },
@@ -196,7 +196,7 @@ class ZipBackupTransfer(
         try {
             renewKeyIfUnusable()
         } catch (e: Exception) {
-            throw BackupFormatException(KEY_FAILED, e)
+            throw BackupFormatException(BackupProblem.KEY_FAILED, cause = e)
         }
         val staging = newStagingDir()
         try {
@@ -228,7 +228,7 @@ class ZipBackupTransfer(
         var unpacked = 0L
         fun unpacked(bytes: ByteArray): ByteArray {
             unpacked += bytes.size
-            if (unpacked > zipCap) throw BackupFormatException(TOO_BIG)
+            if (unpacked > zipCap) throw BackupFormatException(BackupProblem.TOO_BIG)
             return bytes
         }
         while (true) {
@@ -236,13 +236,13 @@ class ZipBackupTransfer(
                 zip.nextEntry
             } catch (e: IllegalArgumentException) {
                 // ZipInputStream's answer to a malformed entry name.
-                throw BackupFormatException(DAMAGED_ZIP, e)
+                throw BackupFormatException(BackupProblem.DAMAGED_ZIP, cause = e)
             } ?: break
             currentCoroutineContext().ensureActive()
             val path = entry.name
             if (path == JSON_ENTRY && !entry.isDirectory) {
-                if (doc != null) throw BackupFormatException(DAMAGED_ZIP)
-                val bytes = unpacked(zip.readCapped(jsonCap) ?: throw BackupFormatException(TOO_BIG))
+                if (doc != null) throw BackupFormatException(BackupProblem.DAMAGED_ZIP)
+                val bytes = unpacked(zip.readCapped(jsonCap) ?: throw BackupFormatException(BackupProblem.TOO_BIG))
                 val decoded = BackupCodec.decode(bytes)
                 val names = decoded.photos.map { it.fileName }.toSet()
                 // Images staged before backup.json that no row lists are dropped now.
@@ -255,16 +255,16 @@ class ZipBackupTransfer(
             }
             val name = PHOTO_ENTRY.matchEntire(path)?.groupValues?.get(1)
                 ?.takeUnless { entry.isDirectory }
-                ?: throw BackupFormatException(UNEXPECTED_ENTRY)
-            if (name in sizes || name in unusable) throw BackupFormatException(DAMAGED_ZIP)
+                ?: throw BackupFormatException(BackupProblem.UNEXPECTED_ENTRY)
+            if (name in sizes || name in unusable) throw BackupFormatException(BackupProblem.DAMAGED_ZIP)
             // Every image is read here, with the cap, and over it the import is refused: an entry left
             // unread would be inflated in full, uncapped, by the next nextEntry (code scanning alert #1).
-            val bytes = unpacked(zip.readCapped(imageCap) ?: throw BackupFormatException(IMAGE_TOO_LARGE))
+            val bytes = unpacked(zip.readCapped(imageCap) ?: throw BackupFormatException(BackupProblem.IMAGE_TOO_LARGE))
             if (wanted != null && name !in wanted) continue // an image no row lists: ignored
             val processed = process(bytes)
             if (processed == null) {
                 // Only an image a row lists must be usable; one before backup.json may be an extra.
-                if (wanted != null) throw BackupFormatException(BAD_IMAGE)
+                if (wanted != null) throw BackupFormatException(BackupProblem.BAD_IMAGE)
                 unusable += name
                 continue
             }
@@ -274,10 +274,10 @@ class ZipBackupTransfer(
             fresh[name] = staged
             sizes[name] = processed.width to processed.height
         }
-        val document = doc ?: throw BackupFormatException(NO_JSON)
+        val document = doc ?: throw BackupFormatException(BackupProblem.NO_JSON)
         val photos = document.photos.map { row ->
             val size = sizes[row.fileName]
-                ?: throw BackupFormatException(if (row.fileName in unusable) BAD_IMAGE else MISSING_IMAGE)
+                ?: throw BackupFormatException(if (row.fileName in unusable) BackupProblem.BAD_IMAGE else BackupProblem.MISSING_IMAGE)
             row.copy(fileName = fresh.getValue(row.fileName), width = size.first, height = size.second)
         }
         return PreparedImport(document.copy(photos = photos), photoCount = photos.size, stagingName = staging.name)
@@ -343,7 +343,7 @@ class ZipBackupTransfer(
             prepared.stagingName
                 ?.takeIf { PhotoSwap.isStagingName(it) && it != marked && !swap.isCommitting(File(root, it)) }
                 ?.let { discardQuietly(File(root, it)) }
-            return DataResult.Error(AppError.Unexpected(IllegalStateException(SWAP_PENDING)))
+            return DataResult.Error(AppError.Unexpected(BackupFormatException(BackupProblem.SWAP_PENDING)))
         }
 
         val staging = try {
@@ -452,20 +452,6 @@ class ZipBackupTransfer(
         private const val JPG = ".jpg"
         private val PHOTO_ENTRY =
             Regex("photos/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.jpg")
-
-        /** Refusal for anything that is not a zip (an old JSON export, a text file, empty bytes). */
-        const val NOT_A_BACKUP = "This file isn't a Lattice backup. Choose a Lattice export (.zip)."
-        private const val TOO_BIG = "This file is too large to be a Lattice export."
-        private const val DAMAGED_ZIP = "This zip file is damaged, so it can't be imported."
-        private const val NO_JSON = "This zip has no backup.json, so it isn't a Lattice export."
-        private const val UNEXPECTED_ENTRY = "This zip holds files a Lattice export never has, so it can't be imported."
-        private const val MISSING_IMAGE = "This Lattice export is missing one of its photos, so it can't be imported."
-        private const val IMAGE_TOO_LARGE = "One of the photos in this export is too large (over 50 MB), so it can't be imported."
-        private const val BAD_IMAGE = "One of the photos in this export can't be read, so it can't be imported."
-        private const val KEY_FAILED = "Photos can't be unlocked right now, so the import can't continue. Try again."
-        private const val SWAP_PENDING = "Photos from an earlier import are still being put in place. Restart Lattice and try again"
-        private const val ZIP_TOO_LARGE = "This backup is too large to restore (over 2 GB)"
-        private const val JSON_TOO_LARGE = "This backup's journal data is too large to restore (over 64 MB)"
     }
 }
 
