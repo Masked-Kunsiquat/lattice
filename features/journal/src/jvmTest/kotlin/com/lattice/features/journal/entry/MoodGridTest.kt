@@ -1,6 +1,11 @@
 package com.lattice.features.journal.entry
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.percentOffset
@@ -41,5 +46,21 @@ class MoodGridTest {
         grid.performTouchInput { click(percentOffset(0.05f, 0.94f)) }
         assertEquals(listOf("Excited", "Down"), moods.map(::moodQuadrant), moods.toString())
         assertTrue(moods.all { it.energy != null })
+    }
+
+    @Test fun inARightToLeftLayoutEachWordStaysOverTheQuadrantItNames() = runComposeUiTest {
+        val moods = mutableListOf<Mood>()
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                LatticeTheme { MoodGrid(mood = null, onChange = { moods += it }) }
+            }
+        }
+        val grid = onNodeWithContentDescription("Mood grid", substring = true)
+        val mid = grid.getBoundsInRoot().let { (it.left + it.right) / 2 }
+        // Pleasant is on the right in both directions: the input never mirrors, so the words must not either.
+        for (word in listOf("Excited", "Relaxed")) assertTrue(onNodeWithTag("mood-corner-$word").getBoundsInRoot().left > mid, word)
+        for (word in listOf("Tense", "Down")) assertTrue(onNodeWithTag("mood-corner-$word").getBoundsInRoot().right < mid, word)
+        grid.performTouchInput { click(percentOffset(0.95f, 0.06f)) }
+        assertEquals("Excited", moodQuadrant(moods.single()))
     }
 }

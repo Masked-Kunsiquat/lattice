@@ -14,8 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import com.lattice.core.ui.theme.Spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,12 +54,15 @@ fun moodGridDescription(mood: Mood?): String =
     if (mood == null) "Mood grid, not set. Across: unpleasant to pleasant. Up: calm to energetic."
     else "Mood grid, set: ${moodQuadrant(mood)}"
 
-/** Each corner's word and where it sits. */
+/**
+ * Each corner's word and where it sits. Absolute (never mirrored): pleasant is on the right in
+ * every layout direction, as [moodAt] reads a tap.
+ */
 private val CORNERS = listOf(
-    Alignment.TopStart to "Tense",
-    Alignment.TopEnd to "Excited",
-    Alignment.BottomStart to "Down",
-    Alignment.BottomEnd to "Relaxed",
+    AbsoluteAlignment.TopLeft to "Tense",
+    AbsoluteAlignment.TopRight to "Excited",
+    AbsoluteAlignment.BottomLeft to "Down",
+    AbsoluteAlignment.BottomRight to "Relaxed",
 )
 
 /**
@@ -96,7 +100,7 @@ fun MoodGrid(mood: Mood?, onChange: (Mood) -> Unit, modifier: Modifier = Modifie
                 text,
                 style = MaterialTheme.typography.labelMedium,
                 color = word,
-                modifier = Modifier.align(corner).padding(Spacing.item).clearAndSetSemantics {},
+                modifier = Modifier.align(corner).padding(Spacing.item).clearAndSetSemantics { testTag = "mood-corner-$text" },
             )
         }
         Canvas(Modifier.matchParentSize()) {
