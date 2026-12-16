@@ -30,6 +30,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.mood.Mood
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.mood_down
+import com.lattice.features.journal.resources.mood_excited
+import com.lattice.features.journal.resources.mood_grid_set
+import com.lattice.features.journal.resources.mood_grid_unset
+import com.lattice.features.journal.resources.mood_pleasant
+import com.lattice.features.journal.resources.mood_relaxed
+import com.lattice.features.journal.resources.mood_tense
+import com.lattice.features.journal.resources.mood_unpleasant
+import org.jetbrains.compose.resources.stringResource
 
 /** The grid's axes and border, drawn over [ColorScheme.surfaceVariant]. */
 internal fun ColorScheme.moodGridLines(): Color = outline
@@ -38,31 +48,33 @@ internal fun ColorScheme.moodGridLines(): Color = outline
  * The word for [mood]'s quadrant, as the grid shows it in that corner. A mood with no energy sits
  * on the middle line, so only its side is named.
  */
+@Composable
 fun moodQuadrant(mood: Mood): String {
     val pleasant = mood.valence >= 0
-    val energy = mood.energy ?: return if (pleasant) "pleasant" else "unpleasant"
+    val energy = mood.energy ?: return if (pleasant) stringResource(Res.string.mood_pleasant) else stringResource(Res.string.mood_unpleasant)
     return when {
-        pleasant && energy >= 0 -> "Excited"
-        energy >= 0 -> "Tense"
-        pleasant -> "Relaxed"
-        else -> "Down"
+        pleasant && energy >= 0 -> stringResource(Res.string.mood_excited)
+        energy >= 0 -> stringResource(Res.string.mood_tense)
+        pleasant -> stringResource(Res.string.mood_relaxed)
+        else -> stringResource(Res.string.mood_down)
     }
 }
 
 /** What TalkBack reads for the grid: the axes until a mood is set, then the mood's quadrant. */
+@Composable
 fun moodGridDescription(mood: Mood?): String =
-    if (mood == null) "Mood grid, not set. Across: unpleasant to pleasant. Up: calm to energetic."
-    else "Mood grid, set: ${moodQuadrant(mood)}"
+    if (mood == null) stringResource(Res.string.mood_grid_unset)
+    else stringResource(Res.string.mood_grid_set, moodQuadrant(mood))
 
 /**
- * Each corner's word and where it sits. Absolute (never mirrored): pleasant is on the right in
+ * Each corner: where it sits, its test tag (fixed, whatever the language) and its word. Absolute (never mirrored): pleasant is on the right in
  * every layout direction, as [moodAt] reads a tap.
  */
 private val CORNERS = listOf(
-    AbsoluteAlignment.TopLeft to "Tense",
-    AbsoluteAlignment.TopRight to "Excited",
-    AbsoluteAlignment.BottomLeft to "Down",
-    AbsoluteAlignment.BottomRight to "Relaxed",
+    Triple(AbsoluteAlignment.TopLeft, "Tense", Res.string.mood_tense),
+    Triple(AbsoluteAlignment.TopRight, "Excited", Res.string.mood_excited),
+    Triple(AbsoluteAlignment.BottomLeft, "Down", Res.string.mood_down),
+    Triple(AbsoluteAlignment.BottomRight, "Relaxed", Res.string.mood_relaxed),
 )
 
 /**
@@ -95,12 +107,12 @@ fun MoodGrid(mood: Mood?, onChange: (Mood) -> Unit, modifier: Modifier = Modifie
             },
     ) {
         // Faint corner words; the grid's description already says them, so TalkBack skips them.
-        for ((corner, text) in CORNERS) {
+        for ((corner, tag, text) in CORNERS) {
             Text(
-                text,
+                stringResource(text),
                 style = MaterialTheme.typography.labelMedium,
                 color = word,
-                modifier = Modifier.align(corner).padding(Spacing.item).clearAndSetSemantics { testTag = "mood-corner-$text" },
+                modifier = Modifier.align(corner).padding(Spacing.item).clearAndSetSemantics { testTag = "mood-corner-$tag" },
             )
         }
         Canvas(Modifier.matchParentSize()) {

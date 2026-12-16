@@ -31,6 +31,14 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.ai.GIFT_IDEA
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.model.PersonSummary
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.filter_person
+import com.lattice.features.journal.resources.save
+import com.lattice.features.journal.resources.save_to
+import com.lattice.features.journal.resources.save_to_category
+import com.lattice.features.journal.resources.save_to_no_people
+import com.lattice.features.journal.resources.save_to_text
+import org.jetbrains.compose.resources.stringResource
 
 /** The gift-idea choice's key in the sheet's saved state (category ids are positive). */
 private const val GIFT_KEY = -1L
@@ -79,17 +87,17 @@ internal fun SaveToSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Save to…", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.save_to), style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("Text") },
+                label = { Text(stringResource(Res.string.save_to_text)) },
                 modifier = Modifier.fillMaxWidth().testTag("save-to-text"),
             )
 
-            Text("Person", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.filter_person), style = MaterialTheme.typography.labelLarge)
             if (people.isEmpty()) {
-                Text("Add someone on the People tab first.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.save_to_no_people), style = MaterialTheme.typography.bodyMedium)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 people.forEach { p ->
@@ -102,7 +110,7 @@ internal fun SaveToSheet(
                 }
             }
 
-            Text("Category", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.save_to_category), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 categories.forEach { c ->
                     FilterChip(
@@ -129,7 +137,7 @@ internal fun SaveToSheet(
                 },
                 enabled = person != null && target != null && text.isNotBlank() && !pending && !isSaving(person),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("save-to-confirm"),
-            ) { Text("Save") }
+            ) { Text(stringResource(Res.string.save)) }
         }
     }
 }

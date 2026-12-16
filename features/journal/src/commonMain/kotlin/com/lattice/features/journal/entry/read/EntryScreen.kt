@@ -57,6 +57,17 @@ import com.lattice.features.journal.photos.ThumbnailSlot
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.cancel
+import com.lattice.features.journal.resources.edit
+import com.lattice.features.journal.resources.entry_kind_check_in
+import com.lattice.features.journal.resources.entry_title
+import com.lattice.features.journal.resources.find_details
+import com.lattice.features.journal.resources.people_mentioned
+import com.lattice.features.journal.resources.people_with
+import com.lattice.features.journal.resources.save_to
+import com.lattice.features.journal.resources.sentence_select
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The read view of entry [id]. [suggest] comes from the route; [suggestAgain] is set by the editor
@@ -154,7 +165,7 @@ internal fun EntryContent(
 
     SubPageScaffold(
         modifier = modifier,
-        title = if (state.entry?.kind == EntryKind.CHECKIN) "Check-in" else "Entry",
+        title = if (state.entry?.kind == EntryKind.CHECKIN) stringResource(Res.string.entry_kind_check_in) else stringResource(Res.string.entry_title),
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
@@ -162,24 +173,25 @@ internal fun EntryContent(
             if (index != null && index in state.sentences.indices) {
                 BottomAppBar(windowInsets = WindowInsets(0)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { selected = null }) { Text("Cancel") }
-                        TextButton(onClick = { sheet++; saving = state.sentences[index] }) { Text("Save to…") }
+                        TextButton(onClick = { selected = null }) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(onClick = { sheet++; saving = state.sentences[index] }) { Text(stringResource(Res.string.save_to)) }
                     }
                 }
             }
         },
         actions = {
+            val editLabel = stringResource(Res.string.edit)
             if (state.showFindDetails) {
                 TextButton(
                     onClick = onFindDetails,
                     enabled = state.canFindDetails,
                     modifier = Modifier.testTag("find-details"),
-                ) { Text("Find details") }
+                ) { Text(stringResource(Res.string.find_details)) }
             }
             TextButton(
                 onClick = onEdit,
                 enabled = state.entry != null,
-                modifier = Modifier.testTag("edit").semantics { contentDescription = "Edit" },
+                modifier = Modifier.testTag("edit").semantics { contentDescription = editLabel },
             ) { Text("✎") }
         },
     ) { padding ->
@@ -208,10 +220,11 @@ internal fun EntryContent(
                     }
                 }
             }
-            PeopleRow("With", "with", entry.withPeople, onOpenPerson)
-            PeopleRow("Mentioned", "mentioned", entry.mentioned, onOpenPerson)
+            PeopleRow(stringResource(Res.string.people_with), "with", entry.withPeople, onOpenPerson)
+            PeopleRow(stringResource(Res.string.people_mentioned), "mentioned", entry.mentioned, onOpenPerson)
             SuggestionCard(state.card, state.saveTargets, cardActions)
 
+            val selectLabel = stringResource(Res.string.sentence_select)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 state.sentences.forEachIndexed { i, sentence ->
                     val isSelected = selected == i
@@ -228,7 +241,7 @@ internal fun EntryContent(
                             .combinedClickable(
                                 onClick = { if (selected != null) selected = if (isSelected) null else i },
                                 onLongClick = { selected = i },
-                                onLongClickLabel = "Select",
+                                onLongClickLabel = selectLabel,
                             )
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                     )

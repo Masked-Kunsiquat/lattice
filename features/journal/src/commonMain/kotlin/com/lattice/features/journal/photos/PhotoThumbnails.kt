@@ -24,12 +24,19 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.photos.PhotoImage
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.photo_count
+import com.lattice.features.journal.resources.photo_open
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.journal.resources.photo_n_of
 
 /** Draws one photo with its content description (null: none of its own); a seam so tests need neither Koin nor Coil. */
 internal typealias PhotoSlot = @Composable (photo: PhotoRef, contentDescription: String?, modifier: Modifier) -> Unit
 
 /** The content description of photo [index] (0-based) of [count]. */
-internal fun photoLabel(index: Int, count: Int): String = "Photo ${index + 1} of $count"
+@Composable
+internal fun photoLabel(index: Int, count: Int): String = pluralStringResource(Res.plurals.photo_n_of, count, index + 1, count)
 
 /** The default [PhotoSlot] for thumbnails: the stored 256 px thumbnail, cropped square. */
 internal val ThumbnailSlot: PhotoSlot = { photo, description, modifier ->
@@ -43,7 +50,8 @@ internal const val TIMELINE_PHOTOS = 3
 internal fun morePhotosLabel(count: Int): String = "+${count - TIMELINE_PHOTOS}"
 
 /** What the timeline row says about its photos: "1 photo", "N photos". */
-internal fun photoCountLabel(count: Int): String = if (count == 1) "1 photo" else "$count photos"
+@Composable
+internal fun photoCountLabel(count: Int): String = pluralStringResource(Res.plurals.photo_count, count, count)
 
 private val TimelineThumb = 64.dp
 
@@ -55,8 +63,9 @@ private val TimelineThumb = 64.dp
 @Composable
 internal fun TimelinePhotos(photos: List<PhotoRef>, photo: PhotoSlot = ThumbnailSlot) {
     if (photos.isEmpty()) return
+    val countLabel = photoCountLabel(photos.size)
     Row(
-        modifier = Modifier.semantics { contentDescription = photoCountLabel(photos.size) },
+        modifier = Modifier.semantics { contentDescription = countLabel },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -83,6 +92,7 @@ internal fun PhotoGrid(photos: List<PhotoRef>, onOpen: (index: Int) -> Unit, pho
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 chunk.forEachIndexed { col, p ->
                     val i = row * 3 + col
+                    val openLabel = stringResource(Res.string.photo_open)
                     photo(
                         p,
                         photoLabel(i, photos.size),
@@ -91,7 +101,7 @@ internal fun PhotoGrid(photos: List<PhotoRef>, onOpen: (index: Int) -> Unit, pho
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(4.dp))
                             .testTag("entry-photo-$i")
-                            .clickable(onClickLabel = "Open") { onOpen(i) },
+                            .clickable(onClickLabel = openLabel) { onOpen(i) },
                     )
                 }
                 repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }

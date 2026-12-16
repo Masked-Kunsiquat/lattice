@@ -22,6 +22,9 @@ kotlin {
 
         withHostTestBuilder {}
 
+        // Packs the Compose resources (composeResources/) into the Android build.
+        androidResources { enable = true }
+
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -51,6 +54,7 @@ kotlin {
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.ui)
             implementation(libs.compose.mp.material3)
+            implementation(libs.compose.mp.components.resources)
 
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
@@ -80,6 +84,12 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
         }
     }
+}
+
+// Screen text lives in src/commonMain/composeResources/values/strings.xml.
+compose.resources {
+    packageOfResClass = "com.lattice.features.journal.resources"
+    publicResClass = false
 }
 
 // KMP creates no `test` task here, so the root `./gradlew test` would skip features/journal.

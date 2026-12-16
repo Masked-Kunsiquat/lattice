@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Search chips -->
+    <string name="chip_a_tracker">A tracker</string>
+    <string name="chip_tracker_not">No %1$s</string>
+    <string name="chip_tracker_at_least">%1$s at least %2$s</string>
+    <string name="chip_tracker_under">%1$s under %2$s</string>
+    <string name="chip_someone">Someone</string>
+    <string name="chip_with">with %1$s</string>
+    <string name="chip_mentioned">mentioned %1$s</string>
+    <string name="kind_check_ins">Check-ins</string>
+    <string name="kind_entries">Entries</string>
+    <string name="dates_last_7">Last 7 days</string>
+    <string name="dates_last_30">Last 30 days</string>
+    <string name="dates_this_year">This year</string>
+    <string name="chip_remove">Remove %1$s</string>
+    <string name="chip_add_filter">+ Filter</string>
+    <string name="filter_person">Person</string>
+    <string name="filter_mood">Mood</string>
+    <string name="filter_place">Place</string>
+    <string name="filter_kind">Kind</string>
+    <string name="filter_dates">Dates</string>
+    <string name="more_filters">More filters</string>
+    <string name="places_none">No places yet. Add ~place to an entry.</string>
+    <string name="people_none_to_add">No one to add.</string>
+    <string name="cancel">Cancel</string>
+    <!-- Search -->
+    <string name="search_placeholder">Words, @people</string>
+    <string name="search_idle">Search your journal</string>
+    <string name="search_failed">Search didn't work. Try again</string>
+    <string name="search_none">No entries match</string>
+    <string name="search_more_failed">Couldn't load more. Try again</string>
+    <!-- More filters -->
+    <string name="tracker_condition_title">Add tracker</string>
+    <string name="tracker_condition_change">Change</string>
+    <string name="tracker_had">Had it</string>
+    <string name="tracker_did_not_have">Didn't have it</string>
+    <string name="tracker_at_least">At least</string>
+    <string name="tracker_under">Under</string>
+    <string name="tracker_amount">Amount</string>
+    <string name="add">Add</string>
+    <string name="show_done">Done</string>
+    <string name="show_count_failed">Couldn't count. Show entries</string>
+    <string name="show_entries">Show entries</string>
+    <plurals name="show_n_entries">
+        <item quantity="one">Show %1$d entry</item>
+        <item quantity="other">Show %1$d entries</item>
+    </plurals>
+    <string name="clear">Clear</string>
+    <string name="section_people">People</string>
+    <string name="people_none">No people yet.</string>
+    <string name="how_with">With</string>
+    <string name="how_mentioned">Mentioned</string>
+    <string name="how_either">Either</string>
+    <string name="mood_from">From</string>
+    <string name="mood_from_label">From mood</string>
+    <string name="mood_to">To</string>
+    <string name="mood_to_label">To mood</string>
+    <string name="mood_any">Any mood</string>
+    <string name="section_trackers">Trackers</string>
+    <string name="tracker_add_button">+ Add tracker</string>
+    <string name="section_places">Places</string>
+    <string name="section_contexts">Contexts</string>
+    <string name="contexts_none">No contexts yet. Add +context to an entry.</string>
+    <string name="kind_any">Any</string>
+    <string name="dates_any">Any time</string>
+    <string name="dates_custom">Custom…</string>
+    <!-- Mood grid -->
+    <string name="mood_excited">Excited</string>
+    <string name="mood_tense">Tense</string>
+    <string name="mood_down">Down</string>
+    <string name="mood_relaxed">Relaxed</string>
+    <string name="mood_pleasant">pleasant</string>
+    <string name="mood_unpleasant">unpleasant</string>
+    <string name="mood_grid_unset">Mood grid, not set. Across: unpleasant to pleasant. Up: calm to energetic.</string>
+    <string name="mood_grid_set">Mood grid, set: %1$s</string>
+    <!-- Photos -->
+    <!-- The count is the total (%2$d). -->
+    <plurals name="photo_n_of">
+        <item quantity="one">Photo %1$d of %2$d</item>
+        <item quantity="other">Photo %1$d of %2$d</item>
+    </plurals>
+    <plurals name="photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="photo_open">Open</string>
+    <!-- Timeline -->
+    <string name="timeline_write">Write</string>
+    <string name="timeline_how_are_you">How are you?</string>
+    <string name="timeline_empty">Nothing here yet. Tap a face to check in, or write an entry.</string>
+    <string name="timeline_search">Search</string>
+    <string name="timeline_today">Today</string>
+    <string name="entry_kind_check_in">Check-in</string>
+    <!-- Entry -->
+    <string name="entry_title">Entry</string>
+    <string name="save_to">Save to…</string>
+    <string name="find_details">Find details</string>
+    <string name="edit">Edit</string>
+    <string name="people_with">With</string>
+    <string name="people_mentioned">Mentioned</string>
+    <string name="sentence_select">Select</string>
+    <string name="suggestions_title">Suggested details</string>
+    <string name="suggestions_dismiss">Dismiss suggestions</string>
+    <string name="suggestions_loading">Finding details…</string>
+    <string name="try_again">Try again</string>
+    <string name="suggestions_for">Details for %1$s?</string>
+    <string name="save">Save</string>
+    <string name="suggestion_dismiss">Dismiss</string>
+    <string name="photo">Photo</string>
+    <string name="photos">Photos</string>
+    <!-- The count is the total (%2$d). -->
+    <plurals name="photo_remove_n_of">
+        <item quantity="one">Remove photo %1$d of %2$d</item>
+        <item quantity="other">Remove photo %1$d of %2$d</item>
+    </plurals>
+    <string name="photos_add">Add photos</string>
+    <string name="photo_remove_title">Remove this photo?</string>
+    <string name="remove">Remove</string>
+    <string name="save_to_text">Text</string>
+    <string name="save_to_no_people">Add someone on the People tab first.</string>
+    <string name="save_to_category">Category</string>
+    <!-- Editor -->
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard_text">Your changes to this entry haven't been saved.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="editor_edit_check_in">Edit check-in</string>
+    <string name="editor_new_entry">New entry</string>
+    <string name="editor_edit_entry">Edit entry</string>
+    <string name="delete">Delete</string>
+    <string name="note">Note</string>
+    <string name="editor_token_hint">@person  #tracker(value)  +context  ~place</string>
+    <string name="editor_tracked">Tracked</string>
+    <string name="editor_with">With %1$s</string>
+    <string name="editor_mood_optional">Mood (optional)</string>
+    <string name="delete_entry_title">Delete this entry?</string>
+    <string name="cant_be_undone">This can't be undone.</string>
+    <string name="add_people_title">Add people?</string>
+    <string name="add_people_text">These names aren't in your people yet.</string>
+    <string name="add_as_person">Add as person</string>
+    <string name="not_now">Not now</string>
+    <!-- Check-in -->
+    <string name="checkin_energy">Energy</string>
+    <string name="checkin_today_so_far">Today so far: %1$s</string>
+    <string name="checkin_more_people">More</string>
+    <string name="checkin_add_note">Add a note</string>
+    <string name="checkin_who_with">Who were you with?</string>
+    <string name="energy_low">Low</string>
+    <string name="energy_ok">OK</string>
+    <string name="energy_high">High</string>
+    <string name="contact_in_person">In person</string>
+    <string name="contact_call">Call</string>
+    <string name="contact_messages">Messages</string>
+</resources>
