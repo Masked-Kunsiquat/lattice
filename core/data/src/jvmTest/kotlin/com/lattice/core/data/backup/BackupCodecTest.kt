@@ -253,6 +253,55 @@ class BackupCodecTest {
         }
     }
 
+    @Test fun aRepeatedTrackerTagIsRefusedBeforeAnyWrite() = runTest {
+        val doc = backup.snapshot()
+        val copy = doc.trackers.first().let { it.copy(id = 9_000, label = "Again") }
+        val e = assertFailsWith<BackupFormatException> { BackupCodec.decode(BackupCodec.encode(doc.copy(trackers = doc.trackers + copy))) }
+        assertTrue(e.reason.contains("the tracker tag ${copy.tag} is repeated"), e.reason)
+    }
+
+    @Test fun tagsAndHandlesInAnotherCaseAreLowercased() = runTest {
+        val doc = backup.snapshot()
+        val walk = doc.trackers.single { it.tag == "walk" }
+        val sam = doc.personHandles.first()
+        val edited = doc.copy(
+            trackers = doc.trackers.map { if (it.id == walk.id) it.copy(tag = " Walk ") else it },
+            personHandles = doc.personHandles.map { if (it.handle == sam.handle) it.copy(handle = sam.handle.uppercase()) else it },
+        )
+        val read = BackupCodec.decode(BackupCodec.encode(edited))
+        assertEquals("walk", read.trackers.single { it.id == walk.id }.tag)
+        assertEquals(sam.handle, read.personHandles.single { it.personId == sam.personId && it.handle == sam.handle }.handle)
+        // Text tokens match the restored tracker: the import keeps the check-ins' taps on it.
+        assertEquals(DataResult.Success(Unit), backup.replaceAll(read).let { if (it is DataResult.Success) DataResult.Success(Unit) else it })
+    }
+
+    @Test fun tagsThatDifferOnlyInCaseAreARepeat() = runTest {
+        val doc = backup.snapshot()
+        val walk = doc.trackers.single { it.tag == "walk" }
+        val twin = walk.copy(id = 9_001, tag = "WALK")
+        assertFailsWith<BackupFormatException> { BackupCodec.decode(BackupCodec.encode(doc.copy(trackers = doc.trackers + twin))) }
+        val sam = doc.personHandles.first()
+        val twinHandle = sam.copy(handle = sam.handle.uppercase(), isPrimary = false)
+        assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(BackupCodec.encode(doc.copy(personHandles = doc.personHandles + twinHandle)))
+        }
+    }
+
+    @Test fun aTagOrHandleNoTextCanMatchIsRefused() = runTest {
+        val doc = backup.snapshot()
+        val walk = doc.trackers.single { it.tag == "walk" }
+        for (bad in listOf("", "morning walk", "walk!", "#walk")) {
+            val e = assertFailsWith<BackupFormatException>(bad) {
+                BackupCodec.decode(BackupCodec.encode(doc.copy(trackers = doc.trackers.map { if (it.id == walk.id) it.copy(tag = bad) else it })))
+            }
+            assertTrue(e.reason.contains("tracker ${walk.id}"), e.reason)
+        }
+        val sam = doc.personHandles.first()
+        assertFailsWith<BackupFormatException> {
+            BackupCodec.decode(BackupCodec.encode(doc.copy(personHandles = doc.personHandles.map { if (it.handle == sam.handle) it.copy(handle = "sam smith") else it })))
+        }
+    }
+
     private suspend fun encodeWithDate(date: PersonDateRow): ByteArray {
         val doc = backup.snapshot()
         return BackupCodec.encode(doc.copy(dates = listOf(date.copy(personId = doc.people.first().id))))

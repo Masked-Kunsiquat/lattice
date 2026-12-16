@@ -1,5 +1,6 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.repository.isTokenName
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.reminders.DateMath
 import kotlinx.datetime.LocalDate
@@ -75,9 +76,19 @@ object BackupCodec {
         } catch (e: IllegalArgumentException) {
             throw BackupFormatException("This Lattice export is incomplete or damaged: ${e.message?.lineSequence()?.first()}", e)
         }
-        validate(doc)
-        return doc
+        val normalised = doc.withTokenNamesNormalised()
+        validate(normalised)
+        return normalised
     }
+
+    /**
+     * Tracker tags and handles trimmed and lowercased, as the repositories store them: the token
+     * parser lowercases what it reads, so a hand-edited `Walk` would otherwise match no text.
+     */
+    private fun BackupDocument.withTokenNamesNormalised(): BackupDocument = copy(
+        trackers = trackers.map { it.copy(tag = it.tag.trim().lowercase()) },
+        personHandles = personHandles.map { it.copy(handle = it.handle.trim().lowercase()) },
+    )
 
     private val PHOTO_FILE_NAME = Regex("^[0-9a-f-]{36}$")
 
@@ -99,6 +110,10 @@ object BackupCodec {
     private fun validate(doc: BackupDocument) {
         val entryIds = uniquePositive("entries", doc.entries.map { it.id })
         val trackerIds = uniquePositive("trackers", doc.trackers.map { it.id })
+        // Checked here, not left to the unique index: a repeat would otherwise fail only after the
+        // "Replace everything?" confirm, with a raw database error.
+        for (t in doc.trackers) if (!isTokenName(t.tag)) damaged("tracker ${t.id} has a tag no text can match")
+        doc.trackers.groupBy { it.tag }.values.firstOrNull { it.size > 1 }?.let { damaged("the tracker tag ${it.first().tag} is repeated") }
         uniquePositive("trackerEvents", doc.trackerEvents.map { it.id })
         val personIds = uniquePositive("people", doc.people.map { it.id })
 
@@ -118,6 +133,7 @@ object BackupCodec {
         for (r in doc.trackerEvents) {
             ref(r.entryId in entryIds && r.trackerId in trackerIds, "tracker event ${r.id} points at a missing row")
         }
+        for (r in doc.personHandles) if (!isTokenName(r.handle)) damaged("a handle of person ${r.personId} is not one text can match")
         if (doc.personHandles.map { it.handle }.toSet().size != doc.personHandles.size) damaged("a handle is repeated")
         for (r in doc.personHandles) ref(r.personId in personIds, "handle ${r.handle} points at a missing person")
         if (doc.contacts.map { it.entryId to it.personId }.toSet().size != doc.contacts.size) damaged("a contact is repeated")
