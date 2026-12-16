@@ -29,6 +29,17 @@ import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.add
+import com.lattice.features.journal.resources.cancel
+import com.lattice.features.journal.resources.tracker_amount
+import com.lattice.features.journal.resources.tracker_at_least
+import com.lattice.features.journal.resources.tracker_condition_change
+import com.lattice.features.journal.resources.tracker_condition_title
+import com.lattice.features.journal.resources.tracker_did_not_have
+import com.lattice.features.journal.resources.tracker_had
+import com.lattice.features.journal.resources.tracker_under
+import org.jetbrains.compose.resources.stringResource
 
 /** Picks a tracker, then a test that fits its kind: had it or not for a toggle, at least or under a number otherwise. */
 @Composable
@@ -48,7 +59,7 @@ internal fun TrackerConditionDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add tracker") },
+        title = { Text(stringResource(Res.string.tracker_condition_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 if (picked == null) {
@@ -62,9 +73,13 @@ internal fun TrackerConditionDialog(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                         Text("${picked.emoji} ${picked.label}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { pickedId = null }) { Text("Change") }
+                        TextButton(onClick = { pickedId = null }) { Text(stringResource(Res.string.tracker_condition_change)) }
                     }
-                    val (yes, no) = if (picked.kind == TrackerKind.TOGGLE) "Had it" to "Didn't have it" else "At least" to "Under"
+                    val (yes, no) = if (picked.kind == TrackerKind.TOGGLE) {
+                        stringResource(Res.string.tracker_had) to stringResource(Res.string.tracker_did_not_have)
+                    } else {
+                        stringResource(Res.string.tracker_at_least) to stringResource(Res.string.tracker_under)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                         FilterChip(selected = !negative, onClick = { negative = false }, label = { Text(yes) })
                         FilterChip(selected = negative, onClick = { negative = true }, label = { Text(no) })
@@ -74,7 +89,7 @@ internal fun TrackerConditionDialog(
                             value = amount,
                             onValueChange = { amount = it.take(12) },
                             singleLine = true,
-                            label = { Text("Amount") },
+                            label = { Text(stringResource(Res.string.tracker_amount)) },
                             suffix = picked.unit?.let { u -> { Text(u) } },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth().testTag("tracker-amount"),
@@ -84,8 +99,8 @@ internal fun TrackerConditionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (picked != null && test != null) onAdd(TrackerCondition(picked.id, test)) }, enabled = test != null) { Text("Add") }
+            TextButton(onClick = { if (picked != null && test != null) onAdd(TrackerCondition(picked.id, test)) }, enabled = test != null) { Text(stringResource(Res.string.add)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

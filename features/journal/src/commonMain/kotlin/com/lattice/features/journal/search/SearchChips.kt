@@ -30,18 +30,37 @@ import com.lattice.core.ui.components.emoji
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.entry.formatDate
 import kotlinx.datetime.LocalDate
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.chip_mentioned
+import com.lattice.features.journal.resources.chip_someone
+import com.lattice.features.journal.resources.chip_with
+import com.lattice.features.journal.resources.dates_last_30
+import com.lattice.features.journal.resources.dates_last_7
+import com.lattice.features.journal.resources.dates_this_year
+import com.lattice.features.journal.resources.kind_check_ins
+import com.lattice.features.journal.resources.kind_entries
+import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.journal.resources.chip_add_filter
+import com.lattice.features.journal.resources.chip_remove
+import com.lattice.features.journal.resources.filter_dates
+import com.lattice.features.journal.resources.filter_kind
+import com.lattice.features.journal.resources.filter_mood
+import com.lattice.features.journal.resources.filter_person
+import com.lattice.features.journal.resources.filter_place
+import com.lattice.features.journal.resources.more_filters
 
 /** One active filter as a chip: its label, and the filter without it. */
 internal data class FilterChip(val label: String, val without: SearchFilter)
 
 /** Every part of [filter] screen A shows as a chip, in a stable order. The text stays in the box. */
+@Composable
 internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, trackers: List<TrackerEntity>, today: LocalDate): List<FilterChip> = buildList {
     filter.people.forEach { p ->
-        val name = people.firstOrNull { it.id == p.personId }?.displayName ?: "Someone"
+        val name = people.firstOrNull { it.id == p.personId }?.displayName ?: stringResource(Res.string.chip_someone)
         val label = when (p.how) {
             PersonFilter.How.EITHER -> name
-            PersonFilter.How.WITH -> "with $name"
-            PersonFilter.How.MENTIONED -> "mentioned $name"
+            PersonFilter.How.WITH -> stringResource(Res.string.chip_with, name)
+            PersonFilter.How.MENTIONED -> stringResource(Res.string.chip_mentioned, name)
         }
         add(FilterChip(label, filter.copy(people = filter.people - p)))
     }
@@ -54,17 +73,19 @@ internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, tracker
     }
     filter.places.sorted().forEach { add(FilterChip("~$it", filter.copy(places = filter.places - it))) }
     filter.contexts.sorted().forEach { add(FilterChip("+$it", filter.copy(contexts = filter.contexts - it))) }
-    filter.kind?.let { add(FilterChip(if (it == EntryKind.CHECKIN) "Check-ins" else "Entries", filter.copy(kind = null))) }
+    filter.kind?.let { add(FilterChip(if (it == EntryKind.CHECKIN) stringResource(Res.string.kind_check_ins) else stringResource(Res.string.kind_entries), filter.copy(kind = null))) }
     filter.dates?.let { add(FilterChip(dateLabel(it, today), filter.copy(dates = null))) }
 }
 
 /** The date presets of the quick picker, each ending today. */
+@Composable
 internal fun datePresets(today: LocalDate): List<Pair<String, DateRange>> = listOf(
-    "Last 7 days" to DateRange(today.minusDays(6), today),
-    "Last 30 days" to DateRange(today.minusDays(29), today),
-    "This year" to DateRange(LocalDate(today.year, 1, 1), today),
+    stringResource(Res.string.dates_last_7) to DateRange(today.minusDays(6), today),
+    stringResource(Res.string.dates_last_30) to DateRange(today.minusDays(29), today),
+    stringResource(Res.string.dates_this_year) to DateRange(LocalDate(today.year, 1, 1), today),
 )
 
+@Composable
 internal fun dateLabel(range: DateRange, today: LocalDate): String =
     datePresets(today).firstOrNull { it.second == range }?.first ?: "${formatDate(range.from)} – ${formatDate(range.to)}"
 
@@ -88,22 +109,23 @@ internal fun SearchChips(
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
     ) {
         chips.forEach { chip ->
+            val remove = stringResource(Res.string.chip_remove, chip.label)
             InputChip(
                 selected = true,
                 onClick = { onFilter(chip.without) },
                 label = { Text(chip.label) },
                 // Read as "Remove …", not "times".
                 trailingIcon = { Text("×", Modifier.clearAndSetSemantics { }) },
-                modifier = Modifier.semantics { onClick(label = "Remove ${chip.label}") { onFilter(chip.without); true } },
+                modifier = Modifier.semantics { onClick(label = remove) { onFilter(chip.without); true } },
             )
         }
         Box {
-            AssistChip(onClick = { menu = true }, label = { Text("+ Filter") })
+            AssistChip(onClick = { menu = true }, label = { Text(stringResource(Res.string.chip_add_filter)) })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                listOf("Person" to Picker.PERSON, "Mood" to Picker.MOOD, "Place" to Picker.PLACE, "Kind" to Picker.KIND, "Dates" to Picker.DATES)
+                listOf(stringResource(Res.string.filter_person) to Picker.PERSON, stringResource(Res.string.filter_mood) to Picker.MOOD, stringResource(Res.string.filter_place) to Picker.PLACE, stringResource(Res.string.filter_kind) to Picker.KIND, stringResource(Res.string.filter_dates) to Picker.DATES)
                     .forEach { (label, picker) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onPick(picker) }) }
             }
         }
-        AssistChip(onClick = onMoreFilters, label = { Text("More filters") })
+        AssistChip(onClick = onMoreFilters, label = { Text(stringResource(Res.string.more_filters)) })
     }
 }

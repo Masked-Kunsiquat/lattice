@@ -26,6 +26,7 @@ import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlinx.datetime.LocalDate
+import com.lattice.features.journal.composed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -57,11 +58,11 @@ class MoreFiltersContentTest {
     }
 
     @Test fun buttonCopy() {
-        assertEquals("Done", showLabel(SearchFilter(), null))
-        assertEquals("Show entries", showLabel(SearchFilter(kind = EntryKind.ENTRY), null))
-        assertEquals("No entries match", showLabel(SearchFilter(kind = EntryKind.ENTRY), 0))
-        assertEquals("Show 1 entry", showLabel(SearchFilter(kind = EntryKind.ENTRY), 1))
-        assertEquals("Show 12 entries", showLabel(SearchFilter(kind = EntryKind.ENTRY), 12))
+        assertEquals("Done", composed { showLabel(SearchFilter(), null) })
+        assertEquals("Show entries", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), null) })
+        assertEquals("No entries match", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), 0) })
+        assertEquals("Show 1 entry", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), 1) })
+        assertEquals("Show 12 entries", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), 12) })
     }
 
     @Test fun customRanges() {

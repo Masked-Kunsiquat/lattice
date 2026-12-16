@@ -32,6 +32,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ai.GroundedSuggestion
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.edit
+import com.lattice.features.journal.resources.save
+import com.lattice.features.journal.resources.suggestion_dismiss
+import com.lattice.features.journal.resources.suggestions_dismiss
+import com.lattice.features.journal.resources.suggestions_for
+import com.lattice.features.journal.resources.suggestions_loading
+import com.lattice.features.journal.resources.suggestions_title
+import com.lattice.features.journal.resources.try_again
+import org.jetbrains.compose.resources.stringResource
 
 /** What the card's buttons do; the read view passes the ViewModel's functions. */
 internal class SuggestionCardActions(
@@ -55,26 +65,27 @@ internal fun SuggestionCard(
     if (state == SuggestionCardState.Hidden) return
     Card(modifier = modifier.fillMaxWidth().testTag("suggestion-card")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val dismissAll = stringResource(Res.string.suggestions_dismiss)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Suggested details", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.suggestions_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 TextButton(
                     onClick = actions.onDismissCard,
-                    modifier = Modifier.testTag("suggestion-card-dismiss").semantics { contentDescription = "Dismiss suggestions" },
+                    modifier = Modifier.testTag("suggestion-card-dismiss").semantics { contentDescription = dismissAll },
                 ) { Text("×") }
             }
             when (state) {
                 SuggestionCardState.Hidden -> Unit
                 SuggestionCardState.Loading -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp))
-                    Text("Finding details…")
+                    Text(stringResource(Res.string.suggestions_loading))
                 }
                 is SuggestionCardState.Failed -> {
                     Text(state.message, modifier = Modifier.testTag("suggestion-error"))
-                    TextButton(onClick = actions.onTryAgain) { Text("Try again") }
+                    TextButton(onClick = actions.onTryAgain) { Text(stringResource(Res.string.try_again)) }
                 }
                 is SuggestionCardState.Ready -> state.perPerson.forEach { group ->
                     key(group.person.id) {
-                        Text("Details for ${group.person.displayName}?", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.suggestions_for, group.person.displayName), style = MaterialTheme.typography.labelLarge)
                         group.items.forEach { item ->
                             key(item.sentenceIndex, item.text) {
                                 SuggestionRow(group.person.id, item, state.chosen[group.person.id to item], targets, actions)
@@ -137,13 +148,14 @@ private fun SuggestionRow(
                 onClick = { target?.let { actions.onSave(personId, item, text, it) } },
                 enabled = text.isNotBlank() && target != null,
                 modifier = Modifier.testTag("$tag-save"),
-            ) { Text("Save") }
+            ) { Text(stringResource(Res.string.save)) }
             if (!editing) {
-                TextButton(onClick = { editing = true }, modifier = Modifier.testTag("$tag-edit")) { Text("Edit") }
+                TextButton(onClick = { editing = true }, modifier = Modifier.testTag("$tag-edit")) { Text(stringResource(Res.string.edit)) }
             }
+            val dismissOne = stringResource(Res.string.suggestion_dismiss)
             TextButton(
                 onClick = { actions.onDismiss(personId, item) },
-                modifier = Modifier.testTag("$tag-dismiss").semantics { contentDescription = "Dismiss" },
+                modifier = Modifier.testTag("$tag-dismiss").semantics { contentDescription = dismissOne },
             ) { Text("×") }
         }
     }

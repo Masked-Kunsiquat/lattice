@@ -1,5 +1,6 @@
 package com.lattice.features.journal.search
 
+import androidx.compose.runtime.Composable
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.MoodRange
@@ -8,6 +9,12 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
 import com.lattice.features.journal.checkin.formatValue
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.chip_a_tracker
+import com.lattice.features.journal.resources.chip_tracker_at_least
+import com.lattice.features.journal.resources.chip_tracker_not
+import com.lattice.features.journal.resources.chip_tracker_under
+import org.jetbrains.compose.resources.stringResource
 
 /** Adds [id] as "either", or removes them if already there. */
 internal fun SearchFilter.togglePerson(id: Long): SearchFilter =
@@ -52,12 +59,13 @@ internal fun parseAmount(s: String): Double? {
 private val THOUSANDS = Regex("^[1-9]\\d{0,2}(,\\d{3})+$")
 
 /** A tracker condition as a chip: "😴 Sleep at least 6", "No ☕ Coffee". A tracker gone since reads "A tracker". */
+@Composable
 internal fun trackerChipLabel(c: TrackerCondition, tracker: TrackerEntity?): String {
-    val name = tracker?.let { "${it.emoji} ${it.label}" } ?: "A tracker"
+    val name = tracker?.let { "${it.emoji} ${it.label}" } ?: stringResource(Res.string.chip_a_tracker)
     return when (val t = c.test) {
         TrackerTest.Had -> name
-        TrackerTest.DidNotHave -> "No $name"
-        is TrackerTest.AtLeast -> "$name at least ${formatValue(t.n)}"
-        is TrackerTest.Below -> "$name under ${formatValue(t.n)}"
+        TrackerTest.DidNotHave -> stringResource(Res.string.chip_tracker_not, name)
+        is TrackerTest.AtLeast -> stringResource(Res.string.chip_tracker_at_least, name, formatValue(t.n))
+        is TrackerTest.Below -> stringResource(Res.string.chip_tracker_under, name, formatValue(t.n))
     }
 }

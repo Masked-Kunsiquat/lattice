@@ -30,6 +30,14 @@ import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.photos.PhotoImage
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.photo
+import com.lattice.features.journal.resources.photo_remove_n_of
+import com.lattice.features.journal.resources.photo_remove_title
+import com.lattice.features.journal.resources.photos
+import com.lattice.features.journal.resources.photos_add
+import com.lattice.features.journal.resources.remove
+import org.jetbrains.compose.resources.stringResource
 
 private val ThumbSize = 96.dp
 
@@ -50,26 +58,27 @@ internal fun PhotoRow(
     /** False while a save runs: no photo can be added or removed. */
     enabled: Boolean = true,
     thumb: @Composable (PhotoRef, Modifier) -> Unit = { photo, m ->
-        PhotoImage(photo, PhotoVariant.THUMB, "Photo", m)
+        PhotoImage(photo, PhotoVariant.THUMB, stringResource(Res.string.photo), m)
     },
 ) {
     var confirming by rememberSaveable { mutableStateOf<String?>(null) }
     if (onAdd == null && photos.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Photos", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.photos), style = MaterialTheme.typography.labelLarge)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             photos.forEachIndexed { index, photo ->
-                val label = "Photo ${index + 1} of ${photos.size}"
+                val label = photoLabel(index, photos.size)
+                val removeLabel = stringResource(Res.string.photo_remove_n_of, index + 1, photos.size)
                 Box(Modifier.size(ThumbSize)) {
                     thumb(photo, Modifier.size(ThumbSize).clip(RoundedCornerShape(8.dp)).semantics { contentDescription = label })
                     IconButton(
                         onClick = { confirming = photo.fileName },
                         enabled = enabled,
-                        modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = "Remove photo ${index + 1} of ${photos.size}" },
+                        modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = removeLabel },
                     ) {
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
                             Text("\u2715", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelLarge)
@@ -78,12 +87,13 @@ internal fun PhotoRow(
                 }
             }
             if (onAdd != null) {
+                val addLabel = stringResource(Res.string.photos_add)
                 Surface(
                     onClick = onAdd,
                     enabled = enabled && !adding,
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(ThumbSize).semantics { contentDescription = "Add photos" },
+                    modifier = Modifier.size(ThumbSize).semantics { contentDescription = addLabel },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (adding) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -96,9 +106,9 @@ internal fun PhotoRow(
 
     confirming?.let { name ->
         ConfirmDialog(
-            title = "Remove this photo?",
+            title = stringResource(Res.string.photo_remove_title),
             text = null,
-            confirmText = "Remove",
+            confirmText = stringResource(Res.string.remove),
             onConfirm = { confirming = null; onRemove(name) },
             onDismiss = { confirming = null },
         )

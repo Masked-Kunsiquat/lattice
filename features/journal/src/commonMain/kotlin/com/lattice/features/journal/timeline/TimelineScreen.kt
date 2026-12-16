@@ -33,6 +33,13 @@ import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.timeline_empty
+import com.lattice.features.journal.resources.timeline_how_are_you
+import com.lattice.features.journal.resources.timeline_search
+import com.lattice.features.journal.resources.timeline_today
+import com.lattice.features.journal.resources.timeline_write
+import org.jetbrains.compose.resources.stringResource
 
 /** The Journal start screen: a face row that starts a check-in, then the days, newest first. */
 @Composable
@@ -64,7 +71,7 @@ internal fun TimelineContent(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onWrite, text = { Text("Write") }, icon = { Text("\u270D\uFE0F") })
+            ExtendedFloatingActionButton(onClick = onWrite, text = { Text(stringResource(Res.string.timeline_write)) }, icon = { Text("\u270D\uFE0F") })
         },
     ) { padding ->
         LazyColumn(
@@ -74,9 +81,10 @@ internal fun TimelineContent(
         ) {
             item(key = "faces") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val searchLabel = stringResource(Res.string.timeline_search)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("How are you?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onSearch, modifier = Modifier.semantics { contentDescription = "Search" }) {
+                        Text(stringResource(Res.string.timeline_how_are_you), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onSearch, modifier = Modifier.semantics { contentDescription = searchLabel }) {
                             Text("\uD83D\uDD0D", Modifier.clearAndSetSemantics { })
                         }
                     }
@@ -86,7 +94,7 @@ internal fun TimelineContent(
             if (state.loaded && state.days.isEmpty()) {
                 item(key = "empty") {
                     EmptyState(
-                        "Nothing here yet. Tap a face to check in, or write an entry.",
+                        stringResource(Res.string.timeline_empty),
                         modifier = Modifier.padding(top = 16.dp),
                     )
                 }
@@ -109,7 +117,7 @@ private fun DayHeader(day: DaySection, today: LocalDate) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            if (day.date == today) "Today" else formatDate(day.date),
+            if (day.date == today) stringResource(Res.string.timeline_today) else formatDate(day.date),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )

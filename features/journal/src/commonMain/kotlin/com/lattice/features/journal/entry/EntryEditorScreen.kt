@@ -73,6 +73,31 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.add_as_person
+import com.lattice.features.journal.resources.add_people_text
+import com.lattice.features.journal.resources.add_people_title
+import com.lattice.features.journal.resources.cancel
+import com.lattice.features.journal.resources.cant_be_undone
+import com.lattice.features.journal.resources.clear
+import com.lattice.features.journal.resources.delete
+import com.lattice.features.journal.resources.delete_entry_title
+import com.lattice.features.journal.resources.discard
+import com.lattice.features.journal.resources.discard_text
+import com.lattice.features.journal.resources.discard_title
+import com.lattice.features.journal.resources.editor_edit_check_in
+import com.lattice.features.journal.resources.editor_edit_entry
+import com.lattice.features.journal.resources.editor_mood_optional
+import com.lattice.features.journal.resources.editor_new_entry
+import com.lattice.features.journal.resources.editor_token_hint
+import com.lattice.features.journal.resources.editor_tracked
+import com.lattice.features.journal.resources.editor_with
+import com.lattice.features.journal.resources.keep_editing
+import com.lattice.features.journal.resources.not_now
+import com.lattice.features.journal.resources.note
+import com.lattice.features.journal.resources.save
+import com.lattice.features.journal.resources.timeline_write
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Writes a new entry ([id] null) or edits one. [onSaved] runs after a save with the entry's id and
@@ -113,12 +138,12 @@ fun EntryEditorScreen(
     )
     if (confirmDiscard) {
         ConfirmDialog(
-            title = "Discard changes?",
-            text = "Your changes to this entry haven't been saved.",
-            confirmText = "Discard",
+            title = stringResource(Res.string.discard_title),
+            text = stringResource(Res.string.discard_text),
+            confirmText = stringResource(Res.string.discard),
             onConfirm = { confirmDiscard = false; onDone() },
             onDismiss = { confirmDiscard = false },
-            dismissText = "Keep editing",
+            dismissText = stringResource(Res.string.keep_editing),
         )
     }
     EntryEditorContent(
@@ -180,10 +205,10 @@ internal fun EntryEditorContent(
 
     SubPageScaffold(
         modifier = modifier,
-        title = if (state.isCheckIn) "Edit check-in" else if (state.isNew) "New entry" else "Edit entry",
+        title = if (state.isCheckIn) stringResource(Res.string.editor_edit_check_in) else if (state.isNew) stringResource(Res.string.editor_new_entry) else stringResource(Res.string.editor_edit_entry),
         onBack = onBack,
         actions = {
-            if (!state.isNew) TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
+            if (!state.isNew) TextButton(onClick = { confirmDelete = true }) { Text(stringResource(Res.string.delete)) }
         },
     ) { padding ->
         Column(
@@ -202,8 +227,8 @@ internal fun EntryEditorContent(
 
             OutlinedTextField(
                 state = field,
-                label = { Text(if (state.isCheckIn) "Note" else "Write") },
-                supportingText = { Text("@person  #tracker(value)  +context  ~place") },
+                label = { Text(if (state.isCheckIn) stringResource(Res.string.note) else stringResource(Res.string.timeline_write)) },
+                supportingText = { Text(stringResource(Res.string.editor_token_hint)) },
                 outputTransformation = highlighting,
                 // The view model ignores edits while a save runs or is being checked.
                 readOnly = state.saving || state.settling,
@@ -229,7 +254,7 @@ internal fun EntryEditorContent(
                     }
                 }
                 if (state.trackers.isNotEmpty()) {
-                    Text("Tracked", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(Res.string.editor_tracked), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.trackers.forEach { t ->
                             AssistChip(onClick = {}, enabled = false, label = {
@@ -242,12 +267,12 @@ internal fun EntryEditorContent(
                     }
                 }
                 if (state.withPeople.isNotEmpty()) {
-                    Text("With ${state.withPeople.joinToString { it.displayName }}", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(Res.string.editor_with, state.withPeople.joinToString { it.displayName }), style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("Mood (optional)", style = MaterialTheme.typography.labelLarge)
-                    TextButton(onClick = onClearMood, enabled = state.mood != null) { Text("Clear") }
+                    Text(stringResource(Res.string.editor_mood_optional), style = MaterialTheme.typography.labelLarge)
+                    TextButton(onClick = onClearMood, enabled = state.mood != null) { Text(stringResource(Res.string.clear)) }
                 }
                 MoodGrid(mood = state.mood, onChange = onMood)
             }
@@ -263,7 +288,7 @@ internal fun EntryEditorContent(
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
             Button(onClick = { focus.clearFocus(); keyboard?.hide(); onSave() }, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text("Save")
+                Text(stringResource(Res.string.save))
             }
         }
     }
@@ -281,7 +306,7 @@ internal fun EntryEditorContent(
                     pickingDate = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(Res.string.cancel)) } },
         ) { DatePicker(state = pickerState) }
     }
 
@@ -295,16 +320,16 @@ internal fun EntryEditorContent(
                     pickingTime = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text(stringResource(Res.string.cancel)) } },
             text = { TimePicker(state = pickerState) },
         )
     }
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete this entry?",
-            text = "This can't be undone.",
-            confirmText = "Delete",
+            title = stringResource(Res.string.delete_entry_title),
+            text = stringResource(Res.string.cant_be_undone),
+            confirmText = stringResource(Res.string.delete),
             onConfirm = { confirmDelete = false; onDelete() },
             onDismiss = { confirmDelete = false },
         )
@@ -345,8 +370,8 @@ private fun UnknownHandlesSheet(
             modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Add people?", style = MaterialTheme.typography.titleLarge)
-            Text("These names aren't in your people yet.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.add_people_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.add_people_text), style = MaterialTheme.typography.bodyMedium)
             handles.forEach { handle ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -361,9 +386,9 @@ private fun UnknownHandlesSheet(
                             onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) },
                             enabled = handle !in adding,
                         ) {
-                            Text("Add as person")
+                            Text(stringResource(Res.string.add_as_person))
                         }
-                        TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text("Not now") }
+                        TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text(stringResource(Res.string.not_now)) }
                     }
                     errors[handle]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }

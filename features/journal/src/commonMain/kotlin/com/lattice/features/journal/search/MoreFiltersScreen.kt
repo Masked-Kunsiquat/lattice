@@ -49,6 +49,42 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.cancel
+import com.lattice.features.journal.resources.chip_someone
+import com.lattice.features.journal.resources.clear
+import com.lattice.features.journal.resources.contexts_none
+import com.lattice.features.journal.resources.dates_any
+import com.lattice.features.journal.resources.dates_custom
+import com.lattice.features.journal.resources.filter_dates
+import com.lattice.features.journal.resources.filter_kind
+import com.lattice.features.journal.resources.filter_mood
+import com.lattice.features.journal.resources.how_either
+import com.lattice.features.journal.resources.how_mentioned
+import com.lattice.features.journal.resources.how_with
+import com.lattice.features.journal.resources.kind_any
+import com.lattice.features.journal.resources.kind_check_ins
+import com.lattice.features.journal.resources.kind_entries
+import com.lattice.features.journal.resources.mood_any
+import com.lattice.features.journal.resources.mood_from
+import com.lattice.features.journal.resources.mood_from_label
+import com.lattice.features.journal.resources.mood_to
+import com.lattice.features.journal.resources.mood_to_label
+import com.lattice.features.journal.resources.more_filters
+import com.lattice.features.journal.resources.people_none
+import com.lattice.features.journal.resources.places_none
+import com.lattice.features.journal.resources.search_none
+import com.lattice.features.journal.resources.section_contexts
+import com.lattice.features.journal.resources.section_people
+import com.lattice.features.journal.resources.section_places
+import com.lattice.features.journal.resources.section_trackers
+import com.lattice.features.journal.resources.show_count_failed
+import com.lattice.features.journal.resources.show_done
+import com.lattice.features.journal.resources.show_entries
+import com.lattice.features.journal.resources.show_n_entries
+import com.lattice.features.journal.resources.tracker_add_button
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Screen B, "More filters" (#39): every filter at once; [onShow] hands the draft back to screen A. */
 @Composable
@@ -71,13 +107,13 @@ fun MoreFiltersScreen(
 }
 
 /** The button: "Done" for an empty draft, "No entries match" (disabled) at 0, else "Show N entries". */
+@Composable
 internal fun showLabel(draft: SearchFilter, count: Int?, countFailed: Boolean = false): String = when {
-    draft.isEmpty -> "Done"
-    count == null && countFailed -> "Couldn't count. Show entries"
-    count == null -> "Show entries"
-    count == 0 -> "No entries match"
-    count == 1 -> "Show 1 entry"
-    else -> "Show $count entries"
+    draft.isEmpty -> stringResource(Res.string.show_done)
+    count == null && countFailed -> stringResource(Res.string.show_count_failed)
+    count == null -> stringResource(Res.string.show_entries)
+    count == 0 -> stringResource(Res.string.search_none)
+    else -> pluralStringResource(Res.plurals.show_n_entries, count, count)
 }
 
 private enum class DateChoice { ANY, PRESET, CUSTOM }
@@ -98,10 +134,10 @@ internal fun MoreFiltersContent(
     var pickingDates by rememberSaveable { mutableStateOf(false) }
 
     SubPageScaffold(
-        title = "More filters",
+        title = stringResource(Res.string.more_filters),
         onBack = onBack,
         modifier = modifier,
-        actions = { TextButton(onClick = onClear) { Text("Clear") } },
+        actions = { TextButton(onClick = onClear) { Text(stringResource(Res.string.clear)) } },
         bottomBar = {
             Button(
                 onClick = { onShow(f) },
@@ -114,17 +150,17 @@ internal fun MoreFiltersContent(
             modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.item),
         ) {
-            Section("People")
-            if (state.people.isEmpty()) EmptyState("No people yet.")
+            Section(stringResource(Res.string.section_people))
+            if (state.people.isEmpty()) EmptyState(stringResource(Res.string.people_none))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 state.people.forEach { p ->
                     FilterChip(selected = f.people.any { it.personId == p.id }, onClick = { onEdit { it.togglePerson(p.id) } }, label = { Text(p.displayName) })
                 }
             }
             f.people.forEach { pf ->
-                val name = state.people.firstOrNull { it.id == pf.personId }?.displayName ?: "Someone"
+                val name = state.people.firstOrNull { it.id == pf.personId }?.displayName ?: stringResource(Res.string.chip_someone)
                 Text(name, style = MaterialTheme.typography.labelLarge)
-                val options = listOf(PersonFilter.How.WITH to "With", PersonFilter.How.MENTIONED to "Mentioned", PersonFilter.How.EITHER to "Either")
+                val options = listOf(PersonFilter.How.WITH to stringResource(Res.string.how_with), PersonFilter.How.MENTIONED to stringResource(Res.string.how_mentioned), PersonFilter.How.EITHER to stringResource(Res.string.how_either))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     options.forEachIndexed { i, (how, label) ->
                         SegmentedButton(
@@ -138,14 +174,14 @@ internal fun MoreFiltersContent(
                 }
             }
 
-            Section("Mood")
-            Text("From", style = MaterialTheme.typography.labelLarge)
-            MoodFaces(selected = f.mood?.from, label = "From mood", onSelect = { face -> onEdit { it.withMoodEnd(face, it.mood?.to) } })
-            Text("To", style = MaterialTheme.typography.labelLarge)
-            MoodFaces(selected = f.mood?.to, label = "To mood", onSelect = { face -> onEdit { it.withMoodEnd(it.mood?.from, face) } })
-            FilterChip(selected = f.mood == null, onClick = { onEdit { it.withMoodEnd(null, null) } }, label = { Text("Any mood") })
+            Section(stringResource(Res.string.filter_mood))
+            Text(stringResource(Res.string.mood_from), style = MaterialTheme.typography.labelLarge)
+            MoodFaces(selected = f.mood?.from, label = stringResource(Res.string.mood_from_label), onSelect = { face -> onEdit { it.withMoodEnd(face, it.mood?.to) } })
+            Text(stringResource(Res.string.mood_to), style = MaterialTheme.typography.labelLarge)
+            MoodFaces(selected = f.mood?.to, label = stringResource(Res.string.mood_to_label), onSelect = { face -> onEdit { it.withMoodEnd(it.mood?.from, face) } })
+            FilterChip(selected = f.mood == null, onClick = { onEdit { it.withMoodEnd(null, null) } }, label = { Text(stringResource(Res.string.mood_any)) })
 
-            Section("Trackers")
+            Section(stringResource(Res.string.section_trackers))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 f.trackers.forEach { c ->
                     InputChip(
@@ -155,32 +191,32 @@ internal fun MoreFiltersContent(
                         trailingIcon = { Text("×") },
                     )
                 }
-                AssistChip(onClick = { addingTracker = true }, label = { Text("+ Add tracker") })
+                AssistChip(onClick = { addingTracker = true }, label = { Text(stringResource(Res.string.tracker_add_button)) })
             }
 
             // The draft's own too: one no entry uses any more (or a list that failed to load) must still show, to be removed.
             val places = (state.places + f.places.sorted()).distinct()
             val contexts = (state.contexts + f.contexts.sorted()).distinct()
-            Section("Places")
-            if (places.isEmpty()) EmptyState("No places yet. Add ~place to an entry.")
+            Section(stringResource(Res.string.section_places))
+            if (places.isEmpty()) EmptyState(stringResource(Res.string.places_none))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 places.forEach { p -> FilterChip(selected = p in f.places, onClick = { onEdit { it.togglePlace(p) } }, label = { Text("~$p") }) }
             }
 
-            Section("Contexts")
-            if (contexts.isEmpty()) EmptyState("No contexts yet. Add +context to an entry.")
+            Section(stringResource(Res.string.section_contexts))
+            if (contexts.isEmpty()) EmptyState(stringResource(Res.string.contexts_none))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 contexts.forEach { c -> FilterChip(selected = c in f.contexts, onClick = { onEdit { it.toggleContext(c) } }, label = { Text("+$c") }) }
             }
 
-            Section("Kind")
+            Section(stringResource(Res.string.filter_kind))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                listOf(null to "Any", EntryKind.ENTRY to "Entries", EntryKind.CHECKIN to "Check-ins").forEach { (kind, label) ->
+                listOf(null to stringResource(Res.string.kind_any), EntryKind.ENTRY to stringResource(Res.string.kind_entries), EntryKind.CHECKIN to stringResource(Res.string.kind_check_ins)).forEach { (kind, label) ->
                     FilterChip(selected = f.kind == kind, onClick = { onEdit { it.copy(kind = kind) } }, label = { Text(label) })
                 }
             }
 
-            Section("Dates")
+            Section(stringResource(Res.string.filter_dates))
             val presets = datePresets(today)
             val choice = when {
                 f.dates == null -> DateChoice.ANY
@@ -188,14 +224,14 @@ internal fun MoreFiltersContent(
                 else -> DateChoice.CUSTOM
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                FilterChip(selected = choice == DateChoice.ANY, onClick = { onEdit { it.copy(dates = null) } }, label = { Text("Any time") })
+                FilterChip(selected = choice == DateChoice.ANY, onClick = { onEdit { it.copy(dates = null) } }, label = { Text(stringResource(Res.string.dates_any)) })
                 presets.forEach { (label, range) ->
                     FilterChip(selected = f.dates == range, onClick = { onEdit { it.copy(dates = range) } }, label = { Text(label) })
                 }
                 FilterChip(
                     selected = choice == DateChoice.CUSTOM,
                     onClick = { pickingDates = true },
-                    label = { Text(if (choice == DateChoice.CUSTOM) dateLabel(f.dates!!, today) else "Custom…") },
+                    label = { Text(if (choice == DateChoice.CUSTOM) dateLabel(f.dates!!, today) else stringResource(Res.string.dates_custom)) },
                 )
             }
         }
@@ -221,7 +257,7 @@ internal fun MoreFiltersContent(
                     pickingDates = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickingDates = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickingDates = false }) { Text(stringResource(Res.string.cancel)) } },
         ) { DateRangePicker(state = picker, modifier = Modifier.weight(1f)) }
     }
 }

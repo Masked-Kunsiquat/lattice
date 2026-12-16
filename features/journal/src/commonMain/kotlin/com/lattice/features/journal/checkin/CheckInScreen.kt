@@ -51,6 +51,25 @@ import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.checkin_add_note
+import com.lattice.features.journal.resources.checkin_energy
+import com.lattice.features.journal.resources.checkin_more_people
+import com.lattice.features.journal.resources.checkin_today_so_far
+import com.lattice.features.journal.resources.checkin_who_with
+import com.lattice.features.journal.resources.contact_call
+import com.lattice.features.journal.resources.contact_in_person
+import com.lattice.features.journal.resources.contact_messages
+import com.lattice.features.journal.resources.energy_high
+import com.lattice.features.journal.resources.energy_low
+import com.lattice.features.journal.resources.energy_ok
+import com.lattice.features.journal.resources.note
+import com.lattice.features.journal.resources.people_with
+import com.lattice.features.journal.resources.save
+import com.lattice.features.journal.resources.show_done
+import com.lattice.features.journal.resources.timeline_how_are_you
+import com.lattice.features.journal.resources.timeline_today
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The check-in screen. [face] preselects a mood (from the timeline's face row or the shortcut),
@@ -128,10 +147,10 @@ internal fun CheckInContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("How are you?", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.timeline_how_are_you), style = MaterialTheme.typography.headlineSmall)
         MoodFaces(selected = state.face, onSelect = onFace)
 
-        Text("Energy", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(Res.string.checkin_energy), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             EnergyStep.entries.forEach { step ->
                 FilterChip(
@@ -143,7 +162,7 @@ internal fun CheckInContent(
         }
 
         if (state.board.isNotEmpty()) {
-            Text("Today", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.timeline_today), style = MaterialTheme.typography.labelLarge)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -168,7 +187,7 @@ internal fun CheckInContent(
             if (state.earlierToday.isNotEmpty()) {
                 // What today's earlier check-ins and entries logged; a count adds this check-in's taps.
                 Text(
-                    "Today so far: " + state.earlierToday.joinToString(" · ") { it.describe() },
+                    stringResource(Res.string.checkin_today_so_far, state.earlierToday.joinToString(" · ") { it.describe() }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("earlier-today"),
@@ -177,7 +196,7 @@ internal fun CheckInContent(
         }
 
         if (state.allPeople.isNotEmpty()) {
-            Text("With", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.people_with), style = MaterialTheme.typography.labelLarge)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -186,7 +205,7 @@ internal fun CheckInContent(
                     FilterChip(selected = p.selected, onClick = { onToggleWith(p.id) }, label = { Text(p.name) })
                 }
                 if (state.allPeople.size > state.people.size) {
-                    AssistChip(onClick = { showAllPeople = true }, label = { Text("More") })
+                    AssistChip(onClick = { showAllPeople = true }, label = { Text(stringResource(Res.string.checkin_more_people)) })
                 }
             }
             state.people.filter { it.selected }.forEach { p ->
@@ -212,12 +231,12 @@ internal fun CheckInContent(
             OutlinedTextField(
                 value = state.note,
                 onValueChange = onNote,
-                label = { Text("Note") },
+                label = { Text(stringResource(Res.string.note)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3,
             )
         } else {
-            TextButton(onClick = { noteOpen = true }) { Text("Add a note") }
+            TextButton(onClick = { noteOpen = true }) { Text(stringResource(Res.string.checkin_add_note)) }
         }
 
         PhotoRow(photos = state.photos, adding = state.addingPhotos, enabled = state.photosEditable, onAdd = onAddPhotos, onRemove = onRemovePhoto)
@@ -225,15 +244,15 @@ internal fun CheckInContent(
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            Text("Save")
+            Text(stringResource(Res.string.save))
         }
     }
 
     if (showAllPeople) {
         AlertDialog(
             onDismissRequest = { showAllPeople = false },
-            confirmButton = { TextButton(onClick = { showAllPeople = false }) { Text("Done") } },
-            title = { Text("Who were you with?") },
+            confirmButton = { TextButton(onClick = { showAllPeople = false }) { Text(stringResource(Res.string.show_done)) } },
+            title = { Text(stringResource(Res.string.checkin_who_with)) },
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.allPeople, key = { it.id }) { p ->
@@ -300,14 +319,16 @@ internal fun EarlierTracker.describe(): String = buildString {
 
 internal fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
+@Composable
 internal fun EnergyStep.label() = when (this) {
-    EnergyStep.LOW -> "Low"
-    EnergyStep.OK -> "OK"
-    EnergyStep.HIGH -> "High"
+    EnergyStep.LOW -> stringResource(Res.string.energy_low)
+    EnergyStep.OK -> stringResource(Res.string.energy_ok)
+    EnergyStep.HIGH -> stringResource(Res.string.energy_high)
 }
 
+@Composable
 private fun ContactMode.label() = when (this) {
-    ContactMode.IN_PERSON -> "In person"
-    ContactMode.CALL -> "Call"
-    ContactMode.MESSAGES -> "Messages"
+    ContactMode.IN_PERSON -> stringResource(Res.string.contact_in_person)
+    ContactMode.CALL -> stringResource(Res.string.contact_call)
+    ContactMode.MESSAGES -> stringResource(Res.string.contact_messages)
 }

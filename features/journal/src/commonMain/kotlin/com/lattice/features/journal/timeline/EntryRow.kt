@@ -29,6 +29,9 @@ import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.TimelinePhotos
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.entry_kind_check_in
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * One entry or check-in in a list: the timeline's row, shared with search. [showDate] adds the
@@ -58,7 +61,7 @@ internal fun EntryRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             item.mood?.let { Text(Face.nearest(it.valence).emoji()) }
-            if (item.kind == EntryKind.CHECKIN) Text("Check-in", style = MaterialTheme.typography.labelMedium)
+            if (item.kind == EntryKind.CHECKIN) Text(stringResource(Res.string.entry_kind_check_in), style = MaterialTheme.typography.labelMedium)
         }
         if (text != null) {
             // No line limit: the excerpt is already short, and a limit could hide its only match.

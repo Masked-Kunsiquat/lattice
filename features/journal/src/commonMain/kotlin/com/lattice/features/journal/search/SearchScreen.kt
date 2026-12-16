@@ -46,6 +46,13 @@ import com.lattice.features.journal.timeline.EntryRow
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.search_failed
+import com.lattice.features.journal.resources.search_idle
+import com.lattice.features.journal.resources.search_more_failed
+import com.lattice.features.journal.resources.search_none
+import com.lattice.features.journal.resources.search_placeholder
+import org.jetbrains.compose.resources.stringResource
 
 /** Journal search (#39, screen A): a search box, filter chips and the matching entries. */
 @Composable
@@ -114,7 +121,7 @@ internal fun SearchContent(
         title = {
             OutlinedTextField(
                 state = textState,
-                placeholder = { Text("Words, @people") },
+                placeholder = { Text(stringResource(Res.string.search_placeholder)) },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 inputTransformation = CutToSearchCap,
                 modifier = Modifier.fillMaxWidth().padding(end = Spacing.screen).focusRequester(focus).testTag("search-field"),
@@ -166,19 +173,19 @@ internal fun SearchContent(
                 }
             } else {
                 when {
-                    state.phase == SearchUiState.Phase.IDLE -> item(key = "idle") { EmptyState("Search your journal", Modifier.padding(top = Spacing.screen)) }
+                    state.phase == SearchUiState.Phase.IDLE -> item(key = "idle") { EmptyState(stringResource(Res.string.search_idle), Modifier.padding(top = Spacing.screen)) }
                     state.failed -> item(key = "failed") {
-                        TextButton(onClick = onRetry, modifier = Modifier.padding(top = Spacing.screen)) { Text("Search didn't work. Try again") }
+                        TextButton(onClick = onRetry, modifier = Modifier.padding(top = Spacing.screen)) { Text(stringResource(Res.string.search_failed)) }
                     }
                     state.phase == SearchUiState.Phase.DONE && state.results.isEmpty() ->
-                        item(key = "none") { EmptyState("No entries match", Modifier.padding(top = Spacing.screen)) }
+                        item(key = "none") { EmptyState(stringResource(Res.string.search_none), Modifier.padding(top = Spacing.screen)) }
                     else -> {
                         items(state.results, key = { it.item.id }) { r ->
                             EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, showDate = true, text = r.text)
                         }
                         if (state.moreFailed) {
                             item(key = "more-failed") {
-                                TextButton(onClick = onLoadMore) { Text("Couldn't load more. Try again") }
+                                TextButton(onClick = onLoadMore) { Text(stringResource(Res.string.search_more_failed)) }
                             }
                         }
                     }
