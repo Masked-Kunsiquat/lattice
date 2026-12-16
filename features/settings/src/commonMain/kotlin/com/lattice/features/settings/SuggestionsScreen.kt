@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.text.resolve
+import com.lattice.core.ui.text.text
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.suggestions_load_error
@@ -49,7 +51,7 @@ fun SuggestionsScreen(
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
         // Acknowledge only once shown: clearing first would change this key and cancel the snackbar.
-        snackbar.showSnackbar(m)
+        snackbar.showSnackbar(m.resolve())
         viewModel.messageShown()
     }
     SuggestionsContent(state, viewModel, onBack, modifier, snackbar)
@@ -109,7 +111,7 @@ fun SuggestionsContent(
             }
             state.status?.let {
                 Text(
-                    it.text,
+                    it.text.text(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("nano-status"),

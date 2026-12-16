@@ -215,4 +215,13 @@
     <string name="daylio_attachments_failed">The other attachments couldn't be saved.</string>
     <string name="daylio_read_failed">Couldn't read this file. Try again.</string>
     <string name="daylio_import_failed">The import didn't finish. Try again.</string>
+    <!-- Reminders and Suggestions messages (#110) -->
+    <string name="settings_save_failed">Couldn't save that setting.</string>
+    <string name="reminders_schedule_failed">Saved, but the reminder couldn't be scheduled.</string>
+    <string name="suggestions_checking">Checking…</string>
+    <string name="suggestions_downloading">Downloading %1$d%</string>
+    <string name="suggestions_ready">Ready</string>
+    <string name="suggestions_not_supported">Not available on this phone</string>
+    <string name="suggestions_setup_failed">Couldn't set up suggestions: %1$s</string>
+    <string name="suggestions_setup_failed_unknown">something went wrong. Try again later</string>
 </resources>
