@@ -250,7 +250,6 @@ internal fun EntryEditorContent(
                     TextButton(onClick = onClearMood, enabled = state.mood != null) { Text("Clear") }
                 }
                 MoodGrid(mood = state.mood, onChange = onMood)
-                Text("Across: pleasant. Up: energetic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             PhotoRow(
