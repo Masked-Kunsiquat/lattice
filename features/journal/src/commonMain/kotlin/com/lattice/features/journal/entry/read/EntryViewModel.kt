@@ -452,6 +452,9 @@ class EntryViewModel(
         if (_state.value.suggest) suggestHandled()
         val job = findJob ?: return
         if (!job.isActive) return
+        // The search publishes its card and then still has a step to run (the "nothing found"
+        // message): once the card is out it is left to finish, and only a search still running stops.
+        if (_state.value.card !is SuggestionCardState.Loading) return
         job.cancel()
         findJob = null
         runKey = null

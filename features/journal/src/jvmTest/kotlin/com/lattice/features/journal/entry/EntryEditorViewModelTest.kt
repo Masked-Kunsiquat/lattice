@@ -107,6 +107,7 @@ class EntryEditorViewModelTest {
         until { it.saved }
         val after = await { journal.item(stored.id).first() }
         assertEquals(listOf("Jo"), after!!.mentioned.map { it.displayName })
+        // No race: resolve() clears the handle and sets saved in one update.
         assertTrue(vm.state.value.pendingNewPeople.isEmpty())
     }
 
@@ -146,6 +147,7 @@ class EntryEditorViewModelTest {
         until { it.saved }
         assertEquals(1, calls)
         assertEquals(1, await { people.people().first().size })
+        // No race: resolve() clears the errors and sets saved in one update.
         assertTrue(vm.state.value.pendingErrors.isEmpty())
     }
 
@@ -452,6 +454,7 @@ class EntryEditorViewModelTest {
         val s = await { second.state.first { it.loaded && !it.saving } }
         assertEquals("before home", s.text)
         assertFalse(s.saved)
+        // No race: the check removes the marker before the update that clears saving.
         assertNull(stale.get<String>("editor_saving"))
         second.setText("edited")
         assertEquals("edited", second.state.value.text)

@@ -445,6 +445,7 @@ class CheckInViewModelTest {
         val s = await { second.state.first { it.board.isNotEmpty() && it.canSave } }
         assertEquals("before home", s.note)
         assertFalse(s.saved)
+        // No race: the check removes the marker before the update that ends it (canSave is off until then).
         assertNull(stale.get<String>("checkin_saving"))
         // Unlocked: the form can be edited again.
         second.setNote("edited")
