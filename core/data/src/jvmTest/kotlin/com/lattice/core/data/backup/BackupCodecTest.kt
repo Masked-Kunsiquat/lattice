@@ -301,7 +301,8 @@ class BackupCodecTest {
     @Test fun aTagOrHandleNoTextCanMatchIsRefused() = runTest {
         val doc = backup.snapshot()
         val walk = doc.trackers.single { it.tag == "walk" }
-        for (bad in listOf("", "morning walk", "walk!", "#walk")) {
+        // A combining mark the parser stops at (only lowercasing's dot after "i" can be in a name).
+        for (bad in listOf("", "morning walk", "walk!", "#walk", "a\u034f", "a\u0307", "\u0307i")) {
             val e = assertFailsWith<BackupFormatException>(bad) {
                 BackupCodec.decode(BackupCodec.encode(doc.copy(trackers = doc.trackers.map { if (it.id == walk.id) it.copy(tag = bad) else it })))
             }

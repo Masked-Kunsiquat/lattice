@@ -91,14 +91,12 @@ object BackupCodec {
     )
 
     /**
-     * A name the token parser can have written: [isTokenName] after lowercasing, which can add a
-     * combining mark ("İ" lowercases to "i" + U+0307, and text-made tracker tags keep it). Lattice
-     * must always restore its own export, so those marks are allowed; spaces, punctuation and an
-     * empty name are still refused.
+     * A name the token parser can have written: letters, digits or `_`, lowercased. Lowercasing adds
+     * one character that is none of those: "İ" becomes "i" + U+0307 (a combining dot), and
+     * text-made tracker tags keep it, so Lattice must accept that pair to restore its own export.
+     * Any other combining mark ends a token when the parser reads it, so it is refused.
      */
-    private fun isParsedName(name: String): Boolean =
-        isTokenName(name.filterNot { it.category == CharCategory.NON_SPACING_MARK }) &&
-            name.firstOrNull()?.category != CharCategory.NON_SPACING_MARK
+    private fun isParsedName(name: String): Boolean = isTokenName(name.replace("i\u0307", "i"))
 
     private val PHOTO_FILE_NAME = Regex("^[0-9a-f-]{36}$")
 
