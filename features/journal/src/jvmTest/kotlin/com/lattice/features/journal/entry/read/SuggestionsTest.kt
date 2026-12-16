@@ -758,6 +758,8 @@ class SuggestionsTest {
             vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
             assertEquals(SuggestionCardState.Hidden, vm.state.value.card) // the last row is out while it saves
             ok(await { secondJournal.saveEntry(id, EntryDraft("@sam plays chess.", null, Instant.parse("2026-12-04T09:00:00Z"))) })
+            // The card is invalidated before the changed entry is published, so once the text is
+            // seen the failed save below cannot put its row back.
             vm.until { it.entry?.text == "@sam plays chess." }
         }
         assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)

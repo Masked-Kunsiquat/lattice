@@ -322,10 +322,16 @@ class CheckInViewModelTest {
     @Test fun nonFiniteValueIsNotKept() {
         loaded()
         val valued = await { trackers.board().first().first { it.kind == com.lattice.core.data.db.TrackerKind.VALUE }.id }
+        fun valueIs(v: Double?) = until { s -> s.board.first { it.id == valued }.value == v }
+        // Each step is seen before the next, so a null at the end cannot be one left from before.
         vm.setTrackerValue(valued, 7.5)
+        valueIs(7.5)
         vm.setTrackerValue(valued, Double.POSITIVE_INFINITY)
+        valueIs(null)
+        vm.setTrackerValue(valued, 7.5)
+        valueIs(7.5)
         vm.setTrackerValue(valued, Double.NaN)
-        assertEquals(null, vm.state.value.board.first { it.id == valued }.value)
+        valueIs(null)
     }
 
     @Test fun earlierTodayListsWhatEarlierCheckInsLogged() {

@@ -226,6 +226,9 @@ class EntryViewModel(
                 // search retries and reads the new names; if the search lands first, this update
                 // renames its card.
                 if (item != null) currentPeople = everyone.associate { it.id to PersonRef(it.id, it.displayName) }
+                // Before the entry is published: whoever sees the changed text also sees the old
+                // card gone, and a failed save can no longer put a row back beside it.
+                if (item != null) dropCardIfEntryChanged(item)
                 _state.update {
                     if (item == null) {
                         it.copy(loaded = true, notFound = true, entry = null)
@@ -241,7 +244,6 @@ class EntryViewModel(
                         )
                     }
                 }
-                if (item != null) dropCardIfEntryChanged(item)
                 evaluateSuggest()
             }
         }
