@@ -2,6 +2,9 @@ package com.lattice.features.settings
 
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.backup.BackupFormatException
+import com.lattice.core.data.backup.BackupPart
+import com.lattice.core.data.backup.BackupProblem
+import com.lattice.core.data.backup.BackupTooLargeException
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.ExportReport
@@ -9,6 +12,7 @@ import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.testing.FakeBackupTransfer
+import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.LatticeDatabase
@@ -82,21 +86,21 @@ class DataViewModelTest {
         val pending = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { true })
         assertEquals(
             "Some photos are still being restored. Restart Lattice to try again.",
-            await { pending.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage,
+            await { pending.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage.english(),
         )
-        assertNull(vm.state.value.photoRecoveryMessage)
+        assertNull(vm.state.value.photoRecoveryMessage.english())
     }
 
     @Test fun photoRecoveryIsAskedAgainOnRefresh() {
         var pending = false
         val model = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
-        assertNull(model.state.value.photoRecoveryMessage)
+        assertNull(model.state.value.photoRecoveryMessage.english())
         pending = true
         model.refreshPhotoRecovery()
-        assertEquals(PHOTO_RECOVERY_PENDING_MESSAGE, await { model.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage)
+        assertEquals("Some photos are still being restored. Restart Lattice to try again.", await { model.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage.english())
         pending = false
         model.refreshPhotoRecovery()
-        assertNull(await { model.state.first { it.photoRecoveryMessage == null } }.photoRecoveryMessage)
+        assertNull(await { model.state.first { it.photoRecoveryMessage == null } }.photoRecoveryMessage.english())
     }
 
     @Test fun exportFileNameIsAZipDatedByTheClock() {
@@ -109,45 +113,45 @@ class DataViewModelTest {
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertEquals(1, transfer.exports)
         assertEquals("export", written.decodeToString())
-        assertEquals("Export saved.", s.message)
+        assertEquals("Export saved.", s.message.english())
     }
 
     @Test fun exportReportsLeftOutPhotos() {
         transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 2))
         vm.export { block -> block(nullSink()) }
-        assertEquals("Export saved. 2 photos couldn't be included.", await { vm.state.first { !it.busy && it.message != null } }.message)
+        assertEquals("Export saved. 2 photos couldn't be included.", await { vm.state.first { !it.busy && it.message != null } }.message.english())
 
         transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 1))
         vm.export { block -> block(nullSink()) }
-        assertEquals("Export saved. 1 photo couldn't be included.", await { vm.state.first { !it.busy && it.message?.contains("1 photo") == true } }.message)
+        assertEquals("Export saved. 1 photo couldn't be included.", await { vm.state.first { !it.busy && it.message.english()?.contains("1 photo") == true } }.message.english())
     }
 
     @Test fun exportFailureIsReported() {
         vm.export { throw java.io.IOException("disk full") }
         val s = await { vm.state.first { !it.busy && it.message != null } }
-        assertTrue(s.message!!.startsWith("Export failed"), s.message)
+        assertTrue(s.message.english()!!.startsWith("Export failed"), s.message.english())
     }
 
     @Test fun exportErrorResultIsReported() {
         transfer.exportResult = DataResult.Error(java.io.IOException("disk full"))
         vm.export { block -> block(nullSink()) }
         val s = await { vm.state.first { !it.busy && it.message != null } }
-        assertTrue(s.message!!.startsWith("Export failed: disk full"), s.message)
+        assertTrue(s.message.english()!!.startsWith("Export failed: disk full"), s.message.english())
     }
 
     @Test fun exportErrorShowsTheRootCause() {
         transfer.exportResult = DataResult.Error(com.lattice.core.data.util.AppError.Unexpected(java.io.IOException("disk full")))
         vm.export { block -> block(nullSink()) }
         val s = await { vm.state.first { !it.busy && it.message != null } }
-        assertEquals("Export failed: disk full. Nothing was written.", s.message)
+        assertEquals("Export failed: disk full. Nothing was written.", s.message.english())
     }
 
     @Test fun refusedFileSaysWhyAndChangesNothing() {
-        transfer.prepareResult = DataResult.Error(BackupFormatException("This file is not a Lattice export."))
+        transfer.prepareResult = DataResult.Error(BackupFormatException(BackupProblem.NOT_LATTICE))
         pick()
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertNull(s.pendingImport)
-        assertEquals("This file is not a Lattice export. Nothing was changed.", s.message)
+        assertEquals("This file isn't a Lattice export. Nothing was changed.", s.message.english())
         assertTrue(transfer.committed.isEmpty())
     }
 
@@ -155,7 +159,7 @@ class DataViewModelTest {
         vm.importFrom { throw java.io.IOException("gone") }
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertNull(s.pendingImport)
-        assertTrue(s.message!!.startsWith("Could not read"), s.message)
+        assertTrue(s.message.english()!!.startsWith("Could not read"), s.message.english())
     }
 
     @Test fun importAsksWithCountsThenCommitsOnConfirm() {
@@ -164,8 +168,8 @@ class DataViewModelTest {
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
         assertEquals(ImportPreview(entries = 1, people = 1, trackers = 12), preview)
-        assertEquals("Replace everything with: 1 entries, 1 people, 12 trackers?", preview.question)
-        assertNull(preview.photoWarning)
+        assertEquals("Replace everything with: 1 entry, 1 person, 12 trackers?", preview.question.english())
+        assertNull(preview.photoWarning.english())
         assertTrue(transfer.committed.isEmpty())
 
         vm.confirmImport()
@@ -208,7 +212,7 @@ class DataViewModelTest {
         pick()
         await { vm.state.first { it.pendingImport != null } }
         vm.confirmImport()
-        assertEquals("Import complete", await { vm.state.first { it.imported } }.importedMessage)
+        assertFalse(await { vm.state.first { it.imported } }.importPhotosPending)
     }
 
     @Test fun anImportWhosePhotosAreStillBeingRestoredSaysSo() {
@@ -219,10 +223,7 @@ class DataViewModelTest {
         await { model.state.first { it.pendingImport != null } }
         pending = true // the commit succeeded but its swap is still pending
         model.confirmImport()
-        assertEquals(
-            "Import complete. Some photos are still being restored; Lattice will try again when it restarts.",
-            await { model.state.first { it.imported } }.importedMessage,
-        )
+        assertTrue(await { model.state.first { it.imported } }.importPhotosPending)
     }
 
     @Test fun importOfAPhotolessBackupWarnsAboutRemoval() {
@@ -230,7 +231,7 @@ class DataViewModelTest {
         transfer.prepareResult = DataResult.Success(prepared(photos = 0))
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
-        assertEquals("This backup has no photos: your 2 photos will be removed.", preview.photoWarning)
+        assertEquals("This backup has no photos: your 2 photos will be removed.", preview.photoWarning.english())
     }
 
     @Test fun singularPhotoWarning() {
@@ -238,7 +239,7 @@ class DataViewModelTest {
         transfer.prepareResult = DataResult.Success(prepared(photos = 0))
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
-        assertEquals("This backup has no photos: your 1 photo will be removed.", preview.photoWarning)
+        assertEquals("This backup has no photos: your 1 photo will be removed.", preview.photoWarning.english())
     }
 
     @Test fun unreadablePhotoCountStillWarns() {
@@ -249,7 +250,7 @@ class DataViewModelTest {
         transfer.prepareResult = DataResult.Success(p)
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
-        assertEquals("This backup has no photos: your photos will be removed.", preview.photoWarning)
+        assertEquals("This backup has no photos: your photos will be removed.", preview.photoWarning.english())
     }
 
     @Test fun readFailureAfterPrepareDiscardsTheStaging() {
@@ -257,7 +258,7 @@ class DataViewModelTest {
         transfer.prepareResult = DataResult.Success(p)
         vm.importFrom { block -> block(BackupSource { -1 }); throw java.io.IOException("close failed") }
         val s = await { vm.state.first { !it.busy && it.message != null } }
-        assertTrue(s.message!!.startsWith("Could not read"), s.message)
+        assertTrue(s.message.english()!!.startsWith("Could not read"), s.message.english())
         assertNull(s.pendingImport)
         assertEquals(listOf(p), transfer.discarded)
     }
@@ -266,13 +267,13 @@ class DataViewModelTest {
         await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10)))) }
         transfer.prepareResult = DataResult.Success(prepared(photos = 3))
         pick()
-        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning)
+        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning.english())
     }
 
     @Test fun noWarningWhenThereAreNoPhotosToLose() {
         transfer.prepareResult = DataResult.Success(prepared(photos = 0))
         pick()
-        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning)
+        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning.english())
     }
 
     @Test fun cancelDiscardsTheStaging() {
@@ -333,7 +334,7 @@ class DataViewModelTest {
         vm.cancelImport()
         vm.importFrom { block -> block(BackupSource { -1 }); throw java.io.IOException("close failed") }
         val after = await { vm.state.first { !it.busy && it.message != null } }
-        assertTrue(after.message!!.startsWith("Could not read the file"), after.message)
+        assertTrue(after.message.english()!!.startsWith("Could not read the file"), after.message.english())
     }
 
     @Test fun aSecondPickDiscardsTheFirstStaging() {
@@ -356,7 +357,68 @@ class DataViewModelTest {
         vm.confirmImport()
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertFalse(s.imported)
-        assertEquals("Import failed: database error. Nothing was changed.", s.message)
+        assertEquals("Import failed: database error. Nothing was changed.", s.message.english())
         assertTrue(transfer.discarded.isEmpty()) // the commit cleans up after itself
+    }
+
+    // #110: the counts, refusals and fallbacks below come from string resources.
+
+    @Test fun confirmCountsEachPlural() {
+        assertEquals("Replace everything with: 1 entry, 2 people, 1 tracker?", ImportPreview(1, 2, 1).question.english())
+        assertEquals("Replace everything with: 3 entries, 1 person, 0 trackers?", ImportPreview(3, 1, 0).question.english())
+    }
+
+    @Test fun newerFormatNamesItsVersion() {
+        transfer.prepareResult = DataResult.Error(BackupFormatException(BackupProblem.NEWER_VERSION, version = 4))
+        pick()
+        assertEquals(
+            "This export was made by a newer version of Lattice (format 4). Update Lattice to import it. Nothing was changed.",
+            await { vm.state.first { !it.busy && it.message != null } }.message.english(),
+        )
+    }
+
+    @Test fun damagedFileShowsItsDetail() {
+        transfer.prepareResult = DataResult.Error(BackupFormatException(BackupProblem.DAMAGED, "entry 3 names a missing tracker"))
+        pick()
+        assertEquals(
+            "This Lattice export is incomplete or damaged: entry 3 names a missing tracker. Nothing was changed.",
+            await { vm.state.first { !it.busy && it.message != null } }.message.english(),
+        )
+    }
+
+    @Test fun exportFailureWithNoMessageSaysUnknownError() {
+        transfer.exportResult = DataResult.Error(java.io.IOException())
+        vm.export { block -> block(nullSink()) }
+        assertEquals("Export failed: unknown error. Nothing was written.", await { vm.state.first { !it.busy && it.message != null } }.message.english())
+    }
+
+    @Test fun commitFailureWithNoMessageSaysDatabaseError() {
+        transfer.prepareResult = DataResult.Success(prepared())
+        transfer.commitResult = DataResult.Error(IllegalStateException())
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        assertEquals("Import failed: database error. Nothing was changed.", await { vm.state.first { !it.busy && it.message != null } }.message.english())
+    }
+
+    @Test fun tooLargeExportSaysWhy() {
+        transfer.exportResult = DataResult.Error(BackupTooLargeException(BackupPart.JSON))
+        vm.export { block -> block(nullSink()) }
+        assertEquals(
+            "Export failed: This backup's journal data is too large to restore (over 64 MB). Nothing was written.",
+            await { vm.state.first { !it.busy && it.message != null } }.message.english(),
+        )
+    }
+
+    @Test fun pendingSwapIsWordedThroughItsWrapper() {
+        transfer.prepareResult = DataResult.Success(prepared())
+        transfer.commitResult = DataResult.Error(AppError.Unexpected(BackupFormatException(BackupProblem.SWAP_PENDING)))
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        assertEquals(
+            "Import failed: Photos from an earlier import are still being put in place. Restart Lattice and try again. Nothing was changed.",
+            await { vm.state.first { !it.busy && it.message != null } }.message.english(),
+        )
     }
 }

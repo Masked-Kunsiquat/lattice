@@ -137,4 +137,82 @@
     <string name="daylio_place">Place</string>
     <string name="daylio_context">Context</string>
     <string name="daylio_sleep_hours">Sleep hours</string>
+    <!-- Data screen messages (#110) -->
+    <plurals name="data_photos_left_out">
+        <item quantity="one">%1$d photo couldn't be included</item>
+        <item quantity="other">%1$d photos couldn't be included</item>
+    </plurals>
+    <string name="data_export_saved">Export saved.</string>
+    <string name="data_export_saved_left_out">Export saved. %1$s.</string>
+    <string name="data_export_failed">Export failed: %1$s. Nothing was written.</string>
+    <string name="data_read_failed_reason">Could not read the file: %1$s. Nothing was changed.</string>
+    <string name="data_read_failed">Could not read the file. Nothing was changed.</string>
+    <string name="data_refused">%1$s Nothing was changed.</string>
+    <string name="data_import_failed">Import failed: %1$s. Nothing was changed.</string>
+    <string name="data_folder_failed">Could not use that folder: %1$s.</string>
+    <string name="data_folder_lost">Backup folder no longer available — choose it again</string>
+    <string name="data_backup_stopped">Automatic backups have stopped. Last backup: %1$s.</string>
+    <string name="data_backup_none_yet">No automatic backup yet.</string>
+    <string name="data_backup_last_try">%1$s The last try failed on %2$s.</string>
+    <string name="data_photo_recovery_pending">Some photos are still being restored. Restart Lattice to try again.</string>
+    <string name="data_import_complete">Import complete</string>
+    <string name="data_import_photos_pending">Some photos are still being restored; Lattice will try again when it restarts.</string>
+    <string name="data_replace_question">Replace everything with: %1$s, %2$s, %3$s?</string>
+    <plurals name="data_entries_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="data_people_count">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="data_trackers_count">
+        <item quantity="one">%1$d tracker</item>
+        <item quantity="other">%1$d trackers</item>
+    </plurals>
+    <plurals name="data_photos_removed">
+        <item quantity="one">This backup has no photos: your %1$d photo will be removed.</item>
+        <item quantity="other">This backup has no photos: your %1$d photos will be removed.</item>
+    </plurals>
+    <string name="data_photos_removed_unknown">This backup has no photos: your photos will be removed.</string>
+    <!-- Backup refusals: BackupProblem, BackupPart (#110) -->
+    <string name="backup_not_text">This file isn't text, so it can't be a Lattice export.</string>
+    <string name="backup_not_json">This file isn't valid JSON, so it can't be a Lattice export.</string>
+    <string name="backup_not_lattice">This file isn't a Lattice export.</string>
+    <string name="backup_no_version">This Lattice export has no valid format version.</string>
+    <string name="backup_newer_version">This export was made by a newer version of Lattice (format %1$d). Update Lattice to import it.</string>
+    <string name="backup_damaged">This Lattice export is incomplete or damaged.</string>
+    <string name="backup_damaged_detail">This Lattice export is incomplete or damaged: %1$s.</string>
+    <string name="backup_not_a_zip">This file isn't a Lattice backup. Choose a Lattice export (.zip).</string>
+    <string name="backup_too_big">This file is too large to be a Lattice export.</string>
+    <string name="backup_damaged_zip">This zip file is damaged, so it can't be imported.</string>
+    <string name="backup_no_json">This zip has no backup.json, so it isn't a Lattice export.</string>
+    <string name="backup_unexpected_entry">This zip holds files a Lattice export never has, so it can't be imported.</string>
+    <string name="backup_missing_image">This Lattice export is missing one of its photos, so it can't be imported.</string>
+    <string name="backup_image_too_large">One of the photos in this export is too large (over 50 MB), so it can't be imported.</string>
+    <string name="backup_bad_image">One of the photos in this export can't be read, so it can't be imported.</string>
+    <string name="backup_key_failed">Photos can't be unlocked right now, so the import can't continue. Try again.</string>
+    <string name="backup_swap_pending">Photos from an earlier import are still being put in place. Restart Lattice and try again</string>
+    <string name="backup_zip_too_large">This backup is too large to restore (over 2 GB)</string>
+    <string name="backup_json_too_large">This backup's journal data is too large to restore (over 64 MB)</string>
+    <!-- Daylio refusals: DaylioProblem (#110) -->
+    <string name="daylio_problem_not_a_backup">This file isn't a Daylio backup.</string>
+    <string name="daylio_problem_damaged">This Daylio backup is damaged or incomplete.</string>
+    <string name="daylio_problem_already_imported">This Daylio backup is already in your journal.</string>
+    <string name="daylio_problem_too_much_photo_data">This backup has more photo data than Lattice can import.</string>
+    <string name="daylio_problem_sleep_missing">The Sleep tracker is missing or archived. Restore it, or map those activities another way.</string>
+    <!-- Daylio import messages (#110) -->
+    <plurals name="daylio_other_attachments">
+        <item quantity="one">%1$d other attachment</item>
+        <item quantity="other">%1$d other attachments</item>
+    </plurals>
+    <string name="daylio_confirm_question">Add %1$s and %2$s from Daylio?</string>
+    <string name="daylio_confirm_question_others">Add %1$s and %2$s from Daylio? %3$s can be saved to a folder afterwards.</string>
+    <string name="daylio_done">Imported %1$s.</string>
+    <string name="daylio_done_left_out">Imported %1$s. %2$s couldn't be included.</string>
+    <string name="daylio_attachments_saved">%1$s saved.</string>
+    <string name="daylio_attachments_failed_reason">The other attachments couldn't be saved: %1$s</string>
+    <string name="daylio_attachments_failed">The other attachments couldn't be saved.</string>
+    <string name="daylio_read_failed">Couldn't read this file. Try again.</string>
+    <string name="daylio_import_failed">The import didn't finish. Try again.</string>
 </resources>
