@@ -39,7 +39,7 @@ class JavaZipWalker internal constructor(
             }
             if (n > 0) input.unread(head, 0, n)
             if (n < 2 || head[0] != 'P'.code.toByte() || head[1] != 'K'.code.toByte()) {
-                throw DaylioFormatException(DAYLIO_NOT_A_BACKUP)
+                throw DaylioFormatException(DaylioProblem.NOT_A_BACKUP)
             }
             // Closing the zip releases its Inflater; the source itself belongs to the caller (SourceStream.close does nothing).
             ZipInputStream(input).use { zip ->
@@ -47,7 +47,7 @@ class JavaZipWalker internal constructor(
                 fun count(n: Int): Int {
                     if (n > 0) {
                         inflated += n
-                        if (inflated > inflatedCap) throw DaylioFormatException(DAYLIO_DAMAGED)
+                        if (inflated > inflatedCap) throw DaylioFormatException(DaylioProblem.DAMAGED)
                     }
                     return n
                 }
@@ -91,19 +91,19 @@ class JavaZipWalker internal constructor(
         } catch (e: ZipReadFailure) {
             val cause = e.cause
             if (cause is IOException && cause !is ZipException && cause !is EOFException && !counted.exceeded) throw cause
-            throw DaylioFormatException(DAYLIO_DAMAGED, cause)
+            throw DaylioFormatException(DaylioProblem.DAMAGED, cause)
         } catch (e: DaylioFormatException) {
             throw e
         } catch (e: ZipException) {
-            throw DaylioFormatException(DAYLIO_DAMAGED, e)
+            throw DaylioFormatException(DaylioProblem.DAMAGED, e)
         } catch (e: EOFException) {
-            throw DaylioFormatException(DAYLIO_DAMAGED, e)
+            throw DaylioFormatException(DaylioProblem.DAMAGED, e)
         } catch (e: IOException) {
-            if (counted.exceeded) throw DaylioFormatException(DAYLIO_DAMAGED, e)
+            if (counted.exceeded) throw DaylioFormatException(DaylioProblem.DAMAGED, e)
             throw e
         } catch (e: IllegalArgumentException) {
             // ZipInputStream's answer to a malformed entry name.
-            throw DaylioFormatException(DAYLIO_DAMAGED, e)
+            throw DaylioFormatException(DaylioProblem.DAMAGED, e)
         }
     }
 }

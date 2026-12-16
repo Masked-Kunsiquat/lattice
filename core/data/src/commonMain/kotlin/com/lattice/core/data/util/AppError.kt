@@ -1,5 +1,7 @@
 package com.lattice.core.data.util
 
+import com.lattice.core.data.daylio.DaylioProblem
+
 /**
  * A sealed class hierarchy representing structured application errors.
  * Replaces raw strings/throwables with domain-specific error objects.
@@ -22,6 +24,11 @@ sealed class AppError : Exception() {
         data class HandleTaken(val handle: String) : ValidationError()
         /** [tag] (lowercase, no `#`) already belongs to a tracker. */
         data class TagTaken(val tag: String) : ValidationError()
+
+        /** A Daylio import refused, and why: the settings screen words it. */
+        data class DaylioRefused(val problem: DaylioProblem) : ValidationError() {
+            override val message: String get() = problem.name
+        }
     }
 
     data class Unexpected(override val cause: Throwable?) : AppError()

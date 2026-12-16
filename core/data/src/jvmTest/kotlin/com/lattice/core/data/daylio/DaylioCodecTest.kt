@@ -14,8 +14,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DaylioCodecTest {
-    private val damaged = "This Daylio backup is damaged or incomplete."
-    private val notDaylio = "This file isn't a Daylio backup."
 
     @Test
     fun decodesPlainAndBase64Json() {
@@ -38,7 +36,7 @@ class DaylioCodecTest {
         val faces = (1..5).map { DaylioMood(it.toLong(), it).face() }
         assertEquals(listOf(Face.GREAT, Face.GOOD, Face.MEH, Face.BAD, Face.AWFUL), faces)
         val e = assertFailsWith<DaylioFormatException> { DaylioMood(6, 6).face() }
-        assertEquals(damaged, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
@@ -51,7 +49,7 @@ class DaylioCodecTest {
             document(tags = DaylioFixtures.tags + DaylioTag(13, "x", groupId = 99, order = 1, state = 0)),
         ).forEach { doc ->
             val e = assertFailsWith<DaylioFormatException> { DaylioCodec.decode(bytes(doc)) }
-            assertEquals(damaged, e.message)
+            assertEquals(DaylioProblem.DAMAGED, e.problem)
         }
     }
 
@@ -59,13 +57,13 @@ class DaylioCodecTest {
     fun refusesMissingRequiredField() {
         val obj = JsonObject(jsonOf(document()).filterKeys { it != "dayEntries" })
         val e = assertFailsWith<DaylioFormatException> { DaylioCodec.decode(bytes(obj)) }
-        assertEquals(damaged, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
     fun refusesNonJson() {
         val e = assertFailsWith<DaylioFormatException> { DaylioCodec.decode(byteArrayOf(1, 2, 3, -4, 5)) }
-        assertEquals(notDaylio, e.message)
+        assertEquals(DaylioProblem.NOT_A_BACKUP, e.problem)
     }
 
     @Test
@@ -78,5 +76,13 @@ class DaylioCodecTest {
     fun stateZeroIsActive() {
         assertFalse(DaylioTag(1, "a", 1, 1, state = 0).archived)
         assertTrue(DaylioTag(1, "a", 1, 1, state = 1).archived)
+    }
+
+    /** The screen goes back to choosing a file for these, and keeps the mapping for the rest. */
+    @Test fun everyFileProblemSaysSo() {
+        assertEquals(
+            setOf(DaylioProblem.NOT_A_BACKUP, DaylioProblem.DAMAGED, DaylioProblem.ALREADY_IMPORTED, DaylioProblem.TOO_MUCH_PHOTO_DATA),
+            DaylioProblem.entries.filter { it.aboutTheFile }.toSet(),
+        )
     }
 }

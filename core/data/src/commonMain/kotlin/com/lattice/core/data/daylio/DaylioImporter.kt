@@ -20,8 +20,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-const val DAYLIO_ALREADY_IMPORTED = "This Daylio backup is already in your journal."
-
 /** The largest photo member read for `PhotoStore.add`, which refuses anything bigger anyway. */
 const val DAYLIO_PHOTO_CAP: Int = 50 * 1024 * 1024
 
@@ -31,8 +29,6 @@ const val DAYLIO_PHOTO_CAP: Int = 50 * 1024 * 1024
  * otherwise fill the phone (code scanning alert 3, #78).
  */
 const val DAYLIO_PHOTO_WRITE_CAP: Long = DAYLIO_ZIP_CAP
-
-const val DAYLIO_TOO_MUCH_PHOTO_DATA = "This backup has more photo data than Lattice can import."
 
 /** What the confirm dialog counts: entries, image attachments, and other attachments. */
 data class DaylioSummary(val entries: Int, val photos: Int, val others: Int)
@@ -71,7 +67,7 @@ class DaylioImporter internal constructor(
     /** Test seam: runs inside the transaction before entry [index] is written. */
     internal var beforeEntry: (suspend (index: Int) -> Unit)? = null
 
-    /** The counts for the confirm dialog, or [DAYLIO_ALREADY_IMPORTED] when any entry is already here. */
+    /** The counts for the confirm dialog, or [DaylioProblem.ALREADY_IMPORTED] when any entry is already here. */
     suspend fun summarize(backup: DaylioBackup): DataResult<DaylioSummary> = dataCall {
         refuseDuplicates(backup)
         val used = usedAssets(backup)
@@ -93,7 +89,7 @@ class DaylioImporter internal constructor(
     ): DataResult<DaylioImportReport> = dataCall {
         refuseDuplicates(backup)
         val images = usedAssets(backup).filter { it.kind == AssetKind.IMAGE }
-        if (images.isNotEmpty() && !photosReady()) throw AppError.ValidationError.InvalidInput(PHOTOS_NOT_READY)
+        if (images.isNotEmpty() && !photosReady()) throw AppError.ValidationError.DaylioRefused(DaylioProblem.PHOTOS_NOT_READY)
         // One file per use: entry_photos.file_name is unique, so an asset two entries share (or two
         // asset rows with one checksum) is stored once for each.
         val uses = assetUses(backup)
@@ -119,13 +115,13 @@ class DaylioImporter internal constructor(
                             // every copy (a member's first has no size until it is stored), so the rows
                             // never commit over the cap. Copies already stored have no rows: the sweep
                             // removes them, and at most one copy goes past the cap first.
-                            if (photoBytes + perCopy > photoWriteCap) throw AppError.ValidationError.InvalidInput(DAYLIO_TOO_MUCH_PHOTO_DATA)
+                            if (photoBytes + perCopy > photoWriteCap) throw AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA)
                             storeOne(bytes)?.let { (ref, size) ->
                                 refs.addLast(ref)
                                 photoBytes += size
                                 perCopy = size
                             }
-                            if (photoBytes > photoWriteCap) throw AppError.ValidationError.InvalidInput(DAYLIO_TOO_MUCH_PHOTO_DATA)
+                            if (photoBytes > photoWriteCap) throw AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA)
                         }
                         onProgress(++done, total)
                     }
@@ -135,11 +131,11 @@ class DaylioImporter internal constructor(
             }
         } catch (e: DaylioFormatException) {
             // The file changed or broke since it was read: a user-facing message, nothing written.
-            throw AppError.ValidationError.InvalidInput(e.message ?: DAYLIO_DAMAGED)
+            throw AppError.ValidationError.DaylioRefused(e.problem)
         }
         // A photo member the first read found and this one didn't: the file changed. Refuse rather
         // than commit entries without their photos (a corrected retry would then be a duplicate).
-        if (images.any { it.id !in stored }) throw AppError.ValidationError.InvalidInput(DAYLIO_DAMAGED)
+        if (images.any { it.id !in stored }) throw AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED)
         val leftOut = total - stored.values.sumOf { it.size } // before the transaction takes them
         val written = withContext(NonCancellable) {
             journalPhotoLock.withLock { db.writeTransaction { writeAll(backup, rows, stored) } }
@@ -198,7 +194,7 @@ class DaylioImporter internal constructor(
                         taps += TrackerTap(c.trackerId, if (kinds[c.trackerId] == TrackerKind.COUNT) 1.0 else null)
                     ActivityChoice.NewTracker -> taps += TrackerTap(newIds.getValue(tagId), null)
                     is ActivityChoice.SleepHours ->
-                        taps += TrackerTap(sleepId ?: throw AppError.ValidationError.InvalidInput(SLEEP_MISSING), c.hours)
+                        taps += TrackerTap(sleepId ?: throw AppError.ValidationError.DaylioRefused(DaylioProblem.SLEEP_MISSING), c.hours)
                     ActivityChoice.Place -> tokens += "~" + tokenName(row.name)
                     ActivityChoice.Context -> tokens += "+" + tokenName(row.name)
                     ActivityChoice.Skip -> Unit
@@ -221,7 +217,7 @@ class DaylioImporter internal constructor(
 
     private suspend fun refuseDuplicates(backup: DaylioBackup) {
         if (journal.countOccurredAt(backup.document.dayEntries.map { it.datetime }) > 0) {
-            throw AppError.ValidationError.InvalidInput(DAYLIO_ALREADY_IMPORTED)
+            throw AppError.ValidationError.DaylioRefused(DaylioProblem.ALREADY_IMPORTED)
         }
     }
 
@@ -232,10 +228,4 @@ class DaylioImporter internal constructor(
     /** The assets some entry uses, each once. */
     private fun usedAssets(backup: DaylioBackup): List<DaylioAsset> =
         backup.document.dayEntries.flatMap { it.assets }.distinct().mapNotNull { backup.assets[it] }
-
-    private companion object {
-        const val PHOTOS_NOT_READY = "Some photos are still being restored. Restart Lattice to try again."
-
-        const val SLEEP_MISSING = "The Sleep tracker is missing or archived. Restore it, or map those activities another way."
-    }
 }

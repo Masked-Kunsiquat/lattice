@@ -28,7 +28,7 @@ private fun mimeFor(extension: String): String = when (extension) {
  * [create], unencrypted: only on the owner's request, into a folder they picked. Each is named by
  * the local date of the first entry (in time order) that holds it, numbered from 1 per date.
  * Each member path is written once, and at most [cap] bytes are written in all (a member that
- * inflates past it stops the copy with [DAYLIO_DAMAGED]). Returns how many were saved.
+ * inflates past it stops the copy with [DaylioProblem.DAMAGED]). Returns how many were saved.
  */
 suspend fun saveOtherAttachments(
     backup: DaylioBackup,
@@ -62,7 +62,7 @@ suspend fun saveOtherAttachments(
                         val n = member.read(buffer)
                         if (n < 0) break
                         if (n == 0) continue
-                        if (written + n > cap) throw DaylioFormatException(DAYLIO_DAMAGED)
+                        if (written + n > cap) throw DaylioFormatException(DaylioProblem.DAMAGED)
                         sink.write(buffer, 0, n)
                         written += n
                     }
@@ -71,9 +71,9 @@ suspend fun saveOtherAttachments(
             }
         }
         // A selected member the second read didn't find: the file changed since it was read.
-        if (names.isNotEmpty()) throw DaylioFormatException(DAYLIO_DAMAGED)
+        if (names.isNotEmpty()) throw DaylioFormatException(DaylioProblem.DAMAGED)
     } catch (e: DaylioFormatException) {
-        throw AppError.ValidationError.InvalidInput(e.message ?: DAYLIO_DAMAGED)
+        throw AppError.ValidationError.DaylioRefused(e.problem)
     }
     saved
 }

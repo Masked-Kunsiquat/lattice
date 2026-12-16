@@ -56,21 +56,21 @@ suspend fun readDaylio(
         zip.walk(source) { path, member ->
             // Every member's name is kept until the JSON is decoded: bound how many, and how long in all.
             nameChars += path.length
-            if (++members > memberCap || nameChars > DAYLIO_MEMBER_NAME_CHARS) throw DaylioFormatException(DAYLIO_DAMAGED)
+            if (++members > memberCap || nameChars > DAYLIO_MEMBER_NAME_CHARS) throw DaylioFormatException(DaylioProblem.DAMAGED)
             // Two members with one path: the importer could read a different copy from the one checked here.
-            if (!paths.add(path)) throw DaylioFormatException(DAYLIO_DAMAGED)
+            if (!paths.add(path)) throw DaylioFormatException(DaylioProblem.DAMAGED)
             if (path.endsWith(".daylio", ignoreCase = true)) {
                 // Two backups in one file: which one is meant can't be told, so neither is used.
-                if (json != null) throw DaylioFormatException(DAYLIO_DAMAGED)
-                json = member.readUpTo(jsonCap) ?: throw DaylioFormatException(DAYLIO_DAMAGED)
+                if (json != null) throw DaylioFormatException(DaylioProblem.DAMAGED)
+                json = member.readUpTo(jsonCap) ?: throw DaylioFormatException(DaylioProblem.DAMAGED)
             } else {
                 heads[path.substringAfterLast('/')] = path to member.readHead(16)
             }
         }
     }
-    val doc = DaylioCodec.decode(json ?: throw DaylioFormatException(DAYLIO_NOT_A_BACKUP))
+    val doc = DaylioCodec.decode(json ?: throw DaylioFormatException(DaylioProblem.NOT_A_BACKUP))
     val assets = doc.assets.associate { row ->
-        val (path, head) = heads[row.checksum] ?: throw DaylioFormatException(DAYLIO_DAMAGED)
+        val (path, head) = heads[row.checksum] ?: throw DaylioFormatException(DaylioProblem.DAMAGED)
         val (kind, ext) = sniff(head)
         row.id to DaylioAsset(row.id, path, kind, ext)
     }

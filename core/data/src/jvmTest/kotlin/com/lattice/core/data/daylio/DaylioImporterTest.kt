@@ -1,5 +1,6 @@
 package com.lattice.core.data.daylio
 
+import com.lattice.core.data.util.AppError
 import com.lattice.core.data.daylio.DaylioFixtures.JPEG
 import com.lattice.core.data.daylio.DaylioFixtures.checksum
 import com.lattice.core.data.daylio.DaylioFixtures.document
@@ -213,7 +214,7 @@ class DaylioImporterTest {
         val addsAfterFirst = store.adds
         val (backup, _) = backupOf(doc, members)
         val summary = importer.summarize(backup)
-        assertEquals("This Daylio backup is already in your journal.", (summary as DataResult.Error).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.ALREADY_IMPORTED), (summary as DataResult.Error).throwable)
         val second = run(doc, members)
         assertIs<DataResult.Error>(second)
         assertEquals(addsAfterFirst, store.adds)
@@ -234,7 +235,7 @@ class DaylioImporterTest {
         val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
         val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
         val result = blocked.import(backup, rowsFor(doc), open, walker)
-        assertEquals("Some photos are still being restored. Restart Lattice to try again.", (result as DataResult.Error).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.PHOTOS_NOT_READY), (result as DataResult.Error).throwable)
         assertEquals(0, store.adds)
         assertEquals(0, dao.entries().size)
     }
@@ -289,7 +290,7 @@ class DaylioImporterTest {
         )
         val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
         val result = capped.import(backup, rowsFor(doc), open, walker)
-        assertEquals(DAYLIO_TOO_MUCH_PHOTO_DATA, assertIs<DataResult.Error>(result).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA), assertIs<DataResult.Error>(result).throwable)
         // Checked before each copy: the third would pass the cap, so only two were written.
         assertEquals(2, store.adds)
         assertEquals(0, dao.entries().size)
@@ -306,7 +307,7 @@ class DaylioImporterTest {
         )
         val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG, "p/${checksum('b')}" to JPEG + byteArrayOf(1)))
         val result = capped.import(backup, rowsFor(doc), open, walker)
-        assertEquals(DAYLIO_TOO_MUCH_PHOTO_DATA, assertIs<DataResult.Error>(result).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA), assertIs<DataResult.Error>(result).throwable)
         assertEquals(0, dao.entries().size)
         assertEquals(0, dao.photos().size)
     }
@@ -359,7 +360,7 @@ class DaylioImporterTest {
             val again = DaylioImporter(other.db, other.journal, InMemoryPhotoStore(), other.clock)
             val open = openBytes(zip(doc))
             val result = again.import(readDaylio(open, walker), defaultRows(doc, other.trackers.all().first()), open, walker)
-            assertEquals(DAYLIO_ALREADY_IMPORTED, assertIs<DataResult.Error>(result).throwable.message)
+            assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.ALREADY_IMPORTED), assertIs<DataResult.Error>(result).throwable)
             assertEquals(2, other.db.backupDao().entries().size)
         } finally {
             other.close()
@@ -385,7 +386,7 @@ class DaylioImporterTest {
         // The picked file changed between reading and importing: the photo is gone.
         val changed = openBytes(zip(doc))
         val result = importer.import(backup, rowsFor(doc), changed, walker)
-        assertEquals(DAYLIO_DAMAGED, assertIs<DataResult.Error>(result).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED), assertIs<DataResult.Error>(result).throwable)
         assertEquals(0, dao.entries().size)
     }
 
