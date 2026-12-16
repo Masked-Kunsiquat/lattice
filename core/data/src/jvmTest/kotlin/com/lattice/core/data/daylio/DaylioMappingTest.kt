@@ -42,6 +42,16 @@ class DaylioMappingTest {
     }
 
     @Test
+    fun aRowMatchingAToggleStillKnowsItsClash() {
+        // Defaults to the toggle; switched to "New tracker" it must not make a second tracker with the same label.
+        val walk = tracker(5, "walk", TrackerKind.TOGGLE)
+        val row = defaultRows(docUsing(tag(10, "Walk")), listOf(sleep, walk)).single()
+        assertEquals(ActivityChoice.ExistingTracker(5), row.choice)
+        assertEquals(walk.label, row.clashLabel)
+        assertEquals("Walk (Daylio)", row.copy(choice = ActivityChoice.NewTracker).newTrackerLabel())
+    }
+
+    @Test
     fun sleepRangeMapsToSleepHours() {
         val row = defaultRows(docUsing(tag(10, "6-8 hours")), listOf(sleep)).single()
         assertEquals(ActivityChoice.SleepHours(7.0), row.choice)

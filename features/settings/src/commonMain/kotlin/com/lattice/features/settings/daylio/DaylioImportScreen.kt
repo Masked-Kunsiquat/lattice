@@ -66,7 +66,7 @@ fun DaylioImportScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val holding = state is DaylioImportState.Importing || state is DaylioImportState.Attachments ||
-        state is DaylioImportState.Done
+        state is DaylioImportState.SavingAttachments || state is DaylioImportState.Done
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = holding,
@@ -96,10 +96,13 @@ fun DaylioImportScreen(
                     onGroup = viewModel::setGroup,
                     onImport = { confirming = true },
                 )
-                is DaylioImportState.Importing -> Working(
-                    if (s.total > 0) "Adding photos: ${s.done} of ${s.total}" else "Working…",
-                    if (s.total > 0) s.done.toFloat() / s.total else null,
-                )
+                is DaylioImportState.Importing ->
+                    if (s.addingEntries) {
+                        Working("Adding entries…", null)
+                    } else {
+                        Working("Adding photos: ${s.done} of ${s.total}", s.done.toFloat() / s.total)
+                    }
+                DaylioImportState.SavingAttachments -> Working("Saving the other attachments…", null)
                 is DaylioImportState.Attachments, is DaylioImportState.Done -> Working("Imported.", 1f)
             }
         }
@@ -160,13 +163,16 @@ private fun Intro(enabled: Boolean, onPick: () -> Unit, error: String? = null) {
                 "Nothing in Lattice is replaced. Next you choose what each Daylio activity becomes.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        error?.let {
-            Card(Modifier.fillMaxWidth()) {
-                Text(it, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            }
-        }
+        error?.let { ErrorCard(it) }
         Button(onClick = onPick, enabled = enabled) { Text(if (error == null) "Choose Daylio backup" else "Choose another file") }
         if (!enabled) Text("Importing files is not available on this device.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun ErrorCard(message: String) {
+    Card(Modifier.fillMaxWidth()) {
+        Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -192,6 +198,9 @@ private fun MappingList(
     val byGroup = state.rows.groupBy { it.groupId }
     val trackers = state.existingTrackers
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.error?.let { error ->
+            item(key = "error") { ErrorCard("$error Nothing was added; your choices are kept.") }
+        }
         item {
             val s = state.summary
             Text(
