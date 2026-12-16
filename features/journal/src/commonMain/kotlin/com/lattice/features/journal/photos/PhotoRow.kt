@@ -32,12 +32,13 @@ import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.photo
-import com.lattice.features.journal.resources.photo_remove_n_of
 import com.lattice.features.journal.resources.photo_remove_title
 import com.lattice.features.journal.resources.photos
 import com.lattice.features.journal.resources.photos_add
 import com.lattice.features.journal.resources.remove
 import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.journal.resources.photo_remove_n_of
+import org.jetbrains.compose.resources.pluralStringResource
 
 private val ThumbSize = 96.dp
 
@@ -72,7 +73,7 @@ internal fun PhotoRow(
         ) {
             photos.forEachIndexed { index, photo ->
                 val label = photoLabel(index, photos.size)
-                val removeLabel = stringResource(Res.string.photo_remove_n_of, index + 1, photos.size)
+                val removeLabel = pluralStringResource(Res.plurals.photo_remove_n_of, photos.size, index + 1, photos.size)
                 Box(Modifier.size(ThumbSize)) {
                     thumb(photo, Modifier.size(ThumbSize).clip(RoundedCornerShape(8.dp)).semantics { contentDescription = label })
                     IconButton(

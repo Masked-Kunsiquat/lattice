@@ -26,17 +26,17 @@ import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.photo_count
-import com.lattice.features.journal.resources.photo_n_of
 import com.lattice.features.journal.resources.photo_open
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.journal.resources.photo_n_of
 
 /** Draws one photo with its content description (null: none of its own); a seam so tests need neither Koin nor Coil. */
 internal typealias PhotoSlot = @Composable (photo: PhotoRef, contentDescription: String?, modifier: Modifier) -> Unit
 
 /** The content description of photo [index] (0-based) of [count]. */
 @Composable
-internal fun photoLabel(index: Int, count: Int): String = stringResource(Res.string.photo_n_of, index + 1, count)
+internal fun photoLabel(index: Int, count: Int): String = pluralStringResource(Res.plurals.photo_n_of, count, index + 1, count)
 
 /** The default [PhotoSlot] for thumbnails: the stored 256 px thumbnail, cropped square. */
 internal val ThumbnailSlot: PhotoSlot = { photo, description, modifier ->
