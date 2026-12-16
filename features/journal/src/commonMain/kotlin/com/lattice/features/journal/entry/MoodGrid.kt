@@ -1,5 +1,7 @@
 package com.lattice.features.journal.entry
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +25,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.mood.Mood
 
+/** The grid's axes and border, drawn over [ColorScheme.surfaceVariant]. */
+internal fun ColorScheme.moodGridLines(): Color = outline
+
 /**
  * A 2D pad: valence on x (unpleasant to pleasant), energy on y (low at the bottom, high at the top).
  * Tap or drag to set [mood]; [onChange] gets values normalised by [Mood.fromGrid].
@@ -30,7 +35,7 @@ import com.lattice.core.data.mood.Mood
 @Composable
 fun MoodGrid(mood: Mood?, onChange: (Mood) -> Unit, modifier: Modifier = Modifier) {
     val current by rememberUpdatedState(onChange)
-    val axis = MaterialTheme.colorScheme.outlineVariant
+    val axis = MaterialTheme.colorScheme.moodGridLines()
     val dot = MaterialTheme.colorScheme.primary
     val description = if (mood == null) "Mood grid, not set" else "Mood grid, set"
     Box(

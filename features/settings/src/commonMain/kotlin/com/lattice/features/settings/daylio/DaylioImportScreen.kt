@@ -73,7 +73,7 @@ fun DaylioImportScreen(
         onBackCompleted = { /* an import is running or written: stay until the restart */ },
     )
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val pick = { documents?.openDocument { read -> viewModel.onFilePicked(read) } }
+    val pick: () -> Unit = { documents?.openDocument { read -> viewModel.onFilePicked(read) } }
 
     SubPageScaffold(
         modifier = modifier,
