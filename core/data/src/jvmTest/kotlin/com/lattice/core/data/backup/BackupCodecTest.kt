@@ -287,6 +287,17 @@ class BackupCodecTest {
         }
     }
 
+    @Test fun aTagTheParserMadeFromADottedCapitalIRestores() = runTest {
+        // "İ" lowercases to "i" plus a combining dot (U+0307): a tag Lattice itself writes from text.
+        ok(f.journal.saveEntry(null, EntryDraft("Trying #İz today", null, NOON)))
+        val doc = backup.snapshot()
+        val tag = "i\u0307z"
+        assertTrue(doc.trackers.any { it.tag == tag }, doc.trackers.map { it.tag }.toString())
+        val read = BackupCodec.decode(BackupCodec.encode(doc))
+        assertTrue(read.trackers.any { it.tag == tag })
+        assertIs<DataResult.Success<*>>(backup.replaceAll(read))
+    }
+
     @Test fun aTagOrHandleNoTextCanMatchIsRefused() = runTest {
         val doc = backup.snapshot()
         val walk = doc.trackers.single { it.tag == "walk" }
