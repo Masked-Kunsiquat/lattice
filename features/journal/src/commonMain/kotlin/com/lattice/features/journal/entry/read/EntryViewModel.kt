@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.GIFT_IDEA
@@ -27,6 +28,17 @@ import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.refusalText
+import com.lattice.core.ui.text.text
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.resources.message_nothing_found
+import com.lattice.features.journal.resources.message_pick_category
+import com.lattice.features.journal.resources.message_saved_to
+import com.lattice.features.journal.resources.message_saved_to_person
+import com.lattice.features.journal.text.text
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -82,7 +94,7 @@ sealed interface SuggestionCardState {
         val perPerson: List<PersonSuggestions>,
         val chosen: Map<Pair<Long, GroundedSuggestion>, SaveTarget> = emptyMap(),
     ) : SuggestionCardState
-    data class Failed(val message: String) : SuggestionCardState
+    data class Failed(val message: UiText) : SuggestionCardState
 }
 
 /** Where the on-device model stands for this screen. */
@@ -109,7 +121,7 @@ data class EntryUiState(
     /** Saves still writing; a second save for the same request is refused until its first ends. */
     val savesInFlight: Set<SaveRequest> = emptySet(),
     /** A one-shot snackbar message. */
-    val message: String? = null,
+    val message: UiText? = null,
 ) {
     /** "Find details" is shown only while suggestions are on. */
     val showFindDetails: Boolean get() = suggestionsEnabled == true
@@ -156,7 +168,7 @@ private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }.sorted(
 private const val MAX_PER_PERSON = 3
 
 /** Shown when a search ends with nothing to suggest (no people, or no grounded answer). */
-internal const val NOTHING_FOUND = "No details found."
+internal val NOTHING_FOUND: UiText = uiText(Res.string.message_nothing_found)
 
 class EntryViewModel(
     private val journal: JournalRepository,
@@ -375,7 +387,7 @@ class EntryViewModel(
                 // Never log the entry, the prompt or the answers: only what kind of failure it was.
                 val reason = (e as? OnDeviceAiException)?.reason
                 log.w { "find details failed: ${reason ?: e::class.simpleName}" }
-                SuggestionCardState.Failed((reason ?: OnDeviceAiException.Reason.FAILED).userMessage)
+                SuggestionCardState.Failed((reason ?: OnDeviceAiException.Reason.FAILED).text())
             }
             // The entry changed while the model ran: these suggestions describe text that is gone.
             val stale = journal.item(id).first()?.key() != key
@@ -404,7 +416,7 @@ class EntryViewModel(
                 ?.let { SaveTarget.Category(it.id, it.name) }
         }
         if (valid == null) {
-            _state.update { it.copy(message = "Pick a category.") }
+            _state.update { it.copy(message = uiText(Res.string.message_pick_category)) }
             return
         }
         // Remove the row before the write starts so a second tap on it cannot save it twice; an
@@ -412,7 +424,7 @@ class EntryViewModel(
         val group = (_state.value.card as? SuggestionCardState.Ready)?.perPerson
             ?.firstOrNull { it.person.id == personId && suggestion in it.items } ?: return
         if (text.trim().isEmpty()) {
-            _state.update { it.copy(message = "Write something to remember.") }
+            _state.update { it.copy(message = InputProblem.DETAIL_BLANK.text()) }
             return
         }
         val request = SaveRequest.Suggestion(personId, suggestion)
@@ -460,7 +472,7 @@ class EntryViewModel(
         job.cancel()
         findJob = null
         runKey = null
-        setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage))
+        setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.text()))
     }
 
     /**
@@ -520,7 +532,7 @@ class EntryViewModel(
         val entry = _state.value.entry ?: return onResult(false)
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {
-            _state.update { it.copy(message = "Write something to remember.") }
+            _state.update { it.copy(message = InputProblem.DETAIL_BLANK.text()) }
             return onResult(false)
         }
         if (request in _state.value.savesInFlight) return onResult(false)
@@ -536,10 +548,12 @@ class EntryViewModel(
                 _state.update { it.copy(savesInFlight = it.savesInFlight - request) }
             }
             val message = when (result) {
-                is DataResult.Success -> if (name != null) "Saved to $name · ${target.label}" else "Saved to ${target.label}"
+                is DataResult.Success ->
+                    if (name != null) uiText(Res.string.message_saved_to_person, name, target.label)
+                    else uiText(Res.string.message_saved_to, target.label)
                 is DataResult.Error -> {
                     log.e { "save to failed: ${result.throwable::class.simpleName}" }
-                    (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: "Couldn't save. Please try again."
+                    result.throwable.refusalText(uiText(Res.string.message_could_not_save))
                 }
                 DataResult.Loading -> null
             }

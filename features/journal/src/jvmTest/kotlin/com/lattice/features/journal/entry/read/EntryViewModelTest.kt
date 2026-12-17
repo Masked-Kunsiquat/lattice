@@ -15,6 +15,7 @@ import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
+import com.lattice.features.journal.english
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +114,7 @@ class EntryViewModelTest {
         val s = until { it.loaded && it.categories.isNotEmpty() }
         val likes = s.categories.first { it.name == "Likes" }
         vm.saveTo("@sam loves figs.", sam, SaveTarget.Category(likes.id, likes.name), "  loves figs ")
-        assertEquals("Saved to Sam · Likes", until { it.message != null }.message)
+        assertEquals("Saved to Sam · Likes", until { it.message != null }.message.english())
         val details = await { memory.memory(sam).first() }.categories.first { it.category.id == likes.id }.details
         assertEquals(1, details.size)
         assertEquals("loves figs", details.single().text)
@@ -128,7 +129,7 @@ class EntryViewModelTest {
         vm.open(id, suggest = false)
         until { it.loaded && it.people.isNotEmpty() }
         vm.saveTo("@sam wants a red scarf.", sam, SaveTarget.GiftIdea, "A red scarf")
-        assertEquals("Saved to Sam · Gift idea", until { it.message != null }.message)
+        assertEquals("Saved to Sam · Gift idea", until { it.message != null }.message.english())
         val gifts = await { memory.memory(sam).first() }.openGifts
         assertEquals(listOf("A red scarf"), gifts.map { it.text })
         assertEquals(null, gifts.single().occasion)
@@ -140,7 +141,7 @@ class EntryViewModelTest {
         vm.open(id, suggest = false)
         until { it.loaded && it.people.isNotEmpty() }
         vm.saveTo("@sam.", sam, SaveTarget.GiftIdea, "   ")
-        assertEquals("Write something to remember.", until { it.message != null }.message)
+        assertEquals("Write something to remember.", until { it.message != null }.message.english())
         assertTrue(await { memory.memory(sam).first() }.openGifts.isEmpty())
     }
 

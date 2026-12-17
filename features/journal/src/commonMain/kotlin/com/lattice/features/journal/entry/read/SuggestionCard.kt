@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ai.GroundedSuggestion
+import com.lattice.core.ui.text.text
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.edit
 import com.lattice.features.journal.resources.save
@@ -80,7 +81,7 @@ internal fun SuggestionCard(
                     Text(stringResource(Res.string.suggestions_loading))
                 }
                 is SuggestionCardState.Failed -> {
-                    Text(state.message, modifier = Modifier.testTag("suggestion-error"))
+                    Text(state.message.text(), modifier = Modifier.testTag("suggestion-error"))
                     TextButton(onClick = actions.onTryAgain) { Text(stringResource(Res.string.try_again)) }
                 }
                 is SuggestionCardState.Ready -> state.perPerson.forEach { group ->

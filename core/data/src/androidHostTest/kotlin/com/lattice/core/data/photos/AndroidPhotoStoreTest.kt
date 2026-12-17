@@ -3,6 +3,7 @@ package com.lattice.core.data.photos
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -28,8 +29,8 @@ class AndroidPhotoStoreTest {
     @Test fun addIsRefusedWhileAnImportSwapIsPending() = runTest {
         pending = true
         val error = assertIs<DataResult.Error>(store.add(byteArrayOf(1, 2, 3)))
-        val invalid = assertIs<AppError.ValidationError.InvalidInput>(error.throwable)
-        assertEquals("This photo can't be added right now.", invalid.message)
+        val refused = assertIs<AppError.ValidationError.Refused>(error.throwable)
+        assertEquals(InputProblem.PHOTO_CANT_ADD_NOW, refused.problem)
         assertTrue(files.dir.list().orEmpty().isEmpty())
 
         pending = false
@@ -72,9 +73,12 @@ class AndroidPhotoStoreTest {
         // A permanent refusal (PHOTO_CANT_ADD) leaves a Daylio photo out for good; memory may come back.
         val starved = AndroidPhotoStore(files, cipher, PhotoProcessor { throw OutOfMemoryError() }, awaitReady = {})
         val error = assertIs<DataResult.Error>(starved.add(byteArrayOf(1, 2, 3)))
-        assertEquals("This photo can't be added right now.", error.throwable.message)
+        assertEquals(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW), error.throwable)
         val encrypting = AndroidPhotoStore(files, PhotoCipher { throw OutOfMemoryError() }, processor, awaitReady = {})
-        assertEquals("This photo can't be added right now.", assertIs<DataResult.Error>(encrypting.add(byteArrayOf(1, 2, 3))).throwable.message)
+        assertEquals(
+            AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW),
+            assertIs<DataResult.Error>(encrypting.add(byteArrayOf(1, 2, 3))).throwable,
+        )
         assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty())
     }
 }

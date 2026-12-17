@@ -47,6 +47,7 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.MoodFaces
+import com.lattice.core.ui.text.text
 import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
@@ -241,7 +242,7 @@ internal fun CheckInContent(
 
         PhotoRow(photos = state.photos, adding = state.addingPhotos, enabled = state.photosEditable, onAdd = onAddPhotos, onRemove = onRemovePhoto)
 
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
 
         Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(stringResource(Res.string.save))

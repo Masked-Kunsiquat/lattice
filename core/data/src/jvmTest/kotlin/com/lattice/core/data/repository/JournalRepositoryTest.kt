@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.days
 import com.lattice.core.data.model.TrackerDay
@@ -136,7 +137,10 @@ class JournalRepositoryTest {
     @Test fun editingCheckInWithoutMoodIsRejected() = runTest {
         val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "a")))
         val result = journal.saveEntry(id, EntryDraft("b", null, clock.now()))
-        assertIs<AppError.ValidationError.InvalidInput>((result as DataResult.Error).throwable)
+        assertEquals(
+            InputProblem.CHECKIN_NEEDS_MOOD,
+            assertIs<AppError.ValidationError.Refused>((result as DataResult.Error).throwable).problem,
+        )
         assertEquals("a", journal.item(id).first()!!.text)
     }
 

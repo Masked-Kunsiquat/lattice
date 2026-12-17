@@ -18,8 +18,8 @@ sealed class NanoInitResult {
      */
     data class Downloading(val progressPct: Int) : NanoInitResult()
 
-    /** Init failed for an unexpected reason. [reason] is a human-readable description. */
-    data class Failed(val reason: String) : NanoInitResult()
+    /** Init failed; [problem] says why, and the settings screen words it. */
+    data class Failed(val problem: NanoSetupProblem) : NanoInitResult()
 
     /** The device does not meet the hardware/software requirements for Gemini Nano. */
     data object NotSupported : NanoInitResult()

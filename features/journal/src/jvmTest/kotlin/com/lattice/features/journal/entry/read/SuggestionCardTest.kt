@@ -19,6 +19,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ai.GIFT_IDEA
 import com.lattice.core.ai.GroundedSuggestion
 import com.lattice.core.data.model.PersonRef
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,7 +104,7 @@ class SuggestionCardTest {
 
     @Test fun failedCardShowsTryAgain() = runComposeUiTest {
         val message = "This entry is too long for suggestions."
-        val r = show(SuggestionCardState.Failed(message))
+        val r = show(SuggestionCardState.Failed(UiText.Raw(message)))
         onNodeWithText(message).assertExists()
         onNodeWithText("Try again").performClick()
         waitForIdle()

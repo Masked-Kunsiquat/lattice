@@ -13,6 +13,7 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -317,6 +318,14 @@ class DaylioImportViewModelTest {
                 assertEquals(problem.text(), (next as DaylioImportState.Mapping).error, problem.name)
             }
         }
+        // #118: a refusal that comes back wrapped is still about the file.
+        val wrapped = importFailed(m, AppError.DatabaseError.QueryError(AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED)))
+        assertEquals(DaylioProblem.DAMAGED.text().english(), (wrapped as DaylioImportState.Failed).message.english())
+        // A store refusal mid-import reads as its sentence, never its code name.
+        assertEquals(
+            "This photo can't be added right now.",
+            (importFailed(m, AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW)) as DaylioImportState.Mapping).error.english(),
+        )
         // Anything else keeps the mapping with the generic banner.
         assertEquals(
             "The import didn't finish. Try again.",

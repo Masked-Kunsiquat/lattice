@@ -48,8 +48,8 @@ interface BackupTransfer {
 
     /**
      * Sniffs JSON (`{`) or zip (`PK`), checks the document and stages its photos; changes nothing
-     * the app uses. A refused file is an error holding a [BackupFormatException] whose reason is
-     * fit to show the user.
+     * the app uses. A refused file is an error holding a [BackupFormatException]; its
+     * [BackupProblem] code is worded by the screen (settings' `ProblemText.kt`).
      */
     suspend fun prepareImport(source: BackupSource): DataResult<PreparedImport>
 

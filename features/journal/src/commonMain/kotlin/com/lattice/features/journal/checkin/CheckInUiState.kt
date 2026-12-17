@@ -5,6 +5,7 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.ui.text.UiText
 
 /**
  * One tracker on the board with its current tap state. [count] is meaningful for COUNT,
@@ -61,5 +62,5 @@ data class CheckInUiState(
     /** Every non-archived person, for the "more" list. */
     val allPeople: List<PersonChip> = emptyList(),
     /** A user-facing message when the last save failed; null otherwise. */
-    val error: String? = null,
+    val error: UiText? = null,
 )

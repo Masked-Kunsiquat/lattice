@@ -1,16 +1,16 @@
 package com.lattice.features.people.today
 
-import com.lattice.core.ui.text.UiText
-import com.lattice.features.people.resources.people_could_not_snooze
-import com.lattice.features.people.resources.people_could_not_unsnooze
-import com.lattice.core.ui.text.uiText
-import com.lattice.features.people.resources.Res
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.reminders.TodayPlan
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.people_could_not_snooze
+import com.lattice.features.people.resources.people_could_not_unsnooze
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

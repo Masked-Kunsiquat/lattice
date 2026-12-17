@@ -8,6 +8,7 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.repository.isTokenName
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -170,9 +171,13 @@ private fun String?.normalizedUnit(kind: TrackerKind): String? =
 
 internal fun DataResult<*>.trackerErrorOrNull(): TrackerError? = when (this) {
     is DataResult.Success, DataResult.Loading -> null
-    is DataResult.Error -> when (throwable) {
+    is DataResult.Error -> when (val e = throwable) {
         is AppError.ValidationError.TagTaken -> TrackerError.TagTaken
-        is AppError.ValidationError.InvalidInput -> TrackerError.InvalidTag
+        is AppError.ValidationError.Refused -> when (e.problem) {
+            InputProblem.TRACKER_TAG_INVALID -> TrackerError.InvalidTag
+            InputProblem.TRACKER_LABEL_BLANK -> TrackerError.BlankLabel
+            else -> TrackerError.Other
+        }
         else -> TrackerError.Other
     }
 }

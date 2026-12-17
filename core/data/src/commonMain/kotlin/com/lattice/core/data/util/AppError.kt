@@ -18,7 +18,6 @@ sealed class AppError : Exception() {
     }
 
     sealed class ValidationError : AppError() {
-        data class InvalidInput(override val message: String) : ValidationError()
         data class MissingField(val fieldName: String) : ValidationError()
         /** [handle] (lowercase, no `@`) already belongs to a person. */
         data class HandleTaken(val handle: String) : ValidationError()

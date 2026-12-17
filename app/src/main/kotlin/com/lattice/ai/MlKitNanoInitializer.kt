@@ -8,6 +8,7 @@ import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
+import com.lattice.core.ai.NanoSetupProblem
 import com.lattice.core.ai.OnDeviceAiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -39,7 +40,7 @@ class MlKitNanoInitializer(
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             log.w { "initNanoFlow: checkStatus threw ${e::class.simpleName}" }
-            emit(NanoInitResult.Failed("on-device AI couldn't be reached. Try again later"))
+            emit(NanoInitResult.Failed(NanoSetupProblem.UNREACHABLE))
             return@flow
         }
         when (status) {
@@ -83,21 +84,21 @@ class MlKitNanoInitializer(
                             }
                             is DownloadStatus.DownloadFailed -> {
                                 log.w { "initNanoFlow: download failed" }
-                                emit(NanoInitResult.Failed("the model download failed. Try again later"))
+                                emit(NanoInitResult.Failed(NanoSetupProblem.DOWNLOAD_FAILED))
                             }
                         }
                     }
                     .catch { e ->
                         if (e is CancellationException || e !is Exception) throw e
                         log.w { "initNanoFlow: download error ${e::class.simpleName}" }
-                        emit(NanoInitResult.Failed(e.toSetUpFragment()))
+                        emit(NanoInitResult.Failed(e.toSetUpProblem()))
                     }
                 emitAll(progress)
             }
 
             else -> {
                 log.w { "initNanoFlow: unknown feature status $status" }
-                emit(NanoInitResult.Failed("on-device AI couldn't be reached. Try again later"))
+                emit(NanoInitResult.Failed(NanoSetupProblem.UNREACHABLE))
             }
         }
     }
@@ -111,17 +112,17 @@ class MlKitNanoInitializer(
     } catch (e: Exception) {
         if (e is CancellationException) throw e
         log.w { "getTokenLimit failed: ${e::class.simpleName}" }
-        NanoInitResult.Failed("on-device AI couldn't be reached. Try again later")
+        NanoInitResult.Failed(NanoSetupProblem.UNREACHABLE)
     }
 
     private companion object {
         /** Fixed copy only: never the SDK's exception text. */
-        fun Throwable.toSetUpFragment(): String = when ((this as? GenAiException)?.let { mapGenAiErrorCode(it.errorCode) }) {
-            OnDeviceAiException.Reason.NOT_AVAILABLE -> "on-device AI isn't available on this phone"
-            OnDeviceAiException.Reason.NEEDS_UPDATE -> "a system update (AICore / Play services) is needed"
-            OnDeviceAiException.Reason.BUSY -> "on-device AI is busy. Try again in a moment"
-            OnDeviceAiException.Reason.QUOTA_EXCEEDED -> "today's limit was reached. Try again later"
-            else -> "the model download failed. Try again later"
+        fun Throwable.toSetUpProblem(): NanoSetupProblem = when ((this as? GenAiException)?.let { mapGenAiErrorCode(it.errorCode) }) {
+            OnDeviceAiException.Reason.NOT_AVAILABLE -> NanoSetupProblem.NOT_AVAILABLE
+            OnDeviceAiException.Reason.NEEDS_UPDATE -> NanoSetupProblem.NEEDS_UPDATE
+            OnDeviceAiException.Reason.BUSY -> NanoSetupProblem.BUSY
+            OnDeviceAiException.Reason.QUOTA_EXCEEDED -> NanoSetupProblem.QUOTA_EXCEEDED
+            else -> NanoSetupProblem.DOWNLOAD_FAILED
         }
 
         val log = Logger.withTag("MlKitNanoInitializer")

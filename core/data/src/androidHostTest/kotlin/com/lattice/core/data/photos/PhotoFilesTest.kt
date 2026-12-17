@@ -3,6 +3,7 @@ package com.lattice.core.data.photos
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -136,7 +137,7 @@ class PhotoFilesTest {
     fun oversizedSourceIsRefusedBeforeDecoding() = runTest {
         val result = store.add(ByteArray(50 * 1024 * 1024 + 1))
         val error = (result as DataResult.Error).throwable
-        assertEquals(AppError.ValidationError.InvalidInput("This photo can't be added."), error)
+        assertEquals(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD), error)
         assertEquals(0, processor.calls)
     }
 
@@ -161,9 +162,9 @@ class PhotoFilesTest {
     }
 
     @Test
-    fun undecodableSourceIsInvalidInput() = runTest {
+    fun undecodableSourceIsRefused() = runTest {
         val refusing = AndroidPhotoStore(files, cipher, PhotoProcessor { null })
         val error = (refusing.add(ByteArray(3)) as DataResult.Error).throwable
-        assertNotNull(error as? AppError.ValidationError.InvalidInput)
+        assertEquals(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD), error)
     }
 }

@@ -12,6 +12,7 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -121,7 +122,7 @@ class SampleDataTest {
     /** Refuses the first image the seeder offers (its bytes start with 0). */
     private class RefuseFirst(private val inner: InMemoryPhotoStore = InMemoryPhotoStore()) : PhotoStore by inner {
         override suspend fun add(bytes: ByteArray): DataResult<com.lattice.core.data.photos.StoredPhoto> =
-            if (bytes[0] == 0.toByte()) DataResult.Error(AppError.ValidationError.InvalidInput("This photo can't be added.")) else inner.add(bytes)
+            if (bytes[0] == 0.toByte()) DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD)) else inner.add(bytes)
     }
 
     @Test fun aRefusedPhotoIsSkipped() {

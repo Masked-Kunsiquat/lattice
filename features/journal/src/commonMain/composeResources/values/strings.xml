@@ -152,4 +152,21 @@
     <string name="contact_in_person">In person</string>
     <string name="contact_call">Call</string>
     <string name="contact_messages">Messages</string>
+    <string name="message_could_not_save">Couldn't save. Please try again.</string>
+    <string name="message_could_not_delete">Couldn't delete. Please try again.</string>
+    <string name="message_could_not_add_person">Couldn't add this person. Please try again.</string>
+    <string name="message_handle_taken">Handle @%1$s is already taken</string>
+    <string name="message_nothing_found">No details found.</string>
+    <string name="message_pick_category">Pick a category.</string>
+    <string name="message_saved_to_person">Saved to %1$s · %2$s</string>
+    <string name="message_saved_to">Saved to %1$s</string>
+    <string name="message_photos_while_saving">Photos can't be changed while saving.</string>
+    <string name="message_settle_failed">Couldn't check whether your last save went through. Tap Save to check again.</string>
+    <string name="suggestion_not_available">Suggestions aren't available right now. Check Settings → Suggestions.</string>
+    <string name="suggestion_busy">Suggestions are busy. Try again in a moment.</string>
+    <string name="suggestion_quota_exceeded">Suggestions have hit today's limit. Try again later.</string>
+    <string name="suggestion_background_blocked">Suggestions only work while Lattice is open on screen.</string>
+    <string name="suggestion_request_too_large">This entry is too long for suggestions. You can still save details by long-pressing a sentence.</string>
+    <string name="suggestion_needs_update">Suggestions need a system update (AICore / Play services).</string>
+    <string name="suggestion_failed">Couldn't find details this time. Try again.</string>
 </resources>

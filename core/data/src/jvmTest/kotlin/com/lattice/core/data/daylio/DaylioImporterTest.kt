@@ -1,6 +1,5 @@
 package com.lattice.core.data.daylio
 
-import com.lattice.core.data.util.AppError
 import com.lattice.core.data.daylio.DaylioFixtures.JPEG
 import com.lattice.core.data.daylio.DaylioFixtures.checksum
 import com.lattice.core.data.daylio.DaylioFixtures.document
@@ -17,7 +16,9 @@ import com.lattice.core.data.photos.StoredPhoto
 import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
 import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -250,6 +251,21 @@ class DaylioImporterTest {
         val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
         val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
         assertIs<DataResult.Error>(importer.import(backup, rowsFor(doc), open, walker))
+        assertEquals(0, dao.entries().size)
+    }
+
+    /** Only PHOTO_CANT_ADD leaves a photo out: "can't be added right now" stops the import. */
+    @Test
+    fun aRefusalForNowAbortsWithNothingWritten() = runTest {
+        val busy = object : PhotoStore by InMemoryPhotoStore() {
+            override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> =
+                DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW))
+        }
+        val importer = DaylioImporter(f.db, f.journal, busy, f.clock)
+        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG))
+        val error = assertIs<DataResult.Error>(importer.import(backup, rowsFor(doc), open, walker))
+        assertEquals(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW), error.throwable)
         assertEquals(0, dao.entries().size)
     }
 

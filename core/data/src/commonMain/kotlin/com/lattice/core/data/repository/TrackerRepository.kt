@@ -4,6 +4,7 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.Flow
 
 /** Trackers. Archiving hides a tracker from the board; its events keep resolving in history. */
@@ -20,14 +21,14 @@ class TrackerRepository(private val db: LatticeDatabase) {
      * Inserts [t] when its id is 0, else updates it, and returns the row id. The tag is trimmed and
      * lowercased and must be letters, digits or `_` (what the parser can match) and not held by
      * another tracker; the label must not be blank. Those failures are
-     * [AppError.ValidationError.InvalidInput] (a duplicate tag is [AppError.ValidationError.TagTaken]); an unknown non-zero id is [AppError.DatabaseError.NotFound].
+     * [AppError.ValidationError.Refused] (a duplicate tag is [AppError.ValidationError.TagTaken]); an unknown non-zero id is [AppError.DatabaseError.NotFound].
      */
     suspend fun upsert(t: TrackerEntity): DataResult<Long> = dataCall {
         val tag = t.tag.trim().lowercase()
         if (!isTokenName(tag)) {
-            throw AppError.ValidationError.InvalidInput("Tag may contain only letters, digits and _")
+            throw AppError.ValidationError.Refused(InputProblem.TRACKER_TAG_INVALID)
         }
-        if (t.label.isBlank()) throw AppError.ValidationError.InvalidInput("Label is blank")
+        if (t.label.isBlank()) throw AppError.ValidationError.Refused(InputProblem.TRACKER_LABEL_BLANK)
         val row = t.copy(tag = tag)
         db.writeTransaction {
             val holder = dao.getByTag(tag)

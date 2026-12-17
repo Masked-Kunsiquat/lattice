@@ -1,9 +1,9 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -57,6 +57,27 @@ class RelationshipRepositoryTest {
     @Test
     fun selfLinkRejected() = runTest {
         assertInvalid(repo.link(sam, sam, "friend", "friend"), InputProblem.LINK_TO_SELF)
+    }
+
+    @Test
+    fun blankConnectionRejected() = runTest {
+        assertInvalid(repo.link(sam, jo, " ", "friend"), InputProblem.CONNECTION_BLANK)
+        val id = ok(repo.link(sam, jo, "friend", "friend"))
+        assertInvalid(repo.editLink(id, sam, "friend", ""), InputProblem.CONNECTION_BLANK)
+    }
+
+    @Test
+    fun editByAnOutsiderRejected() = runTest {
+        val lee = ok(f.people.create("Lee", "lee"))
+        val id = ok(repo.link(sam, jo, "friend", "friend"))
+        assertInvalid(repo.editLink(id, lee, "friend", "friend"), InputProblem.NOT_IN_LINK)
+    }
+
+    @Test
+    fun blankLabelNameRejected() = runTest {
+        assertInvalid(repo.addLabel("  "), InputProblem.LABEL_NAME_BLANK)
+        val id = ok(repo.addLabel("neighbour"))
+        assertInvalid(repo.renameLabel(id, ""), InputProblem.LABEL_NAME_BLANK)
     }
 
     @Test

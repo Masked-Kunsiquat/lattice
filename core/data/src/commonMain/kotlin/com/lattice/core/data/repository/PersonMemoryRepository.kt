@@ -1,6 +1,5 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.dao.DetailRow
@@ -19,6 +18,7 @@ import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -28,8 +28,8 @@ import kotlin.time.Instant
 
 /**
  * What the user remembers about a person: facts under categories, dates and gifts. Every write is
- * one transaction; bad input is an [AppError.ValidationError.InvalidInput] with a message fit to
- * show. Text is stored trimmed.
+ * one transaction; bad input is an [AppError.ValidationError.Refused] carrying an [InputProblem]
+ * code, which core/ui words (`InputProblem.text()`). Text is stored trimmed.
  */
 class PersonMemoryRepository(
     private val db: LatticeDatabase,

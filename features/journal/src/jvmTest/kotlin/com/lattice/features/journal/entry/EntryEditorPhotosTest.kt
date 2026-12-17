@@ -8,8 +8,8 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.features.journal.english
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
-import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.photos.toSaved
@@ -99,7 +99,7 @@ class EntryEditorPhotosTest {
         store.fail = true
         vm.addPhotos(listOf(source(1)))
         val s = await { vm.state.first { it.error != null } }
-        assertEquals("This photo can't be added.", s.error)
+        assertEquals("This photo can't be added.", s.error.english())
         assertTrue(s.photos.isEmpty())
         assertFalse(s.addingPhotos)
     }
@@ -110,7 +110,7 @@ class EntryEditorPhotosTest {
         await { vm.state.first { it.loaded } }
         vm.addPhotos(listOf(source(1), { error("gone") }, source(3)))
         val s = await { vm.state.first { it.error != null && !it.addingPhotos } }
-        assertEquals("This photo can't be added.", s.error)
+        assertEquals("This photo can't be added.", s.error.english())
         assertEquals(2, s.photos.size)
     }
 
@@ -268,7 +268,7 @@ class EntryEditorPhotosTest {
         vm.removePhoto(photo.fileName)
         val after = vm.state.value
         assertEquals(listOf(photo), after.photos)
-        assertEquals(PHOTO_SAVING_ERROR, after.error)
+        assertEquals("Photos can't be changed while saving.", after.error.english())
         assertFalse(after.photosEditable)
     }
 
