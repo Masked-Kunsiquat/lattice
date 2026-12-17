@@ -233,7 +233,7 @@ class PersonViewModelTest {
         await { vm.state.first { it.memory != null } }
         var done = false
         vm.addDate("Birthday", 2, 30, null, true, 3) { done = true }
-        assertEquals("That day doesn't exist in that month.", await { vm.message.first { it != null } })
+        assertEquals("That day doesn't exist in that month.", await { vm.message.first { it != null } }.english())
         assertEquals(false, done)
     }
 
@@ -284,7 +284,7 @@ class PersonViewModelTest {
         await { vm.state.first { it.loaded } }
         var done = false
         vm.link(sam, "friend", "friend") { done = true }
-        assertEquals("A person cannot be linked to themselves.", await { vm.message.first { it != null } })
+        assertEquals("A person cannot be linked to themselves.", await { vm.message.first { it != null } }.english())
         assertEquals(false, done)
     }
 }

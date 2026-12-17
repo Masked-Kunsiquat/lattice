@@ -159,4 +159,11 @@
     <string name="today_snooze_tomorrow">Tomorrow</string>
     <string name="today_snooze_week">1 week</string>
     <string name="today_unsnooze">Unsnooze</string>
+    <!-- View-model messages (#110) -->
+    <string name="people_could_not_save">Could not save.</string>
+    <string name="people_could_not_delete">Could not delete.</string>
+    <string name="people_could_not_archive">Could not archive.</string>
+    <string name="people_could_not_unarchive">Could not unarchive.</string>
+    <string name="people_could_not_snooze">Could not snooze.</string>
+    <string name="people_could_not_unsnooze">Could not unsnooze.</string>
 </resources>

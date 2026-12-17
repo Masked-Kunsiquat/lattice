@@ -1,5 +1,7 @@
 package com.lattice.features.people.page
 
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -185,7 +187,7 @@ fun PersonContent(
     actions: PersonActions,
     today: LocalDate,
     editError: EditError?,
-    message: String?,
+    message: UiText?,
     onMessageShown: () -> Unit,
     onOpenEntry: (Long) -> Unit,
     onOpenPerson: (Long) -> Unit,
@@ -195,6 +197,7 @@ fun PersonContent(
     onManageCategories: () -> Unit = {},
     dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
+    val messageText = message?.text()
     val page = state.page
     val memory = state.memory
     val relationships = state.relationships
@@ -207,9 +210,9 @@ fun PersonContent(
     // Saveable (as kind and id), so a rotation keeps the dialog and what was typed in it.
     var dialog by rememberSaveable(stateSaver = memoryDialogSaver(state)) { mutableStateOf<MemoryDialog?>(null) }
 
-    LaunchedEffect(message, dialog == null) {
-        if (message != null && dialog == null) {
-            snackbar.showSnackbar(message)
+    LaunchedEffect(messageText, dialog == null) {
+        if (messageText != null && dialog == null) {
+            snackbar.showSnackbar(messageText)
             onMessageShown()
         }
     }
@@ -329,7 +332,7 @@ fun PersonContent(
             categories = visibleCategories,
             initialCategoryId = d.categoryId,
             initialText = "",
-            error = message,
+            error = messageText,
             onSave = { categoryId, text -> actions.addDetail(categoryId, text, closer()) },
             onDelete = null,
             onDismiss = ::closeDialog,
@@ -339,7 +342,7 @@ fun PersonContent(
             categories = visibleCategories,
             initialCategoryId = d.detail.categoryId,
             initialText = d.detail.text,
-            error = message,
+            error = messageText,
             onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
             onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
             onDismiss = ::closeDialog,
@@ -347,7 +350,7 @@ fun PersonContent(
         MemoryDialog.AddDate -> DateDialog(
             initial = null,
             defaultMonth = today.month.ordinal + 1,
-            error = message,
+            error = messageText,
             onSave = { label, month, day, year, yearly, headsUp ->
                 actions.addDate(label, month, day, year, yearly, headsUp, closer())
             },
@@ -357,7 +360,7 @@ fun PersonContent(
         is MemoryDialog.EditDate -> DateDialog(
             initial = d.date,
             defaultMonth = d.date.month,
-            error = message,
+            error = messageText,
             onSave = { label, month, day, year, yearly, headsUp ->
                 actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, closer())
             },
@@ -369,7 +372,7 @@ fun PersonContent(
             initial = null,
             today = today,
             givenBefore = actions::givenBefore,
-            error = message,
+            error = messageText,
             onSave = { text, occasion, _, _, _ -> actions.addGift(text, occasion, closer()) },
             onDelete = null,
             onDismiss = ::closeDialog,
@@ -379,7 +382,7 @@ fun PersonContent(
             initial = d.gift,
             today = today,
             givenBefore = null,
-            error = message,
+            error = messageText,
             onSave = { text, occasion, status, bought, given ->
                 actions.editGift(d.gift.id, text, occasion, status, bought, given, closer())
             },
@@ -389,7 +392,7 @@ fun PersonContent(
         MemoryDialog.Labels -> LabelsDialog(
             all = state.allLabels,
             initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
-            error = message,
+            error = messageText,
             onSave = { ids -> actions.setLabels(ids, closer()) },
             onManage = { closeDialog(); onManageLabels() },
             onDismiss = ::closeDialog,
@@ -400,7 +403,7 @@ fun PersonContent(
                 personName = name,
                 candidates = state.others.filter { it.id !in linked },
                 editing = null,
-                error = message,
+                error = messageText,
                 onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs, closer()) },
                 onDismiss = ::closeDialog,
             )
@@ -409,7 +412,7 @@ fun PersonContent(
             personName = name,
             candidates = emptyList(),
             editing = d.link,
-            error = message,
+            error = messageText,
             onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs, closer()) },
             onDismiss = ::closeDialog,
         )
@@ -423,7 +426,7 @@ fun PersonContent(
         MemoryDialog.StayInTouch -> StayInTouchDialog(
             personName = name,
             current = state.stayInTouch,
-            error = message,
+            error = messageText,
             onSave = { weeks -> actions.setStayInTouch(weeks, closer()) },
             onDismiss = ::closeDialog,
         )

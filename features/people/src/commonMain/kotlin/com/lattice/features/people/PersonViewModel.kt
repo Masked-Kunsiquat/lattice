@@ -1,5 +1,12 @@
 package com.lattice.features.people
 
+import com.lattice.core.ui.text.UiText
+import com.lattice.features.people.resources.people_could_not_save
+import com.lattice.features.people.resources.people_could_not_delete
+import com.lattice.features.people.resources.people_could_not_archive
+import com.lattice.features.people.resources.people_could_not_unarchive
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.people.resources.Res
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.GiftStatus
@@ -112,10 +119,10 @@ class PersonViewModel(
         }
     }
 
-    private val _message = MutableStateFlow<String?>(null)
+    private val _message = MutableStateFlow<UiText?>(null)
 
     /** A one-line failure for the screen to show, or null. */
-    val message: StateFlow<String?> = _message.asStateFlow()
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     fun clearMessage() {
         _message.value = null
@@ -129,7 +136,7 @@ class PersonViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _message.value = if (archived) "Could not archive." else "Could not unarchive."
+                _message.value = if (archived) uiText(Res.string.people_could_not_archive) else uiText(Res.string.people_could_not_unarchive)
             }
         }
     }
@@ -138,7 +145,7 @@ class PersonViewModel(
     override fun delete() {
         val id = personId.value ?: return
         viewModelScope.launch {
-            if (people.delete(id) is DataResult.Error) _message.value = "Could not delete."
+            if (people.delete(id) is DataResult.Error) _message.value = uiText(Res.string.people_could_not_delete)
         }
     }
 
@@ -148,12 +155,12 @@ class PersonViewModel(
      * Runs [steps] in order and stops at the first failure, which becomes [message]: a validation
      * error's own words, else [fallback]. [onDone] runs only when every step succeeded.
      */
-    private fun perform(fallback: String, onDone: () -> Unit = {}, vararg steps: suspend () -> DataResult<*>) {
+    private fun perform(fallback: UiText, onDone: () -> Unit = {}, vararg steps: suspend () -> DataResult<*>) {
         viewModelScope.launch {
             for (step in steps) {
                 val result = step()
                 if (result is DataResult.Error) {
-                    _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: fallback
+                    _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message?.let(UiText::Raw) ?: fallback
                     return@launch
                 }
             }
@@ -167,7 +174,7 @@ class PersonViewModel(
      * An Add save: ignored while another Add (detail, date or gift) is still being written, so a
      * double tap cannot insert twice. The flag clears on success and on failure.
      */
-    private fun performAdd(fallback: String, onDone: () -> Unit, step: suspend () -> DataResult<*>) {
+    private fun performAdd(fallback: UiText, onDone: () -> Unit, step: suspend () -> DataResult<*>) {
         if (addPending) return
         addPending = true
         viewModelScope.launch {
@@ -177,7 +184,7 @@ class PersonViewModel(
                 addPending = false
             }
             if (result is DataResult.Error) {
-                _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: fallback
+                _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message?.let(UiText::Raw) ?: fallback
             } else {
                 onDone()
             }
@@ -189,13 +196,13 @@ class PersonViewModel(
     }
 
     override fun addDetail(categoryId: Long, text: String, onDone: () -> Unit) = withPerson { id ->
-        performAdd("Could not save.", onDone) { memoryRepo.addDetail(id, categoryId, text) }
+        performAdd(uiText(Res.string.people_could_not_save), onDone) { memoryRepo.addDetail(id, categoryId, text) }
     }
 
     override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) =
-        perform("Could not save.", onDone, { memoryRepo.editDetail(id, text, categoryId) })
+        perform(uiText(Res.string.people_could_not_save), onDone, { memoryRepo.editDetail(id, text, categoryId) })
 
-    override fun deleteDetail(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteDetail(id) })
+    override fun deleteDetail(id: Long) = perform(uiText(Res.string.people_could_not_delete), {}, { memoryRepo.deleteDetail(id) })
 
     override fun addDate(
         label: String,
@@ -206,7 +213,7 @@ class PersonViewModel(
         headsUpDays: Int?,
         onDone: () -> Unit,
     ) = withPerson { id ->
-        performAdd("Could not save.", onDone) { memoryRepo.addDate(id, label, month, day, year, repeatsYearly, headsUpDays) }
+        performAdd(uiText(Res.string.people_could_not_save), onDone) { memoryRepo.addDate(id, label, month, day, year, repeatsYearly, headsUpDays) }
     }
 
     override fun editDate(
@@ -218,12 +225,12 @@ class PersonViewModel(
         repeatsYearly: Boolean,
         headsUpDays: Int?,
         onDone: () -> Unit,
-    ) = perform("Could not save.", onDone, { memoryRepo.editDate(id, label, month, day, year, repeatsYearly, headsUpDays) })
+    ) = perform(uiText(Res.string.people_could_not_save), onDone, { memoryRepo.editDate(id, label, month, day, year, repeatsYearly, headsUpDays) })
 
-    override fun deleteDate(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteDate(id) })
+    override fun deleteDate(id: Long) = perform(uiText(Res.string.people_could_not_delete), {}, { memoryRepo.deleteDate(id) })
 
     override fun addGift(text: String, occasion: String?, onDone: () -> Unit) = withPerson { id ->
-        performAdd("Could not save.", onDone) { memoryRepo.addGift(id, text, occasion) }
+        performAdd(uiText(Res.string.people_could_not_save), onDone) { memoryRepo.addGift(id, text, occasion) }
     }
 
     /** Text, occasion, status and both dates as the dialog shows them, in one write. */
@@ -236,18 +243,18 @@ class PersonViewModel(
         givenOn: LocalDate?,
         onDone: () -> Unit,
     ) = perform(
-        "Could not save.",
+        uiText(Res.string.people_could_not_save),
         onDone,
         { memoryRepo.updateGift(id, text, occasion, status, boughtOn, givenOn) },
     )
 
     override fun setGiftStatus(id: Long, status: GiftStatus) =
-        perform("Could not save.", {}, { memoryRepo.setGiftStatus(id, status) })
+        perform(uiText(Res.string.people_could_not_save), {}, { memoryRepo.setGiftStatus(id, status) })
 
     override fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?) =
-        perform("Could not save.", {}, { memoryRepo.setGiftDate(id, boughtOn, givenOn) })
+        perform(uiText(Res.string.people_could_not_save), {}, { memoryRepo.setGiftDate(id, boughtOn, givenOn) })
 
-    override fun deleteGift(id: Long) = perform("Could not delete.", {}, { memoryRepo.deleteGift(id) })
+    override fun deleteGift(id: Long) = perform(uiText(Res.string.people_could_not_delete), {}, { memoryRepo.deleteGift(id) })
 
     /** Up to three given gifts, for the gift dialog's hint. */
     override suspend fun givenBefore(): List<String> {
@@ -258,21 +265,21 @@ class PersonViewModel(
     // --- Relationships and stay in touch ---
 
     override fun setLabels(labelIds: Set<Long>, onDone: () -> Unit) = withPerson { id ->
-        perform("Could not save.", onDone, { relationshipRepo.setPersonLabels(id, labelIds) })
+        perform(uiText(Res.string.people_could_not_save), onDone, { relationshipRepo.setPersonLabels(id, labelIds) })
     }
 
     override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) = withPerson { id ->
-        perform("Could not save.", onDone, { relationshipRepo.link(id, otherId, otherIs, personIsToOther) })
+        perform(uiText(Res.string.people_could_not_save), onDone, { relationshipRepo.link(id, otherId, otherIs, personIsToOther) })
     }
 
     override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) = withPerson { id ->
-        perform("Could not save.", onDone, { relationshipRepo.editLink(linkId, id, otherIs, personIsToOther) })
+        perform(uiText(Res.string.people_could_not_save), onDone, { relationshipRepo.editLink(linkId, id, otherIs, personIsToOther) })
     }
 
-    override fun unlink(linkId: Long) = perform("Could not delete.", {}, { relationshipRepo.unlink(linkId) })
+    override fun unlink(linkId: Long) = perform(uiText(Res.string.people_could_not_delete), {}, { relationshipRepo.unlink(linkId) })
 
     /** Null turns it off ("Stop for Sam"). */
     override fun setStayInTouch(weeks: Int?, onDone: () -> Unit) = withPerson { id ->
-        perform("Could not save.", onDone, { reminders.setStayInTouch(id, weeks) })
+        perform(uiText(Res.string.people_could_not_save), onDone, { reminders.setStayInTouch(id, weeks) })
     }
 }

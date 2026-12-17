@@ -1,5 +1,10 @@
 package com.lattice.features.people
 
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
+import com.lattice.features.people.resources.people_could_not_save
+import com.lattice.features.people.resources.people_could_not_delete
+import com.lattice.core.ui.text.uiText
 import org.jetbrains.compose.resources.getString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,24 +93,24 @@ class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewMode
     val categories: StateFlow<List<DetailCategory>> = memory.categories()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     fun clearMessage() {
         _message.value = null
     }
 
-    override fun add(name: String, onDone: () -> Unit) = performStep(_message, "Could not save.", onDone) { memory.addCategory(name) }
+    override fun add(name: String, onDone: () -> Unit) = performStep(_message, uiText(Res.string.people_could_not_save), onDone) { memory.addCategory(name) }
 
     override fun rename(id: Long, name: String, onDone: () -> Unit) =
-        performStep(_message, "Could not save.", onDone) { memory.renameCategory(id, name) }
+        performStep(_message, uiText(Res.string.people_could_not_save), onDone) { memory.renameCategory(id, name) }
 
     override fun setHidden(id: Long, hidden: Boolean) =
-        performStep(_message, "Could not save.", {}) { memory.setCategoryHidden(id, hidden) }
+        performStep(_message, uiText(Res.string.people_could_not_save), {}) { memory.setCategoryHidden(id, hidden) }
 
-    override fun move(id: Long, toIndex: Int) = performStep(_message, "Could not save.", {}) { memory.moveCategory(id, toIndex) }
+    override fun move(id: Long, toIndex: Int) = performStep(_message, uiText(Res.string.people_could_not_save), {}) { memory.moveCategory(id, toIndex) }
 
-    override fun delete(id: Long) = performStep(_message, "Could not delete.", {}) { memory.deleteCategory(id) }
+    override fun delete(id: Long) = performStep(_message, uiText(Res.string.people_could_not_delete), {}) { memory.deleteCategory(id) }
 
     override suspend fun detailCount(id: Long): DataResult<Int> = memory.detailCount(id)
 }
@@ -159,19 +164,20 @@ fun CategoriesScreen(
 fun CategoriesContent(
     categories: List<DetailCategory>,
     actions: CategoriesActions,
-    message: String?,
+    message: UiText?,
     onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
+    val messageText = message?.text()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var dialog by rememberSaveable(stateSaver = categoryDialogSaver(categories)) { mutableStateOf<CategoryDialog?>(null) }
 
-    LaunchedEffect(message, dialog == null) {
-        if (message != null && dialog == null) {
-            snackbar.showSnackbar(message)
+    LaunchedEffect(messageText, dialog == null) {
+        if (messageText != null && dialog == null) {
+            snackbar.showSnackbar(messageText)
             onMessageShown()
         }
     }
@@ -251,14 +257,14 @@ fun CategoriesContent(
         CategoryDialog.Add -> NameDialog(
             title = stringResource(Res.string.categories_add),
             initial = "",
-            error = message,
+            error = messageText,
             onSave = { name -> actions.add(name, closer()) },
             onDismiss = ::close,
         )
         is CategoryDialog.Rename -> NameDialog(
             title = stringResource(Res.string.categories_rename),
             initial = d.category.name,
-            error = message,
+            error = messageText,
             onSave = { name -> actions.rename(d.category.id, name, closer()) },
             onDismiss = ::close,
         )

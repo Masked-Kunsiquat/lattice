@@ -1,5 +1,7 @@
 package com.lattice.features.people.today
 
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,16 +68,17 @@ fun TodayScreen(
 fun TodayContent(
     plan: TodayPlan?,
     actions: TodayActions,
-    message: String?,
+    message: UiText?,
     onMessageShown: () -> Unit,
     onOpenPerson: (Long) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val messageText = message?.text()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(message) {
-        if (message != null) {
-            snackbar.showSnackbar(message)
+    LaunchedEffect(messageText) {
+        if (messageText != null) {
+            snackbar.showSnackbar(messageText)
             onMessageShown()
         }
     }
