@@ -145,4 +145,28 @@ class InsightRowsTest {
         assertTrue(rows!!.better.size + rows!!.worse.size + rows!!.unclear.size > 0)
         assertTrue(took.inWholeMilliseconds < 1000, "took $took")
     }
+
+    /** CR #114: a row that met the minimum but has no variation still counts in the correction, as p = 1. */
+    @Test fun anUntestableRowStillCountsInTheCorrection() {
+        // Days 0..19 have mood 0.5, days 20..39 mood 0. A: ten of the first and four of the rest. B: all of the first.
+        val days = (0 until 40).map { i ->
+            val facts = buildMap {
+                if (i < 10 || i in 20..23) put(1L, TrackerDayFact(1.0, null))
+                if (i < 20) put(2L, TrackerDayFact(1.0, null))
+            }
+            DayFacts(day(i), if (i < 20) 0.5 else 0.0, null, facts)
+        }
+        val aAlone = welch(days.filter { 1L in it.trackers }.map { it.mood!! / 0.5 }, days.filter { 1L !in it.trackers }.map { it.mood!! / 0.5 })!!
+        assertTrue(aAlone.p in 0.025..0.05, "p = ${aAlone.p}")
+        assertNull(welch(days.filter { 2L in it.trackers }.map { it.mood!! / 0.5 }, days.filter { 2L !in it.trackers }.map { it.mood!! / 0.5 }))
+        val rows = buildRows(data(days, listOf(tracker(1), tracker(2))), Metric.MOOD, Span.D90)
+        assertTrue(rows.better.isEmpty() && rows.worse.isEmpty())
+        assertEquals(setOf(1L, 2L), rows.unclear.map { (it.subject as RowSubject.Tracker).tracker.id }.toSet())
+    }
+
+    /** CR #114: the lowest rounded value is a threshold too when raw values fall on both sides of it. */
+    @Test fun theLowestRoundedValueCanSplit() {
+        val values = List(14) { 1.96 } + List(14) { 2.04 } + 3.0
+        assertEquals(2.0, mostEvenThreshold(values))
+    }
 }

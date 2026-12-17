@@ -47,4 +47,16 @@ class CalendarTrendTest {
         assertEquals(0.275, june.p25!!, 1e-12)
         assertEquals(0.625, june.p75!!, 1e-12)
     }
+
+    /** CR #114: a span ends today, so a mood dated later never joins the current month. */
+    @Test fun trendStopsAtToday() {
+        val today = LocalDate(2026, 12, 16)
+        val days = listOf(d("2026-12-16", 0.0), d("2026-12-20", 1.0))
+        for (span in listOf(Span.YEAR, Span.ALL)) {
+            val december = trend(data(days), span, today).last()
+            assertEquals(LocalDate(2026, 12, 1), december.start, span.name)
+            assertEquals(0.0, december.mean!!, 1e-12, span.name)
+            assertEquals(0.0, december.p75!!, 1e-12, span.name)
+        }
+    }
 }

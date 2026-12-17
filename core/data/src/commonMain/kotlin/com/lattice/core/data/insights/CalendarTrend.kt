@@ -22,7 +22,8 @@ data class TrendPoint(val start: LocalDate, val mean: Double?, val p25: Double?,
  * first day in [data]; none for an empty journal.
  */
 fun trend(data: InsightsData, span: Span, today: LocalDate): List<TrendPoint> {
-    val moods = data.days.filter { it.mood != null }
+    // A span ends today: a later date (a clock moved back, an import) never joins the current bucket.
+    val moods = data.days.filter { it.mood != null && it.date <= today }
     val starts: List<Pair<LocalDate, LocalDate>> = when (span) {
         Span.D90 -> (12 downTo 0).map { k ->
             val start = today.minus(DatePeriod(days = 6 + 7 * k))

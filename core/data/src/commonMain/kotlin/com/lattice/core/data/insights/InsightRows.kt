@@ -64,7 +64,8 @@ private class Candidate(val subject: RowSubject, val with: List<Double>, val wit
 
 /**
  * The ranked list for [data], which is already the span's days. Rows that pass Benjamini–Hochberg
- * (q = 0.05, over every tested row) are better or worse by sign; tested rows that do not are unclear.
+ * (q = 0.05, over every row that met the minimum, a row with no variation counting as p = 1) are
+ * better or worse by sign; the others are unclear.
  */
 fun buildRows(data: InsightsData, metric: Metric, span: Span): InsightRows {
     val unit = metric.unit()
@@ -99,26 +100,27 @@ fun buildRows(data: InsightsData, metric: Metric, span: Span): InsightRows {
         }
     }
 
-    val tested = mutableListOf<Pair<Candidate, Welch>>()
-    val unclear = mutableListOf<InsightRow>()
+    // Every row that met the minimum is in the correction's family; one with no variation can't be
+    // tested, so it counts as p = 1 (it never passes, and it still raises the bar for the others).
+    val family = mutableListOf<Pair<Candidate, Welch?>>()
     for (c in candidates) {
         val have = minOf(c.with.size, c.without.size)
         if (have < MIN_DAYS) {
             thin += ThinRow(c.subject, have)
             continue
         }
-        val w = welch(c.with, c.without)
+        family += c to welch(c.with, c.without)
+    }
+    val pass = benjaminiHochberg(family.map { it.second?.p ?: 1.0 })
+    val better = mutableListOf<InsightRow>()
+    val worse = mutableListOf<InsightRow>()
+    val unclear = mutableListOf<InsightRow>()
+    family.forEachIndexed { i, (c, w) ->
         if (w == null) {
             val estimate = c.with.average() - c.without.average()
             unclear += InsightRow(c.subject, c.with.size, c.without.size, estimate, estimate, estimate)
-        } else {
-            tested += c to w
+            return@forEachIndexed
         }
-    }
-    val pass = benjaminiHochberg(tested.map { it.second.p })
-    val better = mutableListOf<InsightRow>()
-    val worse = mutableListOf<InsightRow>()
-    tested.forEachIndexed { i, (c, w) ->
         val row = InsightRow(c.subject, c.with.size, c.without.size, w.estimate, w.low, w.high)
         when {
             !pass[i] -> unclear += row
@@ -139,14 +141,17 @@ fun buildRows(data: InsightsData, metric: Metric, span: Span): InsightRows {
  * The day value that splits [values] most evenly into "at or above" and "below", ties going to the
  * lower value. Candidates are the values rounded to one decimal place, and days are counted
  * against the rounded threshold as search's `AtLeast` would count them, so the label, the split
- * and the search filter name the same number. Null when there is no split (fewer than two distinct values).
+ * and the search filter name the same number. Every rounded value is a candidate, the lowest too
+ * (raw values can fall on both sides of it); one that leaves a side empty is not a split. Null when
+ * none splits.
  */
 fun mostEvenThreshold(values: List<Double>): Double? {
     val distinct = values.map { round(it * 10) / 10 }.distinct().sorted()
     var best: Double? = null
     var bestGap = Int.MAX_VALUE
-    for (t in distinct.drop(1)) {
+    for (t in distinct) {
         val above = values.count { it >= t }
+        if (above == 0 || above == values.size) continue
         val gap = abs(above - (values.size - above))
         if (gap < bestGap) {
             best = t
