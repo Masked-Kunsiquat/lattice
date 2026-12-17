@@ -1,5 +1,7 @@
 package com.lattice.features.people
 
+import androidx.room.useWriterConnection
+import androidx.room.execSQL
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -225,6 +227,20 @@ class PersonViewModelTest {
         val ok = CompletableDeferred<Unit>()
         vm.addDate("Birthday", 3, 9, null, true, 3) { ok.complete(Unit) }
         await { ok.await() }
+    }
+
+    /** #110: a failed archive and a failed unarchive each say which (the table is renamed so the write fails). */
+    @Test fun archiveFailureSaysWhich() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        await { vm.state.first { it.memory != null } }
+        await { db.useWriterConnection { it.execSQL("ALTER TABLE people RENAME TO people_gone") } }
+        vm.setArchived(true)
+        assertEquals("Could not archive.", await { vm.message.first { it != null } }.english())
+        vm.clearMessage()
+        vm.setArchived(false)
+        assertEquals("Could not unarchive.", await { vm.message.first { it != null } }.english())
+        await { db.useWriterConnection { it.execSQL("ALTER TABLE people_gone RENAME TO people") } }
     }
 
     @Test fun invalidDateShowsMessage() {
