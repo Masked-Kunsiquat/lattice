@@ -1,5 +1,6 @@
 package com.lattice.features.settings.daylio
 
+import com.lattice.core.ui.text.text
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.daylio_attachments_text
 import com.lattice.features.settings.resources.daylio_save_attachments
@@ -124,7 +125,7 @@ fun DaylioImportScreen(
                 DaylioImportState.Reading -> Working(stringResource(Res.string.daylio_reading), null)
                 is DaylioImportState.Failed -> Intro(
                     enabled = documents != null,
-                    error = s.message,
+                    error = s.message.text(),
                     onPick = { viewModel.reset(); pick() },
                 )
                 is DaylioImportState.Mapping -> MappingList(
@@ -149,7 +150,7 @@ fun DaylioImportScreen(
     if (confirming && mapping != null) {
         ConfirmDialog(
             title = stringResource(Res.string.daylio_confirm_title),
-            text = confirmQuestion(mapping.summary),
+            text = confirmQuestion(mapping.summary).text(),
             confirmText = stringResource(Res.string.data_import),
             onConfirm = { confirming = false; viewModel.startImport() },
             onDismiss = { confirming = false },
@@ -178,7 +179,7 @@ fun DaylioImportScreen(
             title = { Text(stringResource(Res.string.daylio_done_title)) },
             text = {
                 Text(
-                    listOfNotNull(done.message, done.attachmentsMessage, stringResource(Res.string.daylio_restart_explainer))
+                    listOfNotNull(done.message.text(), done.attachmentsMessage?.text(), stringResource(Res.string.daylio_restart_explainer))
                         .joinToString("\n\n"),
                 )
             },
@@ -230,7 +231,7 @@ private fun MappingList(
     val trackers = state.existingTrackers
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.error?.let { error ->
-            item(key = "error") { ErrorCard(stringResource(Res.string.daylio_mapping_error, error)) }
+            item(key = "error") { ErrorCard(stringResource(Res.string.daylio_mapping_error, error.text())) }
         }
         item {
             val s = state.summary

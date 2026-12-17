@@ -12,11 +12,14 @@ fun interface BackupSource {
     fun read(buffer: ByteArray): Int
 }
 
+/** Which part of a backup is over its cap. */
+enum class BackupPart { ZIP, JSON }
+
 /**
- * An export that would be larger than an import accepts (the zip or its `backup.json` is over its
- * cap). Its message is fit to show the user. Retrying cannot help.
+ * A backup larger than an import accepts: [part] is over its cap (the zip 2 GB, `backup.json`
+ * 64 MB). Retrying cannot help.
  */
-class BackupTooLargeException(message: String) : Exception(message)
+class BackupTooLargeException(val part: BackupPart) : Exception("${part.name} over the size cap")
 
 /** The result of an export: [photosLeftOut] photos could not be read, so their rows were left out. */
 data class ExportReport(val photosLeftOut: Int)

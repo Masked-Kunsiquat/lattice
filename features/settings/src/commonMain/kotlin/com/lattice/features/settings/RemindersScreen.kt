@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.ui.components.SubPageScaffold
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.core.ui.text.resolve
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.cancel
 import com.lattice.features.settings.resources.ok
@@ -103,7 +104,7 @@ fun RemindersScreen(
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
         // Acknowledge only once shown: clearing first would change this key and cancel the snackbar.
-        snackbar.showSnackbar(m)
+        snackbar.showSnackbar(m.resolve())
         viewModel.messageShown()
     }
     RemindersContent(state, viewModel, onBack, modifier, onOpenSettings = { currentAccess.openSystemSettings() }, snackbar = snackbar)

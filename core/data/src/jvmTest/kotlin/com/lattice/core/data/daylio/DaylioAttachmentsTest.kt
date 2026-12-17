@@ -1,5 +1,6 @@
 package com.lattice.core.data.daylio
 
+import com.lattice.core.data.util.AppError
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.daylio.DaylioFixtures.JPEG
 import com.lattice.core.data.daylio.DaylioFixtures.checksum
@@ -74,7 +75,7 @@ class DaylioAttachmentsTest {
         val open = openBytes(zip(doc, mapOf("v/${checksum('v')}" to big)))
         val saved = LinkedHashMap<String, Saved>()
         val result = saveOtherAttachments(readDaylio(open, walker), open, walker, recorder(saved), cap = 1000)
-        assertEquals(DAYLIO_DAMAGED, (result as com.lattice.core.data.util.DataResult.Error).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED), (result as com.lattice.core.data.util.DataResult.Error).throwable)
         assertTrue(saved.values.all { it.bytes.size() <= 1000 })
     }
 
@@ -128,6 +129,6 @@ class DaylioAttachmentsTest {
         val backup = readDaylio(openBytes(zip(doc, mapOf("a/${checksum('m')}" to ftyp("M4A ")))), walker)
         // The picked file changed since it was read: the attachment is gone.
         val result = saveOtherAttachments(backup, openBytes(zip(doc)), walker, recorder(LinkedHashMap()))
-        assertEquals(DAYLIO_DAMAGED, (result as com.lattice.core.data.util.DataResult.Error).throwable.message)
+        assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED), (result as com.lattice.core.data.util.DataResult.Error).throwable)
     }
 }

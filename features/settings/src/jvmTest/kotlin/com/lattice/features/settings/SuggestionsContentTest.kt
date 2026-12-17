@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
+import com.lattice.core.ui.text.UiText
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
@@ -32,7 +33,7 @@ class SuggestionsContentTest {
 
     @Test fun aFailedSetupOffersTryAgain() = runComposeUiTest {
         val actions = Recorder()
-        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Failed("no space"), loaded = true), actions, {}) } }
+        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Failed(UiText.Raw("no space")), loaded = true), actions, {}) } }
         onNodeWithTag("nano-retry").performClick()
         assertEquals(1, actions.setupRetries)
     }
@@ -48,9 +49,11 @@ class SuggestionsContentTest {
     }
 
     @Test fun statusWordings() {
-        assertEquals("Checking\u2026", NanoStatus.Checking.text)
-        assertEquals("Ready", NanoStatus.Ready.text)
-        assertEquals("Couldn't set up suggestions: x", NanoStatus.Failed("x").text)
+        assertEquals("Checking\u2026", NanoStatus.Checking.text.english())
+        assertEquals("Ready", NanoStatus.Ready.text.english())
+        assertEquals("Downloading 40%", NanoStatus.Downloading(40).text.english())
+        assertEquals("Not available on this phone", NanoStatus.NotSupported.text.english())
+        assertEquals("Couldn't set up suggestions: x", NanoStatus.Failed(UiText.Raw("x")).text.english())
     }
 
     @Test fun noSwitchUntilTheSettingIsRead() = runComposeUiTest {

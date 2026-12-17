@@ -35,7 +35,10 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
 import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.core.ui.text.text
 import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.data_import_complete
+import com.lattice.features.settings.resources.data_import_photos_pending
 import com.lattice.features.settings.resources.data_auto_backup
 import com.lattice.features.settings.resources.data_auto_backup_load_error
 import com.lattice.features.settings.resources.data_auto_backup_off
@@ -104,7 +107,7 @@ fun DataScreen(
         ) {
             if (state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             state.photoRecoveryMessage?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
 
             Text(stringResource(Res.string.data_export), style = MaterialTheme.typography.titleMedium)
@@ -154,14 +157,14 @@ fun DataScreen(
                 OutlinedButton(onClick = viewModel::retryAutoBackupLoad) { Text(stringResource(Res.string.retry)) }
             }
             auto.lostMessage?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
             auto.error?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
             auto.stoppedMessage?.let {
                 Text(
-                    it,
+                    it.text(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("auto-backup-stopped"),
@@ -174,7 +177,7 @@ fun DataScreen(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 auto.leftOutMessage?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text(it.text(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }
             if (!auto.loadError) OutlinedButton(
@@ -192,7 +195,7 @@ fun DataScreen(
             state.message?.let { message ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(message, style = MaterialTheme.typography.bodyMedium)
+                        Text(message.text(), style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = viewModel::clearMessage) { Text(stringResource(Res.string.ok)) }
                     }
                 }
@@ -203,8 +206,8 @@ fun DataScreen(
     state.pendingImport?.let { preview ->
         ConfirmDialog(
             title = stringResource(Res.string.data_replace_title),
-            text = preview.question + "\n\n" + stringResource(Res.string.data_replace_warning) +
-                (preview.photoWarning?.let { "\n\n$it" } ?: ""),
+            text = preview.question.text() + "\n\n" + stringResource(Res.string.data_replace_warning) +
+                (preview.photoWarning?.text()?.let { "\n\n$it" } ?: ""),
             confirmText = stringResource(Res.string.data_replace_confirm),
             onConfirm = viewModel::confirmImport,
             onDismiss = viewModel::cancelImport,
@@ -214,11 +217,11 @@ fun DataScreen(
     if (state.imported) {
         AlertDialog(
             onDismissRequest = { /* must restart: nothing may keep the old data */ },
-            title = { Text(IMPORT_COMPLETE_MESSAGE) },
+            title = { Text(stringResource(Res.string.data_import_complete)) },
             text = {
                 Text(
-                    if (state.importedMessage == IMPORT_PHOTOS_PENDING_MESSAGE) {
-                        IMPORT_PHOTOS_PENDING_DETAIL
+                    if (state.importPhotosPending) {
+                        stringResource(Res.string.data_import_photos_pending)
                     } else {
                         stringResource(Res.string.data_restart_explainer)
                     },

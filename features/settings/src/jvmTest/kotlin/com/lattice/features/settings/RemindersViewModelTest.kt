@@ -139,7 +139,7 @@ class RemindersViewModelTest {
         val flaky = FlakySettings(settings).apply { writeFailure = IllegalStateException("disk full") }
         val vm = vms.track(RemindersViewModel(flaky, clock)).also { it.state.onEach { }.launchIn(scope) }
         vm.setDigestMinute(600)
-        assertEquals("Couldn't save that setting.", vm.state.value.message)
+        assertEquals("Couldn't save that setting.", vm.state.value.message.english())
         assertEquals(1140, vm.state.value.digestMinute)
         vm.messageShown()
         assertNull(vm.state.value.message)
@@ -149,7 +149,7 @@ class RemindersViewModelTest {
         val flaky = FlakySettings(settings).apply { scheduleFails = true }
         val vm = vms.track(RemindersViewModel(flaky, clock)).also { it.state.onEach { }.launchIn(scope) }
         vm.setDigestMinute(600)
-        assertEquals("Saved, but the reminder couldn't be scheduled.", vm.state.value.message)
+        assertEquals("Saved, but the reminder couldn't be scheduled.", vm.state.value.message.english())
         assertEquals(600, vm.state.value.digestMinute)
     }
 

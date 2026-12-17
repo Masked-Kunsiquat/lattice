@@ -82,5 +82,5 @@ fun DaylioMood.face(): Face = when (moodGroupId) {
     3 -> Face.MEH
     4 -> Face.BAD
     5 -> Face.AWFUL
-    else -> throw DaylioFormatException(DAYLIO_DAMAGED)
+    else -> throw DaylioFormatException(DaylioProblem.DAMAGED)
 }

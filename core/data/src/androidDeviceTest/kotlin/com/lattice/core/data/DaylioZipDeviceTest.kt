@@ -2,7 +2,8 @@ package com.lattice.core.data
 
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.daylio.AssetKind
-import com.lattice.core.data.daylio.DAYLIO_DAMAGED
+import com.lattice.core.data.daylio.DaylioFormatException
+import com.lattice.core.data.daylio.DaylioProblem
 import com.lattice.core.data.daylio.JavaZipWalker
 import com.lattice.core.data.daylio.OpenFile
 import com.lattice.core.data.daylio.readDaylio
@@ -51,7 +52,7 @@ class DaylioZipDeviceTest {
     fun dotDotMembersAreStillRefused() = runBlocking {
         // Below API 34 there is no platform check; only the relaxed callback is under test here.
         org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 34)
-        val e = assertFailsWith<Exception> { readDaylio(open(zipWith("assets/../$checksum")), JavaZipWalker()) }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        val e = assertFailsWith<DaylioFormatException> { readDaylio(open(zipWith("assets/../$checksum")), JavaZipWalker()) }
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 }

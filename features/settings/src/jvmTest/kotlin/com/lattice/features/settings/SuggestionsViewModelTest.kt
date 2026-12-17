@@ -53,23 +53,23 @@ class SuggestionsViewModelTest {
         assertEquals(1, nano.calls)
         assertEquals(NanoStatus.Checking, vm.state.value.status)
         nano.results.tryEmit(NanoInitResult.Downloading(40))
-        assertEquals("Downloading 40%", vm.state.value.status?.text)
+        assertEquals("Downloading 40%", vm.state.value.status?.text.english())
         nano.results.tryEmit(NanoInitResult.Success(1000))
-        assertEquals("Ready", vm.state.value.status?.text)
+        assertEquals("Ready", vm.state.value.status?.text.english())
     }
 
     @Test fun notSupportedShown() {
         val vm = vm()
         vm.setEnabled(true)
         nano.results.tryEmit(NanoInitResult.NotSupported)
-        assertEquals("Not available on this phone", vm.state.value.status?.text)
+        assertEquals("Not available on this phone", vm.state.value.status?.text.english())
     }
 
     @Test fun failedShowsReason() {
         val vm = vm()
         vm.setEnabled(true)
         nano.results.tryEmit(NanoInitResult.Failed("no space"))
-        assertEquals("Couldn't set up suggestions: no space", vm.state.value.status?.text)
+        assertEquals("Couldn't set up suggestions: no space", vm.state.value.status?.text.english())
     }
 
     @Test fun tryAgainAfterAFailedSetupRunsItAgain() {
@@ -82,7 +82,7 @@ class SuggestionsViewModelTest {
         assertEquals(2, nano.calls)
         assertEquals(NanoStatus.Checking, vm.state.value.status)
         nano.results.tryEmit(NanoInitResult.Success(1000))
-        assertEquals("Ready", vm.state.value.status?.text)
+        assertEquals("Ready", vm.state.value.status?.text.english())
     }
 
     @Test fun disablingStartsNoInit() {
@@ -142,11 +142,11 @@ class SuggestionsViewModelTest {
         val flaky = FlakySuggestionSettings(settings).apply { writeFailure = IllegalStateException("disk full") }
         val vm = vms.track(SuggestionsViewModel(flaky, nano)).also { it.state.onEach { }.launchIn(scope) }
         vm.setEnabled(true)
-        assertEquals("Couldn't save that setting.", vm.state.value.message)
+        assertEquals("Couldn't save that setting.", vm.state.value.message.english())
         assertFalse(vm.state.value.enabled)
         assertEquals(0, nano.calls)
         vm.messageShown()
-        assertNull(vm.state.value.message)
+        assertNull(vm.state.value.message.english())
     }
 }
 

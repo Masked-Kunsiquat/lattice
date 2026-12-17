@@ -10,6 +10,34 @@ import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiPlural
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.data_backup_last_try
+import com.lattice.features.settings.resources.data_database_error
+import com.lattice.features.settings.resources.data_unknown_error
+import com.lattice.features.settings.resources.data_backup_none_yet
+import com.lattice.features.settings.resources.data_backup_stopped
+import com.lattice.features.settings.resources.data_entries_count
+import com.lattice.features.settings.resources.data_export_failed
+import com.lattice.features.settings.resources.data_export_saved
+import com.lattice.features.settings.resources.data_export_saved_left_out
+import com.lattice.features.settings.resources.data_folder_failed
+import com.lattice.features.settings.resources.data_folder_lost
+import com.lattice.features.settings.resources.data_import_failed
+import com.lattice.features.settings.resources.data_people_count
+import com.lattice.features.settings.resources.data_photo_recovery_pending
+import com.lattice.features.settings.resources.data_photos_left_out
+import com.lattice.features.settings.resources.data_photos_removed
+import com.lattice.features.settings.resources.data_photos_removed_unknown
+import com.lattice.features.settings.resources.data_read_failed
+import com.lattice.features.settings.resources.data_read_failed_reason
+import com.lattice.features.settings.resources.data_refused
+import com.lattice.features.settings.resources.data_replace_question
+import com.lattice.features.settings.resources.data_trackers_count
+import com.lattice.features.settings.text.reasonText
+import com.lattice.features.settings.text.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -43,22 +71,27 @@ data class ImportPreview(
     val photosRemoved: Int = 0,
     val photoCountUnknown: Boolean = false,
 ) {
-    val question: String get() = "Replace everything with: $entries entries, $people people, $trackers trackers?"
+    val question: UiText
+        get() = uiText(
+            Res.string.data_replace_question,
+            uiPlural(Res.plurals.data_entries_count, entries, entries),
+            uiPlural(Res.plurals.data_people_count, people, people),
+            uiPlural(Res.plurals.data_trackers_count, trackers, trackers),
+        )
 
     /** Shown when the file has no photos and some exist now; null otherwise. */
-    val photoWarning: String?
+    val photoWarning: UiText?
         get() = if (photosRemoved > 0) {
-            "This backup has no photos: your $photosRemoved ${if (photosRemoved == 1) "photo" else "photos"} will be removed."
+            uiPlural(Res.plurals.data_photos_removed, photosRemoved, photosRemoved)
         } else if (photoCountUnknown) {
-            "This backup has no photos: your photos will be removed."
+            uiText(Res.string.data_photos_removed_unknown)
         } else {
             null
         }
 }
 
-/** "N photos couldn't be included" (singular for 1). */
-internal fun photosLeftOutText(count: Int): String =
-    "$count ${if (count == 1) "photo" else "photos"} couldn't be included"
+/** "N photos couldn't be included". */
+internal fun photosLeftOutText(count: Int): UiText = uiPlural(Res.plurals.data_photos_left_out, count, count)
 
 /**
  * [message] is the last outcome to show (export done or failed, a refused file, a failed import).
@@ -67,13 +100,13 @@ internal fun photosLeftOutText(count: Int): String =
  */
 data class DataUiState(
     val busy: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
     val pendingImport: ImportPreview? = null,
     val imported: Boolean = false,
-    /** What the restart dialog says once [imported] is set ([IMPORT_COMPLETE_MESSAGE] or [IMPORT_PHOTOS_PENDING_MESSAGE]). */
-    val importedMessage: String? = null,
+    /** Once [imported] is set: the rows are replaced but the photos still wait for start-up recovery. */
+    val importPhotosPending: Boolean = false,
     /** Set when start-up recovery left an import's photos unrestored ([PhotoRecoveryStatus]). */
-    val photoRecoveryMessage: String? = null,
+    val photoRecoveryMessage: UiText? = null,
     /** A confirmed import is being written: the rows may be replaced at any moment (#28). */
     val committing: Boolean = false,
 ) {
@@ -84,21 +117,6 @@ data class DataUiState(
     val holdsBack: Boolean get() = committing || imported
 }
 
-/** The restart dialog after an import whose photos are in place. */
-const val IMPORT_COMPLETE_MESSAGE = "Import complete"
-
-/** The restart dialog's text under the [IMPORT_COMPLETE_MESSAGE] title when the photos are still pending. */
-const val IMPORT_PHOTOS_PENDING_DETAIL = "Some photos are still being restored; Lattice will try again when it restarts."
-
-/** The restart dialog after an import whose rows were replaced but whose photo swap is still pending. */
-const val IMPORT_PHOTOS_PENDING_MESSAGE = "$IMPORT_COMPLETE_MESSAGE. $IMPORT_PHOTOS_PENDING_DETAIL"
-
-/** Shown while an import's photos could not be put in place by start-up recovery. */
-const val PHOTO_RECOVERY_PENDING_MESSAGE = "Some photos are still being restored. Restart Lattice to try again."
-
-/** Shown when the worker cleared an unusable backup folder. */
-const val BACKUP_FOLDER_LOST_MESSAGE = "Backup folder no longer available \u2014 choose it again"
-
 /** The "Automatic backup folder" section: the folder, the last success, and what went wrong. */
 data class AutoBackupUiState(
     val folderUri: String? = null,
@@ -108,16 +126,16 @@ data class AutoBackupUiState(
     val folderLost: Boolean = false,
     /** How many photos the last automatic backup left out. */
     val photosLeftOut: Int = 0,
-    val error: String? = null,
+    val error: UiText? = null,
     /** The settings could not be read: the section shows a message and Retry, not the folder buttons. */
     val loadError: Boolean = false,
     /** Set while automatic backup is on but nothing has succeeded for over [STALE_BACKUP_AFTER]. */
-    val stoppedMessage: String? = null,
+    val stoppedMessage: UiText? = null,
 ) {
-    /** Set only while the folder is off because it was lost, not because the user cleared it. */
-    val leftOutMessage: String? get() = if (photosLeftOut > 0) photosLeftOutText(photosLeftOut) else null
+    val leftOutMessage: UiText? get() = if (photosLeftOut > 0) photosLeftOutText(photosLeftOut) else null
 
-    val lostMessage: String? get() = if (folderLost && folderUri == null) BACKUP_FOLDER_LOST_MESSAGE else null
+    /** Set only while the folder is off because it was lost, not because the user cleared it. */
+    val lostMessage: UiText? get() = if (folderLost && folderUri == null) uiText(Res.string.data_folder_lost) else null
 }
 
 /** Export and import of the whole journal, and the automatic backup folder. */
@@ -129,7 +147,7 @@ class DataViewModel(
     private val autoBackupSettings: AutoBackupSettings,
     private val photoRecovery: PhotoRecoveryStatus,
 ) : ViewModel() {
-    private val autoBackupError = MutableStateFlow<String?>(null)
+    private val autoBackupError = MutableStateFlow<UiText?>(null)
     // Each Retry re-subscribes to the settings.
     private val autoBackupAttempt = MutableStateFlow(0)
 
@@ -191,13 +209,13 @@ class DataViewModel(
     }
 
     /** Null unless [backupStopped]; then when the last backup was, and the last failed try if it came after it. */
-    private fun stoppedMessage(stored: StoredBackup): String? {
+    private fun stoppedMessage(stored: StoredBackup): UiText? {
         if (!backupStopped(stored.folder, stored.last, stored.setAt, clock.now())) return null
-        val head = stored.last?.let { "Automatic backups have stopped. Last backup: ${formatInstant(it)}." }
-            ?: "No automatic backup yet."
+        val head = stored.last?.let { uiText(Res.string.data_backup_stopped, formatInstant(it)) }
+            ?: uiText(Res.string.data_backup_none_yet)
         val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last }
             ?: return head
-        return "$head The last try failed on ${failure.toLocalDateTime(clock.timeZone()).date}."
+        return uiText(Res.string.data_backup_last_try, head, failure.toLocalDateTime(clock.timeZone()).date.toString())
     }
 
     private fun formatInstant(instant: Instant): String {
@@ -223,7 +241,7 @@ class DataViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                autoBackupError.value = "Could not use that folder: ${e.message ?: "unknown error"}."
+                autoBackupError.value = uiText(Res.string.data_folder_failed, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))
             }
         }
     }
@@ -249,7 +267,7 @@ class DataViewModel(
             } catch (e: Exception) {
                 false
             }
-            _state.update { it.copy(photoRecoveryMessage = if (pending) PHOTO_RECOVERY_PENDING_MESSAGE else null) }
+            _state.update { it.copy(photoRecoveryMessage = if (pending) uiText(Res.string.data_photo_recovery_pending) else null) }
         }
     }
 
@@ -280,11 +298,11 @@ class DataViewModel(
                         DataResult.Loading -> Unit
                     }
                 }
-                if (leftOut > 0) "Export saved. ${photosLeftOutText(leftOut)}." else "Export saved."
+                if (leftOut > 0) uiText(Res.string.data_export_saved_left_out, photosLeftOutText(leftOut)) else uiText(Res.string.data_export_saved)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                "Export failed: ${e.rootMessage("unknown error")}. Nothing was written."
+                uiText(Res.string.data_export_failed, e.reasonText(uiText(Res.string.data_unknown_error)))
             }
             _state.update { it.copy(busy = false, message = message) }
         }
@@ -311,7 +329,7 @@ class DataViewModel(
             } catch (e: Exception) {
                 // The file was staged but closing or reading it failed afterwards: nothing may keep it.
                 discardStaged(result)
-                _state.update { it.copy(busy = false, message = "Could not read the file: ${e.message ?: "unknown error"}. Nothing was changed.") }
+                _state.update { it.copy(busy = false, message = uiText(Res.string.data_read_failed_reason, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))) }
                 return@launch
             }
             when (val r = result) {
@@ -343,10 +361,14 @@ class DataViewModel(
                 }
                 is DataResult.Error -> {
                     val e = r.throwable
-                    val text = if (e is BackupFormatException) e.reason else "Could not read the file: ${e.rootMessage()}."
-                    _state.update { it.copy(busy = false, pendingImport = null, message = "$text Nothing was changed.") }
+                    val message = if (e is BackupFormatException) {
+                        uiText(Res.string.data_refused, e.text())
+                    } else {
+                        uiText(Res.string.data_read_failed_reason, e.reasonText(uiText(Res.string.data_database_error)))
+                    }
+                    _state.update { it.copy(busy = false, pendingImport = null, message = message) }
                 }
-                else -> _state.update { it.copy(busy = false, message = "Could not read the file. Nothing was changed.") }
+                else -> _state.update { it.copy(busy = false, message = uiText(Res.string.data_read_failed)) }
             }
         }
     }
@@ -391,14 +413,13 @@ class DataViewModel(
                     } catch (e: Exception) {
                         false
                     }
-                    val message = if (photosPending) IMPORT_PHOTOS_PENDING_MESSAGE else IMPORT_COMPLETE_MESSAGE
-                    _state.update { it.copy(busy = false, committing = false, imported = true, importedMessage = message) }
+                    _state.update { it.copy(busy = false, committing = false, imported = true, importPhotosPending = photosPending) }
                 }
                 is DataResult.Error -> _state.update {
                     it.copy(
                         busy = false,
                         committing = false,
-                        message = "Import failed: ${result.throwable.rootMessage()}. Nothing was changed.",
+                        message = uiText(Res.string.data_import_failed, result.throwable.reasonText(uiText(Res.string.data_database_error))),
                     )
                 }
                 DataResult.Loading -> Unit
@@ -422,11 +443,4 @@ class DataViewModel(
             GlobalScope.launch(Dispatchers.Default) { discardQuietly(prepared) }
         }
     }
-}
-
-/** The deepest cause's message: wrappers such as `AppError.Unexpected` carry none of their own. */
-private fun Throwable.rootMessage(fallback: String = "database error"): String {
-    var t: Throwable = this
-    while (t.cause != null && t.cause !== t) t = t.cause!!
-    return t.message ?: fallback
 }

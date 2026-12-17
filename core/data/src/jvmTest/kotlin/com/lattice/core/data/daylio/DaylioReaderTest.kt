@@ -70,13 +70,13 @@ class DaylioReaderTest {
     fun missingAssetMemberIsDamaged() = runTest {
         val doc = docWith(DaylioAssetRow(1, checksum('a'), 1))
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(zip(doc)), walker) }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
     fun notAZipIsRefused() = runTest {
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes("hello, not a zip".encodeToByteArray()), walker) }
-        assertEquals(DAYLIO_NOT_A_BACKUP, e.message)
+        assertEquals(DaylioProblem.NOT_A_BACKUP, e.problem)
     }
 
     @Test
@@ -89,19 +89,19 @@ class DaylioReaderTest {
             }
         }.toByteArray()
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(bytes), walker) }
-        assertEquals(DAYLIO_NOT_A_BACKUP, e.message)
+        assertEquals(DaylioProblem.NOT_A_BACKUP, e.problem)
     }
 
     @Test
     fun jsonOverCapIsDamaged() = runTest {
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(zip(document())), walker, jsonCap = 10) }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
     fun zipOverCapIsDamaged() = runTest {
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(zip(document())), JavaZipWalker(cap = 20)) }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
@@ -112,7 +112,7 @@ class DaylioReaderTest {
         val e = assertFailsWith<DaylioFormatException> {
             readDaylio(openBytes(bytes), JavaZipWalker(cap = DAYLIO_ZIP_CAP, inflatedCap = 1024 * 1024))
         }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
@@ -121,7 +121,7 @@ class DaylioReaderTest {
         val e = assertFailsWith<DaylioFormatException> {
             readDaylio(openBytes(zip(document(), members)), walker, memberCap = 3)
         }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
@@ -131,7 +131,7 @@ class DaylioReaderTest {
         val e = assertFailsWith<DaylioFormatException> {
             readDaylio(openBytes(zip(document(), mapOf("other.daylio" to second))), walker)
         }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 
     @Test
@@ -200,6 +200,6 @@ class DaylioReaderTest {
             i++
         }
         val e = assertFailsWith<DaylioFormatException> { readDaylio(openBytes(bytes), walker) }
-        assertEquals(DAYLIO_DAMAGED, e.message)
+        assertEquals(DaylioProblem.DAMAGED, e.problem)
     }
 }

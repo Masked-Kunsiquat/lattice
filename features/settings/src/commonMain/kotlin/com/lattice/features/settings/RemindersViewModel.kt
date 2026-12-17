@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.settings.ReminderScheduleException
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.time.AppClock
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.reminders_schedule_failed
+import com.lattice.features.settings.resources.settings_save_failed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +42,7 @@ data class RemindersUiState(
     /** The preferences could not be read: the page shows a message and Retry, not the controls. */
     val loadError: Boolean = false,
     /** One-shot snackbar text (a failed save); the screen calls [RemindersViewModel.messageShown]. */
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 interface RemindersActions {
@@ -60,7 +65,7 @@ class RemindersViewModel(
     // the screen owns the NotificationAccess (it is tied to the Activity) and reports back.
     private val granted = MutableStateFlow<Boolean?>(null)
     private val requestPermission = MutableStateFlow(false)
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<UiText?>(null)
     // Refreshed on resume, so a pause that ended overnight stops showing.
     private val today = MutableStateFlow(clock.today())
     // Each Retry re-subscribes to the preferences.
@@ -159,9 +164,9 @@ class RemindersViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ReminderScheduleException) {
-                message.value = "Saved, but the reminder couldn't be scheduled."
+                message.value = uiText(Res.string.reminders_schedule_failed)
             } catch (e: Exception) {
-                message.value = "Couldn't save that setting."
+                message.value = uiText(Res.string.settings_save_failed)
             }
         }
     }

@@ -45,9 +45,9 @@ class AutoBackupViewModelTest {
         assertEquals(0, vm.autoBackup.value.photosLeftOut)
         settings.simulateLeftOut(3)
         assertEquals(3, vm.autoBackup.value.photosLeftOut)
-        assertEquals("3 photos couldn't be included", vm.autoBackup.value.leftOutMessage)
+        assertEquals("3 photos couldn't be included", vm.autoBackup.value.leftOutMessage.english())
         settings.simulateLeftOut(0)
-        assertEquals(null, vm.autoBackup.value.leftOutMessage)
+        assertEquals(null, vm.autoBackup.value.leftOutMessage.english())
     }
 
     @Test fun startsWithNoFolder() {
@@ -55,7 +55,7 @@ class AutoBackupViewModelTest {
         assertNull(s.folderUri)
         assertNull(s.lastBackup)
         assertEquals(false, s.folderLost)
-        assertNull(s.error)
+        assertNull(s.error.english())
     }
 
     @Test fun choosingAFolderStoresIt() {
@@ -83,23 +83,23 @@ class AutoBackupViewModelTest {
         val s = vm.autoBackup.value
         assertNull(s.folderUri)
         assertTrue(s.folderLost)
-        assertEquals("Backup folder no longer available \u2014 choose it again", s.lostMessage)
+        assertEquals("Backup folder no longer available \u2014 choose it again", s.lostMessage.english())
     }
 
     @Test fun choosingAgainClearsTheLostMessage() {
         settings.simulateLost()
         vm.chooseBackupFolder("content://tree/new")
         assertEquals(false, vm.autoBackup.value.folderLost)
-        assertNull(vm.autoBackup.value.lostMessage)
+        assertNull(vm.autoBackup.value.lostMessage.english())
     }
 
     @Test fun failureToStoreIsReported() {
         settings.failNextSet = SecurityException("no permission")
         vm.chooseBackupFolder("content://tree/backups")
         assertNull(vm.autoBackup.value.folderUri)
-        assertTrue(vm.autoBackup.value.error!!.startsWith("Could not use that folder"))
+        assertTrue(vm.autoBackup.value.error.english()!!.startsWith("Could not use that folder"))
         vm.clearBackupFolderError()
-        assertNull(vm.autoBackup.value.error)
+        assertNull(vm.autoBackup.value.error.english())
     }
 
     @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
@@ -116,7 +116,7 @@ class AutoBackupViewModelTest {
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-11-01T00:00:00Z"))
         // 5 days before the clock; 03:30 UTC is 21:30 the day before in Chicago.
         settings.simulateBackup(Instant.parse("2026-11-30T03:30:00Z"))
-        assertEquals("Automatic backups have stopped. Last backup: 2026-11-29 21:30.", vm.autoBackup.value.stoppedMessage)
+        assertEquals("Automatic backups have stopped. Last backup: 2026-11-29 21:30.", vm.autoBackup.value.stoppedMessage.english())
     }
 
     @Test fun stoppedBackupMentionsTheLastFailure() {
@@ -125,29 +125,29 @@ class AutoBackupViewModelTest {
         settings.simulateFailure(Instant.parse("2026-12-04T12:00:00Z"))
         assertEquals(
             "Automatic backups have stopped. Last backup: 2026-11-29 21:30. The last try failed on 2026-12-04.",
-            vm.autoBackup.value.stoppedMessage,
+            vm.autoBackup.value.stoppedMessage.english(),
         )
     }
 
     @Test fun neverBackedUpWarning() {
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-12-01T03:30:00Z"))
-        assertEquals("No automatic backup yet.", vm.autoBackup.value.stoppedMessage)
+        assertEquals("No automatic backup yet.", vm.autoBackup.value.stoppedMessage.english())
     }
 
     @Test fun freshBackupShowsNoWarning() {
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-11-01T00:00:00Z"))
         settings.simulateBackup(Instant.parse("2026-12-04T03:30:00Z"))
-        assertNull(vm.autoBackup.value.stoppedMessage)
+        assertNull(vm.autoBackup.value.stoppedMessage.english())
     }
 
     @Test fun resumingAfterDaysShowsTheStoppedMessage() {
         val moving = MovableClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
         val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, moving, InMemoryPhotoStore()), moving, settings, PhotoRecoveryStatus { false })
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-12-04T03:30:00Z"))
-        assertNull(model.autoBackup.value.stoppedMessage)
+        assertNull(model.autoBackup.value.stoppedMessage.english())
         moving.instant = Instant.parse("2026-12-09T03:30:00Z")
         model.recheckBackupHealth()
-        assertEquals("No automatic backup yet.", model.autoBackup.value.stoppedMessage)
+        assertEquals("No automatic backup yet.", model.autoBackup.value.stoppedMessage.english())
         model.viewModelScope.cancel()
     }
 }

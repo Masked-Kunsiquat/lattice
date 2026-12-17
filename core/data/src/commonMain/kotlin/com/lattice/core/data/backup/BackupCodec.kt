@@ -11,8 +11,32 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
-/** A file [BackupCodec.decode] refuses. [reason] is a sentence fit to show the user. */
-class BackupFormatException(val reason: String, cause: Throwable? = null) : Exception(reason, cause)
+/**
+ * Why an import (or, for [SWAP_PENDING], an export or commit) refuses (#110): a code, never copy.
+ * The settings screen words each one.
+ */
+enum class BackupProblem {
+    // BackupCodec.decode
+    NOT_TEXT, NOT_JSON, NOT_LATTICE, NO_VERSION, NEWER_VERSION, DAMAGED,
+
+    // ZipBackupTransfer
+    NOT_A_ZIP, TOO_BIG, DAMAGED_ZIP, NO_JSON, UNEXPECTED_ENTRY, MISSING_IMAGE, IMAGE_TOO_LARGE, BAD_IMAGE, KEY_FAILED,
+
+    /** Photos from an earlier import are still being put in place. */
+    SWAP_PENDING,
+}
+
+/**
+ * A file the import refuses, and why. [detail] is the technical reason a [BackupProblem.DAMAGED]
+ * file was refused (a parser's first line, or which row is wrong), shown after the sentence as it
+ * is. [version] is set for [BackupProblem.NEWER_VERSION].
+ */
+class BackupFormatException(
+    val problem: BackupProblem,
+    val detail: String? = null,
+    val version: Int? = null,
+    cause: Throwable? = null,
+) : Exception(problem.name + (detail?.let { ": $it" } ?: ""), cause)
 
 /**
  * Reads and writes [BackupDocument] as UTF-8 JSON. [decode] is the gate in front of an import: a
@@ -49,32 +73,30 @@ object BackupCodec {
         val text = try {
             bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
         } catch (e: CharacterCodingException) {
-            throw BackupFormatException("This file isn't text, so it can't be a Lattice export.", e)
+            throw BackupFormatException(BackupProblem.NOT_TEXT, cause = e)
         }
         val root: JsonElement = try {
             json.parseToJsonElement(text)
         } catch (e: SerializationException) {
-            throw BackupFormatException("This file isn't valid JSON, so it can't be a Lattice export.", e)
+            throw BackupFormatException(BackupProblem.NOT_JSON, cause = e)
         } catch (e: IllegalArgumentException) {
-            throw BackupFormatException("This file isn't valid JSON, so it can't be a Lattice export.", e)
+            throw BackupFormatException(BackupProblem.NOT_JSON, cause = e)
         }
-        val obj = root as? JsonObject ?: throw BackupFormatException(NOT_LATTICE)
+        val obj = root as? JsonObject ?: throw BackupFormatException(BackupProblem.NOT_LATTICE)
         val app = (obj["app"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (app != BACKUP_APP) throw BackupFormatException(NOT_LATTICE)
+        if (app != BACKUP_APP) throw BackupFormatException(BackupProblem.NOT_LATTICE)
         val version = (obj["formatVersion"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-            ?: throw BackupFormatException(NO_VERSION)
+            ?: throw BackupFormatException(BackupProblem.NO_VERSION)
         if (version > BACKUP_FORMAT_VERSION) {
-            throw BackupFormatException(
-                "This export was made by a newer version of Lattice (format $version). Update Lattice to import it.",
-            )
+            throw BackupFormatException(BackupProblem.NEWER_VERSION, version = version)
         }
-        if (version != BACKUP_FORMAT_VERSION) throw BackupFormatException(NO_VERSION)
+        if (version != BACKUP_FORMAT_VERSION) throw BackupFormatException(BackupProblem.NO_VERSION)
         val doc = try {
             json.decodeFromJsonElement(BackupDocument.serializer(), obj)
         } catch (e: SerializationException) {
-            throw BackupFormatException("This Lattice export is incomplete or damaged: ${e.message?.lineSequence()?.first()}", e)
+            throw BackupFormatException(BackupProblem.DAMAGED, e.message?.lineSequence()?.first(), cause = e)
         } catch (e: IllegalArgumentException) {
-            throw BackupFormatException("This Lattice export is incomplete or damaged: ${e.message?.lineSequence()?.first()}", e)
+            throw BackupFormatException(BackupProblem.DAMAGED, e.message?.lineSequence()?.first(), cause = e)
         }
         val normalised = doc.withTokenNamesNormalised()
         validate(normalised)
@@ -100,11 +122,7 @@ object BackupCodec {
 
     private val PHOTO_FILE_NAME = Regex("^[0-9a-f-]{36}$")
 
-    private const val NOT_LATTICE = "This file isn't a Lattice export."
-    private const val NO_VERSION = "This Lattice export has no valid format version."
-
-    private fun damaged(detail: String): Nothing =
-        throw BackupFormatException("This Lattice export is incomplete or damaged: $detail.")
+    private fun damaged(detail: String): Nothing = throw BackupFormatException(BackupProblem.DAMAGED, detail)
 
     /** The ids of one list, refused unless every id is positive, at most [MAX_BACKUP_ID], and none repeats. */
     private fun uniquePositive(name: String, ids: List<Long>): Set<Long> {

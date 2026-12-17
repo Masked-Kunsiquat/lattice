@@ -5,6 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.data.settings.SuggestionSettings
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.settings_save_failed
+import com.lattice.features.settings.resources.suggestions_checking
+import com.lattice.features.settings.resources.suggestions_downloading
+import com.lattice.features.settings.resources.suggestions_not_supported
+import com.lattice.features.settings.resources.suggestions_ready
+import com.lattice.features.settings.resources.suggestions_setup_failed
+import com.lattice.features.settings.resources.suggestions_setup_failed_unknown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -27,16 +37,16 @@ sealed class NanoStatus {
     data class Downloading(val pct: Int) : NanoStatus()
     data object Ready : NanoStatus()
     data object NotSupported : NanoStatus()
-    /** [reason] is a plain-English fragment that completes "Couldn't set up suggestions: ...". */
-    data class Failed(val reason: String) : NanoStatus()
+    /** [reason] completes "Couldn't set up suggestions: ...". */
+    data class Failed(val reason: UiText) : NanoStatus()
 
-    val text: String
+    val text: UiText
         get() = when (this) {
-            Checking -> "Checking\u2026"
-            is Downloading -> "Downloading $pct%"
-            Ready -> "Ready"
-            NotSupported -> "Not available on this phone"
-            is Failed -> "Couldn't set up suggestions: $reason"
+            Checking -> uiText(Res.string.suggestions_checking)
+            is Downloading -> uiText(Res.string.suggestions_downloading, pct)
+            Ready -> uiText(Res.string.suggestions_ready)
+            NotSupported -> uiText(Res.string.suggestions_not_supported)
+            is Failed -> uiText(Res.string.suggestions_setup_failed, reason)
         }
 }
 
@@ -47,7 +57,7 @@ data class SuggestionsUiState(
     /** The setting could not be read: the page shows a message and Retry, not the switch. */
     val loadError: Boolean = false,
     /** One-shot snackbar text (a failed save); the screen calls [SuggestionsViewModel.messageShown]. */
-    val message: String? = null,
+    val message: UiText? = null,
 )
 
 interface SuggestionsActions {
@@ -64,7 +74,7 @@ class SuggestionsViewModel(
     private val nano: NanoInitializer,
 ) : ViewModel(), SuggestionsActions {
     private val status = MutableStateFlow<NanoStatus?>(null)
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<UiText?>(null)
     // Each Retry re-subscribes to the preference.
     private val attempt = MutableStateFlow(0)
     // The recheck's own read failed (even if the state's read succeeded): offer Retry, never a bare "on".
@@ -129,7 +139,7 @@ class SuggestionsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message.value = "Couldn't save that setting."
+                message.value = uiText(Res.string.settings_save_failed)
                 return@launch
             }
             if (enabled) {
@@ -152,13 +162,14 @@ class SuggestionsViewModel(
                         is NanoInitResult.Downloading -> NanoStatus.Downloading(result.progressPct)
                         is NanoInitResult.Success -> NanoStatus.Ready
                         NanoInitResult.NotSupported -> NanoStatus.NotSupported
-                        is NanoInitResult.Failed -> NanoStatus.Failed(result.reason)
+                        // Written by the platform layer; it becomes a code with core/ai in #110's last PR.
+                        is NanoInitResult.Failed -> NanoStatus.Failed(UiText.Raw(result.reason))
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status.value = NanoStatus.Failed("something went wrong. Try again later")
+                status.value = NanoStatus.Failed(uiText(Res.string.suggestions_setup_failed_unknown))
             }
         }
     }

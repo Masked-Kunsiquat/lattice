@@ -22,6 +22,10 @@ import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import com.lattice.core.data.daylio.DaylioProblem
+import com.lattice.core.data.util.AppError
+import com.lattice.features.settings.english
+import com.lattice.features.settings.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -107,7 +111,7 @@ class DaylioImportViewModelTest {
     @Test fun formatErrorShowsMessage() {
         vm.onFilePicked(opener("not a zip".encodeToByteArray()))
         val s = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
-        assertEquals("This file isn't a Daylio backup.", s.message)
+        assertEquals("This file isn't a Daylio backup.", s.message.english())
     }
 
     @Test fun duplicateShowsMessage() {
@@ -118,7 +122,7 @@ class DaylioImportViewModelTest {
         val again = DaylioImportViewModel(importer, trackers, JavaZipWalker())
         again.onFilePicked(opener(backupZip()))
         val s = await { again.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
-        assertEquals("This Daylio backup is already in your journal.", s.message)
+        assertEquals("This Daylio backup is already in your journal.", s.message.english())
     }
 
     private suspend fun sleepId(): Long = trackers.all().first().single { it.tag == "sleep" }.id
@@ -131,7 +135,7 @@ class DaylioImportViewModelTest {
         await { trackers.setArchived(sleepId(), true) }
         vm.startImport()
         val m = await { vm.state.first { it is DaylioImportState.Mapping && it.error != null } } as DaylioImportState.Mapping
-        assertTrue(m.error!!.startsWith("The Sleep tracker is missing"))
+        assertTrue(m.error.english()!!.startsWith("The Sleep tracker is missing"))
         // The rows and the owner's choices are still there to change and try again.
         assertEquals(before.rows.map { it.tagId }, m.rows.map { it.tagId })
         assertEquals(ActivityChoice.Place, m.rows.single { it.tagId == 10L }.choice)
@@ -153,7 +157,7 @@ class DaylioImportViewModelTest {
         await { other.state.first { it is DaylioImportState.Done } }
         vm.startImport()
         val failed = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
-        assertEquals("This Daylio backup is already in your journal.", failed.message)
+        assertEquals("This Daylio backup is already in your journal.", failed.message.english())
         vm.reset()
         assertEquals(DaylioImportState.Idle, vm.state.value)
     }
@@ -161,7 +165,7 @@ class DaylioImportViewModelTest {
     @Test fun aFileThatCantBeReadSaysSo() {
         vm.onFilePicked { _ -> throw java.io.IOException("the provider went away") }
         val s = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
-        assertEquals("Couldn't read this file. Try again.", s.message)
+        assertEquals("Couldn't read this file. Try again.", s.message.english())
     }
 
     @Test fun aPickWhileImportingIsIgnored() {
@@ -245,8 +249,8 @@ class DaylioImportViewModelTest {
         vm.saveAttachments(create)
         val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
         assertEquals(setOf("daylio-2022-04-15-1.m4a"), saved.keys)
-        assertEquals("Imported 1 entry.", done.message)
-        assertEquals("1 other attachment saved.", done.attachmentsMessage)
+        assertEquals("Imported 1 entry.", done.message.english())
+        assertEquals("1 other attachment saved.", done.attachmentsMessage.english())
     }
 
     @Test fun importWithoutOthersGoesStraightToDone() {
@@ -255,7 +259,7 @@ class DaylioImportViewModelTest {
         vm.startImport()
         val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
         assertEquals(1, done.report.entries)
-        assertEquals(null, done.attachmentsMessage)
+        assertEquals(null, done.attachmentsMessage.english())
     }
 
     @Test fun skipAttachmentsGoesToDone() {
@@ -265,19 +269,19 @@ class DaylioImportViewModelTest {
         await { vm.state.first { it is DaylioImportState.Attachments } }
         vm.skipAttachments()
         val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
-        assertEquals(null, done.attachmentsMessage)
+        assertEquals(null, done.attachmentsMessage.english())
     }
 
     @Test fun doneMessageCountsLeftOutPhotos() {
-        assertEquals("Imported 52 entries. 2 photos couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(52, 2)))
-        assertEquals("Imported 1 entry. 1 photo couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(1, 1)))
+        assertEquals("Imported 52 entries. 2 photos couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(52, 2)).english())
+        assertEquals("Imported 1 entry. 1 photo couldn't be included.", doneMessage(com.lattice.core.data.daylio.DaylioImportReport(1, 1)).english())
     }
 
     @Test fun confirmQuestionMentionsOthersOnlyWhenThere() {
-        assertEquals("Add 52 entries and 9 photos from Daylio?", confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(52, 9, 0)))
+        assertEquals("Add 52 entries and 9 photos from Daylio?", confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(52, 9, 0)).english())
         assertEquals(
             "Add 52 entries and 9 photos from Daylio? 2 other attachments can be saved to a folder afterwards.",
-            confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(52, 9, 2)),
+            confirmQuestion(com.lattice.core.data.daylio.DaylioSummary(52, 9, 2)).english(),
         )
     }
 
@@ -289,8 +293,8 @@ class DaylioImportViewModelTest {
         val failing: CreateFile = { _, _, _ -> throw java.io.IOException("the file could not be created") }
         vm.saveAttachments(failing)
         val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
-        assertEquals("Imported 1 entry.", done.message)
-        assertEquals("The other attachments couldn't be saved.", done.attachmentsMessage)
+        assertEquals("Imported 1 entry.", done.message.english())
+        assertEquals("The other attachments couldn't be saved.", done.attachmentsMessage.english())
     }
 
     @Test fun theBackupIsReadOffTheMainThread() {
@@ -299,5 +303,24 @@ class DaylioImportViewModelTest {
         vm.onFilePicked { block -> thread = Thread.currentThread().name; open(block) }
         mapping()
         assertTrue(thread.contains("DefaultDispatcher"), "read on $thread")
+    }
+
+    /** #110: the screen goes back to choosing a file for a problem with the file itself, and keeps the mapping otherwise. */
+    @Test fun fileProblemsReturnToPicking() {
+        vm.onFilePicked(opener(backupZip()))
+        val m = mapping()
+        for (problem in DaylioProblem.entries) {
+            val next = importFailed(m, AppError.ValidationError.DaylioRefused(problem))
+            if (problem.aboutTheFile) {
+                assertEquals(problem.text().english(), (next as DaylioImportState.Failed).message.english(), problem.name)
+            } else {
+                assertEquals(problem.text(), (next as DaylioImportState.Mapping).error, problem.name)
+            }
+        }
+        // Anything else keeps the mapping with the generic banner.
+        assertEquals(
+            "The import didn't finish. Try again.",
+            (importFailed(m, IllegalStateException("disk")) as DaylioImportState.Mapping).error.english(),
+        )
     }
 }
