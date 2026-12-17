@@ -1,5 +1,7 @@
 package com.lattice.features.people
 
+import com.lattice.features.people.text.refusalText
+import com.lattice.core.ui.text.UiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,15 +39,15 @@ import com.lattice.features.people.resources.save
  * [onDone] runs only on success. Shared by the categories and labels screens.
  */
 internal fun ViewModel.performStep(
-    message: MutableStateFlow<String?>,
-    fallback: String,
+    message: MutableStateFlow<UiText?>,
+    fallback: UiText,
     onDone: () -> Unit,
     step: suspend () -> DataResult<*>,
 ) {
     viewModelScope.launch {
         val result = step()
         if (result is DataResult.Error) {
-            message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: fallback
+            message.value = result.throwable.refusalText(fallback)
         } else {
             onDone()
         }

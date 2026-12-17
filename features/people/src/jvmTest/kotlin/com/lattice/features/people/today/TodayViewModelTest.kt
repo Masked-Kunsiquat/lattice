@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
+import com.lattice.features.people.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -97,7 +98,7 @@ class TodayViewModelTest {
             }
         }
         vm.snooze(key, 1)
-        assertEquals("Could not snooze.", await { vm.message.first { it != null } })
+        assertEquals("Could not snooze.", await { vm.message.first { it != null } }.english())
         val plan = vm.state.value!!
         assertEquals(listOf(key), plan.items.map { it.key })
         assertEquals(emptyList(), plan.snoozed)

@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.model.CheckInDraft
@@ -69,7 +70,7 @@ class ReminderRepositoryTest {
 
     @Test fun snoozeNeedsAtLeastOneDay() = runTest {
         ok(repo.setStayInTouch(sam, 1))
-        assertIs<DataResult.Error>(repo.snooze(touchKey(sam), 0))
+        assertEquals(InputProblem.SNOOZE_TOO_SHORT, assertIs<AppError.ValidationError.Refused>(assertIs<DataResult.Error>(repo.snooze(touchKey(sam), 0)).throwable).problem)
         assertIs<DataResult.Error>(repo.snooze(touchKey(sam), -3))
         assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }
@@ -90,7 +91,7 @@ class ReminderRepositoryTest {
     @Test fun stayInTouchRange() = runTest {
         for (bad in listOf(0, 53, -1)) {
             val e = assertIs<DataResult.Error>(repo.setStayInTouch(sam, bad))
-            assertIs<AppError.ValidationError.InvalidInput>(e.throwable)
+            assertEquals(InputProblem.STAY_IN_TOUCH_RANGE, assertIs<AppError.ValidationError.Refused>(e.throwable).problem)
         }
         ok(repo.setStayInTouch(sam, 1))
         ok(repo.setStayInTouch(sam, 52))

@@ -1,5 +1,10 @@
 package com.lattice.features.people.today
 
+import com.lattice.core.ui.text.UiText
+import com.lattice.features.people.resources.people_could_not_snooze
+import com.lattice.features.people.resources.people_could_not_unsnooze
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.people.resources.Res
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.reminders.TodayPlan
@@ -35,8 +40,8 @@ class TodayViewModel(
         .flatMapLatest { reminders.today() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     fun clearMessage() {
         _message.value = null
@@ -52,13 +57,13 @@ class TodayViewModel(
 
     override fun snooze(key: String, days: Int) {
         viewModelScope.launch {
-            if (reminders.snooze(key, days) is DataResult.Error) _message.value = "Could not snooze."
+            if (reminders.snooze(key, days) is DataResult.Error) _message.value = uiText(Res.string.people_could_not_snooze)
         }
     }
 
     override fun unsnooze(key: String) {
         viewModelScope.launch {
-            if (reminders.unsnooze(key) is DataResult.Error) _message.value = "Could not unsnooze."
+            if (reminders.unsnooze(key) is DataResult.Error) _message.value = uiText(Res.string.people_could_not_unsnooze)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.util.AppError
@@ -33,9 +34,9 @@ class PersonMemoryRepositoryTest {
 
     private suspend fun mem() = repo.memory(sam).first()
 
-    private fun assertInvalid(result: DataResult<*>) {
+    private fun assertInvalid(result: DataResult<*>, problem: InputProblem) {
         val error = assertIs<DataResult.Error>(result)
-        assertIs<AppError.ValidationError.InvalidInput>(error.throwable)
+        assertEquals(problem, assertIs<AppError.ValidationError.Refused>(error.throwable).problem)
     }
 
     @Test fun detailKeepsItsTextWhenSourceEntryEdited() = runTest {
@@ -73,7 +74,7 @@ class PersonMemoryRepositoryTest {
     }
 
     @Test fun builtInCannotBeDeletedButCanBeRenamedAndHidden() = runTest {
-        assertInvalid(repo.deleteCategory(notes))
+        assertInvalid(repo.deleteCategory(notes), InputProblem.CATEGORY_BUILTIN)
         ok(repo.renameCategory(notes, "Memos"))
         ok(repo.setCategoryHidden(notes, true))
         val c = repo.categories().first().single { it.id == notes }
@@ -91,10 +92,10 @@ class PersonMemoryRepositoryTest {
     }
 
     @Test fun categoryNamesAreUniqueIgnoringCase() = runTest {
-        assertInvalid(repo.addCategory("  likes "))
-        assertInvalid(repo.addCategory("  "))
+        assertInvalid(repo.addCategory("  likes "), InputProblem.CATEGORY_TAKEN)
+        assertInvalid(repo.addCategory("  "), InputProblem.CATEGORY_NAME_BLANK)
         val id = ok(repo.addCategory("Allergies"))
-        assertInvalid(repo.renameCategory(id, "NOTES"))
+        assertInvalid(repo.renameCategory(id, "NOTES"), InputProblem.CATEGORY_TAKEN)
         ok(repo.renameCategory(id, "allergies"))
     }
 
@@ -108,33 +109,33 @@ class PersonMemoryRepositoryTest {
     }
 
     @Test fun detailsRejectBlankText() = runTest {
-        assertInvalid(repo.addDetail(sam, notes, "   "))
+        assertInvalid(repo.addDetail(sam, notes, "   "), InputProblem.DETAIL_BLANK)
         val id = ok(repo.addDetail(sam, notes, "x"))
-        assertInvalid(repo.editDetail(id, "", notes))
+        assertInvalid(repo.editDetail(id, "", notes), InputProblem.DETAIL_BLANK)
     }
 
     @Test fun dateValidation() = runTest {
-        assertInvalid(repo.addDate(sam, " ", 3, 14, null, true, null))
-        assertInvalid(repo.addDate(sam, "Birthday", 0, 14, null, true, null))
-        assertInvalid(repo.addDate(sam, "Birthday", 13, 14, null, true, null))
-        assertInvalid(repo.addDate(sam, "Birthday", 2, 30, null, true, null))
-        assertInvalid(repo.addDate(sam, "Birthday", 4, 31, null, true, null))
-        assertInvalid(repo.addDate(sam, "Met", 3, 14, null, false, null))
-        assertInvalid(repo.addDate(sam, "Birthday", 2, 29, 2027, true, null))
-        assertInvalid(repo.addDate(sam, "Birthday", 3, 14, null, true, 31))
-        assertInvalid(repo.addDate(sam, "Birthday", 3, 14, null, true, -1))
+        assertInvalid(repo.addDate(sam, " ", 3, 14, null, true, null), InputProblem.DATE_LABEL_BLANK)
+        assertInvalid(repo.addDate(sam, "Birthday", 0, 14, null, true, null), InputProblem.MONTH_RANGE)
+        assertInvalid(repo.addDate(sam, "Birthday", 13, 14, null, true, null), InputProblem.MONTH_RANGE)
+        assertInvalid(repo.addDate(sam, "Birthday", 2, 30, null, true, null), InputProblem.DAY_NOT_IN_MONTH)
+        assertInvalid(repo.addDate(sam, "Birthday", 4, 31, null, true, null), InputProblem.DAY_NOT_IN_MONTH)
+        assertInvalid(repo.addDate(sam, "Met", 3, 14, null, false, null), InputProblem.DATE_NEEDS_YEAR)
+        assertInvalid(repo.addDate(sam, "Birthday", 2, 29, 2027, true, null), InputProblem.DAY_NOT_IN_MONTH)
+        assertInvalid(repo.addDate(sam, "Birthday", 3, 14, null, true, 31), InputProblem.HEADS_UP_RANGE)
+        assertInvalid(repo.addDate(sam, "Birthday", 3, 14, null, true, -1), InputProblem.HEADS_UP_RANGE)
         ok(repo.addDate(sam, "Birthday", 2, 29, null, true, 30))
         val id = ok(repo.addDate(sam, "Met", 3, 14, 2020, false, null))
-        assertInvalid(repo.editDate(id, "Met", 3, 14, null, false, null))
+        assertInvalid(repo.editDate(id, "Met", 3, 14, null, false, null), InputProblem.DATE_NEEDS_YEAR)
         assertTrue(mem().dates.size == 2)
     }
 
     @Test fun editDateChecksHeadsUpAndYear() = runTest {
         val id = ok(repo.addDate(sam, "Birthday", 3, 14, 1990, true, 7))
-        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, 31))
-        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, -1))
-        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 0, true, 7))
-        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 10000, true, 7))
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, 31), InputProblem.HEADS_UP_RANGE)
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 1990, true, -1), InputProblem.HEADS_UP_RANGE)
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 0, true, 7), InputProblem.YEAR_INVALID)
+        assertInvalid(repo.editDate(id, "Birthday", 3, 14, 10000, true, 7), InputProblem.YEAR_INVALID)
         val date = mem().dates.single().date
         assertEquals(1990, date.year)
         assertEquals(7, date.headsUpDays)
@@ -217,18 +218,18 @@ class PersonMemoryRepositoryTest {
         assertEquals(LocalDate(2026, 11, 1), given.boughtOn)
         assertEquals(LocalDate(2026, 11, 20), given.givenOn)
         // A refused edit (blank text, or dates that do not fit) changes nothing at all.
-        assertInvalid(repo.updateGift(id, " ", null, GiftStatus.IDEA, null, null))
-        assertInvalid(repo.updateGift(id, "Comic", null, GiftStatus.BOUGHT, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)))
+        assertInvalid(repo.updateGift(id, " ", null, GiftStatus.IDEA, null, null), InputProblem.GIFT_BLANK)
+        assertInvalid(repo.updateGift(id, "Comic", null, GiftStatus.BOUGHT, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)), InputProblem.GIFT_BOUGHT_HAS_GIVEN)
         assertEquals(given, mem().giftHistory.single())
     }
 
     @Test fun giftDatesMustFitTheStatus() = runTest {
         val id = ok(repo.addGift(sam, "Book", null))
-        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), null)) // an idea has no dates
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), null), InputProblem.GIFT_IDEA_HAS_DATES) // an idea has no dates
         ok(repo.setGiftStatus(id, GiftStatus.BOUGHT))
-        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)))
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)), InputProblem.GIFT_BOUGHT_HAS_GIVEN)
         ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
-        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 5), LocalDate(2026, 11, 1))) // given before bought
+        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 5), LocalDate(2026, 11, 1)), InputProblem.GIFT_GIVEN_BEFORE_BOUGHT) // given before bought
         ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 5)))
     }
 

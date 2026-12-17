@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.dao.DetailRow
@@ -79,7 +80,7 @@ class PersonMemoryRepository(
     // --- Categories ---
 
     suspend fun addCategory(name: String): DataResult<Long> = dataCall {
-        val n = required(name, "Give the category a name.")
+        val n = required(name, InputProblem.CATEGORY_NAME_BLANK)
         db.writeTransaction {
             requireNameFree(n, exceptId = null)
             dao.insertCategory(DetailCategoryEntity(name = n, sortOrder = (dao.maxCategorySort() ?: -1) + 1))
@@ -87,7 +88,7 @@ class PersonMemoryRepository(
     }
 
     suspend fun renameCategory(id: Long, name: String): DataResult<Unit> = dataCall {
-        val n = required(name, "Give the category a name.")
+        val n = required(name, InputProblem.CATEGORY_NAME_BLANK)
         db.writeTransaction {
             val category = dao.getCategory(id) ?: throw AppError.DatabaseError.NotFound()
             requireNameFree(n, exceptId = id)
@@ -118,14 +119,14 @@ class PersonMemoryRepository(
     suspend fun deleteCategory(id: Long): DataResult<Unit> = dataCall {
         db.writeTransaction {
             val category = dao.getCategory(id) ?: throw AppError.DatabaseError.NotFound()
-            if (category.builtinKey != null) throw invalid("A built-in category can be hidden but not deleted.")
+            if (category.builtinKey != null) throw invalid(InputProblem.CATEGORY_BUILTIN)
             dao.deleteCategory(id)
         }
     }
 
     private suspend fun requireNameFree(name: String, exceptId: Long?) {
         val taken = dao.categoriesNow().any { it.id != exceptId && it.name.trim().equals(name, ignoreCase = true) }
-        if (taken) throw invalid("There is already a category with that name.")
+        if (taken) throw invalid(InputProblem.CATEGORY_TAKEN)
     }
 
     // --- Details ---
@@ -136,7 +137,7 @@ class PersonMemoryRepository(
         text: String,
         sourceEntryId: Long? = null,
     ): DataResult<Long> = dataCall {
-        val t = required(text, "Write something to remember.")
+        val t = required(text, InputProblem.DETAIL_BLANK)
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
             requirePerson(personId)
@@ -146,7 +147,7 @@ class PersonMemoryRepository(
     }
 
     suspend fun editDetail(id: Long, text: String, categoryId: Long): DataResult<Unit> = dataCall {
-        val t = required(text, "Write something to remember.")
+        val t = required(text, InputProblem.DETAIL_BLANK)
         db.writeTransaction {
             val detail = dao.getDetail(id) ?: throw AppError.DatabaseError.NotFound()
             dao.getCategory(categoryId) ?: throw AppError.DatabaseError.NotFound()
@@ -169,7 +170,7 @@ class PersonMemoryRepository(
         repeatsYearly: Boolean,
         headsUpDays: Int?,
     ): DataResult<Long> = dataCall {
-        val l = required(label, "Give the date a label.")
+        val l = required(label, InputProblem.DATE_LABEL_BLANK)
         checkDate(month, day, year, repeatsYearly, headsUpDays)
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
@@ -187,7 +188,7 @@ class PersonMemoryRepository(
         repeatsYearly: Boolean,
         headsUpDays: Int?,
     ): DataResult<Unit> = dataCall {
-        val l = required(label, "Give the date a label.")
+        val l = required(label, InputProblem.DATE_LABEL_BLANK)
         checkDate(month, day, year, repeatsYearly, headsUpDays)
         db.writeTransaction {
             val date = dao.getDate(id) ?: throw AppError.DatabaseError.NotFound()
@@ -206,7 +207,7 @@ class PersonMemoryRepository(
     // --- Gifts ---
 
     suspend fun addGift(personId: Long, text: String, occasion: String?): DataResult<Long> = dataCall {
-        val t = required(text, "Write the gift idea.")
+        val t = required(text, InputProblem.GIFT_BLANK)
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
             requirePerson(personId)
@@ -215,7 +216,7 @@ class PersonMemoryRepository(
     }
 
     suspend fun editGift(id: Long, text: String, occasion: String?): DataResult<Unit> = dataCall {
-        val t = required(text, "Write the gift idea.")
+        val t = required(text, InputProblem.GIFT_BLANK)
         db.writeTransaction {
             val gift = dao.getGift(id) ?: throw AppError.DatabaseError.NotFound()
             dao.updateGift(gift.copy(text = t, occasion = occasion.cleaned(), updatedAt = clock.now().toEpochMilliseconds()))
@@ -263,7 +264,7 @@ class PersonMemoryRepository(
         boughtOn: LocalDate?,
         givenOn: LocalDate?,
     ): DataResult<Unit> = dataCall {
-        val t = required(text, "Write the gift idea.")
+        val t = required(text, InputProblem.GIFT_BLANK)
         giftDateProblem(status, boughtOn, givenOn)?.let { throw invalid(it) }
         db.writeTransaction {
             val gift = dao.getGift(id) ?: throw AppError.DatabaseError.NotFound()
@@ -284,10 +285,10 @@ class PersonMemoryRepository(
      * Why dates do not fit [status], or null: an idea has no dates, a bought gift has no given date,
      * and a gift is not given before it was bought. A null date is "unknown" and always fits.
      */
-    private fun giftDateProblem(status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?): String? = when {
-        status == GiftStatus.IDEA && (boughtOn != null || givenOn != null) -> "A gift idea has no dates yet."
-        status == GiftStatus.BOUGHT && givenOn != null -> "A bought gift has no given date yet."
-        boughtOn != null && givenOn != null && givenOn < boughtOn -> "The given date is before the bought date."
+    private fun giftDateProblem(status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?): InputProblem? = when {
+        status == GiftStatus.IDEA && (boughtOn != null || givenOn != null) -> InputProblem.GIFT_IDEA_HAS_DATES
+        status == GiftStatus.BOUGHT && givenOn != null -> InputProblem.GIFT_BOUGHT_HAS_GIVEN
+        boughtOn != null && givenOn != null && givenOn < boughtOn -> InputProblem.GIFT_GIVEN_BEFORE_BOUGHT
         else -> null
     }
 
@@ -297,15 +298,15 @@ class PersonMemoryRepository(
 
     // --- Helpers ---
 
-    private fun invalid(message: String) = AppError.ValidationError.InvalidInput(message)
+    private fun invalid(problem: InputProblem) = AppError.ValidationError.Refused(problem)
 
     /** A missing person is [AppError.DatabaseError.NotFound], not a foreign-key failure on insert. */
     private suspend fun requirePerson(personId: Long) {
         if (dao.personExists(personId) == 0) throw AppError.DatabaseError.NotFound()
     }
 
-    private fun required(value: String, message: String): String =
-        value.trim().ifEmpty { throw invalid(message) }
+    private fun required(value: String, problem: InputProblem): String =
+        value.trim().ifEmpty { throw invalid(problem) }
 
     private fun String?.cleaned(): String? = this?.trim()?.ifEmpty { null }
 

@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.entities.PersonLabelEntity
 import com.lattice.core.data.db.entities.PersonLinkEntity
@@ -45,7 +46,7 @@ class RelationshipRepository(private val db: LatticeDatabase) {
     // --- Labels ---
 
     suspend fun addLabel(name: String): DataResult<Long> = dataCall {
-        val n = required(name, "Give the label a name.")
+        val n = required(name, InputProblem.LABEL_NAME_BLANK)
         db.writeTransaction {
             requireNameFree(n, exceptId = null)
             dao.insertLabel(RelationshipLabelEntity(name = n, sortOrder = (dao.maxLabelSort() ?: -1) + 1))
@@ -53,7 +54,7 @@ class RelationshipRepository(private val db: LatticeDatabase) {
     }
 
     suspend fun renameLabel(id: Long, name: String): DataResult<Unit> = dataCall {
-        val n = required(name, "Give the label a name.")
+        val n = required(name, InputProblem.LABEL_NAME_BLANK)
         db.writeTransaction {
             val label = dao.getLabel(id) ?: throw AppError.DatabaseError.NotFound()
             requireNameFree(n, exceptId = id)
@@ -65,14 +66,14 @@ class RelationshipRepository(private val db: LatticeDatabase) {
     suspend fun deleteLabel(id: Long): DataResult<Unit> = dataCall {
         db.writeTransaction {
             val label = dao.getLabel(id) ?: throw AppError.DatabaseError.NotFound()
-            if (label.builtinKey != null) throw invalid("A built-in label cannot be deleted.")
+            if (label.builtinKey != null) throw invalid(InputProblem.LABEL_BUILTIN)
             dao.deleteLabel(id)
         }
     }
 
     private suspend fun requireNameFree(name: String, exceptId: Long?) {
         val taken = dao.labelsNow().any { it.id != exceptId && it.name.trim().equals(name, ignoreCase = true) }
-        if (taken) throw invalid("There is already a label with that name.")
+        if (taken) throw invalid(InputProblem.LABEL_TAKEN)
     }
 
     /** Replaces the person's labels with exactly [labelIds]. */
@@ -92,14 +93,14 @@ class RelationshipRepository(private val db: LatticeDatabase) {
      * reverse. Rejects a self-link and a pair already linked in either order.
      */
     suspend fun link(personId: Long, otherId: Long, otherIs: String, personIsToOther: String): DataResult<Long> = dataCall {
-        if (personId == otherId) throw invalid("A person cannot be linked to themselves.")
-        val toOther = required(otherIs, "Say how they are connected.")
-        val toPerson = required(personIsToOther, "Say how they are connected.")
+        if (personId == otherId) throw invalid(InputProblem.LINK_TO_SELF)
+        val toOther = required(otherIs, InputProblem.CONNECTION_BLANK)
+        val toPerson = required(personIsToOther, InputProblem.CONNECTION_BLANK)
         db.writeTransaction {
             if (dao.personExists(personId) == 0 || dao.personExists(otherId) == 0) throw AppError.DatabaseError.NotFound()
             val a = minOf(personId, otherId)
             val b = maxOf(personId, otherId)
-            if (dao.findLink(a, b) != null) throw invalid("These two are already linked.")
+            if (dao.findLink(a, b) != null) throw invalid(InputProblem.ALREADY_LINKED)
             // label_a_to_b is what b is to a.
             val (aToB, bToA) = if (personId == a) toOther to toPerson else toPerson to toOther
             dao.insertLink(PersonLinkEntity(personA = a, personB = b, labelAToB = aToB, labelBToA = bToA))
@@ -108,14 +109,14 @@ class RelationshipRepository(private val db: LatticeDatabase) {
 
     /** [otherIs] is what the other person is to [viewerId]; [viewerIsToOther] is the reverse. */
     suspend fun editLink(linkId: Long, viewerId: Long, otherIs: String, viewerIsToOther: String): DataResult<Unit> = dataCall {
-        val toOther = required(otherIs, "Say how they are connected.")
-        val toViewer = required(viewerIsToOther, "Say how they are connected.")
+        val toOther = required(otherIs, InputProblem.CONNECTION_BLANK)
+        val toViewer = required(viewerIsToOther, InputProblem.CONNECTION_BLANK)
         db.writeTransaction {
             val link = dao.getLink(linkId) ?: throw AppError.DatabaseError.NotFound()
             val updated = when (viewerId) {
                 link.personA -> link.copy(labelAToB = toOther, labelBToA = toViewer)
                 link.personB -> link.copy(labelAToB = toViewer, labelBToA = toOther)
-                else -> throw invalid("That person is not part of this link.")
+                else -> throw invalid(InputProblem.NOT_IN_LINK)
             }
             dao.updateLink(updated)
         }
@@ -125,10 +126,10 @@ class RelationshipRepository(private val db: LatticeDatabase) {
         db.writeTransaction { dao.deleteLink(linkId) }
     }
 
-    private fun invalid(message: String) = AppError.ValidationError.InvalidInput(message)
+    private fun invalid(problem: InputProblem) = AppError.ValidationError.Refused(problem)
 
-    private fun required(value: String, message: String): String =
-        value.trim().ifEmpty { throw invalid(message) }
+    private fun required(value: String, problem: InputProblem): String =
+        value.trim().ifEmpty { throw invalid(problem) }
 
     private fun RelationshipLabelEntity.toModel() = RelationshipLabel(id, name, builtinKey, sortOrder)
 }

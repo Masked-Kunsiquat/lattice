@@ -8,4 +8,31 @@
     <string name="face_good">Good</string>
     <string name="face_great">Great</string>
     <string name="photo_unavailable">This photo can't be opened</string>
+    <!-- Refusals the repositories report as InputProblem (#110) -->
+    <string name="input_name_blank">Name is blank</string>
+    <string name="input_handle_blank">Handle is blank</string>
+    <string name="input_handle_invalid">Handle may contain only letters, digits and _</string>
+    <string name="input_category_name_blank">Give the category a name.</string>
+    <string name="input_category_builtin">A built-in category can be hidden but not deleted.</string>
+    <string name="input_category_taken">There is already a category with that name.</string>
+    <string name="input_detail_blank">Write something to remember.</string>
+    <string name="input_gift_blank">Write the gift idea.</string>
+    <string name="input_gift_idea_has_dates">A gift idea has no dates yet.</string>
+    <string name="input_gift_bought_has_given">A bought gift has no given date yet.</string>
+    <string name="input_gift_given_before_bought">The given date is before the bought date.</string>
+    <string name="input_date_label_blank">Give the date a label.</string>
+    <string name="input_month_range">The month must be between 1 and 12.</string>
+    <string name="input_day_not_in_month">That day doesn't exist in that month.</string>
+    <string name="input_year_invalid">That year isn't valid.</string>
+    <string name="input_date_needs_year">A date that doesn't repeat needs a year.</string>
+    <string name="input_heads_up_range">The heads-up must be between 0 and 30 days.</string>
+    <string name="input_label_name_blank">Give the label a name.</string>
+    <string name="input_label_builtin">A built-in label cannot be deleted.</string>
+    <string name="input_label_taken">There is already a label with that name.</string>
+    <string name="input_link_to_self">A person cannot be linked to themselves.</string>
+    <string name="input_already_linked">These two are already linked.</string>
+    <string name="input_not_in_link">That person is not part of this link.</string>
+    <string name="input_connection_blank">Say how they are connected.</string>
+    <string name="input_stay_in_touch_range">Stay in touch must be between 1 and 52 weeks.</string>
+    <string name="input_snooze_too_short">Snooze for at least one day</string>
 </resources>

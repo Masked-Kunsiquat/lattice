@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
@@ -113,16 +114,16 @@ class PeopleRepository(
 
     private fun validName(displayName: String): String {
         val name = displayName.trim()
-        if (name.isEmpty()) throw AppError.ValidationError.InvalidInput("Name is blank")
+        if (name.isEmpty()) throw AppError.ValidationError.Refused(InputProblem.NAME_BLANK)
         return name
     }
 
     /** Trims, drops one leading `@` and lowercases; the rest must be letters, digits or `_`. */
     private fun validHandle(handle: String): String {
         val h = handle.trim().removePrefix("@").lowercase()
-        if (h.isEmpty()) throw AppError.ValidationError.InvalidInput("Handle is blank")
+        if (h.isEmpty()) throw AppError.ValidationError.Refused(InputProblem.HANDLE_BLANK)
         if (!isTokenName(h)) {
-            throw AppError.ValidationError.InvalidInput("Handle may contain only letters, digits and _")
+            throw AppError.ValidationError.Refused(InputProblem.HANDLE_INVALID)
         }
         return h
     }

@@ -25,6 +25,11 @@ sealed class AppError : Exception() {
         /** [tag] (lowercase, no `#`) already belongs to a tracker. */
         data class TagTaken(val tag: String) : ValidationError()
 
+        /** Input a repository refused, and why: core/ui words it. */
+        data class Refused(val problem: InputProblem) : ValidationError() {
+            override val message: String get() = problem.name
+        }
+
         /** A Daylio import refused, and why: the settings screen words it. */
         data class DaylioRefused(val problem: DaylioProblem) : ValidationError() {
             override val message: String get() = problem.name

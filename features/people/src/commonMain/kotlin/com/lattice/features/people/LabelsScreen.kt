@@ -1,5 +1,10 @@
 package com.lattice.features.people
 
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
+import com.lattice.features.people.resources.people_could_not_save
+import com.lattice.features.people.resources.people_could_not_delete
+import com.lattice.core.ui.text.uiText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,19 +72,19 @@ class LabelsViewModel(private val relationships: RelationshipRepository) : ViewM
     val labels: StateFlow<List<RelationshipLabel>> = relationships.labels()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _message = MutableStateFlow<String?>(null)
-    val message: StateFlow<String?> = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val message: StateFlow<UiText?> = _message.asStateFlow()
 
     fun clearMessage() {
         _message.value = null
     }
 
-    override fun add(name: String, onDone: () -> Unit) = performStep(_message, "Could not save.", onDone) { relationships.addLabel(name) }
+    override fun add(name: String, onDone: () -> Unit) = performStep(_message, uiText(Res.string.people_could_not_save), onDone) { relationships.addLabel(name) }
 
     override fun rename(id: Long, name: String, onDone: () -> Unit) =
-        performStep(_message, "Could not save.", onDone) { relationships.renameLabel(id, name) }
+        performStep(_message, uiText(Res.string.people_could_not_save), onDone) { relationships.renameLabel(id, name) }
 
-    override fun delete(id: Long) = performStep(_message, "Could not delete.", {}) { relationships.deleteLabel(id) }
+    override fun delete(id: Long) = performStep(_message, uiText(Res.string.people_could_not_delete), {}) { relationships.deleteLabel(id) }
 }
 
 private sealed interface LabelDialog {
@@ -127,18 +132,19 @@ fun LabelsScreen(
 fun LabelsContent(
     labels: List<RelationshipLabel>,
     actions: LabelsActions,
-    message: String?,
+    message: UiText?,
     onMessageShown: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
+    val messageText = message?.text()
     val snackbar = remember { SnackbarHostState() }
     var dialog by rememberSaveable(stateSaver = labelDialogSaver(labels)) { mutableStateOf<LabelDialog?>(null) }
 
-    LaunchedEffect(message, dialog == null) {
-        if (message != null && dialog == null) {
-            snackbar.showSnackbar(message)
+    LaunchedEffect(messageText, dialog == null) {
+        if (messageText != null && dialog == null) {
+            snackbar.showSnackbar(messageText)
             onMessageShown()
         }
     }
@@ -203,11 +209,11 @@ fun LabelsContent(
 
     when (val d = dialog) {
         null -> Unit
-        LabelDialog.Add -> NameDialog(stringResource(Res.string.labels_add), "", message, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
+        LabelDialog.Add -> NameDialog(stringResource(Res.string.labels_add), "", messageText, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
         is LabelDialog.Rename -> NameDialog(
             stringResource(Res.string.labels_rename),
             d.label.name,
-            message,
+            messageText,
             onSave = { name -> actions.rename(d.label.id, name, closer()) },
             onDismiss = ::close,
         )

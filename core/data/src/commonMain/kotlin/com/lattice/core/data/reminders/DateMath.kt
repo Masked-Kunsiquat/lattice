@@ -1,5 +1,6 @@
 package com.lattice.core.data.reminders
 
+import com.lattice.core.data.util.InputProblem
 import kotlinx.datetime.LocalDate
 
 /** Pure date rules for people's dates. No clock reads: callers pass `today`. */
@@ -17,16 +18,16 @@ object DateMath {
     }
 
     /**
-     * Returns null when the date is valid, else a user-facing message. This is the one rule set:
+     * Returns null when the date is valid, else why not. This is the one rule set:
      * the repository and the backup codec both use it, and [nextOccurrence] never throws for a
      * date it accepts.
      */
-    fun dateProblem(month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?): String? = when {
-        month !in 1..12 -> "The month must be between 1 and 12."
-        day < 1 || day > daysInMonth(month, year) -> "That day doesn't exist in that month."
-        year != null && year !in YEARS -> "That year isn't valid."
-        !repeatsYearly && year == null -> "A date that doesn't repeat needs a year."
-        headsUpDays != null && headsUpDays !in 0..30 -> "The heads-up must be between 0 and 30 days."
+    fun dateProblem(month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?): InputProblem? = when {
+        month !in 1..12 -> InputProblem.MONTH_RANGE
+        day < 1 || day > daysInMonth(month, year) -> InputProblem.DAY_NOT_IN_MONTH
+        year != null && year !in YEARS -> InputProblem.YEAR_INVALID
+        !repeatsYearly && year == null -> InputProblem.DATE_NEEDS_YEAR
+        headsUpDays != null && headsUpDays !in 0..30 -> InputProblem.HEADS_UP_RANGE
         else -> null
     }
 

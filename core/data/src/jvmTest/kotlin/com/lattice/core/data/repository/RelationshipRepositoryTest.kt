@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
@@ -28,9 +29,9 @@ class RelationshipRepositoryTest {
     @AfterTest
     fun tearDown() = f.close()
 
-    private fun assertInvalid(result: DataResult<*>) {
+    private fun assertInvalid(result: DataResult<*>, problem: InputProblem) {
         val error = assertIs<DataResult.Error>(result)
-        assertIs<AppError.ValidationError.InvalidInput>(error.throwable)
+        assertEquals(problem, assertIs<AppError.ValidationError.Refused>(error.throwable).problem)
     }
 
     @Test
@@ -55,14 +56,14 @@ class RelationshipRepositoryTest {
 
     @Test
     fun selfLinkRejected() = runTest {
-        assertInvalid(repo.link(sam, sam, "friend", "friend"))
+        assertInvalid(repo.link(sam, sam, "friend", "friend"), InputProblem.LINK_TO_SELF)
     }
 
     @Test
     fun duplicatePairRejected() = runTest {
         ok(repo.link(sam, jo, "friend", "friend"))
-        assertInvalid(repo.link(sam, jo, "partner", "partner"))
-        assertInvalid(repo.link(jo, sam, "partner", "partner"))
+        assertInvalid(repo.link(sam, jo, "partner", "partner"), InputProblem.ALREADY_LINKED)
+        assertInvalid(repo.link(jo, sam, "partner", "partner"), InputProblem.ALREADY_LINKED)
     }
 
     @Test
@@ -85,14 +86,14 @@ class RelationshipRepositoryTest {
     @Test
     fun builtInLabelCannotBeDeleted() = runTest {
         val builtin = repo.labels().first().first { it.builtinKey != null }
-        assertInvalid(repo.deleteLabel(builtin.id))
+        assertInvalid(repo.deleteLabel(builtin.id), InputProblem.LABEL_BUILTIN)
         assertTrue(repo.labels().first().any { it.id == builtin.id })
     }
 
     @Test
     fun deletingCustomLabelUnassigns() = runTest {
         val id = ok(repo.addLabel("Neighbour"))
-        assertInvalid(repo.addLabel("neighbour"))
+        assertInvalid(repo.addLabel("neighbour"), InputProblem.LABEL_TAKEN)
         ok(repo.setPersonLabels(sam, setOf(id)))
         assertEquals(listOf(sam), f.people.people(id).first().map { it.id })
         ok(repo.deleteLabel(id))
