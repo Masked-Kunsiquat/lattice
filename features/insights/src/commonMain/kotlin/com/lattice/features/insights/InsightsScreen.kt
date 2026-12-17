@@ -1,0 +1,182 @@
+package com.lattice.features.insights
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.insights.InsightRow
+import com.lattice.core.data.insights.MIN_DAYS
+import com.lattice.core.data.insights.Metric
+import com.lattice.core.data.insights.Span
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.ui.components.EmptyState
+import com.lattice.core.ui.theme.LocalMoodColors
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.insights.resources.Res
+import com.lattice.features.insights.resources.insights_better_energy
+import com.lattice.features.insights.resources.insights_better_mood
+import com.lattice.features.insights.resources.insights_empty
+import com.lattice.features.insights.resources.insights_energy
+import com.lattice.features.insights.resources.insights_failed
+import com.lattice.features.insights.resources.insights_footnote
+import com.lattice.features.insights.resources.insights_mood
+import com.lattice.features.insights.resources.insights_none
+import com.lattice.features.insights.resources.insights_nothing_clear
+import com.lattice.features.insights.resources.insights_span_90
+import com.lattice.features.insights.resources.insights_span_all
+import com.lattice.features.insights.resources.insights_span_year
+import com.lattice.features.insights.resources.insights_thin
+import com.lattice.features.insights.resources.insights_thin_item
+import com.lattice.features.insights.resources.insights_title
+import com.lattice.features.insights.resources.insights_try_again
+import com.lattice.features.insights.resources.insights_unclear
+import com.lattice.features.insights.resources.insights_unclear_item
+import com.lattice.features.insights.resources.insights_weekdays_hidden
+import com.lattice.features.insights.resources.insights_worse_energy
+import com.lattice.features.insights.resources.insights_worse_mood
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Items in the "No clear difference" and "Not enough days yet" lines. */
+private const val LINE_SEPARATOR = "   ·   "
+
+/** The tab: reads again each time it is shown (#58). */
+@Composable
+internal fun InsightsScreen(onSearch: (SearchFilter) -> Unit, viewModel: InsightsViewModel = koinViewModel()) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    InsightsContent(
+        state,
+        onSpan = viewModel::setSpan,
+        onMetric = viewModel::setMetric,
+        onYear = viewModel::showYear,
+        onSearch = onSearch,
+        onRetry = viewModel::refresh,
+    )
+}
+
+@Composable
+internal fun InsightsContent(
+    state: InsightsUiState,
+    onSpan: (Span) -> Unit,
+    onMetric: (Metric) -> Unit,
+    onYear: (Int) -> Unit,
+    onSearch: (SearchFilter) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.screen),
+    ) {
+        Text(stringResource(Res.string.insights_title), style = MaterialTheme.typography.headlineSmall)
+        Choices(
+            Span.entries,
+            state.span,
+            { span -> stringResource(when (span) { Span.D90 -> Res.string.insights_span_90; Span.YEAR -> Res.string.insights_span_year; Span.ALL -> Res.string.insights_span_all }) },
+            onSpan,
+        )
+        Choices(Metric.entries, state.metric, { stringResource(if (it == Metric.MOOD) Res.string.insights_mood else Res.string.insights_energy) }, onMetric)
+        when (val view = state.view) {
+            InsightsView.Loading -> Box(Modifier.fillMaxWidth().padding(Spacing.screen), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            InsightsView.Empty -> EmptyState(stringResource(Res.string.insights_empty))
+            InsightsView.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.insights_failed))
+                TextButton(onClick = onRetry) { Text(stringResource(Res.string.insights_try_again)) }
+            }
+            is InsightsView.Ready -> Ready(state, view, onYear, onSearch)
+        }
+    }
+}
+
+@Composable
+private fun <T> Choices(options: List<T>, selected: T, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, option ->
+            SegmentedButton(
+                selected = option == selected,
+                onClick = { onPick(option) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+            ) { Text(label(option)) }
+        }
+    }
+}
+
+@Composable
+private fun Ready(state: InsightsUiState, view: InsightsView.Ready, onYear: (Int) -> Unit, onSearch: (SearchFilter) -> Unit) {
+    val colors = LocalMoodColors.current
+    val mood = state.metric == Metric.MOOD
+    Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better, state.metric, colors.good, view, onSearch)
+    Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse, state.metric, colors.bad, view, onSearch)
+    Line(
+        Res.string.insights_unclear,
+        view.rows.unclear.map { pluralStringResource(Res.plurals.insights_unclear_item, it.withDays, it.subject.label(), it.withDays) },
+    )
+    Line(Res.string.insights_thin, view.rows.thin.map { stringResource(Res.string.insights_thin_item, it.subject.label(), it.have, MIN_DAYS) })
+    if (view.rows.weekdaysHidden) {
+        Text(stringResource(Res.string.insights_weekdays_hidden), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Text(stringResource(Res.string.insights_footnote), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    HorizontalDivider()
+    MoodCalendar(state.year, view.years, view.calendar, onYear)
+    HorizontalDivider()
+    TrendChart(state.span, view.trend)
+}
+
+/** Better or worse: a title, then the rows or "Nothing clear yet in this span.". Only tracker rows open search. */
+@Composable
+private fun Section(
+    title: StringResource,
+    rows: List<InsightRow>,
+    metric: Metric,
+    barColor: Color,
+    view: InsightsView.Ready,
+    onSearch: (SearchFilter) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+        if (rows.isEmpty()) {
+            Text(stringResource(Res.string.insights_nothing_clear), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        for (row in rows) {
+            val filter = row.searchFilter(view.from, view.to)
+            RowCard(row, metric, barColor, onClick = filter?.let { f -> { onSearch(f) } })
+        }
+    }
+}
+
+/** "No clear difference" or "Not enough days yet": the items on one text line, or "None". */
+@Composable
+private fun Line(title: StringResource, items: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+        Text(
+            items.joinToString(LINE_SEPARATOR).ifEmpty { stringResource(Res.string.insights_none) },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

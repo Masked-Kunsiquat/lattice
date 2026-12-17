@@ -1,0 +1,117 @@
+package com.lattice.features.insights
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.insights.InsightRow
+import com.lattice.core.data.insights.InsightRows
+import com.lattice.core.data.insights.Metric
+import com.lattice.core.data.insights.RowSubject
+import com.lattice.core.data.insights.Span
+import com.lattice.core.data.insights.ThinRow
+import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class InsightsContentTest {
+    private val from = LocalDate(2026, 1, 1)
+    private val to = LocalDate(2026, 12, 17)
+    private val exercise = TrackerEntity(id = 3, tag = "exercise", label = "exercise", emoji = "🏃", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 0)
+    private val better = InsightRow(RowSubject.Tracker(exercise, null), withDays = 118, withoutDays = 232, estimate = 0.6, low = 0.3, high = 0.9)
+    private val monday = InsightRow(RowSubject.Weekday(DayOfWeek.MONDAY), withDays = 50, withoutDays = 300, estimate = -0.3, low = -0.5, high = -0.1)
+
+    private fun ready(rows: InsightRows = InsightRows(listOf(better), listOf(monday), emptyList(), emptyList(), weekdaysHidden = false)) =
+        InsightsView.Ready(rows, from, to, years = 2025..2026, calendar = emptyMap(), trend = emptyList())
+
+    private class Recorder {
+        val searches = mutableListOf<SearchFilter>()
+        var retries = 0
+    }
+
+    private fun ComposeUiTest.show(state: InsightsUiState, recorder: Recorder = Recorder()) = setContent {
+        LatticeTheme {
+            InsightsContent(state, onSpan = {}, onMetric = {}, onYear = {}, onSearch = { recorder.searches += it }, onRetry = { recorder.retries++ })
+        }
+    }
+
+    @Test fun aBetterRowReadsInStyleA() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready()))
+        onNodeWithText("Tends to go with better mood").assertExists()
+        onNodeWithText("🏃 exercise").assertExists()
+        onNodeWithText("about +0.6 of a face (likely +0.3 to +0.9)").assertExists()
+        onNodeWithText("118 days with · 232 without").assertExists()
+    }
+
+    @Test fun tappingATrackerRowSearchesItsWithSide() = runComposeUiTest {
+        val recorder = Recorder()
+        show(InsightsUiState(year = 2026, view = ready()), recorder)
+        onNodeWithText("🏃 exercise").performScrollTo().performClick()
+        assertEquals(listOf(better.searchFilter(from, to)), recorder.searches)
+    }
+
+    @Test fun aWeekdayRowIsNotTappable() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready()))
+        onNodeWithText("Tends to go with worse mood").assertExists()
+        onNodeWithText("Monday").assertExists().assertHasNoClickAction()
+    }
+
+    @Test fun energySaysEnergyAndStep() = runComposeUiTest {
+        show(InsightsUiState(metric = Metric.ENERGY, year = 2026, view = ready()))
+        onNodeWithText("Tends to go with better energy").assertExists()
+        onNodeWithText("Tends to go with worse energy").assertExists()
+        onNodeWithText("about +0.6 of a step (likely +0.3 to +0.9)").assertExists()
+    }
+
+    @Test fun theNinetyDayViewExplainsWeekdays() = runComposeUiTest {
+        val rows = InsightRows(listOf(better), emptyList(), emptyList(), emptyList(), weekdaysHidden = true)
+        show(InsightsUiState(span = Span.D90, year = 2026, view = ready(rows)))
+        onNodeWithText("Weekdays need the Year or All time view.").assertExists()
+        onNodeWithText("Nothing clear yet in this span.").assertExists()
+    }
+
+    @Test fun unclearAndThinRowsReadOnOneLine() = runComposeUiTest {
+        val rows = InsightRows(
+            emptyList(), emptyList(),
+            unclear = listOf(better.copy(withDays = 22)),
+            thin = listOf(ThinRow(RowSubject.Weekday(DayOfWeek.SUNDAY), 9)),
+            weekdaysHidden = false,
+        )
+        show(InsightsUiState(year = 2026, view = ready(rows)))
+        onNodeWithText("🏃 exercise · 22 days").assertExists()
+        onNodeWithText("Sunday (9 of 14)").assertExists()
+    }
+
+    @Test fun theFootnoteReadsWordForWord() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready()))
+        onNodeWithText(
+            "\"Tends to go with\" is not \"causes\". Each row compares days with it to days without, in the span above, " +
+                "and shows only differences that hold up after checking every row. Tap a row to read those days.",
+        ).assertExists()
+    }
+
+    @Test fun emptyAndFailedStatesRead() = runComposeUiTest {
+        val recorder = Recorder()
+        var state by mutableStateOf(InsightsUiState(year = 2026, view = InsightsView.Empty))
+        setContent {
+            LatticeTheme { InsightsContent(state, {}, {}, {}, {}, onRetry = { recorder.retries++ }) }
+        }
+        onNodeWithText("Check in for a few weeks and Insights will start to fill in.").assertExists()
+        state = state.copy(view = InsightsView.Failed)
+        onNodeWithText("Couldn't load insights.").assertExists()
+        onNodeWithText("Try again").performClick()
+        assertEquals(1, recorder.retries)
+    }
+}
