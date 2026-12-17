@@ -28,6 +28,7 @@ import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
+import com.lattice.features.journal.english
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -403,14 +404,17 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val failed = vm.until { it.card is SuggestionCardState.Failed }.card as SuggestionCardState.Failed
-        assertEquals(OnDeviceAiException.Reason.REQUEST_TOO_LARGE.userMessage, failed.message)
+        assertEquals(
+            "This entry is too long for suggestions. You can still save details by long-pressing a sentence.",
+            failed.message.english(),
+        )
         assertNotNull(await { journal.item(id).first() })
 
         // Any other exception shows the generic message; Try again runs it again.
         suggester.answer = { error("boom") }
         vm.findDetails()
         val again = vm.until { it.card is SuggestionCardState.Failed && suggester.requests.size == 2 }.card
-        assertEquals(SuggestionCardState.Failed(OnDeviceAiException.Reason.FAILED.userMessage), again)
+        assertEquals("Couldn't find details this time. Try again.", (again as SuggestionCardState.Failed).message.english())
     }
 
     @Test fun allEmptyHidesCard() {
@@ -718,8 +722,8 @@ class SuggestionsTest {
         vm.stopSuggestions()
         assertTrue(await { cancelled.await() })
         assertEquals(
-            SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage),
-            vm.state.value.card,
+            "Suggestions only work while Lattice is open on screen.",
+            (vm.state.value.card as SuggestionCardState.Failed).message.english(),
         )
         // Nothing restarts on its own; Try again does.
         await { delay(100) }

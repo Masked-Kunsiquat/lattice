@@ -15,6 +15,7 @@ import com.lattice.features.settings.resources.suggestions_not_supported
 import com.lattice.features.settings.resources.suggestions_ready
 import com.lattice.features.settings.resources.suggestions_setup_failed
 import com.lattice.features.settings.resources.suggestions_setup_failed_unknown
+import com.lattice.features.settings.text.text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -162,8 +163,7 @@ class SuggestionsViewModel(
                         is NanoInitResult.Downloading -> NanoStatus.Downloading(result.progressPct)
                         is NanoInitResult.Success -> NanoStatus.Ready
                         NanoInitResult.NotSupported -> NanoStatus.NotSupported
-                        // Written by the platform layer; it becomes a code with core/ai in #110's last PR.
-                        is NanoInitResult.Failed -> NanoStatus.Failed(UiText.Raw(result.reason))
+                        is NanoInitResult.Failed -> NanoStatus.Failed(result.problem.text())
                     }
                 }
             } catch (e: CancellationException) {

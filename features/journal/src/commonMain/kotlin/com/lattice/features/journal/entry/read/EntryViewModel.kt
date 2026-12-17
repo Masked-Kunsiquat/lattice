@@ -27,6 +27,8 @@ import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.features.journal.text.text
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -82,7 +84,7 @@ sealed interface SuggestionCardState {
         val perPerson: List<PersonSuggestions>,
         val chosen: Map<Pair<Long, GroundedSuggestion>, SaveTarget> = emptyMap(),
     ) : SuggestionCardState
-    data class Failed(val message: String) : SuggestionCardState
+    data class Failed(val message: UiText) : SuggestionCardState
 }
 
 /** Where the on-device model stands for this screen. */
@@ -375,7 +377,7 @@ class EntryViewModel(
                 // Never log the entry, the prompt or the answers: only what kind of failure it was.
                 val reason = (e as? OnDeviceAiException)?.reason
                 log.w { "find details failed: ${reason ?: e::class.simpleName}" }
-                SuggestionCardState.Failed((reason ?: OnDeviceAiException.Reason.FAILED).userMessage)
+                SuggestionCardState.Failed((reason ?: OnDeviceAiException.Reason.FAILED).text())
             }
             // The entry changed while the model ran: these suggestions describe text that is gone.
             val stale = journal.item(id).first()?.key() != key
@@ -460,7 +462,7 @@ class EntryViewModel(
         job.cancel()
         findJob = null
         runKey = null
-        setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.userMessage))
+        setCard(SuggestionCardState.Failed(OnDeviceAiException.Reason.BACKGROUND_BLOCKED.text()))
     }
 
     /**

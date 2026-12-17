@@ -2,6 +2,7 @@ package com.lattice.features.settings
 
 import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
+import com.lattice.core.ai.NanoSetupProblem
 import com.lattice.core.data.testing.InMemorySuggestionSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,8 +69,15 @@ class SuggestionsViewModelTest {
     @Test fun failedShowsReason() {
         val vm = vm()
         vm.setEnabled(true)
-        nano.results.tryEmit(NanoInitResult.Failed("no space"))
-        assertEquals("Couldn't set up suggestions: no space", vm.state.value.status?.text.english())
+        nano.results.tryEmit(NanoInitResult.Failed(NanoSetupProblem.DOWNLOAD_FAILED))
+        assertEquals("Couldn't set up suggestions: the model download failed. Try again later", vm.state.value.status?.text.english())
+    }
+
+    @Test fun setupFailureReadsItsSentence() {
+        val vm = vm()
+        vm.setEnabled(true)
+        nano.results.tryEmit(NanoInitResult.Failed(NanoSetupProblem.NOT_AVAILABLE))
+        assertEquals("Couldn't set up suggestions: on-device AI isn't available on this phone", vm.state.value.status?.text.english())
     }
 
     @Test fun tryAgainAfterAFailedSetupRunsItAgain() {
@@ -77,7 +85,7 @@ class SuggestionsViewModelTest {
         vm.setEnabled(true)
         vm.retrySetup() // still checking: nothing to retry
         assertEquals(1, nano.calls)
-        nano.results.tryEmit(NanoInitResult.Failed("no space"))
+        nano.results.tryEmit(NanoInitResult.Failed(NanoSetupProblem.UNREACHABLE))
         vm.retrySetup()
         assertEquals(2, nano.calls)
         assertEquals(NanoStatus.Checking, vm.state.value.status)

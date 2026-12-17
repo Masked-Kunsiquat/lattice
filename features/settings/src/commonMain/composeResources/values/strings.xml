@@ -226,4 +226,10 @@
     <string name="suggestions_not_supported">Not available on this phone</string>
     <string name="suggestions_setup_failed">Couldn't set up suggestions: %1$s</string>
     <string name="suggestions_setup_failed_unknown">something went wrong. Try again later</string>
+    <string name="suggestions_setup_unreachable">on-device AI couldn't be reached. Try again later</string>
+    <string name="suggestions_setup_not_available">on-device AI isn't available on this phone</string>
+    <string name="suggestions_setup_needs_update">a system update (AICore / Play services) is needed</string>
+    <string name="suggestions_setup_busy">on-device AI is busy. Try again in a moment</string>
+    <string name="suggestions_setup_quota_exceeded">today's limit was reached. Try again later</string>
+    <string name="suggestions_setup_download_failed">the model download failed. Try again later</string>
 </resources>
