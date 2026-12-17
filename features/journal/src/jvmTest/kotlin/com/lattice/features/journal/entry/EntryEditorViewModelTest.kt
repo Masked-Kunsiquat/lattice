@@ -127,6 +127,18 @@ class EntryEditorViewModelTest {
         assertFalse(s.saved)
     }
 
+    /** #110 review: a refused name still reads as the refusal, not "Please try again". */
+    @Test fun blankNameShowsItsRefusal() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("met @kim")
+        vm.save()
+        until { it.pendingNewPeople.isNotEmpty() }
+        vm.addPerson("kim", "  ")
+        val s = until { it.pendingErrors.isNotEmpty() }
+        assertEquals("Name is blank", s.pendingErrors.getValue("kim"))
+    }
+
     private fun openWith(text: String, handles: Int) {
         vm.load(null)
         until { it.loaded }
