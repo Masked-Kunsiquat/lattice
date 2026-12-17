@@ -9,6 +9,7 @@ import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.daylio_adding_photos
+import com.lattice.features.settings.resources.data_entries_count
 import com.lattice.features.settings.resources.data_folder
 import com.lattice.features.settings.resources.reminders_paused_until
 import kotlinx.coroutines.runBlocking
@@ -44,5 +45,17 @@ class UiTextTest {
             waitForIdle()
         }
         assertEquals(runBlocking { message.resolve() }, shown)
+    }
+
+    /** CR #115: english() reads English whatever the machine's language (zh puts 1 in "other"). */
+    @Test fun englishIgnoresTheHostLocale() {
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.CHINESE)
+            assertEquals("1 entry", uiPlural(Res.plurals.data_entries_count, 1, 1).english())
+            assertEquals(java.util.Locale.CHINESE, java.util.Locale.getDefault())
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
     }
 }
