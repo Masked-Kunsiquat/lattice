@@ -13,6 +13,7 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
 import org.koin.core.module.dsl.bind
+import com.lattice.core.data.insights.InsightsRepository
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 
@@ -29,6 +30,7 @@ val commonDataModule = module {
     singleOf(::RelationshipRepository)
     singleOf(::ReminderRepository)
     singleOf(::SearchRepository)
+    singleOf(::InsightsRepository)
     singleOf(::BackupRepository) { bind<BackupRows>() }
     single { DaylioImporter(get(), get(), get(), get(), photosReady = getOrNull<DaylioPhotosReady>() ?: { true }) }
 }

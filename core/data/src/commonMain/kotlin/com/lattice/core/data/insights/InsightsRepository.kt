@@ -1,0 +1,38 @@
+package com.lattice.core.data.insights
+
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.repository.dataCall
+import com.lattice.core.data.repository.readTransaction
+import com.lattice.core.data.util.DataResult
+import kotlinx.datetime.LocalDate
+
+/** Insights (#58): per-day facts for a range. Never logs what it reads. */
+class InsightsRepository(private val db: LatticeDatabase) {
+    private val dao = db.insightsDao()
+
+    /** The facts for [from]..[to] inclusive, read in one transaction. */
+    suspend fun load(from: LocalDate, to: LocalDate): DataResult<InsightsData> = dataCall {
+        val a = from.toString()
+        val b = to.toString()
+        db.readTransaction {
+            val totals = dao.trackerTotals(a, b).groupBy { it.date }
+            InsightsData(
+                days = dao.dayMoods(a, b).map { row ->
+                    DayFacts(
+                        date = LocalDate.parse(row.date),
+                        mood = row.mood,
+                        energy = row.energy,
+                        trackers = totals[row.date].orEmpty().associate { it.trackerId to TrackerDayFact(it.total, it.valueSum) },
+                    )
+                },
+                trackers = dao.trackers(),
+                firstTrackerDay = dao.firstTrackerDays().associate { it.trackerId to LocalDate.parse(it.date) },
+                firstContactDay = dao.firstContactDay()?.let(LocalDate::parse),
+                contactDays = dao.contactDays(a, b).groupBy({ it.personId }, { LocalDate.parse(it.date) }).mapValues { it.value.toSet() },
+            )
+        }
+    }
+
+    /** The first day with a mood, for the "All time" span; null for an empty journal. */
+    suspend fun firstMoodDay(): DataResult<LocalDate?> = dataCall { dao.firstMoodDay()?.let(LocalDate::parse) }
+}

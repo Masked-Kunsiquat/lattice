@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.lattice.core.data.db.dao.BackupDao
+import com.lattice.core.data.db.dao.InsightsDao
 import com.lattice.core.data.db.dao.JournalDao
 import com.lattice.core.data.db.dao.MemoryDao
 import com.lattice.core.data.db.dao.PeopleDao
@@ -82,6 +83,7 @@ abstract class LatticeDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun photoDao(): PhotoDao
     abstract fun searchDao(): SearchDao
+    abstract fun insightsDao(): InsightsDao
 
     /** Anchor for platform extensions such as Android's `getDatabase(context)`. */
     companion object
