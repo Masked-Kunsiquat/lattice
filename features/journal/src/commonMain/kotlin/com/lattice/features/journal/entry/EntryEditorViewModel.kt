@@ -1,7 +1,7 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
-import com.lattice.core.ui.text.resolve
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import co.touchlab.kermit.Logger
@@ -18,6 +18,7 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
@@ -25,6 +26,11 @@ import com.lattice.features.journal.photos.mergeRestored
 import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.message_could_not_add_person
+import com.lattice.features.journal.resources.message_could_not_delete
+import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.resources.message_handle_taken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,8 +77,8 @@ data class EntryEditorUiState(
     /** Handles whose create is running; their rows are disabled and the sheet can't be dismissed. */
     val addingHandles: Set<String> = emptySet(),
     /** Per-handle create failures, shown on that handle's row. */
-    val pendingErrors: Map<String, String> = emptyMap(),
-    val error: String? = null,
+    val pendingErrors: Map<String, UiText> = emptyMap(),
+    val error: UiText? = null,
     /** What was loaded, or last saved: [isDirty] compares against it. Null until loaded. */
     val baseline: EditorBaseline? = null,
 ) {
@@ -99,7 +105,7 @@ data class EditorBaseline(val text: String, val mood: Mood?, val occurredAt: Ins
 
 private val log = Logger.withTag("EntryEditor")
 
-private const val GENERIC_ADD_ERROR = "Couldn't add this person. Please try again."
+private val GENERIC_ADD_ERROR: UiText = uiText(Res.string.message_could_not_add_person)
 
 class EntryEditorViewModel(
     private val journal: JournalRepository,
@@ -339,7 +345,7 @@ class EntryEditorViewModel(
             val result = journal.saveEntry(entryId, draft)
             if (result !is DataResult.Success) {
                 if (previous == null) savedState.remove<String>(EDITOR_SAVING_KEY) else savedState[EDITOR_SAVING_KEY] = previous
-                _state.update { it.copy(saving = false, error = "Couldn't save. Please try again.") }
+                _state.update { it.copy(saving = false, error = uiText(Res.string.message_could_not_save)) }
                 return@launch
             }
             // From here on, saving again edits this entry rather than adding a second one.
@@ -375,7 +381,7 @@ class EntryEditorViewModel(
         }
         if (handle in before.addingHandles) return
         viewModelScope.launch {
-            val failure: String? = try {
+            val failure: UiText? = try {
                 when (val r = createPerson(displayName, handle)) {
                     is DataResult.Success -> null
                     is DataResult.Error -> describe(r.throwable)
@@ -421,15 +427,14 @@ class EntryEditorViewModel(
         viewModelScope.launch {
             when (journal.delete(id)) {
                 is DataResult.Success -> _state.update { it.copy(deleted = true) }
-                else -> _state.update { it.copy(error = "Couldn't delete. Please try again.") }
+                else -> _state.update { it.copy(error = uiText(Res.string.message_could_not_delete)) }
             }
         }
     }
 
-    // Journal moves to UiText in #110's last PR; until then a refusal is resolved here.
-    private suspend fun describe(e: Throwable): String = when (e) {
-        is AppError.ValidationError.Refused -> e.problem.text().resolve()
-        is AppError.ValidationError.HandleTaken -> "Handle @${e.handle} is already taken"
+    private fun describe(e: Throwable): UiText = when (e) {
+        is AppError.ValidationError.Refused -> e.problem.text()
+        is AppError.ValidationError.HandleTaken -> uiText(Res.string.message_handle_taken, e.handle)
         else -> GENERIC_ADD_ERROR
     }
 }

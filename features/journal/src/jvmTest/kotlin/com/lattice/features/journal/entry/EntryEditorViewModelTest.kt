@@ -13,6 +13,7 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.features.journal.english
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +40,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
+private const val SETTLE = "Couldn't check whether your last save went through. Tap Save to check again."
+
 @OptIn(ExperimentalCoroutinesApi::class)
+
 class EntryEditorViewModelTest {
     private lateinit var db: LatticeDatabase
     private lateinit var journal: JournalRepository
@@ -123,7 +127,7 @@ class EntryEditorViewModelTest {
         vm.addPerson("kim", "Kim again")
         val s = until { it.pendingErrors.isNotEmpty() }
         assertEquals(setOf("kim"), s.pendingNewPeople)
-        assertEquals("Handle @kim is already taken", s.pendingErrors.getValue("kim"))
+        assertEquals("Handle @kim is already taken", s.pendingErrors.getValue("kim").english())
         assertFalse(s.saved)
     }
 
@@ -136,7 +140,7 @@ class EntryEditorViewModelTest {
         until { it.pendingNewPeople.isNotEmpty() }
         vm.addPerson("kim", "  ")
         val s = until { it.pendingErrors.isNotEmpty() }
-        assertEquals("Name is blank", s.pendingErrors.getValue("kim"))
+        assertEquals("Name is blank", s.pendingErrors.getValue("kim").english())
     }
 
     private fun openWith(text: String, handles: Int) {
@@ -552,7 +556,7 @@ class EntryEditorViewModelTest {
         val second = vms.track(EntryEditorViewModel(brokenJournal, people, FixedAppClock(now), InMemoryPhotoStore(), stale))
         second.load(null)
         val s = await { second.state.first { it.error != null } }
-        assertEquals(SETTLE_ERROR, s.error)
+        assertEquals(SETTLE, s.error.english())
         assertTrue(s.settling)
         assertFalse(s.saved)
         // Locked: an edit is ignored, and the marker stays for the next check.
@@ -561,7 +565,7 @@ class EntryEditorViewModelTest {
         assertEquals("   ", second.state.value.text)
         // Save checks again rather than saving: it fails the same way, and nothing changes.
         second.save()
-        assertEquals(SETTLE_ERROR, await { second.state.first { it.error != null && !it.saving } }.error)
+        assertEquals(SETTLE, await { second.state.first { it.error != null && !it.saving } }.error.english())
         assertEquals(marker, stale.get<String>("editor_saving"))
         vms.clear(scope)
         broken.close()

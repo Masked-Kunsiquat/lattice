@@ -10,8 +10,8 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.TestViewModels
+import com.lattice.features.journal.english
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
-import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.core.data.photos.PhotoStore
 import kotlinx.coroutines.CompletableDeferred
 import com.lattice.features.journal.photos.toSaved
@@ -86,7 +86,7 @@ class CheckInPhotosTest {
         store.fail = true
         vm.addPhotos(listOf(source(1)))
         val s = await { vm.state.first { it.error != null } }
-        assertEquals("This photo can't be added.", s.error)
+        assertEquals("This photo can't be added.", s.error.english())
         assertTrue(s.photos.isEmpty())
         assertFalse(s.addingPhotos)
     }
@@ -163,7 +163,7 @@ class CheckInPhotosTest {
         vm.removePhoto(photo.fileName)
         val after = await { vm.state.first { it.error != null } }
         assertEquals(listOf(photo), after.photos)
-        assertEquals(PHOTO_SAVING_ERROR, after.error)
+        assertEquals("Photos can't be changed while saving.", after.error.english())
         assertFalse(after.photosEditable)
     }
 }

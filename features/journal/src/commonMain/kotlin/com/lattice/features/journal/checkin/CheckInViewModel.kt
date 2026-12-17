@@ -20,6 +20,8 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
@@ -41,6 +43,8 @@ import kotlinx.serialization.json.Json
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import com.lattice.features.journal.entry.SETTLE_ERROR
 import com.lattice.features.journal.entry.SaveMarker
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.message_could_not_save
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.transformLatest
@@ -67,7 +71,7 @@ private data class Form(
     val saved: Boolean = false,
     /** True from restoring a save marker until its lookup succeeds: the form can't be edited meanwhile. */
     val settling: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     /** A failed restore check can always be retried; otherwise a new check-in needs a face. */
     val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !addingPhotos && !restoringPhotos))
@@ -397,7 +401,7 @@ class CheckInViewModel(
             form.update {
                 when (result) {
                     is DataResult.Success -> it.copy(saving = false, saved = true)
-                    else -> it.copy(saving = false, error = "Couldn't save. Please try again.")
+                    else -> it.copy(saving = false, error = uiText(Res.string.message_could_not_save))
                 }
             }
         }

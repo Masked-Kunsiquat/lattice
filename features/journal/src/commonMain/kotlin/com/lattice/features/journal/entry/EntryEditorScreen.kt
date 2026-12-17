@@ -7,6 +7,8 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -285,7 +287,7 @@ internal fun EntryEditorContent(
                 onRemove = onRemovePhoto,
             )
 
-            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
 
             Button(onClick = { focus.clearFocus(); keyboard?.hide(); onSave() }, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(Res.string.save))
@@ -353,7 +355,7 @@ internal fun EntryEditorContent(
 private fun UnknownHandlesSheet(
     handles: List<String>,
     adding: Set<String>,
-    errors: Map<String, String>,
+    errors: Map<String, UiText>,
     onAdd: (String, String) -> Unit,
     onSkip: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -390,7 +392,7 @@ private fun UnknownHandlesSheet(
                         }
                         TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text(stringResource(Res.string.not_now)) }
                     }
-                    errors[handle]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    errors[handle]?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
                 }
             }
         }

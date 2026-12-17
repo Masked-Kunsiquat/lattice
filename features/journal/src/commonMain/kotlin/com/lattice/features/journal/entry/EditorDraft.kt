@@ -1,6 +1,10 @@
 package com.lattice.features.journal.entry
 
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.message_settle_failed
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
@@ -20,7 +24,7 @@ internal const val EDITOR_DRAFT_KEY = "editor_draft"
 internal const val EDITOR_SAVING_KEY = "editor_saving"
 
 /** The message while a restored form can't tell whether its last save went through. */
-internal const val SETTLE_ERROR = "Couldn't check whether your last save went through. Tap Save to check again."
+internal val SETTLE_ERROR: UiText = uiText(Res.string.message_settle_failed)
 
 /**
  * What a save submitted, kept in the saved state from its start until the form closes, so a form

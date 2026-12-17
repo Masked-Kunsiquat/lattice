@@ -46,6 +46,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.text.text
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.entry.formatTime
@@ -154,8 +155,10 @@ internal fun EntryContent(
     // sheet it was submitted from, never one opened after it (even for the same sentence).
     var sheet by rememberSaveable { mutableStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(state.message) {
-        val m = state.message ?: return@LaunchedEffect
+    // Resolved once: the snackbar shows text, and an empty first read is never shown.
+    val messageText = state.message?.text()
+    LaunchedEffect(messageText) {
+        val m = messageText?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
         // Acknowledge only once shown: clearing first would change this key and cancel the snackbar.
         snackbar.showSnackbar(m)
         onMessageShown()

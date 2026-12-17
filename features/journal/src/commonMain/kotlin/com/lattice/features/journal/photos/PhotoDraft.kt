@@ -3,12 +3,17 @@ package com.lattice.features.journal.photos
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.message_photo_cant_add
+import com.lattice.features.journal.resources.message_photos_while_saving
 import kotlinx.coroutines.CancellationException
 
-internal const val PHOTO_ADD_ERROR = "This photo can't be added."
+internal val PHOTO_ADD_ERROR: UiText = uiText(Res.string.message_photo_cant_add)
 
 /** Shown when photos arrive while the draft is being saved: they are not added. */
-internal const val PHOTO_SAVING_ERROR = "Photos can't be changed while saving."
+internal val PHOTO_SAVING_ERROR: UiText = uiText(Res.string.message_photos_while_saving)
 
 /** The `SavedStateHandle` key holding a draft's staged photos as `"<w>|<h>|<fileName>"` (never bytes). */
 internal const val STAGED_PHOTOS_KEY = "staged_photos"

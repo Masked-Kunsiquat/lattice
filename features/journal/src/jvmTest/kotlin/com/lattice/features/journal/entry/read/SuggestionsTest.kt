@@ -269,7 +269,7 @@ class SuggestionsTest {
         vm.findDetails()
         val first = vm.ready().perPerson.single().items.first()
         vm.saveSuggestion(sam, first, first.text, vm.target(first.category))
-        assertEquals("Saved to Sam · Likes", vm.until { it.message != null }.message)
+        assertEquals("Saved to Sam · Likes", vm.until { it.message != null }.message.english())
         val saved = details(sam).single()
         assertEquals("loves figs", saved.text)
         assertEquals(id, saved.sourceEntryId)
@@ -322,7 +322,7 @@ class SuggestionsTest {
         vm.findDetails()
         val item = vm.ready().perPerson.single().items.single()
         vm.saveSuggestion(sam, item, item.text, SaveTarget.GiftIdea)
-        assertEquals("Saved to Sam · Gift idea", vm.until { it.message != null }.message)
+        assertEquals("Saved to Sam · Gift idea", vm.until { it.message != null }.message.english())
         assertEquals(listOf("a red scarf"), await { memory.memory(sam).first() }.openGifts.map { it.text })
         assertTrue(details(sam).isEmpty())
     }
@@ -352,7 +352,7 @@ class SuggestionsTest {
         val item = vm.ready().perPerson.single().items.single()
         failInserts("gifts")
         vm.saveSuggestion(sam, item, "figs", SaveTarget.GiftIdea)
-        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message.english())
         val card = vm.ready()
         val restored = card.perPerson.single().items.single()
         assertEquals(GroundedSuggestion(0, "figs", "Likes"), restored)
@@ -374,7 +374,7 @@ class SuggestionsTest {
         suggester.answer = { emptyList() }
         vm.findDetails()
         vm.until { it.card == SuggestionCardState.Hidden }
-        assertEquals("Couldn't save. Please try again.", vm.state.value.message)
+        assertEquals("Couldn't save. Please try again.", vm.state.value.message.english())
     }
 
     @Test fun aFailedSaveDoesNotBringBackADismissedCard() {
@@ -391,7 +391,7 @@ class SuggestionsTest {
             vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
             vm.dismissCard()
         }
-        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message.english())
         // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
     }
@@ -429,7 +429,7 @@ class SuggestionsTest {
         assertEquals(2, suggester.requests.size)
         assertEquals(SuggestionCardState.Hidden, s.card)
         // The card said "Finding details…": an empty answer says so instead of just vanishing.
-        assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
+        assertEquals("No details found.", vm.until { it.message != null }.message.english())
     }
 
     @Test fun anEntryWithNoPeopleSaysNothingWasFound() {
@@ -438,7 +438,7 @@ class SuggestionsTest {
         val vm = newVm()
         vm.openReady(id)
         vm.findDetails()
-        assertEquals(NOTHING_FOUND, vm.until { it.message != null }.message)
+        assertEquals("No details found.", vm.until { it.message != null }.message.english())
         assertEquals(0, suggester.requests.size)
         // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
@@ -503,7 +503,7 @@ class SuggestionsTest {
             ok(await { secondPeople.rename(sam, "Alex", "sam") })
             vm.until { s -> s.people.any { it.displayName == "Alex" } }
         }
-        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message.english())
         assertEquals(listOf("Alex"), vm.ready().perPerson.map { it.person.displayName })
     }
 
@@ -766,7 +766,7 @@ class SuggestionsTest {
             // seen the failed save below cannot put its row back.
             vm.until { it.entry?.text == "@sam plays chess." }
         }
-        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message)
+        assertEquals("Couldn't save. Please try again.", vm.until { it.message != null }.message.english())
         // No race: the message is the last update (a save's, or "nothing found"), after the card.
         assertEquals(SuggestionCardState.Hidden, vm.state.value.card)
     }

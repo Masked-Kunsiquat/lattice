@@ -1,7 +1,7 @@
 package com.lattice.features.people
 
-import com.lattice.features.people.text.refusalText
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.refusalText
 import com.lattice.features.people.resources.people_could_not_save
 import com.lattice.features.people.resources.people_could_not_delete
 import com.lattice.features.people.resources.people_could_not_archive

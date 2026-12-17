@@ -1,10 +1,7 @@
-package com.lattice.features.people.text
+package com.lattice.core.ui.text
 
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.InputProblem
-import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.text
-import com.lattice.features.people.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

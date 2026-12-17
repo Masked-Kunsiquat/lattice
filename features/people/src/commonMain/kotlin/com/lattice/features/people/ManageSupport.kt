@@ -1,6 +1,5 @@
 package com.lattice.features.people
 
-import com.lattice.features.people.text.refusalText
 import com.lattice.core.ui.text.UiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.refusalText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
