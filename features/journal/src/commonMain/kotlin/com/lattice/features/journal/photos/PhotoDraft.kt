@@ -3,14 +3,15 @@ package com.lattice.features.journal.photos
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.message_photo_cant_add
 import com.lattice.features.journal.resources.message_photos_while_saving
 import kotlinx.coroutines.CancellationException
 
-internal val PHOTO_ADD_ERROR: UiText = uiText(Res.string.message_photo_cant_add)
+internal val PHOTO_ADD_ERROR: UiText = InputProblem.PHOTO_CANT_ADD.text()
 
 /** Shown when photos arrive while the draft is being saved: they are not added. */
 internal val PHOTO_SAVING_ERROR: UiText = uiText(Res.string.message_photos_while_saving)

@@ -1,5 +1,6 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import androidx.lifecycle.SavedStateHandle
@@ -432,9 +433,9 @@ class EntryEditorViewModel(
         }
     }
 
-    private fun describe(e: Throwable): UiText = when (e) {
-        is AppError.ValidationError.Refused -> e.problem.text()
-        is AppError.ValidationError.HandleTaken -> uiText(Res.string.message_handle_taken, e.handle)
-        else -> GENERIC_ADD_ERROR
+    private fun describe(e: Throwable): UiText {
+        e.findCause<AppError.ValidationError.Refused>()?.let { return it.problem.text() }
+        return e.findCause<AppError.ValidationError.HandleTaken>()?.let { uiText(Res.string.message_handle_taken, it.handle) }
+            ?: GENERIC_ADD_ERROR
     }
 }

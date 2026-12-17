@@ -1,5 +1,7 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.InputProblem
 import com.lattice.features.journal.TestViewModels
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.testing.InMemoryPhotoStore
@@ -43,7 +45,6 @@ import kotlin.time.Instant
 private const val SETTLE = "Couldn't check whether your last save went through. Tap Save to check again."
 
 @OptIn(ExperimentalCoroutinesApi::class)
-
 class EntryEditorViewModelTest {
     private lateinit var db: LatticeDatabase
     private lateinit var journal: JournalRepository
@@ -141,6 +142,20 @@ class EntryEditorViewModelTest {
         vm.addPerson("kim", "  ")
         val s = until { it.pendingErrors.isNotEmpty() }
         assertEquals("Name is blank", s.pendingErrors.getValue("kim").english())
+    }
+
+    /** A refusal that comes back wrapped still reads as the refusal. */
+    @Test fun aWrappedRefusalShowsItsSentence() {
+        vm.createPerson = { _, _ ->
+            DataResult.Error(AppError.DatabaseError.QueryError(AppError.ValidationError.Refused(InputProblem.NAME_BLANK)))
+        }
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("met @kim")
+        vm.save()
+        until { it.pendingNewPeople.isNotEmpty() }
+        vm.addPerson("kim", "Kim")
+        assertEquals("Name is blank", until { it.pendingErrors.isNotEmpty() }.pendingErrors.getValue("kim").english())
     }
 
     private fun openWith(text: String, handles: Int) {
