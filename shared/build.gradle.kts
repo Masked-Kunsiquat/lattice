@@ -47,6 +47,7 @@ kotlin {
             implementation(project(":core:data"))
             implementation(project(":core:ui"))
             implementation(project(":features:journal"))
+            implementation(project(":features:insights"))
             implementation(project(":features:people"))
             implementation(project(":features:settings"))
 

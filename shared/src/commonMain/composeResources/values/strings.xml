@@ -2,5 +2,6 @@
 <resources>
     <string name="tab_journal">Journal</string>
     <string name="tab_people">People</string>
+    <string name="tab_insights">Insights</string>
     <string name="tab_settings">Settings</string>
 </resources>
