@@ -1,5 +1,6 @@
 package com.lattice.core.data.reminders
 
+import com.lattice.core.data.util.InputProblem
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,26 +33,26 @@ class DateMathTest {
     }
 
     @Test fun dateProblemMonthRange() {
-        assertNotNull(DateMath.dateProblem(0, 1, null, true, null))
-        assertNotNull(DateMath.dateProblem(13, 1, null, true, null))
+        assertEquals(InputProblem.MONTH_RANGE, DateMath.dateProblem(0, 1, null, true, null))
+        assertEquals(InputProblem.MONTH_RANGE, DateMath.dateProblem(13, 1, null, true, null))
     }
 
     @Test fun dateProblemDayMustFitTheMonth() {
-        assertNotNull(DateMath.dateProblem(2, 30, null, true, null))
-        assertNotNull(DateMath.dateProblem(4, 31, null, true, null))
-        assertNotNull(DateMath.dateProblem(1, 0, null, true, null))
+        assertEquals(InputProblem.DAY_NOT_IN_MONTH, DateMath.dateProblem(2, 30, null, true, null))
+        assertEquals(InputProblem.DAY_NOT_IN_MONTH, DateMath.dateProblem(4, 31, null, true, null))
+        assertEquals(InputProblem.DAY_NOT_IN_MONTH, DateMath.dateProblem(1, 0, null, true, null))
         assertNull(DateMath.dateProblem(1, 31, null, true, null))
     }
 
     @Test fun dateProblemFeb29() {
         assertNull(DateMath.dateProblem(2, 29, null, true, null))
         assertNull(DateMath.dateProblem(2, 29, 2000, true, null))
-        assertNotNull(DateMath.dateProblem(2, 29, 2027, true, null))
-        assertNotNull(DateMath.dateProblem(2, 29, 1900, false, null))
+        assertEquals(InputProblem.DAY_NOT_IN_MONTH, DateMath.dateProblem(2, 29, 2027, true, null))
+        assertEquals(InputProblem.DAY_NOT_IN_MONTH, DateMath.dateProblem(2, 29, 1900, false, null))
     }
 
     @Test fun dateProblemOnceNeedsYear() {
-        assertNotNull(DateMath.dateProblem(3, 14, null, false, null))
+        assertEquals(InputProblem.DATE_NEEDS_YEAR, DateMath.dateProblem(3, 14, null, false, null))
         assertNull(DateMath.dateProblem(3, 14, 2026, false, null))
     }
 
@@ -59,12 +60,12 @@ class DateMathTest {
         assertNull(DateMath.dateProblem(3, 14, null, true, null))
         assertNull(DateMath.dateProblem(3, 14, null, true, 0))
         assertNull(DateMath.dateProblem(3, 14, null, true, 30))
-        assertNotNull(DateMath.dateProblem(3, 14, null, true, 31))
-        assertNotNull(DateMath.dateProblem(3, 14, null, true, -1))
+        assertEquals(InputProblem.HEADS_UP_RANGE, DateMath.dateProblem(3, 14, null, true, 31))
+        assertEquals(InputProblem.HEADS_UP_RANGE, DateMath.dateProblem(3, 14, null, true, -1))
     }
 
     @Test fun dateProblemYearRange() {
-        assertNotNull(DateMath.dateProblem(3, 14, 0, true, null))
-        assertNotNull(DateMath.dateProblem(3, 14, 100000, true, null))
+        assertEquals(InputProblem.YEAR_INVALID, DateMath.dateProblem(3, 14, 0, true, null))
+        assertEquals(InputProblem.YEAR_INVALID, DateMath.dateProblem(3, 14, 100000, true, null))
     }
 }

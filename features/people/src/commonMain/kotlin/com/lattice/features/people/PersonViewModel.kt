@@ -1,5 +1,6 @@
 package com.lattice.features.people
 
+import com.lattice.features.people.text.refusalText
 import com.lattice.core.ui.text.UiText
 import com.lattice.features.people.resources.people_could_not_save
 import com.lattice.features.people.resources.people_could_not_delete
@@ -21,7 +22,6 @@ import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.data.time.AppClock
-import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.page.PersonActions
 import kotlinx.coroutines.CancellationException
@@ -160,7 +160,7 @@ class PersonViewModel(
             for (step in steps) {
                 val result = step()
                 if (result is DataResult.Error) {
-                    _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message?.let(UiText::Raw) ?: fallback
+                    _message.value = result.throwable.refusalText(fallback)
                     return@launch
                 }
             }
@@ -184,7 +184,7 @@ class PersonViewModel(
                 addPending = false
             }
             if (result is DataResult.Error) {
-                _message.value = (result.throwable as? AppError.ValidationError.InvalidInput)?.message?.let(UiText::Raw) ?: fallback
+                _message.value = result.throwable.refusalText(fallback)
             } else {
                 onDone()
             }

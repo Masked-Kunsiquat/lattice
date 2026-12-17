@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.dao.TouchRow
 import com.lattice.core.data.db.entities.SnoozeEntity
@@ -67,7 +68,7 @@ class ReminderRepository(
     /** Null turns it off. 1..52 weeks turns it on, or edits it keeping `enabled_at`. */
     suspend fun setStayInTouch(personId: Long, everyWeeks: Int?): DataResult<Unit> = dataCall {
         if (everyWeeks != null && everyWeeks !in 1..52) {
-            throw AppError.ValidationError.InvalidInput("Stay in touch must be between 1 and 52 weeks.")
+            throw AppError.ValidationError.Refused(InputProblem.STAY_IN_TOUCH_RANGE)
         }
         db.writeTransaction {
             if (dao.personExists(personId) == 0) throw AppError.DatabaseError.NotFound()
@@ -85,7 +86,7 @@ class ReminderRepository(
 
     /** Hides the item until today + [days]. A no-op when the item no longer exists. */
     suspend fun snooze(key: String, days: Int): DataResult<Unit> = dataCall {
-        if (days < 1) throw AppError.ValidationError.InvalidInput("Snooze for at least one day")
+        if (days < 1) throw AppError.ValidationError.Refused(InputProblem.SNOOZE_TOO_SHORT)
         db.writeTransaction {
             if (itemExists(key)) {
                 dao.upsertSnooze(SnoozeEntity(key, clock.today().plus(days, DateTimeUnit.DAY).toString()))

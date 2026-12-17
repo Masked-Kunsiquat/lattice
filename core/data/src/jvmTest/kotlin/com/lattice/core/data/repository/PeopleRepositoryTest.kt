@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -37,8 +38,8 @@ class PeopleRepositoryTest {
     @AfterTest
     fun tearDown() = f.close()
 
-    private fun assertInvalid(result: DataResult<*>) {
-        assertIs<AppError.ValidationError.InvalidInput>(assertIs<DataResult.Error>(result).throwable)
+    private fun assertInvalid(result: DataResult<*>, problem: InputProblem) {
+        assertEquals(problem, assertIs<AppError.ValidationError.Refused>(assertIs<DataResult.Error>(result).throwable).problem)
     }
 
     private fun assertTaken(result: DataResult<*>) {
@@ -83,12 +84,12 @@ class PeopleRepositoryTest {
     // --- Additional coverage ---
 
     @Test fun invalidNamesAndHandlesRejected() = runTest {
-        assertInvalid(people.create(" ", "jo"))
-        assertInvalid(people.create("Jo", " "))
-        assertInvalid(people.create("Jo", "jo-anne"))
-        assertInvalid(people.create("Jo", "jo anne"))
-        assertInvalid(people.rename(samId, "", "sam"))
-        assertInvalid(people.rename(samId, "Sam", "s.am"))
+        assertInvalid(people.create(" ", "jo"), InputProblem.NAME_BLANK)
+        assertInvalid(people.create("Jo", " "), InputProblem.HANDLE_BLANK)
+        assertInvalid(people.create("Jo", "jo-anne"), InputProblem.HANDLE_INVALID)
+        assertInvalid(people.create("Jo", "jo anne"), InputProblem.HANDLE_INVALID)
+        assertInvalid(people.rename(samId, "", "sam"), InputProblem.NAME_BLANK)
+        assertInvalid(people.rename(samId, "Sam", "s.am"), InputProblem.HANDLE_INVALID)
     }
 
     @Test fun handleIsNormalized() = runTest {

@@ -217,7 +217,7 @@ object BackupCodec {
         for (r in doc.dates) {
             ref(r.personId in personIds, "date ${r.id} points at a missing person")
             DateMath.dateProblem(r.month, r.day, r.year, r.repeatsYearly, r.headsUpDays)?.let {
-                damaged("date ${r.id} is invalid: $it")
+                damaged("date ${r.id} is invalid: ${it.name}")
             }
         }
         for (r in doc.gifts) {
