@@ -10,6 +10,7 @@ import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
@@ -361,8 +362,10 @@ class DataViewModel(
                 }
                 is DataResult.Error -> {
                     val e = r.throwable
-                    val message = if (e is BackupFormatException) {
-                        uiText(Res.string.data_refused, e.text())
+                    // Found wrapped too (#116): data_refused adds its own sentence, so it never ends "..".
+                    val refused = e.findCause<BackupFormatException>()
+                    val message = if (refused != null) {
+                        uiText(Res.string.data_refused, refused.text())
                     } else {
                         uiText(Res.string.data_read_failed_reason, e.reasonText(uiText(Res.string.data_database_error)))
                     }

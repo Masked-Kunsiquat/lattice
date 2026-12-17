@@ -155,6 +155,16 @@ class DataViewModelTest {
         assertTrue(transfer.committed.isEmpty())
     }
 
+    /** #116: a refusal that comes back wrapped still reads once, with one period. */
+    @Test fun aWrappedRefusalReadsOnce() {
+        transfer.prepareResult = DataResult.Error(AppError.Unexpected(BackupFormatException(BackupProblem.DAMAGED_ZIP)))
+        pick()
+        val s = await { vm.state.first { !it.busy && it.message != null } }
+        val text = s.message.english()!!
+        assertEquals("This zip file is damaged, so it can't be imported. Nothing was changed.", text)
+        assertTrue(".." !in text)
+    }
+
     @Test fun unreadableFileIsRefused() {
         vm.importFrom { throw java.io.IOException("gone") }
         val s = await { vm.state.first { !it.busy && it.message != null } }

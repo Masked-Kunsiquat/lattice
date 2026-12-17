@@ -8,7 +8,9 @@ import com.lattice.core.data.daylio.CreateFile
 import com.lattice.core.data.daylio.DaylioBackup
 import com.lattice.core.data.daylio.DaylioFormatException
 import com.lattice.core.data.daylio.DaylioProblem
+import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
@@ -111,7 +113,7 @@ fun doneMessage(r: DaylioImportReport): UiText {
  * Nothing was written either way.
  */
 internal fun importFailed(mapping: DaylioImportState.Mapping, error: Throwable): DaylioImportState {
-    val problem = (error as? AppError.ValidationError.DaylioRefused)?.problem
+    val problem = error.daylioProblem()
     val message = error.userMessage(uiText(Res.string.daylio_import_failed))
     return if (problem?.aboutTheFile == true) DaylioImportState.Failed(message) else mapping.copy(error = message)
 }
@@ -252,13 +254,16 @@ class DaylioImportViewModel(
     }
 }
 
+/** The Daylio refusal anywhere in this error's cause chain (#118), or null. */
+private fun Throwable.daylioProblem(): DaylioProblem? =
+    findCause<AppError.ValidationError.DaylioRefused>()?.problem ?: findCause<DaylioFormatException>()?.problem
+
 /**
- * What to show for [this]: a Daylio refusal, worded; another validation error's own message (data-layer
- * copy, shown as it is until it moves too); otherwise [fallback].
+ * What to show for [this]: a Daylio refusal or an input refusal anywhere in its cause chain, worded;
+ * another validation error as a damaged file; otherwise [fallback].
  */
-private fun Throwable.userMessage(fallback: UiText): UiText = when (this) {
-    is AppError.ValidationError.DaylioRefused -> problem.text()
-    is DaylioFormatException -> problem.text()
-    is AppError.ValidationError -> message?.let(UiText::Raw) ?: DaylioProblem.DAMAGED.text()
-    else -> fallback
+private fun Throwable.userMessage(fallback: UiText): UiText {
+    daylioProblem()?.let { return it.text() }
+    findCause<AppError.ValidationError.Refused>()?.let { return it.problem.text() }
+    return if (this is AppError.ValidationError) DaylioProblem.DAMAGED.text() else fallback
 }
