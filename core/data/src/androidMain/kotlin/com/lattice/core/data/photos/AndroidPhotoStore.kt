@@ -2,6 +2,7 @@ package com.lattice.core.data.photos
 
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
@@ -35,8 +36,8 @@ class AndroidPhotoStore(
     override suspend fun add(bytes: ByteArray): DataResult<StoredPhoto> =
         withContext(Dispatchers.IO) {
             awaitReady()
-            if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD_NOW))
-            val refused = DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD))
+            if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW))
+            val refused = DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD))
             if (bytes.size > MAX_SOURCE_BYTES) return@withContext refused
             val name = Uuid.random().toString()
             try {
@@ -47,7 +48,7 @@ class AndroidPhotoStore(
                 // Checked again under the folder lock: a swap that started while this photo was
                 // being processed has written its marker, and must not see photos/ recreated.
                 PhotoFolderLock.mutex.withLock {
-                    if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD_NOW))
+                    if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW))
                     files.dir.mkdirs()
                     files.write(files.dir, name, PhotoVariant.FULL, full)
                     files.write(files.dir, name, PhotoVariant.THUMB, thumb)
@@ -62,7 +63,7 @@ class AndroidPhotoStore(
             } catch (e: OutOfMemoryError) {
                 // Memory may come back: not PHOTO_CANT_ADD, which the Daylio import treats as for good.
                 files.delete(listOf(name))
-                DataResult.Error(AppError.ValidationError.InvalidInput(CANT_ADD_NOW))
+                DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW))
             }
         }
 
@@ -87,7 +88,5 @@ class AndroidPhotoStore(
 
     private companion object {
         const val MAX_SOURCE_BYTES = 50 * 1024 * 1024
-        const val CANT_ADD = PHOTO_CANT_ADD
-        const val CANT_ADD_NOW = "This photo can't be added right now."
     }
 }

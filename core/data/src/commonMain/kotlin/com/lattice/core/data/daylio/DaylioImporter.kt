@@ -6,7 +6,6 @@ import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.photos.PHOTO_CANT_ADD
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.NEW_TRACKER_EMOJI
@@ -16,6 +15,7 @@ import com.lattice.core.data.repository.writeTransaction
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -144,7 +144,7 @@ class DaylioImporter internal constructor(
     }
 
     /**
-     * Stores one copy: its ref and the bytes it took. Null when the store refuses the photo for good ([PHOTO_CANT_ADD]: too big or
+     * Stores one copy: its ref and the bytes it took. Null when the store refuses the photo for good ([InputProblem.PHOTO_CANT_ADD]: too big or
      * undecodable), which leaves it out; any other error (a full disk, a key failure, a swap that
      * started) aborts the import before its transaction, so nothing is half-imported.
      */
@@ -152,7 +152,7 @@ class DaylioImporter internal constructor(
         is DataResult.Success -> PhotoRef(result.data.fileName, result.data.width, result.data.height) to result.data.storedBytes
         is DataResult.Error -> {
             val e = result.throwable
-            if (e is AppError.ValidationError.InvalidInput && e.message == PHOTO_CANT_ADD) null else throw e
+            if (e is AppError.ValidationError.Refused && e.problem == InputProblem.PHOTO_CANT_ADD) null else throw e
         }
         DataResult.Loading -> error("PhotoStore.add returned Loading")
     }

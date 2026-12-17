@@ -172,7 +172,7 @@ internal fun DataResult<*>.trackerErrorOrNull(): TrackerError? = when (this) {
     is DataResult.Success, DataResult.Loading -> null
     is DataResult.Error -> when (throwable) {
         is AppError.ValidationError.TagTaken -> TrackerError.TagTaken
-        is AppError.ValidationError.InvalidInput -> TrackerError.InvalidTag
+        is AppError.ValidationError.Refused -> TrackerError.InvalidTag
         else -> TrackerError.Other
     }
 }

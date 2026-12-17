@@ -60,6 +60,27 @@ class RelationshipRepositoryTest {
     }
 
     @Test
+    fun blankConnectionRejected() = runTest {
+        assertInvalid(repo.link(sam, jo, " ", "friend"), InputProblem.CONNECTION_BLANK)
+        val id = ok(repo.link(sam, jo, "friend", "friend"))
+        assertInvalid(repo.editLink(id, sam, "friend", ""), InputProblem.CONNECTION_BLANK)
+    }
+
+    @Test
+    fun editByAnOutsiderRejected() = runTest {
+        val lee = ok(f.people.create("Lee", "lee"))
+        val id = ok(repo.link(sam, jo, "friend", "friend"))
+        assertInvalid(repo.editLink(id, lee, "friend", "friend"), InputProblem.NOT_IN_LINK)
+    }
+
+    @Test
+    fun blankLabelNameRejected() = runTest {
+        assertInvalid(repo.addLabel("  "), InputProblem.LABEL_NAME_BLANK)
+        val id = ok(repo.addLabel("neighbour"))
+        assertInvalid(repo.renameLabel(id, ""), InputProblem.LABEL_NAME_BLANK)
+    }
+
+    @Test
     fun duplicatePairRejected() = runTest {
         ok(repo.link(sam, jo, "friend", "friend"))
         assertInvalid(repo.link(sam, jo, "partner", "partner"), InputProblem.ALREADY_LINKED)

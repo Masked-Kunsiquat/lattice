@@ -429,7 +429,6 @@ class EntryEditorViewModel(
     // Journal moves to UiText in #110's last PR; until then a refusal is resolved here.
     private suspend fun describe(e: Throwable): String = when (e) {
         is AppError.ValidationError.Refused -> e.problem.text().resolve()
-        is AppError.ValidationError.InvalidInput -> e.message
         is AppError.ValidationError.HandleTaken -> "Handle @${e.handle} is already taken"
         else -> GENERIC_ADD_ERROR
     }

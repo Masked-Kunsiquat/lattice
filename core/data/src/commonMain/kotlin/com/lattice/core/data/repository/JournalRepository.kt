@@ -26,6 +26,7 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.tokens.TokenParser
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -114,7 +115,7 @@ class JournalRepository(
             } else {
                 val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
                 if (existing.kind == EntryKind.CHECKIN && draft.mood == null) {
-                    throw AppError.ValidationError.InvalidInput("A check-in needs a mood")
+                    throw AppError.ValidationError.Refused(InputProblem.CHECKIN_NEEDS_MOOD)
                 }
                 // Review focus: the stored date never shifts unless the time itself was edited.
                 val localDate = if (occurredMs == existing.occurredAt) {

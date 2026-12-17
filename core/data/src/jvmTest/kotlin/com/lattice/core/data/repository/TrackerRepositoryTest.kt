@@ -7,6 +7,7 @@ import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
@@ -76,12 +77,12 @@ class TrackerRepositoryTest {
         assertEquals(12, trackers.all().first().size)
     }
 
-    @Test fun upsertInvalidTagIsInvalidInput() = runTest {
-        assertInvalid(trackers.upsert(tea(tag = "deep work")))
-        assertInvalid(trackers.upsert(tea(tag = "")))
-        assertInvalid(trackers.upsert(tea(tag = "  ")))
-        assertInvalid(trackers.upsert(tea(tag = "deep-work")))
-        assertInvalid(trackers.upsert(tea(label = " ")))
+    @Test fun upsertInvalidTagOrLabelIsRefused() = runTest {
+        assertInvalid(trackers.upsert(tea(tag = "deep work")), InputProblem.TRACKER_TAG_INVALID)
+        assertInvalid(trackers.upsert(tea(tag = "")), InputProblem.TRACKER_TAG_INVALID)
+        assertInvalid(trackers.upsert(tea(tag = "  ")), InputProblem.TRACKER_TAG_INVALID)
+        assertInvalid(trackers.upsert(tea(tag = "deep-work")), InputProblem.TRACKER_TAG_INVALID)
+        assertInvalid(trackers.upsert(tea(label = " ")), InputProblem.TRACKER_LABEL_BLANK)
         assertEquals(12, trackers.all().first().size)
     }
 
@@ -97,8 +98,8 @@ class TrackerRepositoryTest {
         assertIs<AppError.ValidationError.TagTaken>(assertIs<DataResult.Error>(result).throwable)
     }
 
-    private fun assertInvalid(result: DataResult<*>) {
-        assertIs<AppError.ValidationError.InvalidInput>(assertIs<DataResult.Error>(result).throwable)
+    private fun assertInvalid(result: DataResult<*>, problem: InputProblem) {
+        assertEquals(problem, assertIs<AppError.ValidationError.Refused>(assertIs<DataResult.Error>(result).throwable).problem)
     }
 
     @Test fun ensureTagsReturnsExistingAndCreatesMissing() = runTest {

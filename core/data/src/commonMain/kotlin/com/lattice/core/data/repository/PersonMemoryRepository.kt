@@ -28,8 +28,8 @@ import kotlin.time.Instant
 
 /**
  * What the user remembers about a person: facts under categories, dates and gifts. Every write is
- * one transaction; bad input is an [AppError.ValidationError.InvalidInput] with a message fit to
- * show. Text is stored trimmed.
+ * one transaction; bad input is an [AppError.ValidationError.Refused] carrying an [InputProblem]
+ * code, which core/ui words (`InputProblem.text()`). Text is stored trimmed.
  */
 class PersonMemoryRepository(
     private val db: LatticeDatabase,

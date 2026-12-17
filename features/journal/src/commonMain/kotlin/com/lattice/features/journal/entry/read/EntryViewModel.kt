@@ -539,7 +539,7 @@ class EntryViewModel(
                 is DataResult.Success -> if (name != null) "Saved to $name · ${target.label}" else "Saved to ${target.label}"
                 is DataResult.Error -> {
                     log.e { "save to failed: ${result.throwable::class.simpleName}" }
-                    (result.throwable as? AppError.ValidationError.InvalidInput)?.message ?: "Couldn't save. Please try again."
+                    "Couldn't save. Please try again."
                 }
                 DataResult.Loading -> null
             }

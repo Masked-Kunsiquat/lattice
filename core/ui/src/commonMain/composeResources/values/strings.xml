@@ -35,4 +35,9 @@
     <string name="input_connection_blank">Say how they are connected.</string>
     <string name="input_stay_in_touch_range">Stay in touch must be between 1 and 52 weeks.</string>
     <string name="input_snooze_too_short">Snooze for at least one day</string>
+    <string name="input_checkin_needs_mood">A check-in needs a mood</string>
+    <string name="input_tracker_tag_invalid">Tag may contain only letters, digits and _</string>
+    <string name="input_tracker_label_blank">Label is blank</string>
+    <string name="input_photo_cant_add">This photo can't be added.</string>
+    <string name="input_photo_cant_add_now">This photo can't be added right now.</string>
 </resources>
