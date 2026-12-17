@@ -4,6 +4,9 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,5 +110,14 @@ class TrackerBoardViewModelTest {
         assertFalse(await { trackers.board().first() }.any { it.id == meds })
         vm.archive(meds, archived = false)
         assertTrue(await { vm.state.first { st -> st.active.any { it.id == meds } } }.archived.isEmpty())
+    }
+
+    /** Each repository refusal maps to its own tracker error. */
+    @Test fun aRefusalMapsByItsCode() {
+        fun refused(p: InputProblem) = DataResult.Error(AppError.ValidationError.Refused(p)).trackerErrorOrNull()
+        assertEquals(TrackerError.InvalidTag, refused(InputProblem.TRACKER_TAG_INVALID))
+        assertEquals(TrackerError.BlankLabel, refused(InputProblem.TRACKER_LABEL_BLANK))
+        assertEquals(TrackerError.Other, refused(InputProblem.NAME_BLANK))
+        assertEquals(TrackerError.TagTaken, DataResult.Error(AppError.ValidationError.TagTaken("tea")).trackerErrorOrNull())
     }
 }
