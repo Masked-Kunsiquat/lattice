@@ -1,9 +1,9 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.util.InputProblem
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest

@@ -1,13 +1,5 @@
 package com.lattice.features.people
 
-import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.refusalText
-import com.lattice.features.people.resources.people_could_not_save
-import com.lattice.features.people.resources.people_could_not_delete
-import com.lattice.features.people.resources.people_could_not_archive
-import com.lattice.features.people.resources.people_could_not_unarchive
-import com.lattice.core.ui.text.uiText
-import com.lattice.features.people.resources.Res
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.GiftStatus
@@ -23,7 +15,15 @@ import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.refusalText
+import com.lattice.core.ui.text.uiText
 import com.lattice.features.people.page.PersonActions
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.people_could_not_archive
+import com.lattice.features.people.resources.people_could_not_delete
+import com.lattice.features.people.resources.people_could_not_save
+import com.lattice.features.people.resources.people_could_not_unarchive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow

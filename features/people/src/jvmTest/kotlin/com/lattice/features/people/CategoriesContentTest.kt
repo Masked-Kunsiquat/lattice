@@ -12,6 +12,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,12 +45,24 @@ private class RecordingCategories(
 
 @OptIn(ExperimentalTestApi::class)
 class CategoriesContentTest {
-    private fun ComposeUiTest.show(actions: CategoriesActions, categories: List<DetailCategory> = listOf(NOTES, LIKES, HOBBIES, PETS)) {
+    private fun ComposeUiTest.show(
+        actions: CategoriesActions,
+        categories: List<DetailCategory> = listOf(NOTES, LIKES, HOBBIES, PETS),
+        message: UiText? = null,
+    ) {
         setContent {
             LatticeTheme {
-                CategoriesContent(categories = categories, actions = actions, message = null, onMessageShown = {}, onBack = {})
+                CategoriesContent(categories = categories, actions = actions, message = message, onMessageShown = {}, onBack = {})
             }
         }
+    }
+
+    /** #119 minor: a refusal reaches the open dialog as its sentence. */
+    @Test fun aMessageShowsInTheAddDialog() = runComposeUiTest {
+        show(RecordingCategories(), message = InputProblem.CATEGORY_TAKEN.text())
+        onNodeWithText("+ Add category").performClick()
+        waitForIdle()
+        onNodeWithText("There is already a category with that name.").assertExists()
     }
 
     @Test fun categoriesBuiltInHasNoDelete() = runComposeUiTest {
