@@ -91,9 +91,18 @@ fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, 
     composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen, onSearch = onSearch) }
 }
 
-/** Journal search (#39). Its filter lives in the screen's saved state, so Back from an entry finds it as it was. */
+/**
+ * Journal search (#39). Its filter lives in the screen's saved state, so Back from an entry finds it as it was.
+ * [filter] is a starting `SearchFilter` as JSON (Insights opens a row's "with" side, #58); the view model reads it as `filter`.
+ */
 @Serializable
-object SearchDestination
+data class SearchDestination(val filter: String? = null)
+
+/** Opens search on [filter], unless search is already on top, so a fast second tap opens nothing. */
+fun NavController.openSearch(filter: SearchFilter) {
+    if (currentBackStackEntry?.destination?.hasRoute<SearchDestination>() == true) return
+    navigate(SearchDestination(Json.encodeToString(filter)))
+}
 
 fun NavGraphBuilder.searchScreen(onOpen: (Long) -> Unit, onMoreFilters: (SearchFilter) -> Unit, onBack: () -> Unit) {
     composable<SearchDestination> { entry ->

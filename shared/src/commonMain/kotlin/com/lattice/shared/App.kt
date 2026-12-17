@@ -140,7 +140,7 @@ fun App(
                         onFace = { navController.navigateToCheckIn(it) },
                         onWrite = { navController.navigate(EntryEditorDestination()) },
                         onOpen = { navController.navigate(EntryDestination(it)) },
-                        onSearch = { navController.navigate(SearchDestination) { launchSingleTop = true } },
+                        onSearch = { navController.navigate(SearchDestination()) { launchSingleTop = true } },
                     )
                     searchScreen(
                         onOpen = { navController.navigate(EntryDestination(it)) },
