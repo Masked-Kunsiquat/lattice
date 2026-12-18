@@ -17,14 +17,48 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A person's initials: the first letter of each of the first two words that have one, uppercased
- * ("Sam Lee" is "SL", "@jo smith" is "JS"); "?" when the name has no letter.
+ * ("Sam Lee" is "SL", "@jo smith" is "JS"); "?" when the name has no letter. Any whitespace
+ * separates words (a no-break space too), and a letter above U+FFFF is kept whole.
  */
 fun initialsOf(name: String): String {
-    val letters = name.split(' ', '\t', '\n')
-        .mapNotNull { word -> word.firstOrNull { it.isLetter() } }
-        .take(2)
+    val letters = words(name).mapNotNull(::firstLetter).take(2)
     return if (letters.isEmpty()) "?" else letters.joinToString("") { it.uppercase() }
 }
+
+private fun words(name: String): List<String> {
+    val out = mutableListOf<String>()
+    val word = StringBuilder()
+    for (c in name) {
+        if (c.isWhitespace()) {
+            if (word.isNotEmpty()) out += word.toString()
+            word.clear()
+        } else {
+            word.append(c)
+        }
+    }
+    if (word.isNotEmpty()) out += word.toString()
+    return out
+}
+
+/** The word's first letter as a string: one char, or a surrogate pair for a letter above U+FFFF. */
+private fun firstLetter(word: String): String? {
+    var i = 0
+    while (i < word.length) {
+        val c = word[i]
+        if (c.isHighSurrogate() && i + 1 < word.length && word[i + 1].isLowSurrogate()) {
+            val codePoint = 0x10000 + ((c.code - 0xD800) shl 10) + (word[i + 1].code - 0xDC00)
+            if (isLetterCodePoint(codePoint)) return word.substring(i, i + 2)
+            i += 2
+        } else {
+            if (c.isLetter()) return c.toString()
+            i += 1
+        }
+    }
+    return null
+}
+
+/** Whether a code point above U+FFFF is a letter: common Kotlin can only ask that of a [Char]. */
+internal expect fun isLetterCodePoint(codePoint: Int): Boolean
 
 /**
  * A round face with [name]'s initials on one of the theme's container colours, chosen by [seed]

@@ -26,7 +26,10 @@ import kotlin.test.assertTrue
 class RelationshipsContentTest {
     private val jo = PersonLinkView(7, 2, "Jo", "mom", "child")
 
-    /** Labels and links are chips under the name; a link chip's menu opens the other person (#129). */
+    /**
+     * Labels and links are chips under the name; a link chip's menu opens the other person (#129).
+     * Jo is Sam's mom, so Sam's page reads "Jo's child": the possessive takes what Sam is to Jo.
+     */
     @Test fun linkChipsShowOtherIsAndOpenPerson() = runComposeUiTest {
         val opened = mutableListOf<Long>()
         showPerson(state(categories = emptyList(), labels = listOf(FAMILY, WORK), links = listOf(jo)), openedPeople = opened)
@@ -34,7 +37,7 @@ class RelationshipsContentTest {
             .assert(SemanticsMatcher("taps edit labels") { it.config[SemanticsActions.OnClick].label == "Edit labels" })
         onNodeWithTag("person-label-3").assertTextEquals("Work")
         onNodeWithTag("add-label").assertDoesNotExist()
-        onNodeWithTag("person-link-7").assertTextEquals("Jo's mom").performClick()
+        onNodeWithTag("person-link-7").assertTextEquals("Jo's child").performClick()
         onNodeWithTag("link-open-7").assertTextEquals("Open Jo").performClick()
         waitForIdle()
         assertEquals(listOf(2L), opened)

@@ -86,7 +86,7 @@ internal fun DetailDialog(
                 }
                 if (onOpenEntry != null) {
                     // Leaving for the entry would drop typed changes: it waits until they are saved or undone.
-                    TextButton(onClick = onOpenEntry, enabled = text == initialText, modifier = Modifier.testTag("detail-open-entry")) { Text(stringResource(Res.string.detail_open_entry)) }
+                    TextButton(onClick = onOpenEntry, enabled = text == initialText && categoryId == initialCategoryId, modifier = Modifier.testTag("detail-open-entry")) { Text(stringResource(Res.string.detail_open_entry)) }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }

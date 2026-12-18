@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -287,6 +288,23 @@ class PersonContentTest {
         onNodeWithTag("detail-open-entry").assertIsEnabled()
         onNodeWithTag("detail-text").performTextReplacement("Spicy noodles")
         onNodeWithTag("detail-open-entry").assertIsNotEnabled()
+    }
+
+    /** Moving a detail to another category is an unsaved change too (#138 review). */
+    @Test fun openEntryWaitsWhileTheCategoryIsChanged() = runComposeUiTest {
+        show(
+            state(
+                categories = listOf(
+                    CategoryDetails(NOTES, emptyList()),
+                    CategoryDetails(LIKES, listOf(detail(5, LIKES.id, "Spicy food", sourceEntryId = 42, sourceDate = TODAY))),
+                ),
+            ),
+        )
+        onNodeWithTag("detail-5").performClick()
+        onNode(hasText("Notes") and hasAnyAncestor(isDialog())).performClick()
+        onNodeWithTag("detail-open-entry").assertIsNotEnabled()
+        onNode(hasText("Likes") and hasAnyAncestor(isDialog())).performClick()
+        onNodeWithTag("detail-open-entry").assertIsEnabled()
     }
 
     /** "+ Label" reads as what it does; a category heading reads as written, not spelled out. */

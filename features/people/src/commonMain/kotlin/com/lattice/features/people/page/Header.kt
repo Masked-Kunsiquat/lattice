@@ -144,7 +144,8 @@ private fun LinkChip(
     Box {
         AssistChip(
             onClick = { open = true },
-            label = { Text(stringResource(Res.string.link_chip, link.otherName, link.otherIs)) },
+            // "Jo's child" on Sam's page when Jo is Sam's mom: the possessive takes what this person is to them.
+            label = { Text(stringResource(Res.string.link_chip, link.otherName, link.personIs)) },
             trailingIcon = { Icon(LatticeIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
             modifier = Modifier.testTag("person-link-${link.linkId}"),
         )
