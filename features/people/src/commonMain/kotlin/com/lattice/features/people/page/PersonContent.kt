@@ -1,10 +1,16 @@
 package com.lattice.features.people.page
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import com.lattice.core.data.insights.PersonLine
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
@@ -51,6 +57,7 @@ import com.lattice.features.people.resources.menu_add_gift
 import com.lattice.features.people.resources.menu_add_link
 import com.lattice.features.people.resources.menu_stay_in_touch
 import com.lattice.features.people.resources.person_more
+import com.lattice.features.people.resources.person_see_all
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
@@ -186,11 +193,32 @@ private fun memoryDialogSaver(state: PersonUiState): Saver<MemoryDialog?, Any> =
 
 /**
  * The stateless person page (#129): the profile header, the stat tiles, the About card, Gift ideas
- * and Stay in touch (each only when it has something), then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
+ * and Stay in touch (each only when it has something), then the With / Mentioned tabs, each showing
+ * its newest [PREVIEW] entries and "See all N in search" ([onSearch]) when there are more. [message] is a failure to show: inside the open dialog if
  * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
  * gift dialog as the repository would. [onManageLabels] and [onManageCategories] open the labels
  * and categories screens.
  */
+/** How many entries each tab shows before "See all N in search" (#129): the last few times. */
+internal const val PREVIEW = 5
+
+/** "See all 56 in search ›": the rest of a tab, in search with the person filter. */
+@Composable
+private fun SeeAllRow(count: Int, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().testTag(tag).clickable(onClick = onClick).padding(horizontal = Spacing.screen, vertical = Spacing.item),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            pluralStringResource(Res.plurals.person_see_all, count, count),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(LatticeIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PersonContent(
@@ -208,6 +236,7 @@ fun PersonContent(
     onManageCategories: () -> Unit = {},
     dialogSaves: DialogSaves = remember { DialogSaves() },
     moodLine: PersonLine = PersonLine.None,
+    onSearch: (SearchFilter) -> Unit = {},
 ) {
     val messageText = message?.text()
     val page = state.page
@@ -372,7 +401,17 @@ fun PersonContent(
                         )
                     }
                 }
-                items(items, key = { "${tab}-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+                items(items.take(PREVIEW), key = { "${tab}-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+                if (items.size > PREVIEW) {
+                    item(key = "see-all-$tab") {
+                        val how = if (tab == 0) PersonFilter.How.WITH else PersonFilter.How.MENTIONED
+                        SeeAllRow(
+                            count = items.size,
+                            tag = if (tab == 0) "see-all-with" else "see-all-mentioned",
+                            onClick = { onSearch(SearchFilter(people = listOf(PersonFilter(page.person.id, how)))) },
+                        )
+                    }
+                }
             }
         }
     }

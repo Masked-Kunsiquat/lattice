@@ -34,11 +34,14 @@ import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.PersonUiState
 import kotlin.time.Instant
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 
 // Shared by the person-page UI tests: a hand-built state and a recording PersonActions.
 
@@ -58,8 +61,11 @@ internal fun gift(id: Long, text: String, status: GiftStatus, occasion: String? 
     Gift(id, 1, text, occasion, status, null, null)
 
 /** A check-in with the person on [date]: the With them history the tiles count. */
-internal fun withEntry(id: Long, date: LocalDate) =
-    TimelineItem(id, EntryKind.CHECKIN, T0, date, null, "", emptyList(), emptyList(), emptyList())
+internal fun withEntry(id: Long, date: LocalDate, text: String = "") =
+    TimelineItem(id, EntryKind.CHECKIN, T0, date, null, text, emptyList(), emptyList(), emptyList())
+
+/** [n] entries, newest first, ids 1..n, each reading "Entry <id>". */
+internal fun entries(n: Int) = (1..n).map { withEntry(it.toLong(), LocalDate(2026, 12, 4).minus(DatePeriod(days = it)), "Entry $it") }
 
 internal fun summary(id: Long, name: String) = PersonSummary(id, name, name.lowercase(), null, false)
 
@@ -75,12 +81,13 @@ internal fun state(
     others: List<PersonSummary> = emptyList(),
     withHistory: List<TimelineItem> = emptyList(),
     lastWith: LocalDate? = null,
+    mentionedIn: List<TimelineItem> = emptyList(),
 ) = PersonUiState(
     page = PersonPage(
         person = PersonEntity(id = 1, displayName = "Sam", createdAt = T0.toEpochMilliseconds()),
         handles = listOf(PersonHandleEntity(personId = 1, handle = "sam", isPrimary = true)),
         withHistory = withHistory,
-        mentionedIn = emptyList(),
+        mentionedIn = mentionedIn,
         lastWith = lastWith,
     ),
     memory = PersonMemory(dates, categories, openGifts, giftHistory),
@@ -145,10 +152,11 @@ internal fun ComposeUiTest.showPerson(
     // Outside the composition, like the ViewModel's: it outlives a recreation.
     dialogSaves: DialogSaves = DialogSaves(),
     moodLine: PersonLine = PersonLine.None,
+    searched: MutableList<SearchFilter> = mutableListOf(),
 ) {
     setContent {
-        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine) }
-            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine)
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched)
     }
 }
 
@@ -190,6 +198,7 @@ private fun PersonPage(
     tall: Boolean,
     dialogSaves: DialogSaves,
     moodLine: PersonLine,
+    searched: MutableList<SearchFilter>,
 ) {
     LatticeTheme {
         Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
@@ -207,6 +216,7 @@ private fun PersonPage(
                 onManageCategories = { managed += "categories" },
                 dialogSaves = dialogSaves,
                 moodLine = moodLine,
+                onSearch = { searched += it },
             )
         }
     }

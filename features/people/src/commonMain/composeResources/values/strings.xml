@@ -212,4 +212,8 @@
     <!-- The gifts card (#129) -->
     <string name="gifts_title">Gift ideas</string>
     <string name="gifts_given">Given · %1$d</string>
+    <plurals name="person_see_all">
+        <item quantity="one">See all %1$d in search</item>
+        <item quantity="other">See all %1$d in search</item>
+    </plurals>
 </resources>

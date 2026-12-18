@@ -15,10 +15,12 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,6 +33,8 @@ import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.CategoryDetails
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.PersonUiState
 import kotlinx.datetime.LocalDate
@@ -454,5 +458,39 @@ class PersonContentTest {
         onNodeWithText("Not mentioned in any entry yet.").assertExists()
         onNodeWithTag("tile-days-with").performScrollTo().performClick()
         onNodeWithText("No check-ins with them yet.").assertExists()
+    }
+
+    /** The tabs show the last few times; older ones are a tap away in search (#129). */
+    @Test fun aTabShowsItsNewestFive() = runComposeUiTest {
+        showPerson(state(withHistory = entries(8)), tall = true)
+        (1..5).forEach { onNodeWithText("Entry $it").assertExists() }
+        onNodeWithText("Entry 6").assertDoesNotExist()
+        onNodeWithTag("see-all-with").assertTextEquals("See all 8 in search")
+    }
+
+    @Test fun eachTabSeesAllWithItsOwnFilter() = runComposeUiTest {
+        val searched = mutableListOf<SearchFilter>()
+        showPerson(state(withHistory = entries(8), mentionedIn = entries(7)), searched = searched)
+        val list = onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasTestTag("see-all-with"))
+        onNodeWithTag("see-all-with").performClick()
+        list.performScrollToNode(hasText("Mentioned (7)"))
+        onNodeWithText("Mentioned (7)").performClick()
+        list.performScrollToNode(hasTestTag("see-all-mentioned"))
+        onNodeWithTag("see-all-mentioned").assertTextEquals("See all 7 in search").performClick()
+        waitForIdle()
+        assertEquals(
+            listOf(
+                SearchFilter(people = listOf(PersonFilter(1, PersonFilter.How.WITH))),
+                SearchFilter(people = listOf(PersonFilter(1, PersonFilter.How.MENTIONED))),
+            ),
+            searched,
+        )
+    }
+
+    @Test fun exactlyFiveShowsNoSeeAll() = runComposeUiTest {
+        showPerson(state(withHistory = entries(5)), tall = true)
+        (1..5).forEach { onNodeWithText("Entry $it").assertExists() }
+        onNodeWithTag("see-all-with").assertDoesNotExist()
     }
 }
