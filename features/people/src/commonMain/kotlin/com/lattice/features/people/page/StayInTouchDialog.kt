@@ -45,6 +45,7 @@ internal fun StayInTouchDialog(
     error: String?,
     onSave: (Int?) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean = false,
 ) {
     var on by rememberSaveable { mutableStateOf(current != null) }
     var weeks by rememberSaveable { mutableStateOf((current?.everyWeeks ?: DEFAULT_WEEKS).toString()) }
@@ -58,12 +59,14 @@ internal fun StayInTouchDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
+                        enabled = !saving,
                         selected = !on,
                         onClick = { on = false; localError = null },
                         label = { Text(stringResource(Res.string.stay_in_touch_off_choice)) },
                         modifier = Modifier.testTag("touch-off"),
                     )
                     FilterChip(
+                        enabled = !saving,
                         selected = on,
                         onClick = { on = true },
                         label = { Text(stringResource(Res.string.stay_in_touch_every_n)) },
@@ -71,6 +74,7 @@ internal fun StayInTouchDialog(
                     )
                 }
                 OutlinedTextField(
+                    readOnly = saving,
                     value = weeks,
                     onValueChange = { weeks = it; localError = null },
                     enabled = on,
@@ -84,6 +88,7 @@ internal fun StayInTouchDialog(
         },
         confirmButton = {
             TextButton(
+                enabled = !saving,
                 onClick = {
                     if (!on) {
                         onSave(null)

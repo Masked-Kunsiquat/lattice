@@ -65,6 +65,7 @@ internal fun GiftDialog(
     onSave: (text: String, occasion: String?, status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    saving: Boolean = false,
 ) {
     var text by rememberSaveable { mutableStateOf(initial?.text.orEmpty()) }
     var occasion by rememberSaveable { mutableStateOf(initial?.occasion.orEmpty()) }
@@ -113,6 +114,7 @@ internal fun GiftDialog(
                     )
                 }
                 OutlinedTextField(
+                    readOnly = saving,
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(stringResource(Res.string.gift)) },
@@ -121,10 +123,11 @@ internal fun GiftDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OCCASIONS.forEach { o ->
                         val selected = occasion.trim().equals(o, ignoreCase = true)
-                        FilterChip(selected = selected, onClick = { occasion = if (selected) "" else o }, label = { Text(o) })
+                        FilterChip(enabled = !saving, selected = selected, onClick = { occasion = if (selected) "" else o }, label = { Text(o) })
                     }
                 }
                 OutlinedTextField(
+                    readOnly = saving,
                     value = occasion,
                     onValueChange = { occasion = it },
                     label = { Text(stringResource(Res.string.gift_occasion)) },
@@ -134,21 +137,21 @@ internal fun GiftDialog(
                 if (initial != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GiftStatus.entries.forEach { s ->
-                            FilterChip(selected = status == s, onClick = { pickStatus(s) }, label = { Text(s.label()) })
+                            FilterChip(enabled = !saving, selected = status == s, onClick = { pickStatus(s) }, label = { Text(s.label()) })
                         }
                     }
                     if (status != GiftStatus.IDEA) {
-                        DateField(stringResource(Res.string.gift_bought_on), bought, "gift-bought") { bought = it; dateError = null }
+                        DateField(stringResource(Res.string.gift_bought_on), bought, "gift-bought", saving) { bought = it; dateError = null }
                     }
                     if (status == GiftStatus.GIVEN) {
-                        DateField(stringResource(Res.string.gift_given_on), given, "gift-given") { given = it; dateError = null }
+                        DateField(stringResource(Res.string.gift_given_on), given, "gift-given", saving) { given = it; dateError = null }
                     }
                 }
                 (dateError ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = !saving, onClick = {
                 val boughtOn = parseDate(bought)
                 val givenOn = parseDate(given)
                 if (boughtOn is DateInput.Unreadable || givenOn is DateInput.Unreadable) {
@@ -170,8 +173,9 @@ internal fun GiftDialog(
 }
 
 @Composable
-private fun DateField(label: String, value: String, tag: String, onChange: (String) -> Unit) {
+private fun DateField(label: String, value: String, tag: String, saving: Boolean, onChange: (String) -> Unit) {
     OutlinedTextField(
+        readOnly = saving,
         value = value,
         onValueChange = onChange,
         label = { Text(label) },

@@ -95,8 +95,27 @@ class DialogSaves {
     private val finished = MutableStateFlow<Set<Int>>(emptySet())
     val done: StateFlow<Set<Int>> = finished.asStateFlow()
 
+    private val running = MutableStateFlow<Set<Int>>(emptySet())
+
+    /**
+     * The dialogs whose save is still running: each waits, Save included, until it answers (#139).
+     * An Add the ViewModel ignores (another Add from a dialog already closed is still writing)
+     * never answers, so that dialog waits until Cancel; it takes a second Add inside one write.
+     */
+    val saving: StateFlow<Set<Int>> = running.asStateFlow()
+
+    fun start(token: Int) {
+        running.update { it + token }
+    }
+
     fun finish(token: Int) {
+        running.update { it - token }
         finished.update { it + token }
+    }
+
+    /** A save failed (the page shows its message): every dialog may try again. */
+    fun failed() {
+        running.value = emptySet()
     }
 
     /** Drops [token] and every older one: they belong to dialogs that are gone. */

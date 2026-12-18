@@ -65,6 +65,7 @@ internal fun DateDialog(
     onSave: (label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    saving: Boolean = false,
 ) {
     var label by rememberSaveable { mutableStateOf(initial?.label.orEmpty()) }
     var month by rememberSaveable { mutableIntStateOf(initial?.month ?: defaultMonth) }
@@ -100,6 +101,7 @@ internal fun DateDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
+                    readOnly = saving,
                     value = label,
                     onValueChange = ::setLabel,
                     label = { Text(stringResource(Res.string.label)) },
@@ -109,6 +111,7 @@ internal fun DateDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LABEL_CHIPS.forEach { chip ->
                         FilterChip(
+                            enabled = !saving,
                             selected = label.trim().equals(chip, ignoreCase = true),
                             onClick = { setLabel(chip) },
                             label = { Text(chip) },
@@ -117,7 +120,7 @@ internal fun DateDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box {
-                        OutlinedButton(onClick = { monthMenu = true }, modifier = Modifier.testTag("date-month")) {
+                        OutlinedButton(onClick = { monthMenu = true }, enabled = !saving, modifier = Modifier.testTag("date-month")) {
                             Text(monthName(month))
                         }
                         DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
@@ -127,6 +130,7 @@ internal fun DateDialog(
                         }
                     }
                     OutlinedTextField(
+                        readOnly = saving,
                         value = day,
                         onValueChange = { day = it.filter(Char::isDigit).take(2) },
                         label = { Text(stringResource(Res.string.date_day)) },
@@ -136,6 +140,7 @@ internal fun DateDialog(
                     )
                 }
                 OutlinedTextField(
+                    readOnly = saving,
                     value = year,
                     onValueChange = { year = it.filter(Char::isDigit).take(4) },
                     label = { Text(if (yearly) stringResource(Res.string.date_year_optional) else stringResource(Res.string.date_year)) },
@@ -144,10 +149,11 @@ internal fun DateDialog(
                     modifier = Modifier.fillMaxWidth().testTag("date-year"),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = yearly, onClick = { yearly = true }, label = { Text(stringResource(Res.string.date_yearly)) })
-                    FilterChip(selected = !yearly, onClick = { yearly = false }, label = { Text(stringResource(Res.string.date_once)) })
+                    FilterChip(enabled = !saving, selected = yearly, onClick = { yearly = true }, label = { Text(stringResource(Res.string.date_yearly)) })
+                    FilterChip(enabled = !saving, selected = !yearly, onClick = { yearly = false }, label = { Text(stringResource(Res.string.date_once)) })
                 }
                 OutlinedTextField(
+                    readOnly = saving,
                     value = headsUp,
                     onValueChange = { headsUp = it.filter(Char::isDigit).take(2); headsUpEdited = true },
                     label = { Text(stringResource(Res.string.date_heads_up)) },
@@ -160,7 +166,7 @@ internal fun DateDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = !saving, onClick = {
                 onSave(
                     label,
                     month,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -35,6 +36,7 @@ import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.PersonUiState
@@ -154,10 +156,12 @@ internal fun ComposeUiTest.showPerson(
     dialogSaves: DialogSaves = DialogSaves(),
     moodLine: PersonLine = PersonLine.None,
     searched: MutableList<SearchFilter> = mutableListOf(),
+    // The ViewModel's message, as state a test can set (a failed save) and the page clears.
+    message: MutableState<UiText?> = mutableStateOf(null),
 ) {
     setContent {
-        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched) }
-            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched)
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message)
     }
 }
 
@@ -200,6 +204,7 @@ private fun PersonPage(
     dialogSaves: DialogSaves,
     moodLine: PersonLine,
     searched: MutableList<SearchFilter>,
+    message: MutableState<UiText?>,
 ) {
     LatticeTheme {
         Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
@@ -208,8 +213,8 @@ private fun PersonPage(
                 actions = actions,
                 today = TODAY,
                 editError = null,
-                message = null,
-                onMessageShown = {},
+                message = message.value,
+                onMessageShown = { message.value = null },
                 onOpenEntry = { openedEntries += it },
                 onOpenPerson = { openedPeople += it },
                 onBack = {},

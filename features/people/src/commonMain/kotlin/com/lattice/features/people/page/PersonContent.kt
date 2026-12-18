@@ -32,6 +32,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -288,9 +290,16 @@ fun PersonContent(
      */
     fun closer(): () -> Unit {
         val started = dialogToken
+        // A message still showing belongs to the last try: cleared, so this try's failure shows.
+        onMessageShown()
+        dialogSaves.start(started)
         return { dialogSaves.finish(started) }
     }
     CloseOnSave(dialogSaves, dialogToken) { closeDialog() }
+    // While its save runs, the open dialog waits (#139); a failure (its message) lets it try again.
+    val savingTokens by dialogSaves.saving.collectAsState()
+    val saving = dialogToken in savingTokens
+    SideEffect { if (saving && messageText != null) dialogSaves.failed() }
 
     SubPageScaffold(
         modifier = modifier,
@@ -430,6 +439,7 @@ fun PersonContent(
             initialCategoryId = d.categoryId,
             initialText = "",
             error = messageText,
+            saving = saving,
             onSave = { categoryId, text -> actions.addDetail(categoryId, text, closer()) },
             onDelete = null,
             onDismiss = ::closeDialog,
@@ -440,6 +450,7 @@ fun PersonContent(
             initialCategoryId = d.detail.categoryId,
             initialText = d.detail.text,
             error = messageText,
+            saving = saving,
             onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
             onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
             onDismiss = ::closeDialog,
@@ -449,6 +460,7 @@ fun PersonContent(
             initial = null,
             defaultMonth = today.month.ordinal + 1,
             error = messageText,
+            saving = saving,
             onSave = { label, month, day, year, yearly, headsUp ->
                 actions.addDate(label, month, day, year, yearly, headsUp, closer())
             },
@@ -459,6 +471,7 @@ fun PersonContent(
             initial = d.date,
             defaultMonth = d.date.month,
             error = messageText,
+            saving = saving,
             onSave = { label, month, day, year, yearly, headsUp ->
                 actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, closer())
             },
@@ -471,6 +484,7 @@ fun PersonContent(
             today = today,
             givenBefore = actions::givenBefore,
             error = messageText,
+            saving = saving,
             onSave = { text, occasion, _, _, _ -> actions.addGift(text, occasion, closer()) },
             onDelete = null,
             onDismiss = ::closeDialog,
@@ -481,6 +495,7 @@ fun PersonContent(
             today = today,
             givenBefore = null,
             error = messageText,
+            saving = saving,
             onSave = { text, occasion, status, bought, given ->
                 actions.editGift(d.gift.id, text, occasion, status, bought, given, closer())
             },
@@ -491,6 +506,7 @@ fun PersonContent(
             all = state.allLabels,
             initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
             error = messageText,
+            saving = saving,
             onSave = { ids -> actions.setLabels(ids, closer()) },
             onManage = { closeDialog(); onManageLabels() },
             onDismiss = ::closeDialog,
@@ -502,6 +518,7 @@ fun PersonContent(
                 candidates = state.others.filter { it.id !in linked },
                 editing = null,
                 error = messageText,
+                saving = saving,
                 onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs, closer()) },
                 onDismiss = ::closeDialog,
             )
@@ -511,6 +528,7 @@ fun PersonContent(
             candidates = emptyList(),
             editing = d.link,
             error = messageText,
+            saving = saving,
             onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs, closer()) },
             onDismiss = ::closeDialog,
         )
@@ -525,6 +543,7 @@ fun PersonContent(
             personName = name,
             current = state.stayInTouch,
             error = messageText,
+            saving = saving,
             onSave = { weeks -> actions.setStayInTouch(weeks, closer()) },
             onDismiss = ::closeDialog,
         )

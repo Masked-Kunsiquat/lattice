@@ -52,6 +52,7 @@ internal fun LabelsDialog(
     onSave: (Set<Long>) -> Unit,
     onManage: () -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean = false,
 ) {
     var selected by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
@@ -63,6 +64,7 @@ internal fun LabelsDialog(
                     all.forEach { label ->
                         val on = label.id in selected
                         FilterChip(
+                            enabled = !saving,
                             selected = on,
                             onClick = { selected = if (on) selected - label.id else selected + label.id },
                             label = { Text(label.name) },
@@ -74,7 +76,7 @@ internal fun LabelsDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(selected) }, modifier = Modifier.testTag("labels-save")) { Text(stringResource(Res.string.save)) } },
+        confirmButton = { TextButton(onClick = { onSave(selected) }, enabled = !saving, modifier = Modifier.testTag("labels-save")) { Text(stringResource(Res.string.save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
@@ -92,6 +94,7 @@ internal fun LinkDialog(
     error: String?,
     onSave: (otherId: Long, otherIs: String, personIs: String) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean = false,
 ) {
     var other by rememberSaveable { mutableStateOf(editing?.let { it.otherId to it.otherName }) }
     var otherIs by rememberSaveable { mutableStateOf(editing?.otherIs.orEmpty()) }
@@ -136,6 +139,7 @@ internal fun LinkDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LINK_SUGGESTIONS.forEach { (o, p) ->
                         SuggestionChip(
+                            enabled = !saving,
                             onClick = { otherIs = o; personIs = p },
                             label = { Text("$o / $p") },
                             modifier = Modifier.testTag("link-suggestion-$o-$p"),
@@ -143,6 +147,7 @@ internal fun LinkDialog(
                     }
                 }
                 OutlinedTextField(
+                    readOnly = saving,
                     value = otherIs,
                     onValueChange = { otherIs = it },
                     label = { Text(stringResource(Res.string.link_is, otherName, personName)) },
@@ -150,6 +155,7 @@ internal fun LinkDialog(
                     modifier = Modifier.fillMaxWidth().testTag("link-other-is"),
                 )
                 OutlinedTextField(
+                    readOnly = saving,
                     value = personIs,
                     onValueChange = { personIs = it },
                     label = { Text(stringResource(Res.string.link_is, personName, otherName)) },
@@ -160,7 +166,7 @@ internal fun LinkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(otherId, otherIs, personIs) }, modifier = Modifier.testTag("link-save")) { Text(stringResource(Res.string.save)) }
+            TextButton(onClick = { onSave(otherId, otherIs, personIs) }, enabled = !saving, modifier = Modifier.testTag("link-save")) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
             Row { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
