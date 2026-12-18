@@ -2,6 +2,7 @@ package com.lattice.di
 
 import com.lattice.core.data.di.dataModule
 import com.lattice.core.ui.di.uiModule
+import com.lattice.features.insights.di.insightsModule
 import com.lattice.features.journal.di.journalModule
 import com.lattice.features.people.di.peopleModule
 import com.lattice.features.settings.di.settingsModule
@@ -64,4 +65,4 @@ val appModule = module {
     single<DetailSuggester> { MlKitDetailSuggester() }
 }
 
-val allModules = listOf(dataModule, uiModule, journalModule, peopleModule, settingsModule, appModule)
+val allModules = listOf(dataModule, uiModule, journalModule, peopleModule, insightsModule, settingsModule, appModule)

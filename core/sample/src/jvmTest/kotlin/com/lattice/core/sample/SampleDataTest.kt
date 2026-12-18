@@ -82,6 +82,16 @@ class SampleDataTest {
         }
     }
 
+    /** A longer journal (`--ei sample_days`, for Insights' speed) keeps photos to the last 8 weeks. */
+    @Test fun aLongerJournalKeepsPhotosToTheLastEightWeeks() {
+        val db = db()
+        val added = assertIs<SampleDataResult.Added>(runBlocking { seedSampleData(db, InMemoryPhotoStore(), now, zone, image = { byteArrayOf(it.toByte(), 1, 2) }, days = 200) })
+        assertEquals(today.minus(DatePeriod(days = 199)), entries(db).minOf { LocalDate.parse(it.localDate) })
+        assertTrue(added.photos >= 12, "photos ${added.photos}")
+        val oldest = today.minus(DatePeriod(days = 55)).toString()
+        assertEquals(0L, count(db, "SELECT COUNT(*) FROM entry_photos p JOIN entries e ON e.id = p.entry_id WHERE e.local_date < '$oldest'"))
+    }
+
     @Test fun backdatesCheckIns() {
         val db = db()
         seed(db)

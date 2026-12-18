@@ -129,9 +129,25 @@ class NavOptionsTest {
 
     private fun NavHostController.onTop(): String = currentBackStackEntry!!.destination.route.orEmpty()
 
+    /** A fast double tap on an Insights row opens search once, with its filter. */
+    @Test fun openSearchTwiceOpensItOnce() = withNav { nav ->
+        val f = SearchFilter(text = "walk")
+        nav.openSearch(f, from = TimelineDestination::class)
+        nav.openSearch(f, from = TimelineDestination::class)
+        assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<SearchDestination>() })
+        assertEquals(f, Json.decodeFromString<SearchFilter>(nav.currentBackStackEntry!!.toRoute<SearchDestination>().filter!!))
+    }
+
+    /** A late tap (another tab already on top) opens nothing over that tab. */
+    @Test fun openSearchOnlyFromItsScreen() = withNav { nav ->
+        nav.navigate(EntryEditorDestination())
+        nav.openSearch(SearchFilter(text = "walk"), from = TimelineDestination::class)
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryEditorDestination>(), nav.onTop())
+    }
+
     @Test fun oddCharactersSurviveTheMoreFiltersRoute() = withNav { nav ->
         val f = SearchFilter(text = "\"the dog\" 100% a/b?c#d&e=1 + ~x 😀 é", places = setOf("café/bar?"))
-        nav.navigate(SearchDestination)
+        nav.navigate(SearchDestination())
         nav.openMoreFilters(f)
         val route = nav.currentBackStackEntry!!.toRoute<MoreFiltersDestination>()
         assertEquals(f, Json.decodeFromString<SearchFilter>(route.filter))
@@ -139,7 +155,7 @@ class NavOptionsTest {
 
     @Test fun showTwiceHandsBackOnceAndLeavesSearchOpen() = withNav { nav ->
         val f = SearchFilter(places = setOf("cafe"))
-        nav.navigate(SearchDestination)
+        nav.navigate(SearchDestination())
         nav.openMoreFilters(SearchFilter())
         nav.returnMoreFilters(f)
         nav.currentBackStackEntry!!.savedStateHandle.remove<String>(MORE_FILTERS_RESULT)
@@ -149,7 +165,7 @@ class NavOptionsTest {
     }
 
     @Test fun backRightAfterShowLeavesSearchOpen() = withNav { nav ->
-        nav.navigate(SearchDestination)
+        nav.navigate(SearchDestination())
         nav.openMoreFilters(SearchFilter())
         nav.returnMoreFilters(SearchFilter(places = setOf("cafe")))
         nav.leaveMoreFilters()
@@ -158,7 +174,7 @@ class NavOptionsTest {
     }
 
     @Test fun backFromALeavingMoreFiltersNeverClosesWhatOpenedOverIt() = withNav { nav ->
-        nav.navigate(SearchDestination)
+        nav.navigate(SearchDestination())
         nav.openMoreFilters(SearchFilter())
         // Something opens over More filters (the "Check in" shortcut, say), then a late Back reaches More filters.
         nav.navigate(EntryDestination(5))
@@ -167,7 +183,7 @@ class NavOptionsTest {
     }
 
     @Test fun moreFiltersOpensOnlyFromSearch() = withNav { nav ->
-        nav.navigate(SearchDestination)
+        nav.navigate(SearchDestination())
         nav.navigate(EntryDestination(5))
         nav.openMoreFilters(SearchFilter())
         assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryDestination>(), nav.onTop())

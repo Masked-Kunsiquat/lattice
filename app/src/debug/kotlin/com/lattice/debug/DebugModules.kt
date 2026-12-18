@@ -45,9 +45,9 @@ private class AndroidSampleDataHook(
     /** Outlives any activity: the seed, its toast and the restart all happen here. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    override fun start() {
+    override fun start(days: Int) {
         scope.launch {
-            val outcome = seed()
+            val outcome = seed(days)
             withContext(Dispatchers.Main) { Toast.makeText(app, outcome.message, Toast.LENGTH_LONG).show() }
             if (outcome.added) {
                 delay(1500) // long enough to read the toast
@@ -57,9 +57,9 @@ private class AndroidSampleDataHook(
         }
     }
 
-    private suspend fun seed(): Outcome =
+    private suspend fun seed(days: Int): Outcome =
         try {
-            when (val r = seedSampleData(db, photoStore, clock.now(), clock.timeZone(), ::drawPhoto)) {
+            when (val r = seedSampleData(db, photoStore, clock.now(), clock.timeZone(), ::drawPhoto, days = days)) {
                 is SampleDataResult.Added -> {
                     Log.i(TAG, "sample data: ${r.entries} entries, ${r.checkIns} check-ins, ${r.people} people, ${r.photos} photos")
                     Outcome("Sample data added: ${r.entries} entries, ${r.checkIns} check-ins", added = true)

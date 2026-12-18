@@ -15,11 +15,11 @@ enum class Metric { MOOD, ENERGY }
 /** How far back the list looks, ending today. */
 enum class Span { D90, YEAR, ALL }
 
-/** The first day of [this] span ending [today]; for [Span.ALL] the first mood day (null: no data). */
-fun Span.start(today: LocalDate, firstMoodDay: LocalDate?): LocalDate? = when (this) {
+/** The first day of [this] span ending [today]; for [Span.ALL] the first day with a mood or energy (null: no data). */
+fun Span.start(today: LocalDate, firstDay: LocalDate?): LocalDate? = when (this) {
     Span.D90 -> today.minus(DatePeriod(days = 89))
     Span.YEAR -> today.minus(DatePeriod(days = 364))
-    Span.ALL -> firstMoodDay
+    Span.ALL -> firstDay
 }
 
 /** What a row is about. */

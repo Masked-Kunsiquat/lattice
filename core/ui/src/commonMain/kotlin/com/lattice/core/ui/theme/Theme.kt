@@ -3,6 +3,7 @@ package com.lattice.core.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 
 /**
  * Root Material 3 theme. Dark-first: the dark scheme is the reference design. Where the platform
@@ -20,9 +21,11 @@ fun LatticeTheme(
 
     SystemBarAppearance(darkTheme)
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalMoodColors provides if (darkTheme) darkMoodColors else lightMoodColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content,
+        )
+    }
 }

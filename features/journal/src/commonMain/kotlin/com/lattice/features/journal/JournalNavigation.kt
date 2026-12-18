@@ -19,6 +19,7 @@ import com.lattice.features.journal.photos.PhotoViewerScreen
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.journal.search.MoreFiltersScreen
 import com.lattice.features.journal.search.SearchScreen
+import kotlin.reflect.KClass
 import kotlinx.serialization.json.Json
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
@@ -91,9 +92,21 @@ fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, 
     composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen, onSearch = onSearch) }
 }
 
-/** Journal search (#39). Its filter lives in the screen's saved state, so Back from an entry finds it as it was. */
+/**
+ * Journal search (#39). Its filter lives in the screen's saved state, so Back from an entry finds it as it was.
+ * [filter] is a starting `SearchFilter` as JSON (Insights opens a row's "with" side, #58); the view model reads it as `filter`.
+ */
 @Serializable
-object SearchDestination
+data class SearchDestination(val filter: String? = null)
+
+/**
+ * Opens search on [filter], but only while the screen [from] is on top: a fast second tap (search is
+ * on top by then) or a late one (another tab is) opens nothing.
+ */
+fun NavController.openSearch(filter: SearchFilter, from: KClass<out Any>) {
+    if (currentBackStackEntry?.destination?.hasRoute(from) != true) return
+    navigate(SearchDestination(Json.encodeToString(filter)))
+}
 
 fun NavGraphBuilder.searchScreen(onOpen: (Long) -> Unit, onMoreFilters: (SearchFilter) -> Unit, onBack: () -> Unit) {
     composable<SearchDestination> { entry ->

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Insights tab (#58). The only claim wording is "tends to go with"; never "causes" (CopyTest). -->
+    <string name="insights_title">Insights</string>
+    <string name="insights_span_90">90 days</string>
+    <string name="insights_span_year">Year</string>
+    <string name="insights_span_all">All time</string>
+    <string name="insights_mood">Mood</string>
+    <string name="insights_energy">Energy</string>
+
+    <!-- The list -->
+    <string name="insights_better_mood">Tends to go with better mood</string>
+    <string name="insights_better_energy">Tends to go with better energy</string>
+    <string name="insights_worse_mood">Tends to go with worse mood</string>
+    <string name="insights_worse_energy">Tends to go with worse energy</string>
+    <string name="insights_nothing_clear">Nothing clear yet in this span.</string>
+    <!-- Folded lists: the title with its count; a tap opens one item per line. -->
+    <string name="insights_unclear_count">No clear difference · %1$d</string>
+    <string name="insights_unclear_none">No clear difference: none</string>
+    <plurals name="insights_unclear_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="insights_thin_count">Not enough days yet · %1$d</string>
+    <string name="insights_thin_none">Not enough days yet: none</string>
+    <string name="insights_thin_have">%1$d of %2$d</string>
+    <string name="insights_show_list">Show them</string>
+    <string name="insights_hide_list">Hide them</string>
+    <!-- The weekday strip: "Monday: about −0.3 of a face (likely −0.5 to −0.1)". -->
+    <string name="insights_by_weekday">By day of the week</string>
+    <string name="insights_weekday_described">%1$s: %2$s</string>
+    <string name="insights_weekday_unclear">no clear difference</string>
+    <string name="insights_weekday_thin">not enough days yet</string>
+    <string name="insights_weekdays_hidden">Weekdays need the Year or All time view.</string>
+    <string name="insights_estimate_mood">about %1$s of a face (likely %2$s to %3$s)</string>
+    <string name="insights_estimate_energy">about %1$s of a step (likely %2$s to %3$s)</string>
+    <plurals name="insights_row_days">
+        <item quantity="one">%1$d day with · %2$d without</item>
+        <item quantity="other">%1$d days with · %2$d without</item>
+    </plurals>
+    <!-- A VALUE row: %1$s is the threshold with its unit ("7 h"), %2$s the tracker ("😴 sleep"). -->
+    <string name="insights_value_label">%1$s or more %2$s</string>
+    <string name="insights_read_these_days">Read these days</string>
+    <string name="insights_footnote">"Tends to go with" is not "causes". Each row compares days with it to days without, in the span above, and shows only differences that hold up after checking every row. Tap a row to read those days.</string>
+
+    <!-- Calendar -->
+    <string name="insights_calendar">Mood by day</string>
+    <!-- %1$d is the year, %2$s the days by face, best first: "Good 20, Meh 12". -->
+    <string name="insights_calendar_described">Mood by day, %1$d: %2$s</string>
+    <string name="insights_calendar_described_empty">Mood by day, %1$d: no check-ins</string>
+    <string name="insights_face_count">%1$s %2$d</string>
+    <string name="insights_previous_year">Previous year</string>
+    <string name="insights_next_year">Next year</string>
+    <string name="insights_no_checkin">No check-in</string>
+
+    <!-- Trend -->
+    <string name="insights_trend_week">Average mood, by week</string>
+    <string name="insights_trend_month">Average mood, by month</string>
+    <string name="insights_trend_described">%1$s, with the spread of days as a band</string>
+    <string name="insights_trend_described_latest">%1$s, with the spread of days as a band. Latest: %2$s</string>
+
+    <!-- States -->
+    <string name="insights_empty">Check in for a few weeks and Insights will start to fill in.</string>
+    <string name="insights_failed">Couldn't load insights.</string>
+    <string name="insights_try_again">Try again</string>
+
+    <!-- Monday first, as kotlinx-datetime's DayOfWeek. -->
+    <string-array name="insights_weekdays">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string-array name="insights_weekday_initials">
+        <item>M</item><item>T</item><item>W</item><item>T</item><item>F</item><item>S</item><item>S</item>
+    </string-array>
+    <string-array name="insights_month_initials">
+        <item>J</item><item>F</item><item>M</item><item>A</item><item>M</item><item>J</item>
+        <item>J</item><item>A</item><item>S</item><item>O</item><item>N</item><item>D</item>
+    </string-array>
+    <string-array name="insights_months">
+        <item>Jan</item><item>Feb</item><item>Mar</item><item>Apr</item><item>May</item><item>Jun</item>
+        <item>Jul</item><item>Aug</item><item>Sep</item><item>Oct</item><item>Nov</item><item>Dec</item>
+    </string-array>
+</resources>

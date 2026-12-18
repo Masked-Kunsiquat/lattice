@@ -47,8 +47,8 @@ interface InsightsDao {
     )
     suspend fun contactDays(from: String, to: String): List<ContactDayRow>
 
-    @Query("SELECT min(local_date) FROM entries WHERE valence IS NOT NULL")
-    suspend fun firstMoodDay(): String?
+    @Query("SELECT min(local_date) FROM entries WHERE valence IS NOT NULL OR energy IS NOT NULL")
+    suspend fun firstInsightDay(): String?
 
     @Query("SELECT * FROM trackers ORDER BY board_order, id")
     suspend fun trackers(): List<TrackerEntity>

@@ -19,6 +19,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.insights.InsightsDestination
+import com.lattice.features.insights.insightsScreen
+import com.lattice.features.journal.openSearch
 import com.lattice.features.journal.returnMoreFilters
 import com.lattice.features.journal.openMoreFilters
 import com.lattice.features.journal.leaveMoreFilters
@@ -53,6 +56,7 @@ import com.lattice.features.settings.SettingsDestination
 import com.lattice.features.settings.settingsGraph
 import androidx.navigation.NavOptions
 import androidx.navigation.navOptions
+import com.lattice.shared.resources.tab_insights
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import com.lattice.shared.resources.Res
@@ -99,6 +103,7 @@ fun App(
         val destination = backStack?.destination
         val onJournalTab = destination?.hasRoute(TimelineDestination::class) == true
         val onPeopleTab = destination?.hasRoute(PeopleDestination::class) == true
+        val onInsightsTab = destination?.hasRoute(InsightsDestination::class) == true
         val onSettingsTab = destination?.hasRoute(SettingsDestination::class) == true
 
         Scaffold(
@@ -106,7 +111,7 @@ fun App(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 // Sub-pages hide the bar.
-                if (onJournalTab || onPeopleTab || onSettingsTab) {
+                if (onJournalTab || onPeopleTab || onInsightsTab || onSettingsTab) {
                     NavigationBar {
                         NavigationBarItem(
                             selected = onJournalTab,
@@ -119,6 +124,12 @@ fun App(
                             onClick = { if (!onPeopleTab) navController.navigate(PeopleDestination, tabOptions()) },
                             icon = { Text("\uD83D\uDC65") },
                             label = { Text(stringResource(Res.string.tab_people)) },
+                        )
+                        NavigationBarItem(
+                            selected = onInsightsTab,
+                            onClick = { if (!onInsightsTab) navController.navigate(InsightsDestination, tabOptions()) },
+                            icon = { Text("\uD83D\uDCCA") },
+                            label = { Text(stringResource(Res.string.tab_insights)) },
                         )
                         NavigationBarItem(
                             selected = onSettingsTab,
@@ -140,7 +151,7 @@ fun App(
                         onFace = { navController.navigateToCheckIn(it) },
                         onWrite = { navController.navigate(EntryEditorDestination()) },
                         onOpen = { navController.navigate(EntryDestination(it)) },
-                        onSearch = { navController.navigate(SearchDestination) { launchSingleTop = true } },
+                        onSearch = { navController.navigate(SearchDestination()) { launchSingleTop = true } },
                     )
                     searchScreen(
                         onOpen = { navController.navigate(EntryDestination(it)) },
@@ -170,6 +181,7 @@ fun App(
                         onOpenEntry = { navController.navigate(EntryDestination(it)) },
                         navController = navController,
                     )
+                    insightsScreen(onSearch = { navController.openSearch(it, from = InsightsDestination::class) })
                     settingsGraph(
                         navController = navController,
                         documents = documents,

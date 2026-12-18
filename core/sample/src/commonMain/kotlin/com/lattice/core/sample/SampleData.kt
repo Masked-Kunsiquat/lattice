@@ -42,8 +42,12 @@ sealed interface SampleDataResult {
     data object Refused : SampleDataResult
 }
 
+/** Photos go only on entries in the last this many days, whatever the journal's length. */
+const val PHOTO_DAYS = 56
+
 /**
- * Debug only: fills an empty journal with [days] days of made-up history ending at [now], through
+ * Debug only: fills an empty journal with [days] days of made-up history ending at [now] (photos only in
+ * the last [PHOTO_DAYS] days, so a long journal for Insights' speed stays quick to write), through
  * the same repositories the app uses (a [SeedClock] moved to each moment stands in for the real one).
  * [image] makes the bytes of the photo with that index; a photo the store refuses is left out.
  * Throws on any other failed save. Every name and text here is invented.
@@ -87,6 +91,7 @@ private class Seeder(
     private val trackers = TrackerRepository(db)
     private val today = now.toLocalDateTime(zone).date
     private val firstDay = today.minus(DatePeriod(days = days - 1))
+    private val firstPhotoDay = today.minus(DatePeriod(days = PHOTO_DAYS - 1))
 
     private var entries = 0
     private var checkIns = 0
@@ -213,7 +218,9 @@ private class Seeder(
             val time = at(day, 21, random.nextInt(10, 55))
             val text = entryText(cast, company)
             val mood = if (random.nextDouble() < 0.6) Mood.fromGrid(baseValence + gaussian() * 0.3, null) else null
-            val photoCount = if (random.nextDouble() < 0.5) random.nextInt(1, 4) else 0
+            // Drawn on every day, so the same seed gives the same journal whatever the length.
+            val drawn = if (random.nextDouble() < 0.5) random.nextInt(1, 4) else 0
+            val photoCount = if (day >= firstPhotoDay) drawn else 0
             val indexes = List(photoCount) { photoIndex++ }
             writes += time to { t ->
                 clock.set(t)

@@ -30,6 +30,9 @@ import kotlinx.serialization.json.Json
 /** The saved-state key holding the filter as JSON, so it survives process death. */
 internal const val SEARCH_FILTER_KEY = "search_filter"
 
+/** The route argument of `SearchDestination`: a starting filter as JSON. */
+private const val START_FILTER_KEY = "filter"
+
 internal const val SEARCH_PAGE = 50
 
 /**
@@ -237,6 +240,9 @@ class SearchViewModel(
 
     private fun result(item: TimelineItem, f: SearchFilter) = SearchResult(item, highlight(item.text, f.text))
 
+    /** The screen's own filter (process death) wins; then the one it was opened with (`SearchDestination.filter`); then none. */
     private fun restore(): SearchFilter =
-        handle.get<String>(SEARCH_FILTER_KEY)?.let { runCatching { Json.decodeFromString<SearchFilter>(it) }.getOrNull() } ?: SearchFilter()
+        decode(handle.get<String>(SEARCH_FILTER_KEY)) ?: decode(handle.get<String>(START_FILTER_KEY)) ?: SearchFilter()
+
+    private fun decode(json: String?): SearchFilter? = json?.let { runCatching { Json.decodeFromString<SearchFilter>(it) }.getOrNull() }
 }
