@@ -31,7 +31,7 @@ Every claim must survive the owner's own common sense. It states how big the dif
   ```
 
   Energy rows say "of a step". The range bar spans ±1.5 units, with zero in the middle.
-- **Tapping a tracker row** opens search on the "with" side of that row (`Had`, or `AtLeast(t)` for a VALUE row, dates = the span), so the owner can read the entries behind the claim. This is a reading aid, not an exact replay. Search lists entries, not days; it includes days with no mood; and it counts a bare tap as 1. Small differences are accepted, and `SearchFilter` does not change (my call after review). Weekday rows are not tappable, because search has no weekday filter.
+- **Tapping a tracker row** opens search on the "with" side of that row (`Had`, or `AtLeast(t)` for a VALUE row, dates = the span), so the owner can read the entries behind the claim. This is a reading aid, not an exact replay. Search lists entries, not days; it includes days with no mood; and it counts a bare tap as 1 (for count and toggle trackers only since #124: a value tracker's conditions sum real values, as the row does). Small differences are accepted, and `SearchFilter` does not change (my call after review). Weekday rows are not tappable, because search has no weekday filter.
 - **Person page** (owner's choice): one "Days with them" line, mood only, over all days since "with" began (no span and no switch). It has three states:
   - Holds up: "Days with them tend to go with better mood: about +0.5 of a face (likely +0.1 to +0.9) · 22 days" (or "worse mood").
   - Tested but does not hold up: "No clear difference in mood on days with them · 22 days".

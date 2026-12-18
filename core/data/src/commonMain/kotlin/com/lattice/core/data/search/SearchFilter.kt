@@ -62,7 +62,7 @@ data class TrackerCondition(val trackerId: Long, val test: TrackerTest)
 
 /**
  * Judged on a day's events for the tracker. [AtLeast] and [Below] use the day's amount: for a count or
- * toggle tracker the total, a tap with no value counting 1; for a value tracker the sum of its real values
+ * toggle tracker the total, a tap with no value counting 1 (as `JournalRepository.trackerDay`); for a value tracker the sum of its real values
  * only, so a day with only bare taps has no amount and matches neither (#124, as Insights splits value days).
  */
 @Serializable
