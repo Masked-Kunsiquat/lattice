@@ -15,29 +15,25 @@ private fun scale(places: Int): Double {
     return s
 }
 
-/** The most decimal places [signedFigures] grows to. */
-private const val MAX_FIGURE_PLACES = 3
-
 /**
- * An estimate and its range ([values]) with one shared number of decimal places: one, or more (at most
- * three) while a nonzero value would show as zero, so a small difference that holds up reads "+0.04"
- * and never "+0.0" (#126). Each keeps its own sign (U+2212 for a minus) even when it rounds to zero,
- * so a better row never shows a minus; exactly 0 is "0.0". Insights and the person page's mood line
- * share it.
+ * An [estimate] and the rest of its figures (its range, [others]) with one shared number of decimal
+ * places, which only the estimate decides: one, or two when one would show a nonzero estimate as zero,
+ * so a small difference that holds up reads "+0.04 (likely +0.01 to +0.07)" and never "+0.0" (#126,
+ * the owner's ruling: an ordinary row whose range end rounds to zero stays at one place). Each figure
+ * keeps its own sign (U+2212 for a minus) even when it rounds to zero, so a better row never shows a
+ * minus; exactly 0 is "0.0". Insights and the person page's mood line share it.
  */
-fun signedFigures(vararg values: Double): List<String> {
-    var places = 1
-    while (places < MAX_FIGURE_PLACES && values.any { it != 0.0 && units(it, places) == 0L }) places++
-    return values.map { x ->
+fun signedFigures(estimate: Double, vararg others: Double): List<String> {
+    val places = if (estimate != 0.0 && units(estimate, 1) == 0L) 2 else 1
+    val divisor = scale(places).toLong()
+    return (listOf(estimate) + others.toList()).map { x ->
         val u = units(x, places)
         val sign = when {
             x > 0 -> "+"
             x < 0 -> "\u2212"
             else -> ""
         }
-        val whole = u / scale(places).toLong()
-        val fraction = (u % scale(places).toLong()).toString().padStart(places, '0')
-        "$sign$whole.$fraction"
+        "$sign${u / divisor}.${(u % divisor).toString().padStart(places, '0')}"
     }
 }
 

@@ -14,15 +14,17 @@ class TenthsTest {
         assertEquals(listOf("+12.5"), signedFigures(12.46))
     }
 
-    /** #126: one shared precision, grown only while a nonzero figure would show as zero (at most three places). */
-    @Test fun signedFiguresGrowOnlyWhenOneDecimalHidesADifference() {
+    /** #126 (owner's ruling): only the estimate decides; two places when one would show it as zero, never more. */
+    @Test fun signedFiguresGrowOnlyWhenOneDecimalHidesTheEstimate() {
         assertEquals(listOf("+0.6", "+0.3", "+0.9"), signedFigures(0.6, 0.3, 0.9))
         assertEquals(listOf("+0.04", "+0.01", "+0.07"), signedFigures(0.04, 0.01, 0.07))
-        assertEquals(listOf("+0.30", "+0.02", "+0.58"), signedFigures(0.3, 0.02, 0.58))
         assertEquals(listOf("\u22120.04", "\u22120.07", "\u22120.01"), signedFigures(-0.04, -0.07, -0.01))
+        // A range end that rounds to zero does not change an ordinary row.
+        assertEquals(listOf("+0.3", "+0.0", "+0.6"), signedFigures(0.3, 0.02, 0.58))
         assertEquals(listOf("+0.2", "0.0", "+0.4"), signedFigures(0.2, 0.0, 0.4))
-        assertEquals(listOf("+0.010", "+0.004", "+0.020"), signedFigures(0.01, 0.004, 0.02))
-        assertEquals(listOf("+0.000", "+0.000", "+0.001"), signedFigures(0.0004, 0.0001, 0.0007))
+        assertEquals(listOf("0.0", "\u22120.1", "+0.1"), signedFigures(0.0, -0.1, 0.1))
+        // Two places at most.
+        assertEquals(listOf("+0.00", "+0.00", "+0.01"), signedFigures(0.004, 0.001, 0.007))
     }
 
     @Test fun plainTenthsDropsAZero() {

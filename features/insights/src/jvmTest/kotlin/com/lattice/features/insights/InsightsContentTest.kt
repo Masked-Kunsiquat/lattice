@@ -87,6 +87,13 @@ class InsightsContentTest {
         onNodeWithText("+0.04", useUnmergedTree = true).assertExists()
     }
 
+    /** #126: only the estimate decides; a range end near zero leaves an ordinary row at one decimal. */
+    @Test fun aRangeEndNearZeroKeepsOneDecimal() = runComposeUiTest {
+        val borderline = better.copy(estimate = 0.3, low = 0.02, high = 0.58)
+        show(InsightsUiState(year = 2026, view = ready(rows = InsightRows(listOf(borderline), emptyList(), emptyList(), emptyList(), weekdaysHidden = false))))
+        onNodeWithText("about +0.3 of a face (likely +0.0 to +0.6)").assertExists()
+    }
+
     @Test fun tappingATrackerRowSearchesItsWithSide() = runComposeUiTest {
         val recorder = Recorder()
         show(InsightsUiState(year = 2026, view = ready()), recorder)

@@ -87,6 +87,8 @@ internal fun WeekdayStrip(rows: InsightRows, metric: Metric) {
                     if (result is WeekdayResult.Holds) {
                         Text(
                             figures[0],
+                            maxLines = 1,
+                            softWrap = false,
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (result.better) colors.goodInk else colors.bad,
                         )
