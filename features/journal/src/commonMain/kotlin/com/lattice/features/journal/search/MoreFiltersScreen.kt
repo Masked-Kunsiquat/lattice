@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
@@ -46,6 +47,7 @@ import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.resources.chip_remove
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -189,11 +191,15 @@ internal fun MoreFiltersContent(
             Section(stringResource(Res.string.section_trackers))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 f.trackers.forEach { c ->
+                    val label = trackerChipLabel(c, state.trackers.firstOrNull { it.id == c.trackerId })
+                    val remove = stringResource(Res.string.chip_remove, label)
                     InputChip(
                         selected = true,
                         onClick = { onEdit { it.minusTracker(c.trackerId) } },
-                        label = { Text(trackerChipLabel(c, state.trackers.firstOrNull { it.id == c.trackerId })) },
+                        label = { Text(label) },
                         trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
+                        // Read as "Remove …", like the search chips.
+                        modifier = Modifier.semantics { onClick(label = remove) { onEdit { it.minusTracker(c.trackerId) }; true } },
                     )
                 }
                 AssistChip(

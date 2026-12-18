@@ -154,8 +154,8 @@
     <string name="section_add_gift">Add a gift idea</string>
     <string name="section_add_label">Add label</string>
     <string name="section_add_link">Add link</string>
-    <string name="move_up">↑ Up</string>
-    <string name="move_down">↓ Down</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
     <string name="manage_labels">Manage labels</string>
     <string name="today_snooze_tomorrow">Tomorrow</string>
     <string name="today_snooze_week">1 week</string>

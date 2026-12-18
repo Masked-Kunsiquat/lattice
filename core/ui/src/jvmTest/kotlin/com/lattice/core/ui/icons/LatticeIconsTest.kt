@@ -41,37 +41,50 @@ class LatticeIconsTest {
         "SettingsFilled" to { LatticeIcons.SettingsFilled },
     )
 
-    /** A colour or attr reference builds, then crashes on Android at first draw (#123). */
+    /** A colour, drawable or attr reference builds, then crashes on Android at first draw (#123). */
     @Test fun iconFilesArePlain() {
-        val files = File("src/commonMain/composeResources/drawable").listFiles().orEmpty().filter { it.extension == "xml" }
+        val folder = File("src/commonMain/composeResources/drawable")
+        val files = folder.listFiles().orEmpty().filter { it.extension == "xml" }
         assertEquals(20, files.size)
         for (file in files) {
             val xml = file.readText()
             assertTrue("android:fillColor=\"#000000\"" in xml, file.name)
-            assertTrue("?attr" !in xml && "@android:color" !in xml && "android:tint" !in xml, file.name)
+            assertTrue("=\"@" !in xml && "=\"?" !in xml && "android:tint" !in xml, file.name)
         }
-        assertTrue("android:autoMirrored=\"true\"" in File(files.first().parentFile, "arrow_back.xml").readText())
+        // Right to left, the back arrow and the chevrons point the other way.
+        for (name in listOf("arrow_back", "chevron_left", "chevron_right")) {
+            assertTrue("android:autoMirrored=\"true\"" in File(folder, "$name.xml").readText(), name)
+        }
     }
 
     /**
-     * No control is drawn as a bare symbol (#123): a `Text("+")`, `Text("✎")` or `Text("\u2191")` in any
-     * module's screen code is an icon that was missed. Data glyphs and typing prefixes are allowed.
+     * No control is drawn as a bare symbol (#123): a symbol-only literal in a `Text(` line (`Text("+")`,
+     * `Text(if (open) "⌄" else "›")`, `Text(text = "✎")`) or a string resource that starts with one ("↑ Up")
+     * is an icon that was missed. Separators, typing prefixes and spacing are allowed.
      */
     @Test fun noControlIsAGlyph() {
-        val allowed = setOf("·", "@", "#")
-        val text = Regex("""Text\(\s*"([^"]{1,12})"""")
+        val allowed = setOf("", "·", "@", "#")
+        val literal = Regex(""""((?:[^"\\]|\\.){1,12})"""")
         val root = File("../..")
-        val sources = listOf("features", "core", "shared").flatMap { File(root, it).walk().toList() }
-            .filter { it.extension == "kt" && "${File.separator}commonMain${File.separator}" in it.path && "${File.separator}build${File.separator}" !in it.path }
-        assertTrue(sources.size > 50, "found ${sources.size} sources")
-        val glyphs = sources.flatMap { file ->
+        val sep = File.separator
+        val all = listOf("features", "core", "shared", "app").flatMap { File(root, it).walk().toList() }.filter { "${sep}build$sep" !in it.path }
+        val code = all.filter { f -> f.extension == "kt" && listOf("commonMain", "androidMain", "main").any { "${sep}src$sep$it$sep" in f.path } }
+        val strings = all.filter { it.name == "strings.xml" && "${sep}values$sep" in it.path }
+        assertTrue(code.size > 50 && strings.size >= 6, "found ${code.size} sources, ${strings.size} string files")
+        val inCode = code.flatMap { file ->
             file.readLines().withIndex().flatMap { (i, line) ->
-                text.findAll(line).map { it.groupValues[1] }
-                    .filter { s -> s !in allowed && ("\\u" in s || s.none { it.isLetterOrDigit() }) }
+                val at = line.indexOf("Text(")
+                if (at < 0) emptyList() else literal.findAll(line.substring(at)).map { it.groupValues[1] }
+                    .filter { s -> s.trim() !in allowed && ("\\u" in s || s.none { it.isLetterOrDigit() }) }
                     .map { "${file.name}:${i + 1} $it" }.toList()
             }
         }
-        assertEquals(emptyList(), glyphs)
+        val inStrings = strings.flatMap { file ->
+            Regex("""<(?:string|item)[^>]*>([^<]*)<""").findAll(file.readText()).map { it.groupValues[1].trim() }
+                .filter { Regex("""^[^\w\s"%\\]{1,2}(\s|$)""").containsMatchIn(it) }
+                .map { "${file.parentFile.parentFile.parentFile.parentFile.parentFile.name}/strings.xml $it" }.toList()
+        }
+        assertEquals(emptyList(), inCode + inStrings)
     }
 
     @Test fun everyIconDraws() = runComposeUiTest {

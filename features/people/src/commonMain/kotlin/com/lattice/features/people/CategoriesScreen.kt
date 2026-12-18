@@ -1,6 +1,9 @@
 package com.lattice.features.people
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.lattice.core.ui.components.AddButton
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import com.lattice.features.people.resources.people_could_not_save
@@ -312,8 +315,8 @@ private fun CategoryRow(
             modifier = Modifier.testTag("category-$id"),
         )
         Row {
-            if (canMoveUp) TextButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("category-up-$id")) { Text(stringResource(Res.string.move_up)) }
-            if (canMoveDown) TextButton(onClick = { onMove(1) }, modifier = Modifier.testTag("category-down-$id")) { Text(stringResource(Res.string.move_down)) }
+            if (canMoveUp) IconButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("category-up-$id")) { Icon(LatticeIcons.MoveUp, contentDescription = stringResource(Res.string.move_up)) }
+            if (canMoveDown) IconButton(onClick = { onMove(1) }, modifier = Modifier.testTag("category-down-$id")) { Icon(LatticeIcons.MoveDown, contentDescription = stringResource(Res.string.move_down)) }
             TextButton(onClick = onToggleHidden, modifier = Modifier.testTag("category-hide-$id")) {
                 Text(if (category.hidden) stringResource(Res.string.categories_show) else stringResource(Res.string.categories_hide))
             }

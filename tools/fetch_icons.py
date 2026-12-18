@@ -12,6 +12,7 @@ colour comes from Icon's tint). Everything else, android:autoMirrored included, 
 
 import re
 import sys
+import urllib.error
 import urllib.request
 
 BASE = "https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android"
@@ -35,14 +36,21 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     out_dir = argv[1]
-    for spec in argv[2:]:
-        name, _, flag = spec.partition(":")
-        if flag not in ("", "fill"):
-            print(f"unknown flag in {spec!r}")
+    specs = [spec.partition(":") for spec in argv[2:]]
+    # Check every name first: a name goes into a URL and a file path.
+    for name, _, flag in specs:
+        if not re.fullmatch(r"[a-z0-9_]+", name) or flag not in ("", "fill"):
+            print(f"not an icon name: {name + (':' + flag if flag else '')!r} (lowercase letters, digits and _, then optionally :fill)")
             return 2
+    for name, _, flag in specs:
+        spec = name + (":" + flag if flag else "")
         filled = flag == "fill"
-        xml = normalise(fetch(name, filled))
-        if "?attr" in xml or "@android:color" in xml:
+        try:
+            xml = normalise(fetch(name, filled))
+        except (urllib.error.URLError, TimeoutError) as e:
+            print(f"{spec}: could not fetch ({e}); icons before it were written")
+            return 1
+        if re.search(r'="[@?]', xml):
             print(f"{spec}: still holds a reference after normalising")
             return 1
         target = f"{out_dir}/{name}{'_filled' if filled else ''}.xml"
