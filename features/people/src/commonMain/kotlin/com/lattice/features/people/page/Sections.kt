@@ -3,8 +3,6 @@ package com.lattice.features.people.page
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,9 +23,6 @@ import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonDateView
-import com.lattice.core.data.model.PersonLinkView
-import com.lattice.core.data.model.PersonPage
-import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.StayInTouchView
@@ -43,23 +38,14 @@ import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.detail_from_entry
 import com.lattice.features.people.resources.gift_mark_bought
 import com.lattice.features.people.resources.gift_mark_given
-import com.lattice.features.people.resources.handles_also
 import com.lattice.features.people.resources.manage_categories
-import com.lattice.features.people.resources.person_archived
-import com.lattice.features.people.resources.person_last_with
-import com.lattice.features.people.resources.person_no_check_ins
-import com.lattice.features.people.resources.relationships
 import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.section_add
 import com.lattice.features.people.resources.section_dates
 import com.lattice.features.people.resources.section_gifts
 import com.lattice.features.people.resources.section_add_date
 import com.lattice.features.people.resources.section_add_gift
-import com.lattice.features.people.resources.section_add_label
-import com.lattice.features.people.resources.section_add_link
 import com.lattice.features.people.resources.section_add_to
-import com.lattice.features.people.resources.edit
-import com.lattice.features.people.resources.unlink
 
 // Each section's first row (its header, or its lone "+ Add …" row when empty) carries the tag
 // "section-…", so tests can check the order of sections.
@@ -163,58 +149,6 @@ private fun GiftRow(gift: Gift, onEdit: () -> Unit, onStep: (Long, GiftStatus) -
     }
 }
 
-/**
- * The person's labels, their links ("Jo (mom) ›", which opens Jo, with Edit and Unlink), then
- * "+ Add label" and "+ Add link".
- */
-internal fun LazyListScope.relationshipsSection(
-    labels: List<RelationshipLabel>,
-    links: List<PersonLinkView>,
-    onAddLabel: () -> Unit,
-    onAddLink: () -> Unit,
-    onEditLink: (PersonLinkView) -> Unit,
-    onUnlink: (PersonLinkView) -> Unit,
-    onOpenPerson: (Long) -> Unit,
-) {
-    item(key = "relationships-header") {
-        Text(
-            stringResource(Res.string.relationships),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.fillMaxWidth().testTag("section-relationships").padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    }
-    if (labels.isNotEmpty()) {
-        item(key = "relationships-labels") {
-            Text(
-                labels.joinToString(" · ") { it.name },
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.fillMaxWidth().testTag("relationship-labels").padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-    }
-    items(links, key = { "link-${it.linkId}" }) { link ->
-        Row(modifier = Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                linkText(link),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f).testTag("link-${link.linkId}").clickable { onOpenPerson(link.otherId) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            TextButton(onClick = { onEditLink(link) }, modifier = Modifier.testTag("link-edit-${link.linkId}")) { Text(stringResource(Res.string.edit)) }
-            TextButton(onClick = { onUnlink(link) }, modifier = Modifier.testTag("link-unlink-${link.linkId}")) { Text(stringResource(Res.string.unlink)) }
-        }
-    }
-    item(key = "relationships-add") {
-        Row(modifier = Modifier.padding(horizontal = 4.dp)) {
-            AddButton(stringResource(Res.string.section_add_label), onClick = onAddLabel, modifier = Modifier.testTag("add-label"))
-            AddButton(stringResource(Res.string.section_add_link), onClick = onAddLink, modifier = Modifier.testTag("add-link"))
-        }
-    }
-}
-
-/** "Jo (mom) ›". */
-internal fun linkText(link: PersonLinkView) = "${link.otherName} (${link.otherIs}) ›"
-
 /** The stay-in-touch line; tapping it opens its dialog. */
 internal fun LazyListScope.stayInTouchSection(view: StayInTouchView?, onEdit: () -> Unit) {
     item(key = "stay-in-touch") {
@@ -250,56 +184,6 @@ private fun SectionHeader(title: String, tag: String, addTag: String, onAdd: () 
 @Composable
 private fun AddRow(text: String, tag: String, onAdd: () -> Unit) {
     AddButton(text, onClick = onAdd, modifier = Modifier.testTag(tag).padding(horizontal = 4.dp))
-}
-
-/** Name, handles, the person's labels and links ("Jo (mom) ›"), last with, archived. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun Header(
-    page: PersonPage,
-    labels: List<RelationshipLabel>,
-    links: List<PersonLinkView>,
-    onOpenPerson: (Long) -> Unit,
-) {
-    val primary = page.handles.firstOrNull()
-    val aliases = page.handles.filter { !it.isPrimary }
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(page.person.displayName, style = MaterialTheme.typography.headlineSmall)
-        primary?.let { Text("@${it.handle}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
-        if (aliases.isNotEmpty()) {
-            Text(
-                stringResource(Res.string.handles_also, aliases.joinToString(", ") { "@${it.handle}" }),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (labels.isNotEmpty()) {
-            Text(
-                labels.joinToString(" · ") { it.name },
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag("header-labels"),
-            )
-        }
-        if (links.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                links.forEach { link ->
-                    Text(
-                        linkText(link),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("header-link-${link.linkId}").clickable { onOpenPerson(link.otherId) },
-                    )
-                }
-            }
-        }
-        Text(
-            page.lastWith?.let { stringResource(Res.string.person_last_with, formatDate(it)) } ?: stringResource(Res.string.person_no_check_ins),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (page.person.archived) {
-            Text(stringResource(Res.string.person_archived), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }
 
 @Composable

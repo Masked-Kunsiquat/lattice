@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.dp
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
@@ -31,6 +32,7 @@ import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.Relationships
+import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.DialogSaves
@@ -54,6 +56,10 @@ internal fun detail(id: Long, categoryId: Long, text: String, sourceEntryId: Lon
 internal fun gift(id: Long, text: String, status: GiftStatus, occasion: String? = null) =
     Gift(id, 1, text, occasion, status, null, null)
 
+/** A check-in with the person on [date]: the With them history the tiles count. */
+internal fun withEntry(id: Long, date: LocalDate) =
+    TimelineItem(id, EntryKind.CHECKIN, T0, date, null, "", emptyList(), emptyList(), emptyList())
+
 internal fun summary(id: Long, name: String) = PersonSummary(id, name, name.lowercase(), null, false)
 
 internal fun state(
@@ -66,13 +72,15 @@ internal fun state(
     stayInTouch: StayInTouchView? = null,
     allLabels: List<RelationshipLabel> = listOf(FAMILY, FRIEND, WORK),
     others: List<PersonSummary> = emptyList(),
+    withHistory: List<TimelineItem> = emptyList(),
+    lastWith: LocalDate? = null,
 ) = PersonUiState(
     page = PersonPage(
         person = PersonEntity(id = 1, displayName = "Sam", createdAt = T0.toEpochMilliseconds()),
         handles = listOf(PersonHandleEntity(personId = 1, handle = "sam", isPrimary = true)),
-        withHistory = emptyList(),
+        withHistory = withHistory,
         mentionedIn = emptyList(),
-        lastWith = null,
+        lastWith = lastWith,
     ),
     memory = PersonMemory(dates, categories, openGifts, giftHistory),
     relationships = Relationships(labels, links),

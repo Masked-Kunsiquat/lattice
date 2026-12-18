@@ -2,7 +2,11 @@ package com.lattice.features.people.page
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
@@ -44,7 +48,7 @@ class PersonContentTest {
             ),
             tall = true,
         )
-        val tags = listOf("section-dates", "section-category-1", "section-category-2", "section-gifts", "section-relationships", "section-stay-in-touch", "section-tabs")
+        val tags = listOf("section-tiles", "section-dates", "section-category-1", "section-category-2", "section-gifts", "section-stay-in-touch", "section-tabs")
         val tops = tags.map { onNodeWithTag(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops, "section tops $tops")
         assertEquals(tops.size, tops.toSet().size)
@@ -228,7 +232,11 @@ class PersonContentTest {
     private fun ComposeUiTest.onAllNodesWithTextCount(text: String): Int =
         onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
 
-    private fun ComposeUiTest.showLine(line: PersonLine) = showPerson(state(), tall = true, moodLine = line)
+    /** Shows the page with [line] and opens the mood tile's sheet, where the full sentence lives (#129). */
+    private fun ComposeUiTest.showLine(line: PersonLine) {
+        showPerson(state(), moodLine = line)
+        onNodeWithTag("tile-mood").performClick()
+    }
 
     /** The spec's sentences, word for word (#58). */
     @Test fun aHoldingLineReadsInFull() = runComposeUiTest {
@@ -259,7 +267,8 @@ class PersonContentTest {
 
     @Test fun noLineForNone() = runComposeUiTest {
         showLine(PersonLine.None)
-        onNodeWithText("Days with them", substring = true).assertDoesNotExist()
+        onNode(hasText("No check-ins with them yet.") and hasAnyAncestor(hasTestTag("mood-sheet"))).assertExists()
+        onNodeWithText("tend to go with", substring = true).assertDoesNotExist()
         onNodeWithText("Not enough days", substring = true).assertDoesNotExist()
         onNodeWithText("No clear difference", substring = true).assertDoesNotExist()
     }
@@ -272,5 +281,43 @@ class PersonContentTest {
             onNodeWithText("causes", substring = true, ignoreCase = true).assertDoesNotExist()
             onNodeWithText("makes you", substring = true, ignoreCase = true).assertDoesNotExist()
         }
+    }
+
+    /** Three numbers at a glance: last with, distinct days with, and the mood of those days (#129). */
+    @Test fun theTilesReadLastWithDaysWithAndMood() = runComposeUiTest {
+        val yesterday = LocalDate(2026, 12, 3)
+        val history = listOf(withEntry(1, yesterday), withEntry(2, yesterday), withEntry(3, LocalDate(2026, 11, 20)))
+        showPerson(state(withHistory = history, lastWith = yesterday), moodLine = PersonLine.Holds(22, 0.5, 0.1, 0.9))
+        onNodeWithContentDescription("Last with: Yesterday").assertExists()
+        onNodeWithContentDescription("Days with: 2").assertExists()
+        onNodeWithContentDescription("Mood those days: +0.5").assertExists()
+    }
+
+    /** Unclear and thin never look like a result (#129). */
+    @Test fun anUnclearMoodTileShowsNoNumber() = runComposeUiTest {
+        showPerson(state(), moodLine = PersonLine.Unclear(22))
+        onNodeWithContentDescription("Mood those days: \u2248 0").assertExists()
+    }
+
+    @Test fun aThinMoodTileSaysWhatIsNeeded() = runComposeUiTest {
+        showPerson(state(), moodLine = PersonLine.Thin(9))
+        onNodeWithContentDescription("Mood those days: 14 days needed").assertExists()
+    }
+
+    @Test fun aBrandNewPersonSeesStartingPoints() = runComposeUiTest {
+        showPerson(state())
+        onNodeWithContentDescription("Last with: Never").assertExists()
+        onNodeWithContentDescription("Days with: 0").assertExists()
+        onNodeWithContentDescription("Mood those days: no days yet").assertExists()
+        onNodeWithTag("add-label").assertExists()
+    }
+
+    /** "Last with" and "Days with" lead to the With them list. */
+    @Test fun aTileOpensTheWithTab() = runComposeUiTest {
+        showPerson(state())
+        onNodeWithText("Mentioned (0)").performScrollTo().performClick()
+        onNodeWithText("Not mentioned in any entry yet.").assertExists()
+        onNodeWithTag("tile-days-with").performScrollTo().performClick()
+        onNodeWithText("No check-ins with them yet.").assertExists()
     }
 }

@@ -1,9 +1,11 @@
 package com.lattice.features.people.page
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,14 +23,27 @@ import kotlin.test.assertTrue
 class RelationshipsContentTest {
     private val jo = PersonLinkView(7, 2, "Jo", "mom", "child")
 
-    @Test fun linkRowsShowOtherIsAndOpenPerson() = runComposeUiTest {
+    /** Labels and links are chips under the name; a link chip's menu opens the other person (#129). */
+    @Test fun linkChipsShowOtherIsAndOpenPerson() = runComposeUiTest {
         val opened = mutableListOf<Long>()
         showPerson(state(categories = emptyList(), labels = listOf(FAMILY, WORK), links = listOf(jo)), openedPeople = opened)
-        onNodeWithTag("header-labels").assertTextEquals("Family · Work")
-        onNodeWithTag("header-link-7").assertTextEquals("Jo (mom) ›").performClick()
-        onNodeWithTag("link-7").assertTextEquals("Jo (mom) ›").performClick()
+        onNodeWithTag("person-label-1").assertTextEquals("Family")
+        onNodeWithTag("person-label-3").assertTextEquals("Work")
+        onNodeWithTag("add-label").assertDoesNotExist()
+        onNodeWithTag("person-link-7").assertTextEquals("Jo's mom ›").performClick()
+        onNodeWithTag("link-open-7").assertTextEquals("Open Jo").performClick()
         waitForIdle()
-        assertEquals(listOf(2L, 2L), opened)
+        assertEquals(listOf(2L), opened)
+    }
+
+    @Test fun aPersonWithNoLabelsAddsOneFromTheChip() = runComposeUiTest {
+        val actions = RecordingActions()
+        showPerson(state(categories = emptyList()), actions)
+        onNodeWithTag("add-label").performClick()
+        onNodeWithTag("label-chip-2").performClick()
+        onNodeWithTag("labels-save").performClick()
+        waitForIdle()
+        assertEquals(listOf("setLabels([2])"), actions.calls)
     }
 
     @Test fun addLinkOffersSuggestionsAndFreeText() = runComposeUiTest {
@@ -37,7 +52,7 @@ class RelationshipsContentTest {
             state(categories = emptyList(), links = listOf(jo), others = listOf(summary(2, "Jo"), summary(3, "Alex"), summary(4, "Kim"))),
             actions,
         )
-        onNodeWithTag("add-link").performClick()
+        openMenu("menu-add-link")
         // Jo is already linked, so the picker offers only the others.
         onNodeWithTag("link-person-2").assertDoesNotExist()
         onNodeWithTag("link-person-3").performClick()
@@ -50,7 +65,7 @@ class RelationshipsContentTest {
         assertEquals(listOf("link(3,mom,child)"), actions.calls)
 
         // Free text works as well as the suggestions.
-        onNodeWithTag("add-link").performClick()
+        openMenu("menu-add-link")
         onNodeWithTag("link-person-4").performClick()
         onNodeWithTag("link-other-is").performTextReplacement("aunt")
         onNodeWithTag("link-person-is").performTextReplacement("niece")
@@ -62,6 +77,7 @@ class RelationshipsContentTest {
     @Test fun editAndUnlinkLink() = runComposeUiTest {
         val actions = RecordingActions()
         showPerson(state(categories = emptyList(), links = listOf(jo)), actions)
+        onNodeWithTag("person-link-7").performClick()
         onNodeWithTag("link-edit-7").performClick()
         onNodeWithTag("link-other-is").assertTextContains("mom")
         onNodeWithTag("link-person-is").assertTextContains("child")
@@ -70,11 +86,13 @@ class RelationshipsContentTest {
         waitForIdle()
         assertEquals(listOf("editLink(7,stepmom,child)"), actions.calls)
 
+        onNodeWithTag("person-link-7").performClick()
         onNodeWithTag("link-unlink-7").performClick()
         onNodeWithText("Unlink Jo?").assertExists()
         onNodeWithTag("confirm-cancel").performClick()
         waitForIdle()
         assertEquals(1, actions.calls.size)
+        onNodeWithTag("person-link-7").performClick()
         onNodeWithTag("link-unlink-7").performClick()
         onNodeWithTag("confirm-delete").performClick()
         waitForIdle()
@@ -85,17 +103,23 @@ class RelationshipsContentTest {
         val actions = RecordingActions()
         val managed = mutableListOf<String>()
         showPerson(state(categories = emptyList(), labels = listOf(FAMILY)), actions, managed = managed)
-        onNodeWithTag("add-label").performClick()
+        onNodeWithTag("person-label-1").performClick()
         onNodeWithTag("label-chip-1").assertIsSelected()
         onNodeWithTag("label-chip-3").performClick()
         onNodeWithTag("labels-save").performClick()
         waitForIdle()
         assertEquals(listOf("setLabels([1, 3])"), actions.calls)
 
-        onNodeWithTag("add-label").performClick()
+        onNodeWithTag("person-label-1").performClick()
         onNodeWithText("Manage labels").performClick()
         waitForIdle()
         assertEquals(listOf("labels"), managed)
+    }
+
+    /** The ⋮ menu reaches what the page no longer shows as rows. */
+    private fun ComposeUiTest.openMenu(item: String) {
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithTag(item).performClick()
     }
 
     @Test fun stayInTouchOffAndEveryN() = runComposeUiTest {

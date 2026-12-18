@@ -117,11 +117,8 @@
     <string name="link_is">%1$s is %2$s's…</string>
     <!-- Person page sections -->
     <string name="detail_from_entry">from your entry%1$s ›</string>
-    <string name="relationships">Relationships</string>
     <string name="manage_categories">Manage categories</string>
     <string name="handles_also">also %1$s</string>
-    <string name="person_last_with">Last with: %1$s</string>
-    <string name="person_no_check_ins">No check-ins with them yet</string>
     <string name="person_archived">Archived</string>
     <!-- Person page -->
     <string name="edit">Edit</string>
@@ -152,8 +149,6 @@
     <string name="section_add_date">Add a date</string>
     <string name="section_add_to">Add to %1$s</string>
     <string name="section_add_gift">Add a gift idea</string>
-    <string name="section_add_label">Add label</string>
-    <string name="section_add_link">Add link</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="manage_labels">Manage labels</string>
@@ -176,4 +171,37 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <!-- The person page's profile header and tiles (#129) -->
+    <string name="tile_last_with">Last with</string>
+    <string name="tile_days_with">Days with</string>
+    <string name="tile_mood">Mood those days</string>
+    <string name="tile_mood_unclear">≈ 0</string>
+    <string name="tile_empty">–</string>
+    <plurals name="tile_mood_needed">
+        <item quantity="one">%1$d day needed</item>
+        <item quantity="other">%1$d days needed</item>
+    </plurals>
+    <string name="tile_mood_no_days">no days yet</string>
+    <string name="mood_sheet_title">Days with them</string>
+    <string name="mood_sheet_close">OK</string>
+    <string name="last_with_today">Today</string>
+    <string name="last_with_yesterday">Yesterday</string>
+    <string name="last_with_never">Never</string>
+    <plurals name="last_with_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="last_with_weeks">
+        <item quantity="one">%1$d week ago</item>
+        <item quantity="other">%1$d weeks ago</item>
+    </plurals>
+    <plurals name="last_with_months">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <string name="label_add_chip">Label</string>
+    <string name="link_chip">%1$s's %2$s ›</string>
+    <string name="link_open">Open %1$s</string>
+    <string name="menu_add_link">Add link…</string>
+    <string name="menu_stay_in_touch">Stay in touch…</string>
 </resources>

@@ -2,11 +2,9 @@ package com.lattice.features.people.page
 
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.lattice.core.data.insights.MIN_DAYS
 import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.signedFigures
 import com.lattice.core.ui.text.text
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.foundation.layout.Arrangement
@@ -41,17 +39,13 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
-import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.CloseOnSave
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
-import com.lattice.features.people.resources.person_mood_better
-import com.lattice.features.people.resources.person_mood_days
-import com.lattice.features.people.resources.person_mood_thin
-import com.lattice.features.people.resources.person_mood_unclear
-import com.lattice.features.people.resources.person_mood_worse
+import com.lattice.features.people.resources.menu_add_link
+import com.lattice.features.people.resources.menu_stay_in_touch
 import com.lattice.features.people.resources.person_more
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
@@ -273,6 +267,18 @@ fun PersonContent(
                         text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
                         onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.menu_add_link)) },
+                        onClick = { menuOpen = false; openDialog(MemoryDialog.AddLink) },
+                        modifier = Modifier.testTag("menu-add-link"),
+                    )
+                    if (state.stayInTouch == null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.menu_stay_in_touch)) },
+                            onClick = { menuOpen = false; openDialog(MemoryDialog.StayInTouch) },
+                            modifier = Modifier.testTag("menu-stay-in-touch"),
+                        )
+                    }
                     DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = { menuOpen = false; confirmDelete = true })
                 }
             }
@@ -284,7 +290,18 @@ fun PersonContent(
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                item(key = "header") { Header(page, relationships?.labels.orEmpty(), relationships?.links.orEmpty(), onOpenPerson) }
+                item(key = "header") {
+                    ProfileHeader(
+                        page,
+                        labels = relationships?.labels.orEmpty(),
+                        links = relationships?.links.orEmpty(),
+                        onLabels = { openDialog(MemoryDialog.Labels) },
+                        onOpenPerson = onOpenPerson,
+                        onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
+                        onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
+                    )
+                }
+                item(key = "tiles") { StatTiles(page, today, moodLine, onWith = { tab = 0 }) }
                 if (memory != null) {
                     datesSection(memory.dates, onAdd = { openDialog(MemoryDialog.AddDate) }, onEdit = { openDialog(MemoryDialog.EditDate(it)) })
                     memory.categories.forEach { group ->
@@ -305,19 +322,7 @@ fun PersonContent(
                         onStep = actions::setGiftStatus,
                     )
                 }
-                relationshipsSection(
-                    labels = relationships?.labels.orEmpty(),
-                    links = relationships?.links.orEmpty(),
-                    onAddLabel = { openDialog(MemoryDialog.Labels) },
-                    onAddLink = { openDialog(MemoryDialog.AddLink) },
-                    onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
-                    onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
-                    onOpenPerson = onOpenPerson,
-                )
                 stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
-                if (moodLine != PersonLine.None) {
-                    item(key = "mood-line") { MoodLine(moodLine) }
-                }
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
                         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })
@@ -468,30 +473,4 @@ fun PersonContent(
             onDismiss = { confirmDelete = false },
         )
     }
-}
-
-/** The "Days with them" line (#58): mood only, all time; the spec's words, never "causes". */
-@Composable
-private fun MoodLine(line: PersonLine) {
-    val text = when (line) {
-        PersonLine.None -> return
-        is PersonLine.Thin -> stringResource(Res.string.person_mood_thin, line.have, MIN_DAYS)
-        is PersonLine.Unclear -> stringResource(Res.string.person_mood_unclear, pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays))
-        is PersonLine.Holds -> {
-            val (shown, low, high) = signedFigures(line.estimate, line.low, line.high)
-            stringResource(
-                if (line.estimate > 0) Res.string.person_mood_better else Res.string.person_mood_worse,
-                shown,
-                low,
-                high,
-                pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays),
-            )
-        }
-    }
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.item),
-    )
 }
