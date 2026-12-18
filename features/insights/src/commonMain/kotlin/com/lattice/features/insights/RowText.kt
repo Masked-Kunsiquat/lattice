@@ -7,41 +7,16 @@ import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
+import com.lattice.core.ui.text.plainTenths
 import com.lattice.features.insights.resources.Res
 import com.lattice.features.insights.resources.insights_value_label
 import com.lattice.features.insights.resources.insights_weekdays
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.math.floor
 
 /** The width of the range bar on each side of zero, in faces or steps. */
 private const val RANGE_HALF_WIDTH = 1.5
-
-/** [x] in whole tenths, half away from zero. */
-private fun tenths(x: Double): Long = floor(abs(x) * 10 + 0.5).toLong()
-
-/**
- * [x] to one decimal place with its own sign: "+0.6", "−0.3" (U+2212), and "0.0" only for exactly 0.
- * A value that rounds to 0.0 keeps its sign, so a better row never shows a minus.
- */
-internal fun signedTenths(x: Double): String {
-    val t = tenths(x)
-    val sign = when {
-        x > 0 -> "+"
-        x < 0 -> "\u2212"
-        else -> ""
-    }
-    return "$sign${t / 10}.${t % 10}"
-}
-
-/** A threshold to at most one decimal place: 7.0 is "7", 7.46 is "7.5". */
-internal fun plainTenths(x: Double): String {
-    val t = tenths(x)
-    val sign = if (x < 0 && t > 0) "-" else ""
-    return if (t % 10 == 0L) "$sign${t / 10}" else "$sign${t / 10}.${t % 10}"
-}
 
 /** Where [x] falls on the range bar, 0 at −1.5, 0.5 at zero, 1 at +1.5 (clamped). */
 internal fun rangeFraction(x: Double): Float = ((x / RANGE_HALF_WIDTH + 1) / 2).coerceIn(0.0, 1.0).toFloat()

@@ -2,6 +2,8 @@ package com.lattice.features.people
 
 import androidx.room.useWriterConnection
 import androidx.room.execSQL
+import com.lattice.core.data.insights.InsightsRepository
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -17,6 +19,9 @@ import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,18 +53,19 @@ class PersonViewModelTest {
     private lateinit var vm: PersonViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val viewModels = TestViewModels()
+    private val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
-        val clock = FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))
         db = inMemoryLatticeDatabase()
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         memory = PersonMemoryRepository(db, clock)
         relationships = RelationshipRepository(db)
         reminders = ReminderRepository(db, clock)
-        vm = viewModels.track(PersonViewModel(people, memory, relationships, reminders, clock))
+        vm = viewModels.track(PersonViewModel(people, memory, relationships, reminders, InsightsRepository(db), clock))
         vm.state.onEach { }.launchIn(scope)
+        vm.moodLine.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
@@ -72,6 +78,62 @@ class PersonViewModelTest {
 
     private fun create(name: String, handle: String): Long =
         (await { people.create(name, handle) } as DataResult.Success).data
+
+    /** [n] daily check-ins at noon UTC ending [endDaysAgo] days before the clock's day, "with" [with], into [on]. */
+    private fun checkIns(n: Int, endDaysAgo: Int, with: List<Long> = emptyList(), on: LatticeDatabase = db) = await {
+        val noon = Instant.parse("2026-12-04T12:00:00Z")
+        repeat(n) { k ->
+            val at = noon - (endDaysAgo + n - 1 - k).days
+            val draft = CheckInDraft(Mood(listOf(-0.5, 0.0, 0.5)[k % 3], null), emptyList(), with.map { WithPerson(it, null) }, "")
+            assertIs<DataResult.Success<*>>(JournalRepository(on, FixedAppClock(at), InMemoryPhotoStore()).saveCheckIn(draft))
+        }
+    }
+
+    /** Enough days on both sides for a line that is more than "not enough days". */
+    private fun fullLine(sam: Long, on: LatticeDatabase = db) {
+        checkIns(14, endDaysAgo = 20, with = listOf(sam), on = on)
+        checkIns(14, endDaysAgo = 1, on = on)
+    }
+
+    private fun PersonLine.isFull() = this is PersonLine.Unclear || this is PersonLine.Holds
+
+    /** The line is read on each resume (the first one is the open), so a new "with" day shows when you come back (#58). */
+    @Test fun theMoodLineFollowsAResume() {
+        val sam = create("Sam", "sam")
+        checkIns(1, endDaysAgo = 30, with = listOf(sam))
+        vm.open(sam)
+        vm.refreshDay()
+        assertIs<PersonLine.Thin>(await { vm.moodLine.first { it != PersonLine.None } })
+        fullLine(sam)
+        vm.refreshDay()
+        assertTrue(await { vm.moodLine.first { it.isFull() } }.isFull())
+    }
+
+    /**
+     * A failed read is an aside gone quiet: the line that showed goes away, and the page still loads.
+     * The line reads from a second database that later loses a table (a dropped table under observed
+     * flows breaks Room's tracker, so the page keeps the healthy one).
+     */
+    @Test fun aFailedReadShowsNoLine() {
+        val sam = create("Sam", "sam")
+        val broken = inMemoryLatticeDatabase()
+        try {
+            val brokenJournal = JournalRepository(broken, clock, InMemoryPhotoStore())
+            assertEquals(sam, (await { PeopleRepository(broken, brokenJournal, clock).create("Sam", "sam") } as DataResult.Success).data)
+            fullLine(sam, on = broken)
+            val failing = viewModels.track(PersonViewModel(people, memory, relationships, reminders, InsightsRepository(broken), clock))
+            failing.moodLine.onEach { }.launchIn(scope)
+            failing.open(sam)
+            failing.refreshDay()
+            assertTrue(await { failing.moodLine.first { it.isFull() } }.isFull())
+            await { broken.useWriterConnection { it.execSQL("DROP TABLE tracker_events") } }
+            failing.refreshDay()
+            assertEquals(PersonLine.None, await { failing.moodLine.first { it == PersonLine.None } })
+            assertTrue(await { failing.state.first { it.loaded } }.page != null)
+        } finally {
+            broken.close()
+        }
+    }
 
     @Test fun duplicateHandleShowsError() {
         create("Sam", "sam")

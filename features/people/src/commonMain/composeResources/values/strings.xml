@@ -166,4 +166,13 @@
     <string name="people_could_not_unarchive">Could not unarchive.</string>
     <string name="people_could_not_snooze">Could not snooze.</string>
     <string name="people_could_not_unsnooze">Could not unsnooze.</string>
+    <!-- The "Days with them" mood line (#58): the spec's words. %1$s..%3$s are signed tenths, %4$s the days. -->
+    <string name="person_mood_better">Days with them tend to go with better mood: about %1$s of a face (likely %2$s to %3$s) · %4$s</string>
+    <string name="person_mood_worse">Days with them tend to go with worse mood: about %1$s of a face (likely %2$s to %3$s) · %4$s</string>
+    <string name="person_mood_unclear">No clear difference in mood on days with them · %1$s</string>
+    <string name="person_mood_thin">Not enough days yet (%1$d of %2$d)</string>
+    <plurals name="person_mood_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

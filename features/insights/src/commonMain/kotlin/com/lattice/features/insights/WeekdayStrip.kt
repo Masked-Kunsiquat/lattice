@@ -17,6 +17,7 @@ import com.lattice.core.data.insights.InsightRow
 import com.lattice.core.data.insights.InsightRows
 import com.lattice.core.data.insights.Metric
 import com.lattice.core.data.insights.RowSubject
+import com.lattice.core.ui.text.signedTenths
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res

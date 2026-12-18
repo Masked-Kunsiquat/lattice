@@ -3,6 +3,8 @@ package com.lattice.features.people
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.insights.InsightsRepository
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.PersonMemory
 import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.model.PersonSummary
@@ -31,9 +33,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -58,6 +63,7 @@ class PersonViewModel(
     private val memoryRepo: PersonMemoryRepository,
     private val relationshipRepo: RelationshipRepository,
     private val reminders: ReminderRepository,
+    private val insights: InsightsRepository,
     private val clock: AppClock,
 ) : ViewModel(), PersonActions {
     /** Survives a rotation, so a save that finishes after it still closes its dialog. */
@@ -80,7 +86,21 @@ class PersonViewModel(
      */
     fun refreshDay() {
         _today.value = clock.today()
+        reads.update { it + 1 }
     }
+
+    /** Bumped on each resume (the first included), so the mood line reads again: a new check-in may have changed it. */
+    private val reads = MutableStateFlow(0)
+
+    /**
+     * The "Days with them" mood line (#58): read once per resume, the first one included (the screen's
+     * resume effect runs on open), and never again on re-subscription, so a return reads it once. A
+     * failed read shows no line; it is an aside, and the rest of the page stands.
+     */
+    val moodLine: StateFlow<PersonLine> = combine(personId.filterNotNull(), reads.filter { it > 0 }) { id, _ -> id }
+        // map, not mapLatest: the reads run one after another, and resumes are rare.
+        .map { id -> (insights.personLine(id, clock.today()) as? DataResult.Success)?.data ?: PersonLine.None }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PersonLine.None)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<PersonUiState> = combine(personId.filterNotNull(), _today) { id, _ -> id }

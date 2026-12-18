@@ -1,5 +1,6 @@
 package com.lattice.features.people.di
 
+import com.lattice.core.data.insights.InsightsRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.RelationshipRepository
@@ -18,6 +19,7 @@ class PeopleKoinModuleTest {
                 PersonMemoryRepository::class,
                 RelationshipRepository::class,
                 ReminderRepository::class,
+                InsightsRepository::class,
                 AppClock::class,
             ),
         )

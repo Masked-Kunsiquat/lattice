@@ -20,7 +20,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -40,6 +39,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 class InsightsViewModelTest {
+    private val mainThread = Executors.newSingleThreadExecutor()
+    private val main = mainThread.asCoroutineDispatcher()
     private lateinit var db: LatticeDatabase
     private val now = Instant.parse("2026-12-17T12:00:00Z")
     private val today = LocalDate(2026, 12, 17)
@@ -47,9 +48,10 @@ class InsightsViewModelTest {
     private val vms = mutableListOf<InsightsViewModel>()
 
     @BeforeTest fun setUp() {
-        // A test dispatcher, not Dispatchers.Unconfined: a cancelled computation resumes through dispatch(),
-        // which Unconfined refuses (an uncaught exception that fails a later coroutine test).
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        // A real thread for Main, not an unconfined dispatcher: a cancelled computation resumes through
+        // dispatch(), which both Unconfined and UnconfinedTestDispatcher refuse (an uncaught exception
+        // that fails a later coroutine test in the same JVM).
+        Dispatchers.setMain(main)
         db = inMemoryLatticeDatabase()
     }
 
@@ -57,7 +59,13 @@ class InsightsViewModelTest {
         vms.forEach { it.viewModelScope.cancel() }
         db.close()
         Dispatchers.resetMain()
+        mainThread.shutdown()
     }
+
+    /** Runs a view-model action on Main, as the app does: the view model's state is Main's alone. */
+    private fun <T> onMain(block: () -> T): T = runBlocking(main) { block() }
+
+    private fun InsightsViewModel.refreshed() = apply { onMain { refresh() } }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle(), computeContext: CoroutineContext = Dispatchers.Default) =
         InsightsViewModel(handle, InsightsRepository(db), clock, computeContext).also { vms += it }
@@ -73,14 +81,14 @@ class InsightsViewModelTest {
         runBlocking { withTimeout(10_000) { state.first { it.view !is InsightsView.Loading } } }
 
     @Test fun anEmptyJournalIsEmpty() {
-        val vm = vm().apply { refresh() }
+        val vm = vm().refreshed()
         assertEquals(InsightsView.Empty, vm.settled().view)
     }
 
     @Test fun aJournalIsReadyOnTheYearView() {
         checkIn(400)
         checkIn(3)
-        val s = vm().apply { refresh() }.settled()
+        val s = vm().refreshed().settled()
         assertEquals(Span.YEAR, s.span)
         assertEquals(Metric.MOOD, s.metric)
         assertEquals(2026, s.year)
@@ -94,9 +102,9 @@ class InsightsViewModelTest {
     @Test fun theNinetyDayViewHidesWeekdays() {
         checkIn(3)
         val handle = SavedStateHandle()
-        val vm = vm(handle).apply { refresh() }
+        val vm = vm(handle).refreshed()
         vm.settled()
-        vm.setSpan(Span.D90)
+        onMain { vm.setSpan(Span.D90) }
         val ready = runBlocking { withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.rows?.weekdaysHidden == true } } }.view as InsightsView.Ready
         assertEquals(today.minus(DatePeriod(days = 89)), ready.from)
         assertEquals("D90", handle.get<String>("insights_span"))
@@ -107,7 +115,7 @@ class InsightsViewModelTest {
         checkIn(400)
         checkIn(3)
         val handle = SavedStateHandle(mapOf("insights_span" to "D90", "insights_metric" to "ENERGY", "insights_year" to 2025))
-        val s = vm(handle).apply { refresh() }.settled()
+        val s = vm(handle).refreshed().settled()
         assertEquals(Span.D90, s.span)
         assertEquals(Metric.ENERGY, s.metric)
         assertEquals(2025, s.year)
@@ -123,10 +131,10 @@ class InsightsViewModelTest {
     /** The tab shown again the next day: the spans end on the new today. */
     @Test fun refreshReadsTheNewToday() {
         checkIn(3)
-        val vm = vm().apply { refresh() }
+        val vm = vm().refreshed()
         assertEquals(today, (vm.settled().view as InsightsView.Ready).to)
         clock.instant = now + 1.days
-        vm.refresh()
+        onMain { vm.refresh() }
         val next = LocalDate(2026, 12, 18)
         runBlocking { withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.to == next } } }
     }
@@ -136,10 +144,10 @@ class InsightsViewModelTest {
     @Test fun theCalendarFollowsTheNewYearUntilAYearIsPicked() {
         checkIn(3)
         val handle = SavedStateHandle()
-        val vm = vm(handle).apply { refresh() }
+        val vm = vm(handle).refreshed()
         assertEquals(2026, vm.settled().year)
         clock.instant = Instant.parse("2027-01-02T12:00:00Z")
-        vm.refresh()
+        onMain { vm.refresh() }
         runBlocking { withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.to == LocalDate(2027, 1, 2) } } }
         assertEquals(2027, vm.state.value.year)
         assertEquals(null, handle.get<Int>("insights_year"))
@@ -149,7 +157,7 @@ class InsightsViewModelTest {
     @Test fun theFirstWeekOfTheTrendIsWhole() {
         checkIn(90)
         checkIn(3)
-        val vm = vm(SavedStateHandle(mapOf("insights_span" to "D90"))).apply { refresh() }
+        val vm = vm(SavedStateHandle(mapOf("insights_span" to "D90"))).refreshed()
         val ready = vm.settled().view as InsightsView.Ready
         assertEquals(today.minus(DatePeriod(days = 90)), ready.trend.first().start)
         assertEquals(0.5, ready.trend.first().mean)
@@ -159,7 +167,7 @@ class InsightsViewModelTest {
         checkIn(3)
         val vm = vm()
         runBlocking { db.useWriterConnection { it.execSQL("DROP TABLE tracker_events") } }
-        vm.refresh()
+        onMain { vm.refresh() }
         assertEquals(InsightsView.Failed, vm.settled().view)
     }
 
@@ -167,7 +175,7 @@ class InsightsViewModelTest {
     @Test fun anEnergyOnlyJournalIsNotEmpty() {
         checkIn(3)
         runBlocking { db.useWriterConnection { it.execSQL("UPDATE entries SET valence = NULL, energy = 1.0") } }
-        val vm = vm().apply { refresh() }
+        val vm = vm().refreshed()
         assertIs<InsightsView.Ready>(vm.settled().view)
     }
 
@@ -176,16 +184,19 @@ class InsightsViewModelTest {
         checkIn(3)
         val executor = Executors.newSingleThreadExecutor()
         try {
-            val vm = vm(computeContext = executor.asCoroutineDispatcher()).apply { refresh() }
+            val vm = vm(computeContext = executor.asCoroutineDispatcher()).refreshed()
             assertIs<InsightsView.Ready>(vm.settled().view)
             val gate = CountDownLatch(1)
             executor.execute { gate.await() } // holds the next computation
             runBlocking { db.useWriterConnection { it.execSQL("DROP TABLE tracker_events") } }
-            vm.refresh()
-            vm.setSpan(Span.D90) // computes from the old read, behind the gate
+            onMain {
+                vm.refresh()
+                vm.setSpan(Span.D90) // computes from the old read, behind the gate; queued after the read
+            }
             runBlocking { withTimeout(10_000) { vm.state.first { it.view == InsightsView.Failed } } }
             gate.countDown()
             executor.submit {}.get() // the held computation has run
+            runBlocking(main) {} // and anything it handed back to Main
             assertEquals(InsightsView.Failed, vm.state.value.view)
         } finally {
             executor.shutdown()
@@ -194,11 +205,11 @@ class InsightsViewModelTest {
 
     @Test fun showYearStaysInRange() {
         checkIn(400)
-        val vm = vm().apply { refresh() }
+        val vm = vm().refreshed()
         vm.settled()
-        vm.showYear(2019)
+        onMain { vm.showYear(2019) }
         assertEquals(2025, vm.state.value.year)
-        vm.showYear(2031)
+        onMain { vm.showYear(2031) }
         assertEquals(2026, vm.state.value.year)
     }
 }
