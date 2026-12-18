@@ -25,5 +25,7 @@ class InitialsTest {
     @Test fun aSupplementaryIdeographIsALetter() {
         assertEquals("\uD842\uDFB7", initialsOf("\uD842\uDFB7\u7530"))
         assertEquals("S", initialsOf("\uD83C\uDF38 Sam"))
+        // A variation selector above U+FFFF (U+E0100) is a mark, never an initial.
+        assertEquals("S", initialsOf("\uDB40\uDD00Sam"))
     }
 }
