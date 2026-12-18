@@ -423,8 +423,8 @@ class CheckInViewModel(
 
     /** The moment's "Remind me"; it finishes even as the form closes. */
     fun remindMe() {
-        val at = form.value.moment?.at ?: return
-        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe(at) }
+        if (form.value.moment == null) return
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe() }
     }
 
     /** The moment's "Not now" (or Back while it asks). */

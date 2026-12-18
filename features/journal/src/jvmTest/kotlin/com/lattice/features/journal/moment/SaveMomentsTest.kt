@@ -9,6 +9,8 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.data.settings.ReminderScheduleException
+import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.time.FixedAppClock
@@ -71,7 +73,7 @@ class SaveMomentsTest {
     }
 
     @Test fun remindMeTurnsItOnAtTheRoundedTime() = runBlocking {
-        moments.remindMe(LocalDateTime(2026, 12, 16, 21, 47))
+        moments.remindMe()
         assertEquals(21 * 60 + 45, reminders.checkInMinute.first())
         assertTrue(reminders.checkInEnabled.first())
         assertTrue(reminders.checkInOffered.first())
@@ -82,5 +84,26 @@ class SaveMomentsTest {
         assertEquals(21 * 60 + 50, roundedMinute(LocalDateTime(2026, 12, 16, 21, 48)))
         assertEquals(0, roundedMinute(LocalDateTime(2026, 12, 16, 0, 2)))
         assertEquals(23 * 60 + 55, roundedMinute(LocalDateTime(2026, 12, 16, 23, 58)))
+    }
+
+    /** "Around this time tomorrow" means the time of the save, even for a backdated entry (#138 review). */
+    @Test fun remindMeUsesTheSaveTimeNotTheEntrys() = runBlocking {
+        moments.remindMe()
+        assertEquals(21 * 60 + 45, reminders.checkInMinute.first())
+        db.close()
+    }
+
+    /** A reschedule failure after the minute is kept must not skip turning the reminder on (#138 review). */
+    @Test fun aSchedulingFailureStillTurnsItOn() = runBlocking {
+        val flaky = object : ReminderSettings by reminders {
+            override suspend fun setCheckInMinute(minute: Int) {
+                reminders.setCheckInMinute(minute)
+                throw ReminderScheduleException(IllegalStateException("enqueue failed"))
+            }
+        }
+        SaveMoments(journal, flaky, clock).remindMe()
+        assertTrue(reminders.checkInEnabled.first())
+        assertTrue(reminders.checkInOffered.first())
+        db.close()
     }
 }

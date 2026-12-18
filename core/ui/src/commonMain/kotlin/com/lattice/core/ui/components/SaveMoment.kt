@@ -36,6 +36,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,6 +55,7 @@ import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.moment_checkins_week
+import com.lattice.core.ui.resources.moment_close
 import com.lattice.core.ui.resources.moment_entries_week
 import com.lattice.core.ui.resources.moment_logged
 import com.lattice.core.ui.resources.moment_not_now
@@ -125,12 +128,18 @@ fun SaveMoment(
             sweep.animateTo(1f, tween(RING_MS, easing = FastOutSlowInEasing))
         }
     }
+    // With TalkBack on, the system recommends longer, so the announcement can be read to the end.
+    val a11y = LocalAccessibilityManager.current
+    val stay = remember(a11y) {
+        a11y?.calculateRecommendedTimeoutMillis(MOMENT_MS, containsIcons = false, containsText = true, containsControls = false) ?: MOMENT_MS
+    }
     if (!moment.offer) {
         LaunchedEffect(Unit) {
-            delay(MOMENT_MS)
+            delay(stay)
             end()
         }
     }
+    val closeLabel = stringResource(Res.string.moment_close)
     val whenText = loggedWhen(moment.at, today)
     val lineText = moment.line?.let { momentLineText(it) }
     val spoken = if (lineText != null) {
@@ -145,7 +154,20 @@ fun SaveMoment(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .testTag("save-moment")
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = !moment.offer, onClick = end),
+            // A tap closes it ("double tap to close"); while it asks, taps go nowhere, never to the
+            // form underneath, and it never reads as "disabled".
+            .then(
+                if (moment.offer) {
+                    Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+                } else {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = closeLabel,
+                        onClick = end,
+                    )
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(

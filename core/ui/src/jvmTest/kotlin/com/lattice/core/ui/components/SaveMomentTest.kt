@@ -1,12 +1,31 @@
 package com.lattice.core.ui.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.AccessibilityManager
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
@@ -125,5 +144,52 @@ class SaveMomentTest {
         for (s in moment) for (word in listOf("causes", "makes you", "streak", "missed", "broke", "great job")) {
             assertTrue(word !in s.lowercase(), "\"$word\" in $s")
         }
+    }
+
+    /** While it asks, a tap on the background reaches nothing underneath (#138 review). */
+    @Test fun theOfferBlocksTheFormUnderneath() = runComposeUiTest {
+        var under = 0
+        mainClock.autoAdvance = false
+        setContent {
+            LatticeTheme {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().testTag("under").clickable { under++ })
+                    SaveMoment(moment(offer = true), TODAY, onFinished = {}, onRemindMe = {}, onNotNow = {})
+                }
+            }
+        }
+        onNodeWithTag("save-moment").performTouchInput { click(Offset(10f, 10f)) }
+        mainClock.advanceTimeBy(100)
+        assertEquals(0, under)
+    }
+
+    /** TalkBack: "double tap to close" without the offer; never "disabled" while it asks (#138 review). */
+    @Test fun itNeverReadsAsDisabled() = runComposeUiTest {
+        var offer by mutableStateOf(false)
+        mainClock.autoAdvance = false
+        setContent { LatticeTheme { SaveMoment(moment(offer = offer), TODAY, onFinished = {}, onRemindMe = {}, onNotNow = {}) } }
+        onNodeWithTag("save-moment").assert(SemanticsMatcher("labelled Close") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Close" })
+        offer = true
+        mainClock.advanceTimeBy(100)
+        onNodeWithTag("save-moment").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Disabled))
+        onNodeWithTag("save-moment").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    /** With TalkBack on, the moment stays as long as the system recommends, so it can be read (#138 review). */
+    @Test fun itWaitsForTheAccessibilityTimeout() = runComposeUiTest {
+        val calls = Calls()
+        val slow = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(originalTimeoutMillis: Long, containsIcons: Boolean, containsText: Boolean, containsControls: Boolean) = 5_000L
+        }
+        mainClock.autoAdvance = false
+        setContent {
+            CompositionLocalProvider(LocalAccessibilityManager provides slow) {
+                LatticeTheme { SaveMoment(moment(), TODAY, onFinished = { calls.finished++ }, onRemindMe = {}, onNotNow = {}) }
+            }
+        }
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(0, calls.finished)
+        mainClock.advanceTimeBy(3_200)
+        assertEquals(1, calls.finished)
     }
 }

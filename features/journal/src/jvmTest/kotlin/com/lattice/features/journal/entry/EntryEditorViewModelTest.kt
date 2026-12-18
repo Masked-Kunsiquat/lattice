@@ -46,6 +46,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDateTime
 
 private const val SETTLE = "Couldn't check whether your last save went through. Tap Save to check again."
 
@@ -610,5 +611,28 @@ class EntryEditorViewModelTest {
         vm.setText("first, edited")
         vm.save()
         assertNull(until { it.saved }.moment)
+    }
+
+    /** A backdated new entry is logged for its own day and time (#125). */
+    @Test fun aBackdatedEntryNamesItsOwnTime() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("about last week")
+        vm.setOccurredAt(Instant.parse("2026-11-27T08:00:00Z"))
+        vm.save()
+        assertEquals(LocalDateTime(2026, 11, 27, 8, 0), assertNotNull(until { it.saved }.moment).at)
+    }
+
+    /** With the new-people prompt, the moment waits until the prompt is answered and the entry is saved. */
+    @Test fun theMomentWaitsForTheNewPeoplePrompt() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("met @jo")
+        vm.save()
+        val prompted = until { it.pendingNewPeople.isNotEmpty() }
+        assertFalse(prompted.saved)
+        vm.skipPerson("jo")
+        val s = until { it.saved }
+        assertNotNull(s.moment)
     }
 }

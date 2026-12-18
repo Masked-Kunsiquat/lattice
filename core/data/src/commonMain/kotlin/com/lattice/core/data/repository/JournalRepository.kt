@@ -51,18 +51,6 @@ import kotlin.time.Instant
  * `localDate` is computed once at write time from [AppClock.timeZone] and stored; it is never
  * recomputed on read, and an edit recomputes it only when `occurredAt` changes.
  */
-/** Consecutive days in [datesDesc] (newest first) ending on [end]; 0 if [end] is not among them. */
-private fun runLength(datesDesc: List<String>, end: LocalDate): Int {
-    var expected = end
-    var n = 0
-    for (d in datesDesc.map(LocalDate::parse)) {
-        if (d != expected) break
-        n++
-        expected = expected.minus(DatePeriod(days = 1))
-    }
-    return n
-}
-
 class JournalRepository(
     private val db: LatticeDatabase,
     private val clock: AppClock,
@@ -240,7 +228,6 @@ class JournalRepository(
         }?.id
     }
 
-    /** Every entry, newest first. */
     /**
      * The save moment's line for entry [id] ([MomentLine]), read in one transaction; null if the
      * entry is gone. Dates are the entries' own `local_date`, so a backdated entry gets its own week.
@@ -263,6 +250,7 @@ class JournalRepository(
         }
     }
 
+    /** Every entry, newest first. */
     fun timeline(): Flow<List<TimelineItem>> = dao.timeline().map { rows -> rows.map(::toTimelineItem) }
 
     fun item(id: Long): Flow<TimelineItem?> = dao.item(id).map { row -> row?.let(::toTimelineItem) }
@@ -380,3 +368,15 @@ class JournalRepository(
  * never deleted after a lookup that missed a row committed in between.
  */
 internal val journalPhotoLock = Mutex()
+
+/** Consecutive days in [datesDesc] (newest first) ending on [end]; 0 if [end] is not among them. */
+private fun runLength(datesDesc: List<String>, end: LocalDate): Int {
+    var expected = end
+    var n = 0
+    for (d in datesDesc.map(LocalDate::parse)) {
+        if (d != expected) break
+        n++
+        expected = expected.minus(DatePeriod(days = 1))
+    }
+    return n
+}

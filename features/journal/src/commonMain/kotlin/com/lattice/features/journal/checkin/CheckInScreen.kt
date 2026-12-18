@@ -37,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -120,7 +121,8 @@ fun CheckInScreen(
         onAddPhotos = picker?.let { p -> { p.pick() } },
         onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
-        modifier = modifier,
+        // Under the moment, the form is out of TalkBack's reach.
+        modifier = if (state.moment != null) modifier.clearAndSetSemantics { } else modifier,
     )
     state.moment?.let { moment ->
         MomentOverlay(moment, viewModel.today(), notifications, onClose = onDone, onRemindMe = viewModel::remindMe, onNotNow = viewModel::notNow)

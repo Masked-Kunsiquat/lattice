@@ -369,7 +369,8 @@ class EntryEditorViewModel(
                 emptySet()
             }
             val savedAs = EditorBaseline(s.text, s.mood, s.occurredAt, s.photos)
-            // Only a new entry is logging: an edit closes as before (#125). A later save keeps the first moment.
+            // Only a new entry is logging: an edit closes as before (#125). A later save keeps the first
+            // moment; a restored save marker (previous != null) means this entry was saved before.
             val moment = s.moment ?: if (s.isNew && previous == null) {
                 moments.build(result.data, s.mood?.let { Face.nearest(it.valence) }, s.photos.firstOrNull(), s.occurredAt)
             } else {
@@ -458,8 +459,8 @@ class EntryEditorViewModel(
 
     /** The moment's "Remind me"; it finishes even as the editor closes. */
     fun remindMe() {
-        val at = _state.value.moment?.at ?: return
-        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe(at) }
+        if (_state.value.moment == null) return
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe() }
     }
 
     /** The moment's "Not now" (or Back while it asks). */

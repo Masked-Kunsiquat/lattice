@@ -7,6 +7,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
@@ -167,7 +168,8 @@ fun EntryEditorScreen(
         onAddPerson = viewModel::addPerson,
         onSkipPerson = viewModel::skipPerson,
         onDismissPending = viewModel::dismissPending,
-        modifier = modifier,
+        // Under the moment, the editor is out of TalkBack's reach.
+        modifier = if (state.saved && state.moment != null) modifier.clearAndSetSemantics { } else modifier,
     )
     val moment = state.moment
     val savedId = state.savedId

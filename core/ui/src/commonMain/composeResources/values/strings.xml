@@ -65,6 +65,7 @@
     <string name="moment_offer">Want a nudge around this time tomorrow?</string>
     <string name="moment_remind_me">Remind me</string>
     <string name="moment_not_now">Not now</string>
+    <string name="moment_close">Close</string>
     <string name="day_morning">morning</string>
     <string name="day_afternoon">afternoon</string>
     <string name="day_evening">evening</string>

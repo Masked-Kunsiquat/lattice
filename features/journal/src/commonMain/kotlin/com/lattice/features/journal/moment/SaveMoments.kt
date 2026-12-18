@@ -51,15 +51,24 @@ class SaveMoments(
         return MomentUi(face, photo, at.toLocalDateTime(clock.timeZone()), line, offer)
     }
 
-    /** "Remind me": the check-in reminder on at [at] rounded to 5 minutes; the offer is answered either way. */
-    suspend fun remindMe(at: LocalDateTime) = withContext(NonCancellable) {
-        try {
-            reminders.setCheckInMinute(roundedMinute(at))
-            reminders.setCheckInEnabled(true)
-        } catch (e: Exception) {
-            log.e(e) { "reminder offer: the check-in reminder could not be turned on" }
-        }
+    /**
+     * "Remind me": the check-in reminder on at the time of this save (now, never a backdated
+     * entry's time), rounded to 5 minutes; the offer is answered either way. Each write is tried on
+     * its own: a reschedule failure after the minute is kept must not skip turning it on.
+     */
+    suspend fun remindMe() = withContext(NonCancellable) {
+        val now = clock.now().toLocalDateTime(clock.timeZone())
+        attempt("minute") { reminders.setCheckInMinute(roundedMinute(now)) }
+        attempt("enable") { reminders.setCheckInEnabled(true) }
         answered()
+    }
+
+    private suspend fun attempt(what: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            log.e(e) { "reminder offer: $what failed" }
+        }
     }
 
     /** "Not now" (or Back): never asks again. */
