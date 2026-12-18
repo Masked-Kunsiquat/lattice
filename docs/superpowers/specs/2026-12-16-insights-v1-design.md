@@ -13,11 +13,11 @@ Every claim must survive the owner's own common sense. It states how big the dif
 - A new **Insights** tab, the fourth in the bottom bar (Journal, People, Insights, Settings), laid out top to bottom:
   1. A **span picker**: "90 days", "Year" (the default; the last 365 days) and "All time", each ending today.
   2. A **Mood / Energy switch** (Mood is the default).
-  3. **"Tends to go with better mood"**: one row per tracker or weekday whose difference holds up (rules below), largest first.
-  4. **"Tends to go with worse mood"**: the same, most negative first. With the switch on Energy, both titles say "energy".
-  5. **"No clear difference"**: the rows that were tested and did not hold up, each as "<label> · N days", on one text line.
-  6. **"Not enough days yet"**: the rows short of the minimum, each as "<label> (N of 14)".
-  7. A **footnote**: "Tends to go with" is not "causes". Each row compares days with it to days without, in the span above, and shows only differences that hold up after checking every row. Tap a row to read those days.
+  3. A **caveat card** (tinted, with ℹ️), read before any claim: "Tends to go with" is not "causes". Each row compares days with it to days without, in the span above, and shows only differences that hold up after checking every row. Tap a row to read those days. (Moved here from below the lists on #122: at the bottom it was easy to miss.)
+  4. **"Tends to go with better mood"**: one row per tracker or weekday whose difference holds up (rules below), largest first.
+  5. **"Tends to go with worse mood"**: the same, most negative first. With the switch on Energy, both titles say "energy".
+  6. **"No clear difference · N"**: the rows that were tested and did not hold up, folded under that count; a tap lists them one per line, the label on the left and "N days" on the right. With none it reads "No clear difference: none".
+  7. **"Not enough days yet · N"**: the rows short of the minimum, folded the same way, each with "N of 14" on the right.
   8. **"Mood by day"**: a year in pixels for one calendar year. Year arrows run from the first year with data to the current year. A legend lists the five faces and "No check-in". The calendar ignores the span picker.
   9. **The trend**: average mood by week for "90 days", and by month for "Year" and "All time". A band shows the middle half of that period's days.
 - **Row text** (owner's choice, style A):
@@ -78,7 +78,7 @@ These are the numbers every part of the screen shares.
   - **Person:** days with at least one `entry_contacts` row for them against days without.
 
   Thresholds are shown and passed to search to at most one decimal place.
-- **Minimum:** both sides need at least 14 days. A row with fewer is "Not enough days yet (N of 14)", where N is the smaller side.
+- **Minimum:** both sides need at least 14 days. A row with fewer goes under "Not enough days yet" as "N of 14", where N is the smaller side.
 - **The estimate** is the difference in means (days with minus days without), in faces or steps. **The range** is Welch's two-sample 95% interval.
 - **The many-rows correction:** Benjamini–Hochberg at q = 0.05, over every row that met the minimum in the current view (one span and one metric). The Welch p-value of each such row goes in. A row is better or worse only if it passes BH. Its range then excludes zero, which keeps the displayed range consistent with the claim. A row that is tested and does not pass goes to "No clear difference". The person page uses one test (that person, the same span and metric), so no correction applies there.
 - **Calendar colour:** `Face.nearest(day's mean valence)`. A day with no mood is "No check-in". The five colours must differ in lightness as well as hue, blue for good and orange for bad as in the mockup, taken from `LatticeTheme` and added there as mood colours.

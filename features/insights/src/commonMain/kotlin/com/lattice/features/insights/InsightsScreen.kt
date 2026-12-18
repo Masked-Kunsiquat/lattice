@@ -3,11 +3,14 @@ package com.lattice.features.insights
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,17 +47,18 @@ import com.lattice.features.insights.resources.insights_energy
 import com.lattice.features.insights.resources.insights_failed
 import com.lattice.features.insights.resources.insights_footnote
 import com.lattice.features.insights.resources.insights_mood
-import com.lattice.features.insights.resources.insights_none
 import com.lattice.features.insights.resources.insights_nothing_clear
 import com.lattice.features.insights.resources.insights_span_90
 import com.lattice.features.insights.resources.insights_span_all
 import com.lattice.features.insights.resources.insights_span_year
-import com.lattice.features.insights.resources.insights_thin
-import com.lattice.features.insights.resources.insights_thin_item
+import com.lattice.features.insights.resources.insights_thin_count
+import com.lattice.features.insights.resources.insights_thin_have
+import com.lattice.features.insights.resources.insights_thin_none
 import com.lattice.features.insights.resources.insights_title
 import com.lattice.features.insights.resources.insights_try_again
-import com.lattice.features.insights.resources.insights_unclear
-import com.lattice.features.insights.resources.insights_unclear_item
+import com.lattice.features.insights.resources.insights_unclear_count
+import com.lattice.features.insights.resources.insights_unclear_days
+import com.lattice.features.insights.resources.insights_unclear_none
 import com.lattice.features.insights.resources.insights_weekdays_hidden
 import com.lattice.features.insights.resources.insights_worse_energy
 import com.lattice.features.insights.resources.insights_worse_mood
@@ -61,9 +66,6 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-/** Items in the "No clear difference" and "Not enough days yet" lines. */
-private const val LINE_SEPARATOR = "   ·   "
 
 /** The tab: reads again each time it is shown (#58). */
 @Composable
@@ -132,17 +134,22 @@ private fun Ready(view: InsightsView.Ready, onYear: (Int) -> Unit, onSearch: (Se
     val colors = LocalMoodColors.current
     // Labels come from the view, which says what its numbers were computed for (not the newer choices).
     val mood = view.metric == Metric.MOOD
+    Caveat()
     Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better, view.metric, colors.goodInk, view, onSearch)
     Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse, view.metric, colors.bad, view, onSearch)
-    Line(
-        Res.string.insights_unclear,
-        view.rows.unclear.map { pluralStringResource(Res.plurals.insights_unclear_item, it.withDays, it.subject.label(), it.withDays) },
+    FoldedList(
+        stringResource(Res.string.insights_unclear_count, view.rows.unclear.size),
+        stringResource(Res.string.insights_unclear_none),
+        view.rows.unclear.map { FoldedItem(it.subject.label(), pluralStringResource(Res.plurals.insights_unclear_days, it.withDays, it.withDays)) },
     )
-    Line(Res.string.insights_thin, view.rows.thin.map { stringResource(Res.string.insights_thin_item, it.subject.label(), it.have, MIN_DAYS) })
+    FoldedList(
+        stringResource(Res.string.insights_thin_count, view.rows.thin.size),
+        stringResource(Res.string.insights_thin_none),
+        view.rows.thin.map { FoldedItem(it.subject.label(), stringResource(Res.string.insights_thin_have, it.have, MIN_DAYS)) },
+    )
     if (view.rows.weekdaysHidden) {
         Text(stringResource(Res.string.insights_weekdays_hidden), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(stringResource(Res.string.insights_footnote), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     HorizontalDivider()
     MoodCalendar(view.year, view.years, view.calendar, today = view.to, onYear)
     HorizontalDivider()
@@ -171,15 +178,18 @@ private fun Section(
     }
 }
 
-/** "No clear difference" or "Not enough days yet": the items on one text line, or "None". */
+/** The caveat, read before any claim: "Tends to go with" is not "causes" (the spec's words, unchanged). */
 @Composable
-private fun Line(title: StringResource, items: List<String>) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        Text(
-            items.joinToString(LINE_SEPARATOR).ifEmpty { stringResource(Res.string.insights_none) },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun Caveat() {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(Spacing.item), horizontalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+            Text("ℹ️", modifier = Modifier.clearAndSetSemantics {})
+            Text(stringResource(Res.string.insights_footnote), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }

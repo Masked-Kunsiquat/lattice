@@ -14,14 +14,18 @@
     <string name="insights_worse_mood">Tends to go with worse mood</string>
     <string name="insights_worse_energy">Tends to go with worse energy</string>
     <string name="insights_nothing_clear">Nothing clear yet in this span.</string>
-    <string name="insights_unclear">No clear difference</string>
-    <plurals name="insights_unclear_item">
-        <item quantity="one">%1$s · %2$d day</item>
-        <item quantity="other">%1$s · %2$d days</item>
+    <!-- Folded lists: the title with its count; a tap opens one item per line. -->
+    <string name="insights_unclear_count">No clear difference · %1$d</string>
+    <string name="insights_unclear_none">No clear difference: none</string>
+    <plurals name="insights_unclear_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
     </plurals>
-    <string name="insights_thin">Not enough days yet</string>
-    <string name="insights_thin_item">%1$s (%2$d of %3$d)</string>
-    <string name="insights_none">None</string>
+    <string name="insights_thin_count">Not enough days yet · %1$d</string>
+    <string name="insights_thin_none">Not enough days yet: none</string>
+    <string name="insights_thin_have">%1$d of %2$d</string>
+    <string name="insights_show_list">Show them</string>
+    <string name="insights_hide_list">Hide them</string>
     <string name="insights_weekdays_hidden">Weekdays need the Year or All time view.</string>
     <string name="insights_estimate_mood">about %1$s of a face (likely %2$s to %3$s)</string>
     <string name="insights_estimate_energy">about %1$s of a step (likely %2$s to %3$s)</string>

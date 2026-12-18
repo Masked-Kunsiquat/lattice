@@ -35,6 +35,10 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private const val FOOTNOTE = "\"Tends to go with\" is not \"causes\". Each row compares days with it to days without, in the span above, " +
+    "and shows only differences that hold up after checking every row. Tap a row to read those days."
 
 @OptIn(ExperimentalTestApi::class)
 class InsightsContentTest {
@@ -130,7 +134,8 @@ class InsightsContentTest {
         onNodeWithText("Nothing clear yet in this span.").assertExists()
     }
 
-    @Test fun unclearAndThinRowsReadOnOneLine() = runComposeUiTest {
+    /** The rows that did not hold up stay folded under a count; a tap lists them, one per line. */
+    @Test fun unclearAndThinRowsOpenOnTap() = runComposeUiTest {
         val rows = InsightRows(
             emptyList(), emptyList(),
             unclear = listOf(better.copy(withDays = 22)),
@@ -138,16 +143,33 @@ class InsightsContentTest {
             weekdaysHidden = false,
         )
         show(InsightsUiState(year = 2026, view = ready(rows)))
-        onNodeWithText("🏃 exercise · 22 days").assertExists()
-        onNodeWithText("Sunday (9 of 14)").assertExists()
+        onNodeWithText("22 days").assertDoesNotExist()
+        onNodeWithText("Sunday").assertDoesNotExist()
+        onNodeWithText("No clear difference · 1").performScrollTo().performClick()
+        onNodeWithText("🏃 exercise").assertExists()
+        onNodeWithText("22 days").assertExists()
+        onNodeWithText("Not enough days yet · 1").performScrollTo().performClick()
+        onNodeWithText("Sunday").assertExists()
+        onNodeWithText("9 of 14").assertExists()
+    }
+
+    @Test fun anEmptyListSaysNone() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready(InsightRows(listOf(better), emptyList(), emptyList(), emptyList(), weekdaysHidden = false))))
+        onNodeWithText("No clear difference: none").assertExists().assertHasNoClickAction()
+        onNodeWithText("Not enough days yet: none").assertExists().assertHasNoClickAction()
+    }
+
+    /** The caveat is read before the claims: it sits above the first row. */
+    @Test fun theCaveatComesBeforeTheRows() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready()))
+        val caveat = onNodeWithText(FOOTNOTE).fetchSemanticsNode().boundsInRoot.top
+        val firstTitle = onNodeWithText("Tends to go with better mood").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(caveat < firstTitle, "caveat at $caveat, rows at $firstTitle")
     }
 
     @Test fun theFootnoteReadsWordForWord() = runComposeUiTest {
         show(InsightsUiState(year = 2026, view = ready()))
-        onNodeWithText(
-            "\"Tends to go with\" is not \"causes\". Each row compares days with it to days without, in the span above, " +
-                "and shows only differences that hold up after checking every row. Tap a row to read those days.",
-        ).assertExists()
+        onNodeWithText(FOOTNOTE).assertExists()
     }
 
     @Test fun emptyAndFailedStatesRead() = runComposeUiTest {
