@@ -1,6 +1,11 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
 import com.lattice.features.journal.TestViewModels
 import androidx.lifecycle.SavedStateHandle
@@ -14,8 +19,10 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.FixedAppClock
-import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.english
+import com.lattice.features.journal.moment.SaveMoments
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +36,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.assertNull
 import kotlinx.coroutines.launch
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
@@ -38,7 +44,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -63,7 +68,7 @@ class EntryEditorViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = vms.track(EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle()))
+        vm = vms.track(EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle(), SaveMoments(journal, InMemoryReminderSettings(), clock)))
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -340,7 +345,7 @@ class EntryEditorViewModelTest {
         assertEquals(id, s.savedId)
         assertTrue(s.isNew)
 
-        val edit = vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle()))
+        val edit = vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle(), SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(now))))
         edit.load(id)
         await { edit.state.first { it.loaded } }
         edit.setText("second")
@@ -351,7 +356,7 @@ class EntryEditorViewModelTest {
     }
 
     private fun editor(handle: SavedStateHandle) =
-        vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle))
+        vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle, SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(now))))
 
     private fun EntryEditorViewModel.loaded(): EntryEditorUiState = await { state.first { it.loaded } }
 
@@ -568,7 +573,7 @@ class EntryEditorViewModelTest {
         val draft = EditorDraft.of("   ", null, now).encode()
         val marker = SaveMarker(now.toEpochMilliseconds(), "before home".hashCode(), null, now.toEpochMilliseconds()).encode()
         val stale = SavedStateHandle(mapOf("editor_draft" to draft, "editor_saving" to marker))
-        val second = vms.track(EntryEditorViewModel(brokenJournal, people, FixedAppClock(now), InMemoryPhotoStore(), stale))
+        val second = vms.track(EntryEditorViewModel(brokenJournal, people, FixedAppClock(now), InMemoryPhotoStore(), stale, SaveMoments(brokenJournal, InMemoryReminderSettings(), FixedAppClock(now))))
         second.load(null)
         val s = await { second.state.first { it.error != null } }
         assertEquals(SETTLE, s.error.english())
@@ -584,5 +589,26 @@ class EntryEditorViewModelTest {
         assertEquals(marker, stale.get<String>("editor_saving"))
         vms.clear(scope)
         broken.close()
+    }
+
+    /** A new entry brings its save moment (#125); with no mood it has no face. */
+    @Test fun aNewEntryShowsTheMoment() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("a quiet day")
+        vm.save()
+        val m = assertNotNull(until { it.saved }.moment)
+        assertNull(m.face)
+        assertEquals(MomentLine.ThisWeek(EntryKind.ENTRY, 1), m.line)
+    }
+
+    /** Editing an old entry is not logging: it saves and closes as before, with no moment. */
+    @Test fun anEditShowsNoMoment() {
+        val id = await { (journal.saveEntry(null, EntryDraft("first", null, now)) as DataResult.Success).data }
+        vm.load(id)
+        until { it.loaded && !it.isNew }
+        vm.setText("first, edited")
+        vm.save()
+        assertNull(until { it.saved }.moment)
     }
 }

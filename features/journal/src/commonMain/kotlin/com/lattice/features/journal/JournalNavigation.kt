@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.features.journal.checkin.CheckInScreen
 import com.lattice.features.journal.entry.EntryEditorScreen
 import com.lattice.features.journal.entry.read.EntryScreen
@@ -159,6 +160,7 @@ fun NavGraphBuilder.entryEditorScreen(
     onSaved: (id: Long, wasNew: Boolean) -> Unit,
     onDone: () -> Unit,
     onDeleted: (id: Long) -> Unit,
+    notifications: NotificationAccess? = null,
 ) {
     composable<EntryEditorDestination> { entry ->
         val id = entry.toRoute<EntryEditorDestination>().id
@@ -167,6 +169,7 @@ fun NavGraphBuilder.entryEditorScreen(
             onSaved = onSaved,
             onDone = onDone,
             onDeleted = { if (id != null) onDeleted(id) else onDone() },
+            notifications = notifications,
         )
     }
 }
@@ -226,9 +229,10 @@ fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
     }
 }
 
-fun NavGraphBuilder.checkInScreen(onDone: () -> Unit) {
+/** [notifications] is what the save moment's reminder offer asks for access with (#125). */
+fun NavGraphBuilder.checkInScreen(onDone: () -> Unit, notifications: NotificationAccess? = null) {
     composable<CheckInDestination> { entry ->
-        CheckInScreen(face = entry.toRoute<CheckInDestination>().face, onDone = onDone)
+        CheckInScreen(face = entry.toRoute<CheckInDestination>().face, onDone = onDone, notifications = notifications)
     }
 }
 

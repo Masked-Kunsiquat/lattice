@@ -177,8 +177,9 @@ fun App(
                         onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
                         onDone = { navController.popBackStack() },
                         onDeleted = { navController.onEditorDeleted(it) },
+                        notifications = notifications,
                     )
-                    checkInScreen(onDone = { navController.popBackStack() })
+                    checkInScreen(onDone = { navController.popBackStack() }, notifications = notifications)
                     peopleGraph(
                         onOpenEntry = { navController.navigate(EntryDestination(it)) },
                         navController = navController,

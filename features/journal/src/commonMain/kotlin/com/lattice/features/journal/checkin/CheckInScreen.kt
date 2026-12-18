@@ -47,7 +47,9 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.MoodFaces
+import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.text
+import com.lattice.features.journal.moment.MomentOverlay
 import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
@@ -74,13 +76,15 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The check-in screen. [face] preselects a mood (from the timeline's face row or the shortcut),
- * so the fastest path is one tap plus Save. [onDone] runs once the check-in is saved.
+ * so the fastest path is one tap plus Save. [onDone] runs once the check-in is saved, after its save
+ * moment (#125). [notifications] is what the moment's reminder offer asks for access with.
  */
 @Composable
 fun CheckInScreen(
     face: Face?,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    notifications: NotificationAccess? = null,
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -98,8 +102,9 @@ fun CheckInScreen(
             viewModel.selectFace(face)
         }
     }
-    LaunchedEffect(state.saved) {
-        if (state.saved) onDone()
+    // A save this form made plays its moment first (#125); a restored one closes at once.
+    LaunchedEffect(state.saved, state.moment) {
+        if (state.saved && state.moment == null) onDone()
     }
 
     CheckInContent(
@@ -117,6 +122,9 @@ fun CheckInScreen(
         onSave = viewModel::save,
         modifier = modifier,
     )
+    state.moment?.let { moment ->
+        MomentOverlay(moment, viewModel.today(), notifications, onClose = onDone, onRemindMe = viewModel::remindMe, onNotNow = viewModel::notNow)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -8,7 +8,9 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.features.journal.english
+import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.util.DataResult
@@ -59,7 +61,7 @@ class EntryEditorPhotosTest {
     }
 
     private fun editor(handle: SavedStateHandle = SavedStateHandle(), photoStore: PhotoStore = store): EntryEditorViewModel {
-        val vm = vms.track(EntryEditorViewModel(journal, people, clock, photoStore, handle))
+        val vm = vms.track(EntryEditorViewModel(journal, people, clock, photoStore, handle, SaveMoments(journal, InMemoryReminderSettings(), clock)))
         vm.state.onEach { }.launchIn(scope)
         return vm
     }
