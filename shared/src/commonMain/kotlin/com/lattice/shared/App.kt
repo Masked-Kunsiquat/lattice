@@ -2,6 +2,7 @@ package com.lattice.shared
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -18,6 +19,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.insights.InsightsDestination
 import com.lattice.features.insights.insightsScreen
@@ -116,25 +118,25 @@ fun App(
                         NavigationBarItem(
                             selected = onJournalTab,
                             onClick = { if (!onJournalTab) navController.navigate(TimelineDestination, tabOptions()) },
-                            icon = { Text("\uD83D\uDCD3") },
+                            icon = { Icon(if (onJournalTab) LatticeIcons.JournalFilled else LatticeIcons.Journal, contentDescription = null) },
                             label = { Text(stringResource(Res.string.tab_journal)) },
                         )
                         NavigationBarItem(
                             selected = onPeopleTab,
                             onClick = { if (!onPeopleTab) navController.navigate(PeopleDestination, tabOptions()) },
-                            icon = { Text("\uD83D\uDC65") },
+                            icon = { Icon(if (onPeopleTab) LatticeIcons.PeopleFilled else LatticeIcons.People, contentDescription = null) },
                             label = { Text(stringResource(Res.string.tab_people)) },
                         )
                         NavigationBarItem(
                             selected = onInsightsTab,
                             onClick = { if (!onInsightsTab) navController.navigate(InsightsDestination, tabOptions()) },
-                            icon = { Text("\uD83D\uDCCA") },
+                            icon = { Icon(if (onInsightsTab) LatticeIcons.InsightsFilled else LatticeIcons.Insights, contentDescription = null) },
                             label = { Text(stringResource(Res.string.tab_insights)) },
                         )
                         NavigationBarItem(
                             selected = onSettingsTab,
                             onClick = { if (!onSettingsTab) navController.navigate(SettingsDestination, tabOptions()) },
-                            icon = { Text("\u2699\uFE0F") },
+                            icon = { Icon(if (onSettingsTab) LatticeIcons.SettingsFilled else LatticeIcons.Settings, contentDescription = null) },
                             label = { Text(stringResource(Res.string.tab_settings)) },
                         )
                     }
