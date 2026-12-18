@@ -1,6 +1,5 @@
 package com.lattice.core.data.db.dao
 
-import com.lattice.core.data.db.EntryKind
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
@@ -8,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
@@ -22,8 +22,38 @@ data class DayEventRow(
     val value: Double?,
 )
 
+/** A tracker tapped in one check-in, for the save moment's run (#125). */
+data class TappedTrackerRow(
+    val id: Long,
+    val emoji: String,
+    val label: String,
+    @ColumnInfo(name = "board_order") val boardOrder: Int,
+)
+
 @Dao
 interface JournalDao {
+    /** The newest `local_date` of any entry but [id] dated on or before [localDate]. */
+    @Query("SELECT MAX(local_date) FROM entries WHERE id != :id AND local_date <= :localDate")
+    suspend fun previousDate(id: Long, localDate: String): String?
+
+    /** The trackers tapped (not written as a #tag) in entry [entryId]. */
+    @Query(
+        "SELECT DISTINCT t.id, t.emoji, t.label, t.board_order FROM tracker_events ev " +
+            "JOIN trackers t ON t.id = ev.tracker_id WHERE ev.entry_id = :entryId AND ev.source = 'tap'",
+    )
+    suspend fun tappedTrackers(entryId: Long): List<TappedTrackerRow>
+
+    /** The days (`local_date`, newest first) on or before [upTo] with any event of [trackerId]. */
+    @Query(
+        "SELECT DISTINCT en.local_date FROM tracker_events ev JOIN entries en ON en.id = ev.entry_id " +
+            "WHERE ev.tracker_id = :trackerId AND en.local_date <= :upTo ORDER BY en.local_date DESC",
+    )
+    suspend fun trackerDates(trackerId: Long, upTo: String): List<String>
+
+    /** How many entries of [kind] are dated [from] to [to], both included. */
+    @Query("SELECT COUNT(*) FROM entries WHERE kind = :kind AND local_date BETWEEN :from AND :to")
+    suspend fun countKindBetween(kind: EntryKind, from: String, to: String): Int
+
     /** Every tracker event on entries dated [localDate] (`yyyy-MM-dd`), oldest entry first. */
     @Query(
         "SELECT ev.tracker_id, ev.value FROM tracker_events ev JOIN entries en ON en.id = ev.entry_id " +
