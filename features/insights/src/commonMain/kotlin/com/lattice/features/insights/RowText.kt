@@ -23,7 +23,8 @@ internal fun rangeFraction(x: Double): Float = ((x / RANGE_HALF_WIDTH + 1) / 2).
 
 /**
  * The search that reads a tracker row's "with" side over [from]..[to] (#58): had it, or at least its
- * threshold for a VALUE row. Approximate by design (search lists entries, not days). Weekdays: none.
+ * threshold for a VALUE row (search sums real values only, as the row does). Approximate by design
+ * (search lists entries, not days). Weekdays: none.
  */
 internal fun InsightRow.searchFilter(from: LocalDate, to: LocalDate): SearchFilter? {
     val tracker = subject as? RowSubject.Tracker ?: return null
