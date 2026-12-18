@@ -64,8 +64,9 @@ internal fun gift(id: Long, text: String, status: GiftStatus, occasion: String? 
 internal fun withEntry(id: Long, date: LocalDate, text: String = "") =
     TimelineItem(id, EntryKind.CHECKIN, T0, date, null, text, emptyList(), emptyList(), emptyList())
 
-/** [n] entries, newest first, ids 1..n, each reading "Entry <id>". */
-internal fun entries(n: Int) = (1..n).map { withEntry(it.toLong(), LocalDate(2026, 12, 4).minus(DatePeriod(days = it)), "Entry $it") }
+/** [n] entries, newest first, ids 1..n, each reading "<prefix> <id>". */
+internal fun entries(n: Int, prefix: String = "Entry") =
+    (1..n).map { withEntry(it.toLong(), LocalDate(2026, 12, 4).minus(DatePeriod(days = it)), "$prefix $it") }
 
 internal fun summary(id: Long, name: String) = PersonSummary(id, name, name.lowercase(), null, false)
 

@@ -3,11 +3,13 @@ package com.lattice.features.people.page
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
@@ -191,14 +193,6 @@ private fun memoryDialogSaver(state: PersonUiState): Saver<MemoryDialog?, Any> =
     },
 )
 
-/**
- * The stateless person page (#129): the profile header, the stat tiles, the About card, Gift ideas
- * and Stay in touch (each only when it has something), then the With / Mentioned tabs, each showing
- * its newest [PREVIEW] entries and "See all N in search" ([onSearch]) when there are more. [message] is a failure to show: inside the open dialog if
- * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
- * gift dialog as the repository would. [onManageLabels] and [onManageCategories] open the labels
- * and categories screens.
- */
 /** How many entries each tab shows before "See all N in search" (#129): the last few times. */
 internal const val PREVIEW = 5
 
@@ -206,7 +200,9 @@ internal const val PREVIEW = 5
 @Composable
 private fun SeeAllRow(count: Int, tag: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().testTag(tag).clickable(onClick = onClick).padding(horizontal = Spacing.screen, vertical = Spacing.item),
+        // A button to TalkBack, and a full 48 dp touch target.
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.item),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -219,6 +215,14 @@ private fun SeeAllRow(count: Int, tag: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * The stateless person page (#129): the profile header, the stat tiles, the About card, Gift ideas
+ * and Stay in touch (each only when it has something), then the With / Mentioned tabs, each showing
+ * its newest [PREVIEW] entries and "See all N in search" ([onSearch]) when there are more.
+ * [message] is a failure to show: inside the open dialog if there is one, else as a snackbar;
+ * [onMessageShown] clears it. [today] stamps gift dates in the gift dialog as the repository would.
+ * [onManageLabels] and [onManageCategories] open the labels and categories screens.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PersonContent(

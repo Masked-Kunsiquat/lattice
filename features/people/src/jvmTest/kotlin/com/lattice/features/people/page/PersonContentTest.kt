@@ -3,6 +3,7 @@ package com.lattice.features.people.page
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -22,7 +24,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -470,13 +471,17 @@ class PersonContentTest {
 
     @Test fun eachTabSeesAllWithItsOwnFilter() = runComposeUiTest {
         val searched = mutableListOf<SearchFilter>()
-        showPerson(state(withHistory = entries(8), mentionedIn = entries(7)), searched = searched)
+        showPerson(state(withHistory = entries(8), mentionedIn = entries(7, prefix = "Mention")), searched = searched)
         val list = onNode(hasScrollToNodeAction())
         list.performScrollToNode(hasTestTag("see-all-with"))
         onNodeWithTag("see-all-with").performClick()
         list.performScrollToNode(hasText("Mentioned (7)"))
         onNodeWithText("Mentioned (7)").performClick()
         list.performScrollToNode(hasTestTag("see-all-mentioned"))
+        // The Mentioned tab shows its own newest five, not the With tab's.
+        (1..5).forEach { onNodeWithText("Mention $it").assertExists() }
+        onNodeWithText("Mention 6").assertDoesNotExist()
+        onNodeWithText("Entry 1").assertDoesNotExist()
         onNodeWithTag("see-all-mentioned").assertTextEquals("See all 7 in search").performClick()
         waitForIdle()
         assertEquals(
@@ -486,6 +491,14 @@ class PersonContentTest {
             ),
             searched,
         )
+    }
+
+    /** TalkBack calls it a button, and it is a full touch target. */
+    @Test fun theSeeAllRowIsAButton() = runComposeUiTest {
+        showPerson(state(withHistory = entries(8)), tall = true)
+        onNodeWithTag("see-all-with").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val bounds = onNodeWithTag("see-all-with").getBoundsInRoot()
+        assertTrue(bounds.bottom - bounds.top >= 48.dp, "height ${bounds.bottom - bounds.top}")
     }
 
     @Test fun exactlyFiveShowsNoSeeAll() = runComposeUiTest {
