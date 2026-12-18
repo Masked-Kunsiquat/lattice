@@ -42,4 +42,32 @@
     <string name="input_tracker_label_blank">Label is blank</string>
     <string name="input_photo_cant_add">This photo can't be added.</string>
     <string name="input_photo_cant_add_now">This photo can't be added right now.</string>
+    <!-- The save moment (#125). Plain facts: never a missed day, a streak or a judgement. -->
+    <string name="moment_logged">Logged · %1$s</string>
+    <string name="moment_spoken">Logged, %1$s.</string>
+    <string name="moment_spoken_line">Logged, %1$s. %2$s.</string>
+    <plurals name="moment_welcome_back">
+        <item quantity="one">First entry in %1$d day. Welcome back</item>
+        <item quantity="other">First entry in %1$d days. Welcome back</item>
+    </plurals>
+    <plurals name="moment_running">
+        <item quantity="one">%1$s %2$s logged %3$d day running</item>
+        <item quantity="other">%1$s %2$s logged %3$d days running</item>
+    </plurals>
+    <plurals name="moment_checkins_week">
+        <item quantity="one">%1$d check-in this week</item>
+        <item quantity="other">%1$d check-ins this week</item>
+    </plurals>
+    <plurals name="moment_entries_week">
+        <item quantity="one">%1$d entry this week</item>
+        <item quantity="other">%1$d entries this week</item>
+    </plurals>
+    <string name="moment_offer">Want a nudge around this time tomorrow?</string>
+    <string name="moment_remind_me">Remind me</string>
+    <string name="moment_not_now">Not now</string>
+    <string name="day_morning">morning</string>
+    <string name="day_afternoon">afternoon</string>
+    <string name="day_evening">evening</string>
+    <string name="day_night">night</string>
+    <string name="day_part">%1$s %2$s</string>
 </resources>

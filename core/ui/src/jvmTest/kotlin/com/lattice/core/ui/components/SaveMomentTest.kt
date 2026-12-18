@@ -1,0 +1,129 @@
+package com.lattice.core.ui.components
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Wednesday Dec 16 2026, 20:15: "Wednesday evening". */
+private val TODAY = LocalDate(2026, 12, 16)
+private val AT = LocalDateTime(2026, 12, 16, 20, 15)
+
+private fun moment(
+    face: Face? = Face.GOOD,
+    line: MomentLine? = MomentLine.ThisWeek(EntryKind.CHECKIN, 3),
+    offer: Boolean = false,
+) = MomentUi(face = face, photo = null, at = AT, line = line, offer = offer)
+
+/** The save moment (#125): built from the entry, about a second, skippable, read as one line. */
+@OptIn(ExperimentalTestApi::class)
+class SaveMomentTest {
+    private class Calls { var finished = 0; var remind = 0; var notNow = 0 }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.show(m: MomentUi, calls: Calls) {
+        mainClock.autoAdvance = false
+        setContent {
+            LatticeTheme {
+                SaveMoment(m, TODAY, onFinished = { calls.finished++ }, onRemindMe = { calls.remind++ }, onNotNow = { calls.notNow++ })
+            }
+        }
+    }
+
+    @Test fun itReadsAsOneAnnouncement() = runComposeUiTest {
+        show(moment(), Calls())
+        onNodeWithContentDescription("Logged, Wednesday evening. 3 check-ins this week.").assertExists()
+        onNodeWithText("Logged · Wednesday evening", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun itFinishesOnItsOwn() = runComposeUiTest {
+        val calls = Calls()
+        show(moment(), calls)
+        mainClock.advanceTimeBy(1_100)
+        assertEquals(0, calls.finished)
+        mainClock.advanceTimeBy(200)
+        assertEquals(1, calls.finished)
+    }
+
+    @Test fun aTapFinishesOnce() = runComposeUiTest {
+        val calls = Calls()
+        show(moment(), calls)
+        onNodeWithTag("save-moment").performClick()
+        onNodeWithTag("save-moment").performClick()
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(1, calls.finished)
+    }
+
+    @Test fun theOfferWaits() = runComposeUiTest {
+        val calls = Calls()
+        show(moment(offer = true), calls)
+        onNodeWithText("Want a nudge around this time tomorrow?").assertExists()
+        mainClock.advanceTimeBy(5_000)
+        onNodeWithTag("save-moment").performClick()
+        mainClock.advanceTimeBy(100)
+        assertEquals(0, calls.finished)
+        onNodeWithTag("moment-not-now").performClick()
+        onNodeWithTag("moment-not-now").performClick()
+        mainClock.advanceTimeBy(100)
+        assertEquals(1, calls.notNow)
+        assertEquals(1, calls.finished)
+        assertEquals(0, calls.remind)
+    }
+
+    @Test fun remindMeAnswersOnce() = runComposeUiTest {
+        val calls = Calls()
+        show(moment(offer = true), calls)
+        onNodeWithTag("moment-remind-me").performClick()
+        mainClock.advanceTimeBy(100)
+        assertEquals(1, calls.remind)
+        assertEquals(1, calls.finished)
+    }
+
+    @Test fun noLineStillShows() = runComposeUiTest {
+        show(moment(line = null), Calls())
+        onNodeWithContentDescription("Logged, Wednesday evening.").assertExists()
+    }
+
+    @Test fun eachLineReads() = runComposeUiTest {
+        show(moment(line = MomentLine.Running("😴", "Sleep", 4)), Calls())
+        onNodeWithText("😴 Sleep logged 4 days running", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun welcomeBackReads() = runComposeUiTest {
+        show(moment(line = MomentLine.WelcomeBack(5)), Calls())
+        onNodeWithText("First entry in 5 days. Welcome back", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun anEntryCountsEntries() = runComposeUiTest {
+        show(moment(line = MomentLine.ThisWeek(EntryKind.ENTRY, 1)), Calls())
+        onNodeWithText("1 entry this week", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun noMoodShowsTheNotebook() = runComposeUiTest {
+        show(moment(face = null), Calls())
+        onAllNodesWithText("\uD83D\uDCD3", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    /** Never a debt, never a judgement, never a cause (spec anti-goals, CLAUDE.md copy rule). */
+    @Test fun theCopyStaysKind() {
+        val xml = File("src/commonMain/composeResources/values/strings.xml").readText()
+        val moment = Regex("""<(?:string|plurals) name="(?:moment|day)_[^"]*"[\s\S]*?</(?:string|plurals)>""").findAll(xml).map { it.value }.toList()
+        assertTrue(moment.size >= 8, "moment strings found: ${moment.size}")
+        for (s in moment) for (word in listOf("causes", "makes you", "streak", "missed", "broke", "great job")) {
+            assertTrue(word !in s.lowercase(), "\"$word\" in $s")
+        }
+    }
+}
