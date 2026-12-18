@@ -26,7 +26,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -80,47 +79,57 @@ class PersonViewModelTest {
     private fun create(name: String, handle: String): Long =
         (await { people.create(name, handle) } as DataResult.Success).data
 
-    /** [n] daily check-ins at noon UTC ending [endDaysAgo] days before the clock's day, "with" [with]. */
-    private fun checkIns(n: Int, endDaysAgo: Int, with: List<Long> = emptyList()) = await {
+    /** [n] daily check-ins at noon UTC ending [endDaysAgo] days before the clock's day, "with" [with], into [on]. */
+    private fun checkIns(n: Int, endDaysAgo: Int, with: List<Long> = emptyList(), on: LatticeDatabase = db) = await {
         val noon = Instant.parse("2026-12-04T12:00:00Z")
         repeat(n) { k ->
             val at = noon - (endDaysAgo + n - 1 - k).days
             val draft = CheckInDraft(Mood(listOf(-0.5, 0.0, 0.5)[k % 3], null), emptyList(), with.map { WithPerson(it, null) }, "")
-            assertIs<DataResult.Success<*>>(JournalRepository(db, FixedAppClock(at), InMemoryPhotoStore()).saveCheckIn(draft))
+            assertIs<DataResult.Success<*>>(JournalRepository(on, FixedAppClock(at), InMemoryPhotoStore()).saveCheckIn(draft))
         }
     }
 
-    /** The line is read on open and again on each resume, so a new "with" day shows when you come back (#58). */
+    /** Enough days on both sides for a line that is more than "not enough days". */
+    private fun fullLine(sam: Long, on: LatticeDatabase = db) {
+        checkIns(14, endDaysAgo = 20, with = listOf(sam), on = on)
+        checkIns(14, endDaysAgo = 1, on = on)
+    }
+
+    private fun PersonLine.isFull() = this is PersonLine.Unclear || this is PersonLine.Holds
+
+    /** The line is read on each resume (the first one is the open), so a new "with" day shows when you come back (#58). */
     @Test fun theMoodLineFollowsAResume() {
         val sam = create("Sam", "sam")
+        checkIns(1, endDaysAgo = 30, with = listOf(sam))
         vm.open(sam)
-        await { vm.state.first { it.loaded } }
-        assertEquals(PersonLine.None, vm.moodLine.value)
-        checkIns(14, endDaysAgo = 20, with = listOf(sam))
-        checkIns(14, endDaysAgo = 1)
         vm.refreshDay()
-        val line = await { vm.moodLine.first { it != PersonLine.None } }
-        assertTrue(line is PersonLine.Unclear || line is PersonLine.Holds, "$line")
+        assertIs<PersonLine.Thin>(await { vm.moodLine.first { it != PersonLine.None } })
+        fullLine(sam)
+        vm.refreshDay()
+        assertTrue(await { vm.moodLine.first { it.isFull() } }.isFull())
     }
 
     /**
-     * A failed read is an aside gone quiet: no line, and the page still loads. The line reads from a
-     * second database missing a table (a dropped table under observed flows breaks Room's tracker).
+     * A failed read is an aside gone quiet: the line that showed goes away, and the page still loads.
+     * The line reads from a second database that later loses a table (a dropped table under observed
+     * flows breaks Room's tracker, so the page keeps the healthy one).
      */
     @Test fun aFailedReadShowsNoLine() {
         val sam = create("Sam", "sam")
-        checkIns(14, endDaysAgo = 20, with = listOf(sam))
-        checkIns(14, endDaysAgo = 1)
         val broken = inMemoryLatticeDatabase()
         try {
-            await { broken.useWriterConnection { it.execSQL("DROP TABLE entry_contacts") } }
+            val brokenJournal = JournalRepository(broken, clock, InMemoryPhotoStore())
+            assertEquals(sam, (await { PeopleRepository(broken, brokenJournal, clock).create("Sam", "sam") } as DataResult.Success).data)
+            fullLine(sam, on = broken)
             val failing = viewModels.track(PersonViewModel(people, memory, relationships, reminders, InsightsRepository(broken), clock))
             failing.moodLine.onEach { }.launchIn(scope)
             failing.open(sam)
-            assertTrue(await { failing.state.first { it.loaded } }.page != null)
             failing.refreshDay()
-            await { delay(300) }
-            assertEquals(PersonLine.None, failing.moodLine.value)
+            assertTrue(await { failing.moodLine.first { it.isFull() } }.isFull())
+            await { broken.useWriterConnection { it.execSQL("DROP TABLE tracker_events") } }
+            failing.refreshDay()
+            assertEquals(PersonLine.None, await { failing.moodLine.first { it == PersonLine.None } })
+            assertTrue(await { failing.state.first { it.loaded } }.page != null)
         } finally {
             broken.close()
         }

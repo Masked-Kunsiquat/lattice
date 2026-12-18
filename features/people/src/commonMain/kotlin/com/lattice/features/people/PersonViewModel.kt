@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -88,17 +89,18 @@ class PersonViewModel(
         reads.update { it + 1 }
     }
 
-    /** Bumped on each resume, so the mood line reads again (a new check-in may have changed it). */
+    /** Bumped on each resume (the first included), so the mood line reads again: a new check-in may have changed it. */
     private val reads = MutableStateFlow(0)
 
     /**
-     * The "Days with them" mood line (#58): read on open and on each resume. A failed read shows no
-     * line; it is an aside, and the rest of the page stands.
+     * The "Days with them" mood line (#58): read once per resume, the first one included (the screen's
+     * resume effect runs on open), and never again on re-subscription, so a return reads it once. A
+     * failed read shows no line; it is an aside, and the rest of the page stands.
      */
-    val moodLine: StateFlow<PersonLine> = combine(personId.filterNotNull(), reads) { id, _ -> id }
-        // map, not mapLatest: reads are rare, and a read is never cancelled half-way.
+    val moodLine: StateFlow<PersonLine> = combine(personId.filterNotNull(), reads.filter { it > 0 }) { id, _ -> id }
+        // map, not mapLatest: the reads run one after another, and resumes are rare.
         .map { id -> (insights.personLine(id, clock.today()) as? DataResult.Success)?.data ?: PersonLine.None }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonLine.None)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PersonLine.None)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<PersonUiState> = combine(personId.filterNotNull(), _today) { id, _ -> id }
