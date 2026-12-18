@@ -3,6 +3,8 @@ package com.lattice.features.people
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.insights.InsightsRepository
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.PersonMemory
 import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.model.PersonSummary
@@ -33,7 +35,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -58,6 +62,7 @@ class PersonViewModel(
     private val memoryRepo: PersonMemoryRepository,
     private val relationshipRepo: RelationshipRepository,
     private val reminders: ReminderRepository,
+    private val insights: InsightsRepository,
     private val clock: AppClock,
 ) : ViewModel(), PersonActions {
     /** Survives a rotation, so a save that finishes after it still closes its dialog. */
@@ -80,7 +85,20 @@ class PersonViewModel(
      */
     fun refreshDay() {
         _today.value = clock.today()
+        reads.update { it + 1 }
     }
+
+    /** Bumped on each resume, so the mood line reads again (a new check-in may have changed it). */
+    private val reads = MutableStateFlow(0)
+
+    /**
+     * The "Days with them" mood line (#58): read on open and on each resume. A failed read shows no
+     * line; it is an aside, and the rest of the page stands.
+     */
+    val moodLine: StateFlow<PersonLine> = combine(personId.filterNotNull(), reads) { id, _ -> id }
+        // map, not mapLatest: reads are rare, and a read is never cancelled half-way.
+        .map { id -> (insights.personLine(id, clock.today()) as? DataResult.Success)?.data ?: PersonLine.None }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonLine.None)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<PersonUiState> = combine(personId.filterNotNull(), _today) { id, _ -> id }
