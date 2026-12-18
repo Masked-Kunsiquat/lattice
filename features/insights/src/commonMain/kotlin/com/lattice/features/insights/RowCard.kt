@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.insights.InsightRow
 import com.lattice.core.data.insights.Metric
+import com.lattice.core.ui.text.signedTenths
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
 import com.lattice.features.insights.resources.insights_estimate_energy

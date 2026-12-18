@@ -22,23 +22,6 @@ class RowTextTest {
 
     private fun row(subject: RowSubject) = InsightRow(subject, withDays = 118, withoutDays = 232, estimate = 0.6, low = 0.3, high = 0.9)
 
-    @Test fun signedTenthsKeepsTheSign() {
-        assertEquals("+0.6", signedTenths(0.6))
-        assertEquals("\u22120.3", signedTenths(-0.3))
-        assertEquals("+0.0", signedTenths(0.04))
-        assertEquals("\u22120.0", signedTenths(-0.04))
-        assertEquals("+0.3", signedTenths(0.25))
-        assertEquals("\u22120.3", signedTenths(-0.25))
-        assertEquals("0.0", signedTenths(0.0))
-        assertEquals("+1.0", signedTenths(1.0))
-    }
-
-    @Test fun plainTenthsDropsAZero() {
-        assertEquals("7", plainTenths(7.0))
-        assertEquals("7.5", plainTenths(7.5))
-        assertEquals("7.5", plainTenths(7.46))
-    }
-
     @Test fun rangeFractionClamps() {
         assertEquals(0f, rangeFraction(-1.5))
         assertEquals(0.5f, rangeFraction(0.0))
