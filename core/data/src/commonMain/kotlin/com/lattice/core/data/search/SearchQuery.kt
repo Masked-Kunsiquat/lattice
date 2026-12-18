@@ -3,6 +3,11 @@ package com.lattice.core.data.search
 import androidx.room.RoomRawQuery
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.ContextKind
+import com.lattice.core.data.db.Converters
+import com.lattice.core.data.db.TrackerKind
+
+/** How the database stores [TrackerKind.VALUE], bound into the tracker conditions. */
+private val VALUE_KIND = Converters().trackerKindToDb(TrackerKind.VALUE)
 
 /** The ids of the entries [filter] matches, newest first. Every value is bound, never written into the SQL. */
 internal fun buildSearchQuery(filter: SearchFilter, limit: Int, offset: Int): RoomRawQuery {
@@ -49,18 +54,21 @@ private fun parts(filter: SearchFilter): Parts {
 
     for (t in filter.trackers) {
         val days = "SELECT en.local_date FROM tracker_events te JOIN entries en ON en.id = te.entry_id " +
-            "WHERE te.tracker_id = ? GROUP BY en.local_date"
-        // A tap with no value counts 1, as the day's total in `JournalRepository.trackerDay` does.
+            "JOIN trackers tr ON tr.id = te.tracker_id WHERE te.tracker_id = ? GROUP BY en.local_date"
+        // The day's amount. A count or toggle tracker counts a tap with no value as 1, as the day's total in
+        // `JournalRepository.trackerDay` does. A value tracker sums only real values (a bare `#sleep` is not an
+        // hour, as in Insights, #124): `sum` skips nulls, and a day with none gives null, which matches neither test.
+        val amount = "sum(CASE WHEN tr.kind = ? THEN te.value ELSE coalesce(te.value, 1) END)"
         when (val test = t.test) {
             TrackerTest.Had -> { conditions += "e.local_date IN ($days)"; args += t.trackerId }
             TrackerTest.DidNotHave -> { conditions += "e.local_date NOT IN ($days)"; args += t.trackerId }
             is TrackerTest.AtLeast -> {
-                conditions += "e.local_date IN ($days HAVING sum(coalesce(te.value, 1)) >= ?)"
-                args += t.trackerId; args += test.n
+                conditions += "e.local_date IN ($days HAVING $amount >= ?)"
+                args += t.trackerId; args += VALUE_KIND; args += test.n
             }
             is TrackerTest.Below -> {
-                conditions += "e.local_date IN ($days HAVING sum(coalesce(te.value, 1)) < ?)"
-                args += t.trackerId; args += test.n
+                conditions += "e.local_date IN ($days HAVING $amount < ?)"
+                args += t.trackerId; args += VALUE_KIND; args += test.n
             }
         }
     }

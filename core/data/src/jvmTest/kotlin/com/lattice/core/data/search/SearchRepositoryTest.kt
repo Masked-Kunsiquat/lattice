@@ -160,6 +160,28 @@ class SearchRepositoryTest {
         )
     }
 
+    /** A value tracker's amount is its real values: a bare `#sleep` is never an hour (#124), as in Insights. */
+    @Test fun aValueTrackerCountsOnlyRealValues() = runBlocking {
+        val sleep = f.trackerId("sleep")
+        val coffee = f.trackerId("coffee")
+        // Day X: 6 h and a bare sleep tap, and two bare coffees. Day Y: only a bare sleep tap. Day Z: 8 h.
+        val x = checkIn("2026-12-01T08:00:00Z", taps = listOf(TrackerTap(sleep, 6.0), TrackerTap(sleep, null), TrackerTap(coffee, null), TrackerTap(coffee, null)))
+        val y = checkIn("2026-12-02T08:00:00Z", taps = listOf(TrackerTap(sleep, null)))
+        val z = checkIn("2026-12-03T08:00:00Z", taps = listOf(TrackerTap(sleep, 8.0)))
+        fun sleepIs(test: TrackerTest) = SearchFilter(trackers = listOf(TrackerCondition(sleep, test)))
+
+        assertEquals(setOf(z), ids(sleepIs(TrackerTest.AtLeast(7.0))).toSet())
+        assertEquals(setOf(x), ids(sleepIs(TrackerTest.Below(7.0))).toSet())
+        assertEquals(setOf(x, z), ids(sleepIs(TrackerTest.AtLeast(1.0))).toSet())
+        assertEquals(setOf(x, y, z), ids(sleepIs(TrackerTest.Had)).toSet())
+        // A count tracker still counts each bare tap as 1, in the same filter.
+        assertEquals(
+            setOf(x),
+            ids(SearchFilter(trackers = listOf(TrackerCondition(sleep, TrackerTest.Below(7.0)), TrackerCondition(coffee, TrackerTest.AtLeast(2.0))))).toSet(),
+        )
+        assertEquals(1, ok(search.count(sleepIs(TrackerTest.AtLeast(7.0)))))
+    }
+
     @Test fun placesAreAnyContextsAreAll() = runBlocking {
         val home = entry("Reading ~home +rain", "2026-12-01T10:00:00Z")
         val work = entry("Long meeting ~work +rain +tired", "2026-12-02T10:00:00Z")
