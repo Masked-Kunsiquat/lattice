@@ -77,6 +77,23 @@ class InsightsContentTest {
         onNodeWithText("118 days with · 232 without").assertExists()
     }
 
+    /** #126: a difference that holds never reads "+0.0"; the weekday cell and its description agree. */
+    @Test fun aTinyDifferenceShowsTwoDecimals() = runComposeUiTest {
+        val tiny = better.copy(estimate = 0.04, low = 0.01, high = 0.07)
+        val tinyMonday = InsightRow(RowSubject.Weekday(DayOfWeek.MONDAY), withDays = 50, withoutDays = 300, estimate = 0.04, low = 0.01, high = 0.07)
+        show(InsightsUiState(year = 2026, view = ready(rows = InsightRows(listOf(tiny, tinyMonday), emptyList(), emptyList(), emptyList(), weekdaysHidden = false))))
+        onNodeWithText("about +0.04 of a face (likely +0.01 to +0.07)").assertExists()
+        onNodeWithContentDescription("Monday: about +0.04 of a face (likely +0.01 to +0.07)").performScrollTo().assertExists()
+        onNodeWithText("+0.04", useUnmergedTree = true).assertExists()
+    }
+
+    /** #126: only the estimate decides; a range end near zero leaves an ordinary row at one decimal. */
+    @Test fun aRangeEndNearZeroKeepsOneDecimal() = runComposeUiTest {
+        val borderline = better.copy(estimate = 0.3, low = 0.02, high = 0.58)
+        show(InsightsUiState(year = 2026, view = ready(rows = InsightRows(listOf(borderline), emptyList(), emptyList(), emptyList(), weekdaysHidden = false))))
+        onNodeWithText("about +0.3 of a face (likely +0.0 to +0.6)").assertExists()
+    }
+
     @Test fun tappingATrackerRowSearchesItsWithSide() = runComposeUiTest {
         val recorder = Recorder()
         show(InsightsUiState(year = 2026, view = ready()), recorder)

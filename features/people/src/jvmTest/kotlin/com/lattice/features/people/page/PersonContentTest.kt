@@ -236,6 +236,12 @@ class PersonContentTest {
         onNodeWithText("Days with them tend to go with better mood: about +0.5 of a face (likely +0.1 to +0.9) · 22 days").assertExists()
     }
 
+    /** #126: a tiny difference that holds never reads "+0.0". */
+    @Test fun aTinyLineShowsTwoDecimals() = runComposeUiTest {
+        showLine(PersonLine.Holds(22, 0.04, 0.01, 0.07))
+        onNodeWithText("Days with them tend to go with better mood: about +0.04 of a face (likely +0.01 to +0.07) · 22 days").assertExists()
+    }
+
     @Test fun aWorseLineSaysWorse() = runComposeUiTest {
         showLine(PersonLine.Holds(22, -0.5, -0.9, -0.1))
         onNodeWithText("Days with them tend to go with worse mood: about \u22120.5 of a face (likely \u22120.9 to \u22120.1) · 22 days").assertExists()

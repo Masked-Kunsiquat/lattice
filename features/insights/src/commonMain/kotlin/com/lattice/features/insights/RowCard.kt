@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.insights.InsightRow
 import com.lattice.core.data.insights.Metric
-import com.lattice.core.ui.text.signedTenths
+import com.lattice.core.ui.text.signedFigures
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
 import com.lattice.features.insights.resources.insights_estimate_energy
@@ -40,8 +40,9 @@ internal fun RowCard(row: InsightRow, metric: Metric, barColor: Color, onClick: 
         Column(Modifier.fillMaxWidth().padding(Spacing.screen, Spacing.item + Spacing.tight), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
             Text(row.subject.label(), style = MaterialTheme.typography.bodyLarge)
             val estimate = if (metric == Metric.MOOD) Res.string.insights_estimate_mood else Res.string.insights_estimate_energy
+            val (shown, low, high) = signedFigures(row.estimate, row.low, row.high)
             Text(
-                stringResource(estimate, signedTenths(row.estimate), signedTenths(row.low), signedTenths(row.high)),
+                stringResource(estimate, shown, low, high),
                 style = MaterialTheme.typography.bodyMedium,
             )
             RangeBar(row, barColor)
