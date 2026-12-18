@@ -17,7 +17,7 @@ The app draws its own controls as text or emoji: the 📓 👥 📊 ⚙️ tabs,
 - **The code:** a `LatticeIcons` object in `core/ui` (core/ui's `Res` is internal) exposes each icon as a `@Composable` `Painter`. Buttons use `Icon` inside `IconButton`.
 - **The swaps:**
   - **Sub-pages:** `SubPageScaffold`'s "Back" text button becomes an ← (`arrow_back`) icon button, read aloud as "Back".
-  - **Tabs:** Journal `book_2`, People `group`, Insights `insights`, Settings `settings`. The selected tab uses the filled version.
+  - **Tabs:** Journal `book_2`, People `group`, Insights `bar_chart` (like the 📊 it replaces), Settings `settings`. The selected tab uses the filled version.
   - **Timeline:** 🔍 becomes `search`, and ✍️ on Write becomes `edit`.
   - **Close and remove:** × and ✕ become `close`, on the search chips, More filters, the suggestion card and `PhotoRow`.
   - **Person page:** ⋮ becomes `more_vert`.

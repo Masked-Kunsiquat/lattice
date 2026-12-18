@@ -5,6 +5,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.add
 import com.lattice.core.ui.resources.arrow_back
+import com.lattice.core.ui.resources.bar_chart
+import com.lattice.core.ui.resources.bar_chart_filled
 import com.lattice.core.ui.resources.book_2
 import com.lattice.core.ui.resources.book_2_filled
 import com.lattice.core.ui.resources.chevron_left
@@ -15,8 +17,6 @@ import com.lattice.core.ui.resources.expand_more
 import com.lattice.core.ui.resources.group
 import com.lattice.core.ui.resources.group_filled
 import com.lattice.core.ui.resources.info
-import com.lattice.core.ui.resources.insights
-import com.lattice.core.ui.resources.insights_filled
 import com.lattice.core.ui.resources.more_vert
 import com.lattice.core.ui.resources.search
 import com.lattice.core.ui.resources.settings
@@ -44,8 +44,8 @@ object LatticeIcons {
     val JournalFilled: Painter @Composable get() = painterResource(Res.drawable.book_2_filled)
     val People: Painter @Composable get() = painterResource(Res.drawable.group)
     val PeopleFilled: Painter @Composable get() = painterResource(Res.drawable.group_filled)
-    val Insights: Painter @Composable get() = painterResource(Res.drawable.insights)
-    val InsightsFilled: Painter @Composable get() = painterResource(Res.drawable.insights_filled)
+    val Insights: Painter @Composable get() = painterResource(Res.drawable.bar_chart)
+    val InsightsFilled: Painter @Composable get() = painterResource(Res.drawable.bar_chart_filled)
     val Settings: Painter @Composable get() = painterResource(Res.drawable.settings)
     val SettingsFilled: Painter @Composable get() = painterResource(Res.drawable.settings_filled)
 }
