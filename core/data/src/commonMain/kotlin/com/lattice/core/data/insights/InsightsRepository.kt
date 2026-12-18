@@ -33,6 +33,9 @@ class InsightsRepository(private val db: LatticeDatabase) {
         }
     }
 
-    /** The first day with a mood, for the "All time" span; null for an empty journal. */
-    suspend fun firstMoodDay(): DataResult<LocalDate?> = dataCall { dao.firstMoodDay()?.let(LocalDate::parse) }
+    /**
+     * The first day with a mood or an energy, for the "All time" span; null for a journal with neither.
+     * Energy counts on its own: a restored entry may carry energy and no mood.
+     */
+    suspend fun firstInsightDay(): DataResult<LocalDate?> = dataCall { dao.firstInsightDay()?.let(LocalDate::parse) }
 }

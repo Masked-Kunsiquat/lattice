@@ -16,15 +16,20 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -42,7 +47,9 @@ class InsightsViewModelTest {
     private val vms = mutableListOf<InsightsViewModel>()
 
     @BeforeTest fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        // A test dispatcher, not Dispatchers.Unconfined: a cancelled computation resumes through dispatch(),
+        // which Unconfined refuses (an uncaught exception that fails a later coroutine test).
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryLatticeDatabase()
     }
 
@@ -52,8 +59,8 @@ class InsightsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun vm(handle: SavedStateHandle = SavedStateHandle()) =
-        InsightsViewModel(handle, InsightsRepository(db), clock).also { vms += it }
+    private fun vm(handle: SavedStateHandle = SavedStateHandle(), computeContext: CoroutineContext = Dispatchers.Default) =
+        InsightsViewModel(handle, InsightsRepository(db), clock, computeContext).also { vms += it }
 
     /** A check-in [daysAgo] days before today, at noon UTC. */
     private fun checkIn(daysAgo: Int, valence: Double = 0.5) = runBlocking {
@@ -154,6 +161,35 @@ class InsightsViewModelTest {
         runBlocking { db.useWriterConnection { it.execSQL("DROP TABLE tracker_events") } }
         vm.refresh()
         assertEquals(InsightsView.Failed, vm.settled().view)
+    }
+
+    /** Energy with no mood (a restored entry) is still a journal: the Energy view reads it (#122). */
+    @Test fun anEnergyOnlyJournalIsNotEmpty() {
+        checkIn(3)
+        runBlocking { db.useWriterConnection { it.execSQL("UPDATE entries SET valence = NULL, energy = 1.0") } }
+        val vm = vm().apply { refresh() }
+        assertIs<InsightsView.Ready>(vm.settled().view)
+    }
+
+    /** A computation started from an older read never shows after a newer read failed (#122). */
+    @Test fun aComputationFromBeforeAFailedReadNeverShows() {
+        checkIn(3)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val vm = vm(computeContext = executor.asCoroutineDispatcher()).apply { refresh() }
+            assertIs<InsightsView.Ready>(vm.settled().view)
+            val gate = CountDownLatch(1)
+            executor.execute { gate.await() } // holds the next computation
+            runBlocking { db.useWriterConnection { it.execSQL("DROP TABLE tracker_events") } }
+            vm.refresh()
+            vm.setSpan(Span.D90) // computes from the old read, behind the gate
+            runBlocking { withTimeout(10_000) { vm.state.first { it.view == InsightsView.Failed } } }
+            gate.countDown()
+            executor.submit {}.get() // the held computation has run
+            assertEquals(InsightsView.Failed, vm.state.value.view)
+        } finally {
+            executor.shutdown()
+        }
     }
 
     @Test fun showYearStaysInRange() {

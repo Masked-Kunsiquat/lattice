@@ -1,5 +1,7 @@
 package com.lattice.core.data.insights
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -87,6 +89,14 @@ class InsightsRepositoryTest {
         assertTrue(data.firstTrackerDay.isEmpty())
         assertTrue(data.contactDays.isEmpty())
         assertNull(data.firstContactDay)
-        assertNull(ok(insights.firstMoodDay()))
+        assertNull(ok(insights.firstInsightDay()))
+    }
+
+    /** A restored entry may carry energy and no mood (#122): its day still starts the journal for Insights. */
+    @Test fun theFirstDayCountsEnergyWithoutAMood() = runBlocking {
+        val id = entry("restored", "2026-03-02T12:00:00Z", Mood(0.5, 1.0))
+        f.db.useWriterConnection { it.execSQL("UPDATE entries SET valence = NULL WHERE id = $id") }
+        checkIn("2026-05-01T12:00:00Z")
+        assertEquals(day("2026-03-02"), ok(insights.firstInsightDay()))
     }
 }

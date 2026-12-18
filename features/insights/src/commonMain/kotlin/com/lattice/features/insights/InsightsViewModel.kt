@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlin.coroutines.CoroutineContext
 
 private const val SPAN_KEY = "insights_span"
 private const val METRIC_KEY = "insights_metric"
@@ -72,10 +73,12 @@ class InsightsViewModel(
     private val handle: SavedStateHandle,
     private val repo: InsightsRepository,
     private val clock: AppClock,
+    /** Where the statistics run, off the main thread; a test holds it to order a race. */
+    private val computeContext: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
-    /** One read: all days from the first mood day through [today]. */
-    private class Loaded(val data: InsightsData, val firstMoodDay: LocalDate, val today: LocalDate) {
-        val years: IntRange = minOf(firstMoodDay.year, today.year)..today.year
+    /** One read: all days from the first day with a mood or energy through [today]. */
+    private class Loaded(val data: InsightsData, val firstDay: LocalDate, val today: LocalDate) {
+        val years: IntRange = minOf(firstDay.year, today.year)..today.year
     }
 
     private val _state = MutableStateFlow(
@@ -100,12 +103,13 @@ class InsightsViewModel(
         if (loaded == null) _state.update { it.copy(view = InsightsView.Loading) }
         readJob = viewModelScope.launch {
             val today = clock.today()
-            val first = when (val r = repo.firstMoodDay()) {
+            val first = when (val r = repo.firstInsightDay()) {
                 is DataResult.Success -> r.data
                 else -> return@launch fail()
             }
             if (first == null) {
                 loaded = null
+                computeJob?.cancel()
                 _state.update { it.copy(view = InsightsView.Empty) }
                 return@launch
             }
@@ -139,8 +143,10 @@ class InsightsViewModel(
         recompute()
     }
 
+    /** A computation from the older read must not replace this. */
     private fun fail() {
         loaded = null
+        computeJob?.cancel()
         _state.update { it.copy(view = InsightsView.Failed) }
     }
 
@@ -151,13 +157,13 @@ class InsightsViewModel(
         computeJob = viewModelScope.launch {
             val choices = _state.value
             val year = (pickedYear ?: l.today.year).coerceIn(l.years)
-            val view = withContext(Dispatchers.Default) { compute(l, choices.span, choices.metric, year) }
+            val view = withContext(computeContext) { compute(l, choices.span, choices.metric, year) }
             _state.update { it.copy(year = year, view = view) }
         }
     }
 
     private fun compute(l: Loaded, span: Span, metric: Metric, year: Int): InsightsView.Ready {
-        val from = span.start(l.today, l.firstMoodDay) ?: l.firstMoodDay
+        val from = span.start(l.today, l.firstDay) ?: l.firstDay
         val inSpan = l.data.copy(days = l.data.days.filter { it.date in from..l.today })
         return InsightsView.Ready(
             span = span,

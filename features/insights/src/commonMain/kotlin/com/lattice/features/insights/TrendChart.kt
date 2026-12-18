@@ -11,7 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -78,8 +80,18 @@ internal fun TrendChart(span: Span, points: List<TrendPoint>) {
                 }
                 for (run in runs) {
                     if (run.size == 1) {
+                        // A lone period (empty neighbours) still shows its middle half: a short upright band.
                         val i = run.single()
-                        drawCircle(line, radius = 3.dp.toPx(), center = Offset(x(i), y(points[i].mean!!)))
+                        val p = points[i]
+                        val half = 4.dp.toPx()
+                        val top = y(p.p75!!)
+                        drawRoundRect(
+                            line.copy(alpha = 0.2f),
+                            topLeft = Offset(x(i) - half, top),
+                            size = Size(2 * half, y(p.p25!!) - top),
+                            cornerRadius = CornerRadius(half),
+                        )
+                        drawCircle(line, radius = 3.dp.toPx(), center = Offset(x(i), y(p.mean!!)))
                         continue
                     }
                     val band = Path().apply {
