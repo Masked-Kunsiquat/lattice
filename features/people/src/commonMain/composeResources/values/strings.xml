@@ -17,13 +17,13 @@
     <string name="gift_idea">Idea</string>
     <string name="gift_bought">Bought</string>
     <string name="gift_given">Given</string>
-    <string name="stay_in_touch_off">Stay in touch: off</string>
     <string name="stay_in_touch_every_week">every week</string>
     <plurals name="stay_in_touch_every">
         <item quantity="one">every %1$d week</item>
         <item quantity="other">every %1$d weeks</item>
     </plurals>
-    <string name="stay_in_touch_last_with">last with %1$s</string>
+    <string name="stay_in_touch_next_by">next by %1$s</string>
+    <string name="stay_in_touch_due_now">due now</string>
     <string name="stay_in_touch_line">Stay in touch: %1$s</string>
     <plurals name="people_archived_count">
         <item quantity="one">Archived (%1$d)</item>
@@ -143,10 +143,7 @@
     <string name="person_edit">Edit person</string>
     <string name="person_delete_title">Delete %1$s?</string>
     <string name="person_delete_text">Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.</string>
-    <string name="section_gifts">Gifts</string>
-    <string name="section_add">Add</string>
     <string name="section_add_to">Add to %1$s</string>
-    <string name="section_add_gift">Add a gift idea</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="manage_labels">Manage labels</string>
@@ -209,4 +206,7 @@
     <string name="about_add_gift">Gift idea</string>
     <string name="detail_chip_sourced">%1$s ↗</string>
     <string name="detail_open_entry">Open entry</string>
+    <!-- The gifts card (#129) -->
+    <string name="gifts_title">Gift ideas</string>
+    <string name="gifts_given">Given · %1$d</string>
 </resources>

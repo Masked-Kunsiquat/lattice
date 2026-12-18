@@ -128,7 +128,7 @@ class RelationshipsContentTest {
             state(categories = emptyList(), stayInTouch = StayInTouchView(3, LocalDate(2026, 11, 28), LocalDate(2026, 12, 19), false)),
             actions,
         )
-        onNodeWithTag("section-stay-in-touch").assertTextEquals("Stay in touch: every 3 weeks · last with Nov 28").performClick()
+        onNodeWithTag("section-stay-in-touch").assertTextEquals("Stay in touch: every 3 weeks · next by Dec 19").performClick()
         onNodeWithTag("touch-every").assertIsSelected()
         onNodeWithTag("touch-weeks").assertTextContains("3")
 
@@ -152,10 +152,19 @@ class RelationshipsContentTest {
         assertEquals(listOf("setStayInTouch(null)", "setStayInTouch(2)"), actions.calls)
     }
 
-    @Test fun stayInTouchOffRowReadsOff() = runComposeUiTest {
+    /** Off, there is no card: the menu holds "Stay in touch…" (#129). */
+    @Test fun stayInTouchOffShowsNoCardAndOpensFromTheMenu() = runComposeUiTest {
         showPerson(state(categories = emptyList()))
-        onNodeWithTag("section-stay-in-touch").assertTextEquals("Stay in touch: off").performClick()
+        onNodeWithTag("section-stay-in-touch").assertDoesNotExist()
+        openMenu("menu-stay-in-touch")
         onNodeWithTag("touch-off").assertIsSelected()
+    }
+
+    @Test fun theMenuOffersStayInTouchOnlyWhileItIsOff() = runComposeUiTest {
+        showPerson(state(categories = emptyList(), stayInTouch = StayInTouchView(3, null, LocalDate(2026, 12, 19), false)))
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithTag("menu-add-link").assertExists()
+        onNodeWithTag("menu-stay-in-touch").assertDoesNotExist()
     }
 
     @Test fun manageCategoriesOpensCategories() = runComposeUiTest {

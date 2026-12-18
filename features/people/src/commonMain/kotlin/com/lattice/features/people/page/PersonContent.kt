@@ -1,7 +1,9 @@
 package com.lattice.features.people.page
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.runtime.rememberCoroutineScope
 import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
@@ -48,6 +50,7 @@ import com.lattice.features.people.PersonUiState
 import com.lattice.features.people.resources.menu_add_link
 import com.lattice.features.people.resources.menu_stay_in_touch
 import com.lattice.features.people.resources.person_more
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.delete
@@ -181,8 +184,8 @@ private fun memoryDialogSaver(state: PersonUiState): Saver<MemoryDialog?, Any> =
 )
 
 /**
- * The stateless person page: header, Dates, the visible categories, Gifts, Relationships, Stay in
- * touch, then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
+ * The stateless person page (#129): the profile header, the stat tiles, the About card, Gift ideas
+ * and Stay in touch (each only when it has something), then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
  * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
  * gift dialog as the repository would. [onManageLabels] and [onManageCategories] open the labels
  * and categories screens.
@@ -215,6 +218,9 @@ fun PersonContent(
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val cardPadding = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.tight)
     // Saveable (as kind and id), so a rotation keeps the dialog and what was typed in it.
     var dialog by rememberSaveable(stateSaver = memoryDialogSaver(state)) { mutableStateOf<MemoryDialog?>(null) }
 
@@ -287,7 +293,16 @@ fun PersonContent(
     ) { padding ->
         if (page != null) {
             val items = if (tab == 0) page.withHistory else page.mentionedIn
+            val hasGifts = memory != null && (memory.openGifts.isNotEmpty() || memory.giftHistory.isNotEmpty())
+            // The items above the tabs: header, tiles, then each card that is shown.
+            val tabsIndex = 2 + listOf(memory != null, hasGifts, state.stayInTouch != null).count { it }
+            val showWith = {
+                tab = 0
+                scope.launch { listState.animateScrollToItem(tabsIndex) }
+                Unit
+            }
             LazyColumn(
+                state = listState,
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -302,7 +317,7 @@ fun PersonContent(
                         onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
                     )
                 }
-                item(key = "tiles") { StatTiles(page, today, moodLine, onWith = { tab = 0 }) }
+                item(key = "tiles") { StatTiles(page, today, moodLine, onWith = showWith) }
                 if (memory != null) {
                     item(key = "about") {
                         AboutCard(
@@ -316,18 +331,25 @@ fun PersonContent(
                             onEditDate = { openDialog(MemoryDialog.EditDate(it)) },
                             onEditDetail = { openDialog(MemoryDialog.EditDetail(it)) },
                             onOpenEntry = onOpenEntry,
-                            modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.tight),
+                            modifier = cardPadding,
                         )
                     }
-                    giftsSection(
-                        memory.openGifts,
-                        memory.giftHistory,
-                        onAdd = { openDialog(MemoryDialog.AddGift) },
-                        onEdit = { openDialog(MemoryDialog.EditGift(it)) },
-                        onStep = actions::setGiftStatus,
-                    )
+                    if (hasGifts) {
+                        item(key = "gifts") {
+                            GiftsCard(
+                                open = memory.openGifts,
+                                given = memory.giftHistory,
+                                onAdd = { openDialog(MemoryDialog.AddGift) },
+                                onEdit = { openDialog(MemoryDialog.EditGift(it)) },
+                                onStep = actions::setGiftStatus,
+                                modifier = cardPadding,
+                            )
+                        }
+                    }
                 }
-                stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
+                state.stayInTouch?.let { view ->
+                    item(key = "stay-in-touch") { StayInTouchCard(view, onEdit = { openDialog(MemoryDialog.StayInTouch) }, modifier = cardPadding) }
+                }
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
                         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })

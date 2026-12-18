@@ -3,6 +3,8 @@ package com.lattice.features.people.page
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -10,7 +12,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,11 +52,12 @@ class PersonContentTest {
             tall = true,
         )
         val tags = listOf("section-tiles", "section-about", "date-1", "about-category-1", "about-category-2", "section-gifts", "section-stay-in-touch", "section-tabs")
+        onNode(hasText("Gift ideas") and hasAnyAncestor(hasTestTag("section-gifts"))).assertExists()
         val tops = tags.map { onNodeWithTag(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops, "section tops $tops")
         assertEquals(tops.size, tops.toSet().size)
         onNodeWithText("Birthday · Mar 14 (in 100 days) · turns 37", substring = true).assertExists()
-        onNodeWithText("Stay in touch: every 3 weeks · last with Nov 28").assertExists()
+        onNodeWithText("Stay in touch: every 3 weeks · next by Dec 19").assertExists()
     }
 
     /** Nothing noted yet: one line instead of a stack of empty sections; "+" holds the rest (#129). */
@@ -207,9 +209,37 @@ class PersonContentTest {
         )
         onNodeWithTag("gift-step-1").assertTextContains("Mark bought").performClick()
         onNodeWithTag("gift-step-2").assertTextContains("Mark given").performClick()
-        onNodeWithTag("gift-step-3").assertDoesNotExist()
         waitForIdle()
         assertEquals(listOf("setGiftStatus(1,BOUGHT)", "setGiftStatus(2,GIVEN)"), actions.calls)
+        // Given gifts fold away under "Given · 1"; open, they show with no step.
+        onNodeWithTag("gift-3").assertDoesNotExist()
+        onNodeWithTag("gifts-given").assertExists()
+        onNodeWithText("Given · 1").performClick()
+        onNodeWithTag("gift-3").assertExists()
+        onNodeWithTag("gift-step-3").assertDoesNotExist()
+    }
+
+    @Test fun noGiftsCardWithoutGifts() = runComposeUiTest {
+        show(state())
+        onNodeWithTag("section-gifts").assertDoesNotExist()
+        onNodeWithText("Gift ideas").assertDoesNotExist()
+    }
+
+    @Test fun theGiftsCardsPlusAddsAGift() = runComposeUiTest {
+        val actions = RecordingActions()
+        show(state(openGifts = listOf(gift(1, "Cookbook", GiftStatus.IDEA))), actions)
+        onNodeWithContentDescription("Add to Gift ideas").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("Add a gift idea") >= 1 }
+    }
+
+    /** "Days with" scrolls the page down to the With them list (#129). */
+    @Test fun aTileScrollsToTheTabs() = runComposeUiTest {
+        val notes = (1L..25L).map { detail(it, NOTES.id, "Note $it") }
+        show(state(categories = listOf(CategoryDetails(NOTES, notes))))
+        onNodeWithTag("section-tabs").assertDoesNotExist()
+        onNodeWithTag("tile-days-with").performClick()
+        waitForIdle()
+        onNodeWithTag("section-tabs").assertIsDisplayed()
     }
 
     @Test fun deletePersonDialogSaysWhatIsLost() = runComposeUiTest {

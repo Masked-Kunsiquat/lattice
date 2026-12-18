@@ -6,6 +6,8 @@ import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.features.people.resources.stay_in_touch_due_now
+import com.lattice.features.people.resources.stay_in_touch_next_by
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.date_today
@@ -14,10 +16,8 @@ import com.lattice.features.people.resources.date_years
 import com.lattice.features.people.resources.gift_idea
 import com.lattice.features.people.resources.gift_bought
 import com.lattice.features.people.resources.gift_given
-import com.lattice.features.people.resources.stay_in_touch_off
 import com.lattice.features.people.resources.stay_in_touch_every
 import com.lattice.features.people.resources.stay_in_touch_every_week
-import com.lattice.features.people.resources.stay_in_touch_last_with
 import com.lattice.features.people.resources.stay_in_touch_line
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -83,16 +83,15 @@ internal fun formatGiftRow(gift: Gift): String {
     return listOfNotNull(gift.status.label(), gift.text, gift.occasion, date).joinToString(" · ")
 }
 
-/** `Stay in touch: every 3 weeks · last with Nov 28`, or `Stay in touch: off`. */
+/** `Stay in touch: every 3 weeks · next by Dec 19`, or `… · due now` once it is due. */
 @Composable
-internal fun formatStayInTouch(view: StayInTouchView?): String {
-    if (view == null) return stringResource(Res.string.stay_in_touch_off)
+internal fun formatStayInTouch(view: StayInTouchView): String {
     // 1 is its own phrase. The plural keeps the number in every form: a locale's "one" can be 21 (Russian).
     val every = if (view.everyWeeks == 1) {
         stringResource(Res.string.stay_in_touch_every_week)
     } else {
         pluralStringResource(Res.plurals.stay_in_touch_every, view.everyWeeks, view.everyWeeks)
     }
-    val last = view.lastWith?.let { " · " + stringResource(Res.string.stay_in_touch_last_with, formatShortDate(it)) }.orEmpty()
-    return stringResource(Res.string.stay_in_touch_line, every + last)
+    val next = if (view.due) stringResource(Res.string.stay_in_touch_due_now) else stringResource(Res.string.stay_in_touch_next_by, formatShortDate(view.dueOn))
+    return stringResource(Res.string.stay_in_touch_line, "$every · $next")
 }
