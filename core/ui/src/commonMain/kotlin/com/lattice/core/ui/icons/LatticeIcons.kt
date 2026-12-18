@@ -1,0 +1,51 @@
+package com.lattice.core.ui.icons
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.painter.Painter
+import com.lattice.core.ui.resources.Res
+import com.lattice.core.ui.resources.add
+import com.lattice.core.ui.resources.arrow_back
+import com.lattice.core.ui.resources.book_2
+import com.lattice.core.ui.resources.book_2_filled
+import com.lattice.core.ui.resources.chevron_left
+import com.lattice.core.ui.resources.chevron_right
+import com.lattice.core.ui.resources.close
+import com.lattice.core.ui.resources.edit
+import com.lattice.core.ui.resources.expand_more
+import com.lattice.core.ui.resources.group
+import com.lattice.core.ui.resources.group_filled
+import com.lattice.core.ui.resources.info
+import com.lattice.core.ui.resources.insights
+import com.lattice.core.ui.resources.insights_filled
+import com.lattice.core.ui.resources.more_vert
+import com.lattice.core.ui.resources.search
+import com.lattice.core.ui.resources.settings
+import com.lattice.core.ui.resources.settings_filled
+import org.jetbrains.compose.resources.painterResource
+
+/**
+ * The app's own icons (#123): Material Symbols Rounded vectors in core/ui's compose resources
+ * (`tools/fetch_icons.py`; see `MATERIAL_SYMBOLS_NOTICE.md`). Trackers and mood faces stay emoji:
+ * they are content. An icon-only button gives [androidx.compose.material3.Icon] a content
+ * description; an icon beside text that says the same is decorative (`null`).
+ */
+object LatticeIcons {
+    val Back: Painter @Composable get() = painterResource(Res.drawable.arrow_back)
+    val Close: Painter @Composable get() = painterResource(Res.drawable.close)
+    val More: Painter @Composable get() = painterResource(Res.drawable.more_vert)
+    val Search: Painter @Composable get() = painterResource(Res.drawable.search)
+    val Edit: Painter @Composable get() = painterResource(Res.drawable.edit)
+    val Add: Painter @Composable get() = painterResource(Res.drawable.add)
+    val Info: Painter @Composable get() = painterResource(Res.drawable.info)
+    val ExpandMore: Painter @Composable get() = painterResource(Res.drawable.expand_more)
+    val ChevronLeft: Painter @Composable get() = painterResource(Res.drawable.chevron_left)
+    val ChevronRight: Painter @Composable get() = painterResource(Res.drawable.chevron_right)
+    val Journal: Painter @Composable get() = painterResource(Res.drawable.book_2)
+    val JournalFilled: Painter @Composable get() = painterResource(Res.drawable.book_2_filled)
+    val People: Painter @Composable get() = painterResource(Res.drawable.group)
+    val PeopleFilled: Painter @Composable get() = painterResource(Res.drawable.group_filled)
+    val Insights: Painter @Composable get() = painterResource(Res.drawable.insights)
+    val InsightsFilled: Painter @Composable get() = painterResource(Res.drawable.insights_filled)
+    val Settings: Painter @Composable get() = painterResource(Res.drawable.settings)
+    val SettingsFilled: Painter @Composable get() = painterResource(Res.drawable.settings_filled)
+}
