@@ -12,9 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
@@ -72,13 +74,9 @@ internal fun MoodCalendar(year: Int, years: IntRange, calendar: Map<LocalDate, F
             )
             val previous = stringResource(Res.string.insights_previous_year)
             val next = stringResource(Res.string.insights_next_year)
-            TextButton(onClick = { onYear(year - 1) }, enabled = year > years.first, modifier = Modifier.semantics { contentDescription = previous }) {
-                Text("‹", style = MaterialTheme.typography.titleLarge)
-            }
+            IconButton(onClick = { onYear(year - 1) }, enabled = year > years.first) { Icon(LatticeIcons.ChevronLeft, contentDescription = previous) }
             Text("$year", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = { onYear(year + 1) }, enabled = year < years.last, modifier = Modifier.semantics { contentDescription = next }) {
-                Text("›", style = MaterialTheme.typography.titleLarge)
-            }
+            IconButton(onClick = { onYear(year + 1) }, enabled = year < years.last) { Icon(LatticeIcons.ChevronRight, contentDescription = next) }
         }
         Row(Modifier.fillMaxWidth()) {
             for (initial in stringArrayResource(Res.array.insights_month_initials)) {

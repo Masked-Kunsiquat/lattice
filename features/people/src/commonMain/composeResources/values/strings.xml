@@ -60,7 +60,7 @@
     <string name="categories_title">Categories</string>
     <string name="categories_hidden_hint">Hidden categories keep their details but don't show on person pages.</string>
     <string name="categories_count_failed">Could not check what is in "%1$s". Nothing was deleted.</string>
-    <string name="categories_add_button">+ Add category</string>
+    <string name="categories_add_button">Add category</string>
     <string name="categories_add">Add category</string>
     <string name="categories_rename">Rename category</string>
     <string name="categories_delete_text">The details are removed from every person's page. Your entries stay as they are.</string>
@@ -76,7 +76,7 @@
     <!-- Labels -->
     <string name="labels_title">Labels</string>
     <string name="rename">Rename</string>
-    <string name="labels_add_button">+ Add label</string>
+    <string name="labels_add_button">Add label</string>
     <string name="labels_add">Add label</string>
     <string name="labels_rename">Rename label</string>
     <string name="labels_delete_title">Delete "%1$s"?</string>
@@ -125,6 +125,7 @@
     <string name="person_archived">Archived</string>
     <!-- Person page -->
     <string name="edit">Edit</string>
+    <string name="person_more">More</string>
     <string name="person_archive">Archive</string>
     <string name="person_unarchive">Unarchive</string>
     <plurals name="person_tab_with">
@@ -147,12 +148,12 @@
     <string name="person_delete_text">Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.</string>
     <string name="section_dates">Dates</string>
     <string name="section_gifts">Gifts</string>
-    <string name="section_add">+ Add</string>
-    <string name="section_add_date">+ Add a date</string>
-    <string name="section_add_to">+ Add to %1$s</string>
-    <string name="section_add_gift">+ Add a gift idea</string>
-    <string name="section_add_label">+ Add label</string>
-    <string name="section_add_link">+ Add link</string>
+    <string name="section_add">Add</string>
+    <string name="section_add_date">Add a date</string>
+    <string name="section_add_to">Add to %1$s</string>
+    <string name="section_add_gift">Add a gift idea</string>
+    <string name="section_add_label">Add label</string>
+    <string name="section_add_link">Add link</string>
     <string name="move_up">↑ Up</string>
     <string name="move_down">↓ Down</string>
     <string name="manage_labels">Manage labels</string>

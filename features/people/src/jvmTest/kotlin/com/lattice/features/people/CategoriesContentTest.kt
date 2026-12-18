@@ -60,7 +60,7 @@ class CategoriesContentTest {
     /** #119 minor: a refusal reaches the open dialog as its sentence. */
     @Test fun aMessageShowsInTheAddDialog() = runComposeUiTest {
         show(RecordingCategories(), message = InputProblem.CATEGORY_TAKEN.text())
-        onNodeWithText("+ Add category").performClick()
+        onNodeWithText("Add category").performClick()
         waitForIdle()
         onNodeWithText("There is already a category with that name.").assertExists()
     }

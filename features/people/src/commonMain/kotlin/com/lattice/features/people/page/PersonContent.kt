@@ -1,7 +1,10 @@
 package com.lattice.features.people.page
 
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import com.lattice.core.data.insights.MIN_DAYS
 import com.lattice.core.data.insights.PersonLine
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.signedTenths
 import com.lattice.core.ui.text.text
@@ -19,7 +22,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import com.lattice.features.people.resources.person_mood_days
 import com.lattice.features.people.resources.person_mood_thin
 import com.lattice.features.people.resources.person_mood_unclear
 import com.lattice.features.people.resources.person_mood_worse
+import com.lattice.features.people.resources.person_more
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.delete
@@ -261,7 +264,7 @@ fun PersonContent(
         snackbarHost = { SnackbarHost(snackbar) },
         actions = {
             if (page != null) {
-                TextButton(onClick = { menuOpen = true }) { Text("⋮") }
+                IconButton(onClick = { menuOpen = true }) { Icon(LatticeIcons.More, contentDescription = stringResource(Res.string.person_more)) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text(stringResource(Res.string.edit)) }, onClick = {
                         menuOpen = false; actions.clearEditError(); editing = true

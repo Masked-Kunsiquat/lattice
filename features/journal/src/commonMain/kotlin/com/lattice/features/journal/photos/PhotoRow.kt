@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.photo
@@ -82,7 +84,7 @@ internal fun PhotoRow(
                         modifier = Modifier.align(Alignment.TopEnd).semantics { contentDescription = removeLabel },
                     ) {
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)) {
-                            Text("\u2715", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelLarge)
+                            Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.padding(4.dp).size(16.dp))
                         }
                     }
                 }

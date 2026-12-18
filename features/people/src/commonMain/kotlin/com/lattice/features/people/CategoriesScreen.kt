@@ -1,5 +1,6 @@
 package com.lattice.features.people
 
+import com.lattice.core.ui.components.AddButton
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import com.lattice.features.people.resources.people_could_not_save
@@ -244,10 +245,11 @@ fun CategoriesContent(
                 )
             }
             item(key = "add") {
-                TextButton(
+                AddButton(
+                    stringResource(Res.string.categories_add_button),
                     onClick = { open(CategoryDialog.Add) },
                     modifier = Modifier.testTag("categories-add").padding(horizontal = 4.dp),
-                ) { Text(stringResource(Res.string.categories_add_button)) }
+                )
             }
         }
     }

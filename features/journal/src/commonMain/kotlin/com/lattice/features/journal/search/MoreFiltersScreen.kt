@@ -7,15 +7,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -40,6 +44,7 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -188,10 +193,14 @@ internal fun MoreFiltersContent(
                         selected = true,
                         onClick = { onEdit { it.minusTracker(c.trackerId) } },
                         label = { Text(trackerChipLabel(c, state.trackers.firstOrNull { it.id == c.trackerId })) },
-                        trailingIcon = { Text("×") },
+                        trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
                     )
                 }
-                AssistChip(onClick = { addingTracker = true }, label = { Text(stringResource(Res.string.tracker_add_button)) })
+                AssistChip(
+                    onClick = { addingTracker = true },
+                    label = { Text(stringResource(Res.string.tracker_add_button)) },
+                    leadingIcon = { Icon(LatticeIcons.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                )
             }
 
             // The draft's own too: one no entry uses any more (or a list that failed to load) must still show, to be removed.

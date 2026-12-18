@@ -31,6 +31,7 @@ import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.ui.components.AddButton
 import com.lattice.core.ui.components.emoji
 import com.lattice.features.people.formatDate
 import com.lattice.features.people.formatDateRow
@@ -205,8 +206,8 @@ internal fun LazyListScope.relationshipsSection(
     }
     item(key = "relationships-add") {
         Row(modifier = Modifier.padding(horizontal = 4.dp)) {
-            TextButton(onClick = onAddLabel, modifier = Modifier.testTag("add-label")) { Text(stringResource(Res.string.section_add_label)) }
-            TextButton(onClick = onAddLink, modifier = Modifier.testTag("add-link")) { Text(stringResource(Res.string.section_add_link)) }
+            AddButton(stringResource(Res.string.section_add_label), onClick = onAddLabel, modifier = Modifier.testTag("add-label"))
+            AddButton(stringResource(Res.string.section_add_link), onClick = onAddLink, modifier = Modifier.testTag("add-link"))
         }
     }
 }
@@ -242,13 +243,13 @@ private fun SectionHeader(title: String, tag: String, addTag: String, onAdd: () 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        TextButton(onClick = onAdd, modifier = Modifier.testTag(addTag)) { Text(stringResource(Res.string.section_add)) }
+        AddButton(stringResource(Res.string.section_add), onClick = onAdd, modifier = Modifier.testTag(addTag))
     }
 }
 
 @Composable
 private fun AddRow(text: String, tag: String, onAdd: () -> Unit) {
-    TextButton(onClick = onAdd, modifier = Modifier.testTag(tag).padding(horizontal = 4.dp)) { Text(text) }
+    AddButton(text, onClick = onAdd, modifier = Modifier.testTag(tag).padding(horizontal = 4.dp))
 }
 
 /** Name, handles, the person's labels and links ("Jo (mom) ›"), last with, archived. */
