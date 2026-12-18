@@ -1,5 +1,6 @@
 package com.lattice.features.people
 
+import com.lattice.core.ui.components.AddButton
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import com.lattice.features.people.resources.people_could_not_save
@@ -200,9 +201,7 @@ fun LabelsContent(
                 }
             }
             item(key = "add") {
-                TextButton(onClick = { open(LabelDialog.Add) }, modifier = Modifier.testTag("labels-add").padding(horizontal = 4.dp)) {
-                    Text(stringResource(Res.string.labels_add_button))
-                }
+                AddButton(stringResource(Res.string.labels_add_button), onClick = { open(LabelDialog.Add) }, modifier = Modifier.testTag("labels-add").padding(horizontal = 4.dp))
             }
         }
     }

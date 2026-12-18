@@ -1,5 +1,9 @@
 package com.lattice.features.settings.daylio
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.daylio_attachments_text
@@ -310,7 +314,10 @@ private fun ActivityLine(
 private fun ChoiceMenu(label: String, options: List<Pair<String, ActivityChoice>>, onPick: (ActivityChoice) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) { Text("$label ▾", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        OutlinedButton(onClick = { open = true }) {
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(LatticeIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((text, choice) in options) {
                 DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(choice) })

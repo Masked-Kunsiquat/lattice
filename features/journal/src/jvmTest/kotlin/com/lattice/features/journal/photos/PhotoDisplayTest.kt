@@ -183,7 +183,7 @@ class PhotoDisplayTest {
     @Test fun viewerHasNoShareAction() = runComposeUiTest {
         setContent { LatticeTheme { PhotoViewerContent(photos(2), initialIndex = 0, onBack = {}, image = fake) } }
         onNodeWithContentDescription("Photo 1 of 2").assertIsDisplayed()
-        onNodeWithText("Back").assertExists()
+        onNodeWithContentDescription("Back").assertExists()
         onAllNodes(hasText("Share", substring = true, ignoreCase = true)).assertCountEquals(0)
         onAllNodes(hasContentDescription("Share", substring = true, ignoreCase = true)).assertCountEquals(0)
     }

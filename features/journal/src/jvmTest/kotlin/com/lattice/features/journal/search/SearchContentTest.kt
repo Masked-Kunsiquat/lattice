@@ -11,8 +11,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
+import kotlin.test.assertEquals
 import kotlinx.serialization.json.Json
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
@@ -27,7 +29,6 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
@@ -138,7 +139,7 @@ class SearchContentTest {
 
     @Test fun plusFilterOpensTheMenu() = runComposeUiTest {
         show(SearchUiState())
-        onNodeWithText("+ Filter").performClick()
+        onNodeWithText("Filter").performClick()
         listOf("Person", "Mood", "Place", "Kind", "Dates").forEach { onNodeWithText(it).assertExists() }
     }
 
@@ -150,7 +151,7 @@ class SearchContentTest {
 
     @Test fun aDatePresetSetsTheRange() = runComposeUiTest {
         show(SearchUiState())
-        onNodeWithText("+ Filter").performClick()
+        onNodeWithText("Filter").performClick()
         onNodeWithText("Dates").performClick()
         onNodeWithText("Last 7 days").performClick()
         assertEquals(LocalDate(2026, 12, 4), filters.single().dates?.from)
@@ -162,6 +163,9 @@ class SearchContentTest {
         val chip = onNode(hasText("~cafe", substring = true))
         chip.assert(SemanticsMatcher("click label is Remove ~cafe") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Remove ~cafe" })
         chip.assert(SemanticsMatcher("no ×") { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().none { "×" in it.text } })
+        // Icons now (#123): no glyph is left anywhere, and "Filter" lost its "+ ".
+        assertEquals(0, onAllNodesWithText("×", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, "×")
+        onNodeWithText("+ Filter").assertDoesNotExist()
     }
 
     @Test fun aLongPasteIsCutNotRefused() = runComposeUiTest {
