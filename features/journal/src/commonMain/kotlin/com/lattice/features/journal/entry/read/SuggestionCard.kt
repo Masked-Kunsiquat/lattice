@@ -14,6 +14,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,9 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ai.GroundedSuggestion
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.edit
@@ -69,10 +71,9 @@ internal fun SuggestionCard(
             val dismissAll = stringResource(Res.string.suggestions_dismiss)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.suggestions_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                TextButton(
-                    onClick = actions.onDismissCard,
-                    modifier = Modifier.testTag("suggestion-card-dismiss").semantics { contentDescription = dismissAll },
-                ) { Text("×") }
+                IconButton(onClick = actions.onDismissCard, modifier = Modifier.testTag("suggestion-card-dismiss")) {
+                    Icon(LatticeIcons.Close, contentDescription = dismissAll)
+                }
             }
             when (state) {
                 SuggestionCardState.Hidden -> Unit
@@ -154,10 +155,9 @@ private fun SuggestionRow(
                 TextButton(onClick = { editing = true }, modifier = Modifier.testTag("$tag-edit")) { Text(stringResource(Res.string.edit)) }
             }
             val dismissOne = stringResource(Res.string.suggestion_dismiss)
-            TextButton(
-                onClick = { actions.onDismiss(personId, item) },
-                modifier = Modifier.testTag("$tag-dismiss").semantics { contentDescription = dismissOne },
-            ) { Text("×") }
+            IconButton(onClick = { actions.onDismiss(personId, item) }, modifier = Modifier.testTag("$tag-dismiss")) {
+                Icon(LatticeIcons.Close, contentDescription = dismissOne)
+            }
         }
     }
 }

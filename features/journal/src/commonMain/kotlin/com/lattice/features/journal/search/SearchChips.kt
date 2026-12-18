@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import com.lattice.core.data.db.EntryKind
@@ -27,6 +30,7 @@ import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.entry.formatDate
 import kotlinx.datetime.LocalDate
@@ -115,12 +119,16 @@ internal fun SearchChips(
                 onClick = { onFilter(chip.without) },
                 label = { Text(chip.label) },
                 // Read as "Remove …", not "times".
-                trailingIcon = { Text("×", Modifier.clearAndSetSemantics { }) },
+                trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
                 modifier = Modifier.semantics { onClick(label = remove) { onFilter(chip.without); true } },
             )
         }
         Box {
-            AssistChip(onClick = { menu = true }, label = { Text(stringResource(Res.string.chip_add_filter)) })
+            AssistChip(
+                onClick = { menu = true },
+                label = { Text(stringResource(Res.string.chip_add_filter)) },
+                leadingIcon = { Icon(LatticeIcons.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+            )
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 listOf(stringResource(Res.string.filter_person) to Picker.PERSON, stringResource(Res.string.filter_mood) to Picker.MOOD, stringResource(Res.string.filter_place) to Picker.PLACE, stringResource(Res.string.filter_kind) to Picker.KIND, stringResource(Res.string.filter_dates) to Picker.DATES)
                     .forEach { (label, picker) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onPick(picker) }) }

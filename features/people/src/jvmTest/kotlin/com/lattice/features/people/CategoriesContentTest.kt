@@ -2,9 +2,11 @@ package com.lattice.features.people
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -60,9 +62,19 @@ class CategoriesContentTest {
     /** #119 minor: a refusal reaches the open dialog as its sentence. */
     @Test fun aMessageShowsInTheAddDialog() = runComposeUiTest {
         show(RecordingCategories(), message = InputProblem.CATEGORY_TAKEN.text())
-        onNodeWithText("+ Add category").performClick()
+        onNodeWithText("Add category").performClick()
         waitForIdle()
         onNodeWithText("There is already a category with that name.").assertExists()
+    }
+
+    /** The reorder buttons are arrow icons read as "Move up" and "Move down" (#123), not "↑ Up" text. */
+    @Test fun theMoveButtonsAreLabelledIcons() = runComposeUiTest {
+        val actions = RecordingCategories()
+        show(actions)
+        onNodeWithTag("category-down-${NOTES.id}").assertContentDescriptionEquals("Move down").performClick()
+        onNodeWithTag("category-up-${LIKES.id}").assertContentDescriptionEquals("Move up")
+        assertEquals(0, onAllNodesWithText("\u2191", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodesWithText("\u2193", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun categoriesBuiltInHasNoDelete() = runComposeUiTest {

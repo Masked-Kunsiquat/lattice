@@ -50,6 +50,8 @@
     <string name="tracker_restore">Restore</string>
     <string name="tracker_edit_title">Edit tracker</string>
     <string name="tracker_edit">Edit</string>
+    <string name="tracker_move_up">Move up</string>
+    <string name="tracker_move_down">Move down</string>
     <string name="tracker_kind_toggle">toggle</string>
     <string name="tracker_kind_count">count</string>
     <string name="tracker_kind_value">value</string>

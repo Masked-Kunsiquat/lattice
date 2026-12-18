@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +32,7 @@ class PhotoRowTest {
                 )
             }
         }
+        assertEquals(0, onAllNodesWithText("\u2715", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, "\u2715") // an icon now (#123)
         onNodeWithContentDescription("Remove photo 1 of 2").performClick()
         onNodeWithText("Remove this photo?").assertExists()
         onNodeWithText("Cancel").performClick()
@@ -50,6 +52,7 @@ class PhotoRowTest {
                 PhotoRow(photos = emptyList(), adding = false, onAdd = onAdd, onRemove = {}, thumb = { _, _ -> })
             }
         }
+        assertEquals(0, onAllNodesWithText("+", useUnmergedTree = true).fetchSemanticsNodes().size) // an icon now (#123)
         onNodeWithContentDescription("Add photos").performClick()
         assertEquals(1, adds)
         onAdd = null

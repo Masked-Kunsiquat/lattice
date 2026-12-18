@@ -1,12 +1,15 @@
 package com.lattice.features.journal.search
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,10 +28,10 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
 import com.lattice.core.ui.theme.LatticeTheme
+import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
 import com.lattice.features.journal.composed
 import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class MoreFiltersContentTest {
@@ -115,6 +118,10 @@ class MoreFiltersContentTest {
 
     @Test fun aTrackerConditionShowsWithItsX() = runComposeUiTest {
         show(MoreFiltersUiState(draft = SearchFilter(trackers = listOf(TrackerCondition(2, TrackerTest.Had))), trackers = listOf(sleep, coffee)))
+        assertEquals(0, onAllNodesWithText("×", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, "×") // an icon now (#123)
+        onNodeWithText("Add tracker").assertExists()
+        // Read as "Remove …" like the search chips, now that the × is a silent icon.
+        onNode(hasText("☕ Coffee", substring = true)).assert(SemanticsMatcher("click label starts Remove") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Remove ☕ Coffee") == true })
         onNodeWithText("☕ Coffee", substring = true).performScrollTo().performClick()
         assertEquals(emptyList(), draft.trackers)
     }

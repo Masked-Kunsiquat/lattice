@@ -18,6 +18,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -37,7 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.ui.components.FoldButton
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.features.settings.resources.tracker_move_down
+import com.lattice.features.settings.resources.tracker_move_up
 import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.cancel
@@ -90,7 +96,7 @@ fun TrackerBoardEditor(
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearError(); adding = true },
                 text = { Text(stringResource(Res.string.tracker_add)) },
-                icon = { Text("+") },
+                icon = { Icon(LatticeIcons.Add, contentDescription = null) },
             )
         },
     ) { padding ->
@@ -125,9 +131,11 @@ fun TrackerBoardEditor(
             }
             if (state.archived.isNotEmpty()) {
                 item(key = "archived-header") {
-                    TextButton(onClick = { archivedOpen = !archivedOpen }) {
-                        Text((if (archivedOpen) "▾ " else "▸ ") + pluralStringResource(Res.plurals.tracker_archived_count, state.archived.size, state.archived.size))
-                    }
+                    FoldButton(
+                        pluralStringResource(Res.plurals.tracker_archived_count, state.archived.size, state.archived.size),
+                        open = archivedOpen,
+                        onToggle = { archivedOpen = !archivedOpen },
+                    )
                 }
                 if (archivedOpen) {
                     items(state.archived, key = { it.id }) { t ->
@@ -172,7 +180,7 @@ fun TrackerBoardEditor(
 }
 
 @Composable
-private fun TrackerRow(
+internal fun TrackerRow(
     tracker: TrackerEntity,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -201,8 +209,8 @@ private fun TrackerRow(
                 )
             }
             if (showMoves) {
-                TextButton(onClick = onUp, enabled = canMoveUp) { Text("↑") }
-                TextButton(onClick = onDown, enabled = canMoveDown) { Text("↓") }
+                IconButton(onClick = onUp, enabled = canMoveUp) { Icon(LatticeIcons.MoveUp, contentDescription = stringResource(Res.string.tracker_move_up)) }
+                IconButton(onClick = onDown, enabled = canMoveDown) { Icon(LatticeIcons.MoveDown, contentDescription = stringResource(Res.string.tracker_move_down)) }
             }
         }
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {

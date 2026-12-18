@@ -2,6 +2,8 @@
 <resources>
     <string name="cancel">Cancel</string>
     <string name="back">Back</string>
+    <string name="fold_expanded">Expanded</string>
+    <string name="fold_collapsed">Collapsed</string>
     <string name="face_awful">Awful</string>
     <string name="face_bad">Bad</string>
     <string name="face_meh">Meh</string>

@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -70,6 +71,8 @@ class SuggestionCardTest {
         onNodeWithText("Details for Sam?").assertExists()
         onNodeWithText("Details for Zoe?").assertExists()
         onNodeWithText("loves figs").assertExists()
+        assertEquals(0, onAllNodesWithText("×", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, "×") // icons now (#123)
+        onNodeWithContentDescription("Dismiss suggestions").assertExists()
 
         // Save as suggested.
         onNodeWithTag("${tag(7, figs)}-save").performClick()

@@ -14,7 +14,7 @@
     <string name="dates_last_30">Last 30 days</string>
     <string name="dates_this_year">This year</string>
     <string name="chip_remove">Remove %1$s</string>
-    <string name="chip_add_filter">+ Filter</string>
+    <string name="chip_add_filter">Filter</string>
     <string name="filter_person">Person</string>
     <string name="filter_mood">Mood</string>
     <string name="filter_place">Place</string>
@@ -58,7 +58,7 @@
     <string name="mood_to_label">To mood</string>
     <string name="mood_any">Any mood</string>
     <string name="section_trackers">Trackers</string>
-    <string name="tracker_add_button">+ Add tracker</string>
+    <string name="tracker_add_button">Add tracker</string>
     <string name="section_places">Places</string>
     <string name="section_contexts">Contexts</string>
     <string name="contexts_none">No contexts yet. Add +context to an entry.</string>

@@ -2,6 +2,7 @@ package com.lattice.features.people.page
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
@@ -53,11 +54,11 @@ class PersonContentTest {
 
     @Test fun emptySectionShowsOnlyAddRow() = runComposeUiTest {
         show(state())
-        onNodeWithText("+ Add a date").assertExists()
-        onNodeWithText("+ Add to Notes").assertExists()
-        onNodeWithText("+ Add to Likes").assertExists()
-        onNodeWithText("+ Add a gift idea").assertExists()
-        // No separate header or header "+ Add" for an empty section.
+        onNodeWithText("Add a date").assertExists()
+        onNodeWithText("Add to Notes").assertExists()
+        onNodeWithText("Add to Likes").assertExists()
+        onNodeWithText("Add a gift idea").assertExists()
+        // No separate header or header "Add" for an empty section.
         onNodeWithText("Dates").assertDoesNotExist()
         onNodeWithTag("add-dates").assertDoesNotExist()
         onNodeWithText("Gifts").assertDoesNotExist()
@@ -168,7 +169,8 @@ class PersonContentTest {
 
     @Test fun deletePersonDialogSaysWhatIsLost() = runComposeUiTest {
         show(state())
-        onNodeWithText("⋮").performClick()
+        onNodeWithText("⋮").assertDoesNotExist() // an icon now (#123)
+        onNodeWithContentDescription("More").performClick()
         onNodeWithText("Delete").performClick()
         onNodeWithText("Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too.", substring = true).assertExists()
         onNodeWithText("Their entries are kept.", substring = true).assertExists()
@@ -194,20 +196,20 @@ class PersonContentTest {
 
     @Test fun giftHintShownWhenGivenBefore() = runComposeUiTest {
         show(state(), RecordingActions(given = listOf("a", "b", "c")))
-        onNodeWithText("+ Add a gift idea").performClick()
+        onNodeWithText("Add a gift idea").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("You've given Sam: a, b, c") == 1 }
     }
 
     @Test fun noGiftHintWhenNothingGiven() = runComposeUiTest {
         show(state(), RecordingActions())
-        onNodeWithText("+ Add a gift idea").performClick()
+        onNodeWithText("Add a gift idea").performClick()
         waitForIdle()
         onNodeWithText("You've given", substring = true).assertDoesNotExist()
     }
 
     @Test fun birthdayHeadsUpPrefillsThree() = runComposeUiTest {
         show(state())
-        onNodeWithText("+ Add a date").performClick()
+        onNodeWithText("Add a date").performClick()
         onNodeWithTag("date-heads-up").assertTextContains("0")
         onNodeWithText("Birthday").performClick()
         onNodeWithTag("date-heads-up").assertTextContains("3")
@@ -215,7 +217,7 @@ class PersonContentTest {
 
     @Test fun anEditedHeadsUpSurvivesALabelChange() = runComposeUiTest {
         show(state())
-        onNodeWithText("+ Add a date").performClick()
+        onNodeWithText("Add a date").performClick()
         onNodeWithTag("date-heads-up").performTextReplacement("10")
         onNodeWithText("Birthday").performClick()
         onNodeWithTag("date-heads-up").assertTextContains("10")

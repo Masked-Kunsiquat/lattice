@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -129,6 +131,8 @@ class EntryContentTest {
 
     @Test fun editButtonOpensEditor() = runComposeUiTest {
         val r = show()
+        onNodeWithContentDescription("Edit").assertExists()
+        assertEquals(0, onAllNodesWithText("\u270E", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size) // an icon now (#123)
         onNodeWithTag("edit").performClick()
         waitForIdle()
         assertEquals(1, r.edits.size)

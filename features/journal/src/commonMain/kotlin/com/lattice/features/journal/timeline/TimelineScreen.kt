@@ -1,9 +1,7 @@
 package com.lattice.features.journal.timeline
 
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +26,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
@@ -71,7 +70,7 @@ internal fun TimelineContent(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onWrite, text = { Text(stringResource(Res.string.timeline_write)) }, icon = { Text("\u270D\uFE0F") })
+            ExtendedFloatingActionButton(onClick = onWrite, text = { Text(stringResource(Res.string.timeline_write)) }, icon = { Icon(LatticeIcons.Edit, contentDescription = null) })
         },
     ) { padding ->
         LazyColumn(
@@ -84,9 +83,7 @@ internal fun TimelineContent(
                     val searchLabel = stringResource(Res.string.timeline_search)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(Res.string.timeline_how_are_you), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onSearch, modifier = Modifier.semantics { contentDescription = searchLabel }) {
-                            Text("\uD83D\uDD0D", Modifier.clearAndSetSemantics { })
-                        }
+                        IconButton(onClick = onSearch) { Icon(LatticeIcons.Search, contentDescription = searchLabel) }
                     }
                     MoodFaces(selected = null, onSelect = onFace)
                 }

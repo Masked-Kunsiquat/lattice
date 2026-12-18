@@ -7,15 +7,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -31,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
@@ -40,7 +45,9 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.resources.chip_remove
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -184,14 +191,22 @@ internal fun MoreFiltersContent(
             Section(stringResource(Res.string.section_trackers))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 f.trackers.forEach { c ->
+                    val label = trackerChipLabel(c, state.trackers.firstOrNull { it.id == c.trackerId })
+                    val remove = stringResource(Res.string.chip_remove, label)
                     InputChip(
                         selected = true,
                         onClick = { onEdit { it.minusTracker(c.trackerId) } },
-                        label = { Text(trackerChipLabel(c, state.trackers.firstOrNull { it.id == c.trackerId })) },
-                        trailingIcon = { Text("×") },
+                        label = { Text(label) },
+                        trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
+                        // Read as "Remove …", like the search chips.
+                        modifier = Modifier.semantics { onClick(label = remove) { onEdit { it.minusTracker(c.trackerId) }; true } },
                     )
                 }
-                AssistChip(onClick = { addingTracker = true }, label = { Text(stringResource(Res.string.tracker_add_button)) })
+                AssistChip(
+                    onClick = { addingTracker = true },
+                    label = { Text(stringResource(Res.string.tracker_add_button)) },
+                    leadingIcon = { Icon(LatticeIcons.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                )
             }
 
             // The draft's own too: one no entry uses any more (or a list that failed to load) must still show, to be removed.

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -159,6 +160,18 @@ class InsightsContentTest {
         onNodeWithText("9 of 14").assertExists()
         onNodeWithText("Tuesday").assertDoesNotExist()
         onNodeWithText("Sunday").assertDoesNotExist()
+    }
+
+    /** The year arrows, the folds' chevrons and the caveat's ℹ️ are icons (#123); the spoken labels stay. */
+    @Test fun theControlsAreIcons() = runComposeUiTest {
+        val rows = InsightRows(emptyList(), emptyList(), unclear = listOf(better.copy(withDays = 22)), thin = emptyList(), weekdaysHidden = false)
+        show(InsightsUiState(year = 2026, view = ready(rows)))
+        onNodeWithContentDescription("Previous year").assertExists()
+        onNodeWithContentDescription("Next year").assertExists()
+        onNodeWithText("No clear difference · 1").assert(SemanticsMatcher("click label is Show them") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show them" })
+        for (glyph in listOf("‹", "›", "⌄", "ℹ️")) {
+            assertEquals(0, onAllNodesWithText(glyph, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, glyph)
+        }
     }
 
     @Test fun anEmptyListSaysNone() = runComposeUiTest {
