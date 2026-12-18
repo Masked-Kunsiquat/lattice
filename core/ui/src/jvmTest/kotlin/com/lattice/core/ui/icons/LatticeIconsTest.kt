@@ -29,6 +29,8 @@ class LatticeIconsTest {
         "ExpandMore" to { LatticeIcons.ExpandMore },
         "ChevronLeft" to { LatticeIcons.ChevronLeft },
         "ChevronRight" to { LatticeIcons.ChevronRight },
+        "MoveUp" to { LatticeIcons.MoveUp },
+        "MoveDown" to { LatticeIcons.MoveDown },
         "Journal" to { LatticeIcons.Journal },
         "JournalFilled" to { LatticeIcons.JournalFilled },
         "People" to { LatticeIcons.People },
@@ -42,13 +44,34 @@ class LatticeIconsTest {
     /** A colour or attr reference builds, then crashes on Android at first draw (#123). */
     @Test fun iconFilesArePlain() {
         val files = File("src/commonMain/composeResources/drawable").listFiles().orEmpty().filter { it.extension == "xml" }
-        assertEquals(18, files.size)
+        assertEquals(20, files.size)
         for (file in files) {
             val xml = file.readText()
             assertTrue("android:fillColor=\"#000000\"" in xml, file.name)
             assertTrue("?attr" !in xml && "@android:color" !in xml && "android:tint" !in xml, file.name)
         }
         assertTrue("android:autoMirrored=\"true\"" in File(files.first().parentFile, "arrow_back.xml").readText())
+    }
+
+    /**
+     * No control is drawn as a bare symbol (#123): a `Text("+")`, `Text("✎")` or `Text("\u2191")` in any
+     * module's screen code is an icon that was missed. Data glyphs and typing prefixes are allowed.
+     */
+    @Test fun noControlIsAGlyph() {
+        val allowed = setOf("·", "@", "#")
+        val text = Regex("""Text\(\s*"([^"]{1,12})"""")
+        val root = File("../..")
+        val sources = listOf("features", "core", "shared").flatMap { File(root, it).walk().toList() }
+            .filter { it.extension == "kt" && "${File.separator}commonMain${File.separator}" in it.path && "${File.separator}build${File.separator}" !in it.path }
+        assertTrue(sources.size > 50, "found ${sources.size} sources")
+        val glyphs = sources.flatMap { file ->
+            file.readLines().withIndex().flatMap { (i, line) ->
+                text.findAll(line).map { it.groupValues[1] }
+                    .filter { s -> s !in allowed && ("\\u" in s || s.none { it.isLetterOrDigit() }) }
+                    .map { "${file.name}:${i + 1} $it" }.toList()
+            }
+        }
+        assertEquals(emptyList(), glyphs)
     }
 
     @Test fun everyIconDraws() = runComposeUiTest {

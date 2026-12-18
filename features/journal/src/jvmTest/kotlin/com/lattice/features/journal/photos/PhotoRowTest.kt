@@ -52,6 +52,7 @@ class PhotoRowTest {
                 PhotoRow(photos = emptyList(), adding = false, onAdd = onAdd, onRemove = {}, thumb = { _, _ -> })
             }
         }
+        assertEquals(0, onAllNodesWithText("+", useUnmergedTree = true).fetchSemanticsNodes().size) // an icon now (#123)
         onNodeWithContentDescription("Add photos").performClick()
         assertEquals(1, adds)
         onAdd = null

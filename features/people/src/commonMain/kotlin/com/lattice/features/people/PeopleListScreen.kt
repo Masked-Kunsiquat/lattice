@@ -18,6 +18,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.ui.components.EmptyState
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.features.people.today.TodayViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.people.resources.Res
@@ -80,7 +82,7 @@ fun PeopleListScreen(
             ExtendedFloatingActionButton(
                 onClick = { viewModel.clearEditError(); adding = true },
                 text = { Text(stringResource(Res.string.people_add)) },
-                icon = { Text("+") },
+                icon = { Icon(LatticeIcons.Add, contentDescription = null) },
             )
         },
     ) { padding ->

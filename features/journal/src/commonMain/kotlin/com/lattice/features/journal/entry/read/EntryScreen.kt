@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -46,6 +46,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
@@ -191,11 +192,9 @@ internal fun EntryContent(
                     modifier = Modifier.testTag("find-details"),
                 ) { Text(stringResource(Res.string.find_details)) }
             }
-            TextButton(
-                onClick = onEdit,
-                enabled = state.entry != null,
-                modifier = Modifier.testTag("edit").semantics { contentDescription = editLabel },
-            ) { Text("✎") }
+            IconButton(onClick = onEdit, enabled = state.entry != null, modifier = Modifier.testTag("edit")) {
+                Icon(LatticeIcons.Edit, contentDescription = editLabel)
+            }
         },
     ) { padding ->
         val entry = state.entry ?: return@SubPageScaffold

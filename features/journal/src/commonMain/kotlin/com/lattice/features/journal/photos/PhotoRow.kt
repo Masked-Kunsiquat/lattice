@@ -100,7 +100,7 @@ internal fun PhotoRow(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (adding) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        else Text("+", style = MaterialTheme.typography.headlineMedium)
+                        else Icon(LatticeIcons.Add, contentDescription = null)
                     }
                 }
             }
