@@ -13,6 +13,8 @@ import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
+import com.lattice.core.data.search.TrackerCondition
+import com.lattice.core.data.search.TrackerTest
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
@@ -83,6 +85,15 @@ class SearchViewModelTest {
         val s = vm(SavedStateHandle(mapOf("filter" to Json.encodeToString(start)))).settled { it.results.isNotEmpty() }
         assertEquals(start, s.filter)
         assertEquals(listOf(id), s.results.map { it.item.id })
+    }
+
+    /** An Insights row's filter (a tracker condition and the span's dates) comes through the route whole. */
+    @Test fun aTrackerFilterSurvivesTheRoute() {
+        val start = SearchFilter(
+            trackers = listOf(TrackerCondition(3, TrackerTest.Had), TrackerCondition(4, TrackerTest.AtLeast(7.5))),
+            dates = DateRange(clock.today(), clock.today()),
+        )
+        assertEquals(start, vm(SavedStateHandle(mapOf("filter" to Json.encodeToString(start)))).state.value.filter)
     }
 
     /** After process death the screen's own filter (edited since) wins over the one it opened with. */

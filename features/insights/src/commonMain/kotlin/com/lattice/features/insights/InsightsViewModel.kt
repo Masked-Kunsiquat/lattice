@@ -45,8 +45,15 @@ sealed interface InsightsView {
     data object Empty : InsightsView
     data object Failed : InsightsView
 
-    /** The list for the span ([from]..[to], also the search hand-off's dates), the calendar's [year] and the trend. */
+    /**
+     * The list for [span] and [metric] ([from]..[to], also the search hand-off's dates), the calendar's
+     * [year] and the trend. The screen labels the numbers with these, never with the state's newer
+     * choices, so a recompute in flight never shows mood numbers under an energy title.
+     */
     data class Ready(
+        val span: Span,
+        val metric: Metric,
+        val year: Int,
         val rows: InsightRows,
         val from: LocalDate,
         val to: LocalDate,
@@ -80,6 +87,8 @@ class InsightsViewModel(
     )
     val state: StateFlow<InsightsUiState> = _state.asStateFlow()
 
+    /** The year the owner picked; null follows the current year (so the calendar turns over at New Year). */
+    private var pickedYear: Int? = handle.get<Int>(YEAR_KEY)
     private var loaded: Loaded? = null
     private var readJob: Job? = null
     private var computeJob: Job? = null
@@ -124,6 +133,7 @@ class InsightsViewModel(
     /** Shows [year] in the calendar, held to the years with data. */
     fun showYear(year: Int) {
         val y = loaded?.let { year.coerceIn(it.years) } ?: year
+        pickedYear = y
         handle[YEAR_KEY] = y
         _state.update { it.copy(year = y) }
         recompute()
@@ -140,9 +150,8 @@ class InsightsViewModel(
         computeJob?.cancel()
         computeJob = viewModelScope.launch {
             val choices = _state.value
-            val year = choices.year.coerceIn(l.years)
+            val year = (pickedYear ?: l.today.year).coerceIn(l.years)
             val view = withContext(Dispatchers.Default) { compute(l, choices.span, choices.metric, year) }
-            handle[YEAR_KEY] = year
             _state.update { it.copy(year = year, view = view) }
         }
     }
@@ -151,12 +160,15 @@ class InsightsViewModel(
         val from = span.start(l.today, l.firstMoodDay) ?: l.firstMoodDay
         val inSpan = l.data.copy(days = l.data.days.filter { it.date in from..l.today })
         return InsightsView.Ready(
+            span = span,
+            metric = metric,
+            year = year,
             rows = buildRows(inSpan, metric, span),
             from = from,
             to = l.today,
             years = l.years,
             calendar = calendarYear(l.data, year),
-            trend = trend(inSpan, span, l.today),
+            trend = trend(l.data, span, l.today),
         )
     }
 }

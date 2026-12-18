@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -107,7 +109,7 @@ internal fun InsightsContent(
                 Text(stringResource(Res.string.insights_failed))
                 TextButton(onClick = onRetry) { Text(stringResource(Res.string.insights_try_again)) }
             }
-            is InsightsView.Ready -> Ready(state, view, onYear, onSearch)
+            is InsightsView.Ready -> Ready(view, onYear, onSearch)
         }
     }
 }
@@ -126,11 +128,12 @@ private fun <T> Choices(options: List<T>, selected: T, label: @Composable (T) ->
 }
 
 @Composable
-private fun Ready(state: InsightsUiState, view: InsightsView.Ready, onYear: (Int) -> Unit, onSearch: (SearchFilter) -> Unit) {
+private fun Ready(view: InsightsView.Ready, onYear: (Int) -> Unit, onSearch: (SearchFilter) -> Unit) {
     val colors = LocalMoodColors.current
-    val mood = state.metric == Metric.MOOD
-    Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better, state.metric, colors.good, view, onSearch)
-    Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse, state.metric, colors.bad, view, onSearch)
+    // Labels come from the view, which says what its numbers were computed for (not the newer choices).
+    val mood = view.metric == Metric.MOOD
+    Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better, view.metric, colors.goodInk, view, onSearch)
+    Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse, view.metric, colors.bad, view, onSearch)
     Line(
         Res.string.insights_unclear,
         view.rows.unclear.map { pluralStringResource(Res.plurals.insights_unclear_item, it.withDays, it.subject.label(), it.withDays) },
@@ -141,9 +144,9 @@ private fun Ready(state: InsightsUiState, view: InsightsView.Ready, onYear: (Int
     }
     Text(stringResource(Res.string.insights_footnote), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     HorizontalDivider()
-    MoodCalendar(state.year, view.years, view.calendar, onYear)
+    MoodCalendar(view.year, view.years, view.calendar, today = view.to, onYear)
     HorizontalDivider()
-    TrendChart(state.span, view.trend)
+    TrendChart(view.span, view.trend)
 }
 
 /** Better or worse: a title, then the rows or "Nothing clear yet in this span.". Only tracker rows open search. */
@@ -157,7 +160,7 @@ private fun Section(
     onSearch: (SearchFilter) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (rows.isEmpty()) {
             Text(stringResource(Res.string.insights_nothing_clear), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

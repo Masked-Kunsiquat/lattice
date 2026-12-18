@@ -24,6 +24,23 @@ class MoodColorsTest {
         }
     }
 
+    private fun contrast(a: Color, b: Color): Double {
+        fun y(c: Color): Double {
+            fun linear(v: Float): Double = if (v <= 0.04045f) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
+            return 0.2126 * linear(c.red) + 0.7152 * linear(c.green) + 0.0722 * linear(c.blue)
+        }
+        val (hi, lo) = listOf(y(a), y(b)).sortedDescending()
+        return (hi + 0.05) / (lo + 0.05)
+    }
+
+    /** Lines and bars (the trend, the range bars) stand out from the screen: at least 3:1 (WCAG non-text). */
+    @Test fun marksStandOutOnTheirBackground() {
+        for ((palette, background) in listOf(darkMoodColors to latticeBackgroundDark, lightMoodColors to latticeBackgroundLight)) {
+            assertTrue(contrast(palette.goodInk, background) >= 3.0, "good ink ${contrast(palette.goodInk, background)}")
+            assertTrue(contrast(palette.bad, background) >= 3.0, "bad ${contrast(palette.bad, background)}")
+        }
+    }
+
     @Test fun goodIsBlueAndBadIsOrange() {
         for (palette in listOf(darkMoodColors, lightMoodColors)) {
             assertTrue(palette.good.blue > palette.good.red)

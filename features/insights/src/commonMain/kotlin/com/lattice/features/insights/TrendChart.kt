@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.insights.Span
@@ -27,6 +28,7 @@ import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
 import com.lattice.features.insights.resources.insights_months
 import com.lattice.features.insights.resources.insights_trend_described
+import com.lattice.features.insights.resources.insights_trend_described_latest
 import com.lattice.features.insights.resources.insights_trend_month
 import com.lattice.features.insights.resources.insights_trend_week
 import kotlinx.datetime.LocalDate
@@ -42,13 +44,19 @@ private val CHART_HEIGHT = 150.dp
 @Composable
 internal fun TrendChart(span: Span, points: List<TrendPoint>) {
     val title = stringResource(if (span == Span.D90) Res.string.insights_trend_week else Res.string.insights_trend_month)
-    val described = stringResource(Res.string.insights_trend_described, title)
+    // TalkBack also hears where the line ends ("Latest: Good").
+    val latest = points.lastOrNull { it.mean != null }?.mean?.let { Face.nearest(it).label() }
+    val described = if (latest == null) {
+        stringResource(Res.string.insights_trend_described, title)
+    } else {
+        stringResource(Res.string.insights_trend_described_latest, title, latest)
+    }
     val months = stringArrayResource(Res.array.insights_months)
     fun dateLabel(d: LocalDate): String = if (span == Span.D90) "${months[d.month.ordinal]} ${d.day}" else "${months[d.month.ordinal]} ${d.year}"
-    val line = LocalMoodColors.current.good
+    val line = LocalMoodColors.current.goodInk
     val grid = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Row(Modifier.fillMaxWidth().height(CHART_HEIGHT), horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 for (face in Face.entries.reversed()) {

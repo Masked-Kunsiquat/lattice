@@ -125,6 +125,29 @@ class InsightsViewModelTest {
     }
 
     /** A read that fails (here a table gone: the day facts cannot be read) shows Failed, not a spinner. */
+    /** Nobody picked a year: after New Year the calendar shows the new one, and nothing is saved. */
+    @Test fun theCalendarFollowsTheNewYearUntilAYearIsPicked() {
+        checkIn(3)
+        val handle = SavedStateHandle()
+        val vm = vm(handle).apply { refresh() }
+        assertEquals(2026, vm.settled().year)
+        clock.instant = Instant.parse("2027-01-02T12:00:00Z")
+        vm.refresh()
+        runBlocking { withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.to == LocalDate(2027, 1, 2) } } }
+        assertEquals(2027, vm.state.value.year)
+        assertEquals(null, handle.get<Int>("insights_year"))
+    }
+
+    /** The trend's first week runs from today − 90: a mood that day still counts in it. */
+    @Test fun theFirstWeekOfTheTrendIsWhole() {
+        checkIn(90)
+        checkIn(3)
+        val vm = vm(SavedStateHandle(mapOf("insights_span" to "D90"))).apply { refresh() }
+        val ready = vm.settled().view as InsightsView.Ready
+        assertEquals(today.minus(DatePeriod(days = 90)), ready.trend.first().start)
+        assertEquals(0.5, ready.trend.first().mean)
+    }
+
     @Test fun aFailedReadShowsFailed() {
         checkIn(3)
         val vm = vm()

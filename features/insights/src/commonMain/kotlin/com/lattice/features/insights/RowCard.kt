@@ -1,6 +1,7 @@
 package com.lattice.features.insights
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
 import com.lattice.features.insights.resources.insights_estimate_energy
 import com.lattice.features.insights.resources.insights_estimate_mood
+import com.lattice.features.insights.resources.insights_read_these_days
 import com.lattice.features.insights.resources.insights_row_days
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -50,7 +52,8 @@ internal fun RowCard(row: InsightRow, metric: Metric, barColor: Color, onClick: 
         }
     }
     if (onClick != null) {
-        Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
+        val readThem = stringResource(Res.string.insights_read_these_days)
+        Card(modifier = Modifier.fillMaxWidth().clickable(onClickLabel = readThem, onClick = onClick)) { content() }
     } else {
         Card(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) { content() }
     }

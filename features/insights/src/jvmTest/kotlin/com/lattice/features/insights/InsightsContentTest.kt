@@ -3,9 +3,18 @@ package com.lattice.features.insights
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.AccessibilityAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,6 +27,8 @@ import com.lattice.core.data.insights.Metric
 import com.lattice.core.data.insights.RowSubject
 import com.lattice.core.data.insights.Span
 import com.lattice.core.data.insights.ThinRow
+import com.lattice.core.data.insights.TrendPoint
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlinx.datetime.DayOfWeek
@@ -33,8 +44,13 @@ class InsightsContentTest {
     private val better = InsightRow(RowSubject.Tracker(exercise, null), withDays = 118, withoutDays = 232, estimate = 0.6, low = 0.3, high = 0.9)
     private val monday = InsightRow(RowSubject.Weekday(DayOfWeek.MONDAY), withDays = 50, withoutDays = 300, estimate = -0.3, low = -0.5, high = -0.1)
 
-    private fun ready(rows: InsightRows = InsightRows(listOf(better), listOf(monday), emptyList(), emptyList(), weekdaysHidden = false)) =
-        InsightsView.Ready(rows, from, to, years = 2025..2026, calendar = emptyMap(), trend = emptyList())
+    private fun ready(
+        rows: InsightRows = InsightRows(listOf(better), listOf(monday), emptyList(), emptyList(), weekdaysHidden = false),
+        span: Span = Span.YEAR,
+        metric: Metric = Metric.MOOD,
+        calendar: Map<LocalDate, Face> = emptyMap(),
+        trend: List<TrendPoint> = emptyList(),
+    ) = InsightsView.Ready(span, metric, year = 2026, rows, from, to, years = 2025..2026, calendar = calendar, trend = trend)
 
     private class Recorder {
         val searches = mutableListOf<SearchFilter>()
@@ -69,15 +85,47 @@ class InsightsContentTest {
     }
 
     @Test fun energySaysEnergyAndStep() = runComposeUiTest {
-        show(InsightsUiState(metric = Metric.ENERGY, year = 2026, view = ready()))
+        show(InsightsUiState(metric = Metric.ENERGY, year = 2026, view = ready(metric = Metric.ENERGY)))
         onNodeWithText("Tends to go with better energy").assertExists()
         onNodeWithText("Tends to go with worse energy").assertExists()
         onNodeWithText("about +0.6 of a step (likely +0.3 to +0.9)").assertExists()
     }
 
+    /** Just after a switch to Energy, the old mood numbers still read as mood until the new view arrives. */
+    @Test fun numbersReadWithTheChoicesTheyWereComputedFor() = runComposeUiTest {
+        show(InsightsUiState(metric = Metric.ENERGY, year = 2026, view = ready(metric = Metric.MOOD)))
+        onNodeWithText("Tends to go with better mood").assertExists()
+        onNodeWithText("about +0.6 of a face (likely +0.3 to +0.9)").assertExists()
+        onNodeWithText("Tends to go with better energy").assertDoesNotExist()
+    }
+
+    @Test fun sectionTitlesAreHeadings() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready()))
+        onNode(hasText("Tends to go with better mood") and isHeading()).assertExists()
+        onNode(hasText("Mood by day") and isHeading()).assertExists()
+    }
+
+    @Test fun aTrackerRowSaysWhatATapDoes() = runComposeUiTest {
+        show(InsightsUiState(year = 2026, view = ready()))
+        onNodeWithText("🏃 exercise").assert(SemanticsMatcher("click label") { node -> clickLabel(node) == "Read these days" })
+    }
+
+    private fun clickLabel(node: SemanticsNode): String? {
+        val action: AccessibilityAction<*>? = node.config.getOrNull(SemanticsActions.OnClick)
+        return action?.label
+    }
+
+    @Test fun theChartsDescribeTheirData() = runComposeUiTest {
+        val calendar = mapOf(LocalDate(2026, 12, 1) to Face.GOOD, LocalDate(2026, 12, 2) to Face.GOOD, LocalDate(2026, 12, 3) to Face.BAD)
+        val trend = listOf(TrendPoint(LocalDate(2026, 11, 1), 0.0, -0.5, 0.5), TrendPoint(LocalDate(2026, 12, 1), 0.5, 0.0, 1.0))
+        show(InsightsUiState(year = 2026, view = ready(calendar = calendar, trend = trend)))
+        onNodeWithContentDescription("Mood by day, 2026: Good 2, Bad 1").assertExists()
+        onNodeWithContentDescription("Average mood, by month, with the spread of days as a band. Latest: Good").assertExists()
+    }
+
     @Test fun theNinetyDayViewExplainsWeekdays() = runComposeUiTest {
         val rows = InsightRows(listOf(better), emptyList(), emptyList(), emptyList(), weekdaysHidden = true)
-        show(InsightsUiState(span = Span.D90, year = 2026, view = ready(rows)))
+        show(InsightsUiState(span = Span.D90, year = 2026, view = ready(rows, span = Span.D90)))
         onNodeWithText("Weekdays need the Year or All time view.").assertExists()
         onNodeWithText("Nothing clear yet in this span.").assertExists()
     }

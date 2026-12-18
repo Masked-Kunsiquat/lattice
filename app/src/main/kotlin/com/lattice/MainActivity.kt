@@ -51,6 +51,9 @@ private const val TAG = "MainActivity"
 /** Saved-state key for a shortcut [App] has not consumed yet. */
 private const val KEY_PENDING_SHORTCUT = "pending_shortcut"
 
+/** The debug seeder's length without `--ei sample_days`: 8 weeks. */
+private const val DEFAULT_SAMPLE_DAYS = 56
+
 /** Single-activity entry point. Hosts the shared [App] and routes launcher shortcuts into it. */
 class MainActivity : ComponentActivity() {
 
@@ -181,7 +184,8 @@ class MainActivity : ComponentActivity() {
      * - `... --ez digest_now true` forgets today's digest and runs the digest worker now (it still
      *   needs the digest on, notifications allowed and something to say).
      * - `... --ez sample_data true` fills an empty journal with 8 weeks of invented history, then
-     *   restarts; on a journal with any entry or person it only says so.
+     *   restarts; on a journal with any entry or person it only says so. `--ei sample_days N` (7..3650)
+     *   makes it N days long, for example 1400 to time Insights' All time view.
      */
     private fun runDebugHooks(intent: Intent) {
         if (!BuildConfig.DEBUG) return
@@ -197,7 +201,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (intent.getBooleanExtra("sample_data", false)) {
-            getKoin().getOrNull<SampleDataHook>()?.start()
+            val days = intent.getIntExtra("sample_days", DEFAULT_SAMPLE_DAYS).coerceIn(7, 3650)
+            getKoin().getOrNull<SampleDataHook>()?.start(days)
         }
     }
 

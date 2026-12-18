@@ -181,7 +181,7 @@ fun App(
                         onOpenEntry = { navController.navigate(EntryDestination(it)) },
                         navController = navController,
                     )
-                    insightsScreen(onSearch = { navController.openSearch(it) })
+                    insightsScreen(onSearch = { navController.openSearch(it, from = InsightsDestination::class) })
                     settingsGraph(
                         navController = navController,
                         documents = documents,

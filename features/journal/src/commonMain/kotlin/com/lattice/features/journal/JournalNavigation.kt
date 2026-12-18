@@ -19,6 +19,7 @@ import com.lattice.features.journal.photos.PhotoViewerScreen
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.journal.search.MoreFiltersScreen
 import com.lattice.features.journal.search.SearchScreen
+import kotlin.reflect.KClass
 import kotlinx.serialization.json.Json
 import com.lattice.features.journal.timeline.TimelineScreen
 import kotlinx.serialization.Serializable
@@ -98,9 +99,12 @@ fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, 
 @Serializable
 data class SearchDestination(val filter: String? = null)
 
-/** Opens search on [filter], unless search is already on top, so a fast second tap opens nothing. */
-fun NavController.openSearch(filter: SearchFilter) {
-    if (currentBackStackEntry?.destination?.hasRoute<SearchDestination>() == true) return
+/**
+ * Opens search on [filter], but only while the screen [from] is on top: a fast second tap (search is
+ * on top by then) or a late one (another tab is) opens nothing.
+ */
+fun NavController.openSearch(filter: SearchFilter, from: KClass<out Any>) {
+    if (currentBackStackEntry?.destination?.hasRoute(from) != true) return
     navigate(SearchDestination(Json.encodeToString(filter)))
 }
 

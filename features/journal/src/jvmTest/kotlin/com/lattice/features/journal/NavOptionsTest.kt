@@ -132,10 +132,17 @@ class NavOptionsTest {
     /** A fast double tap on an Insights row opens search once, with its filter. */
     @Test fun openSearchTwiceOpensItOnce() = withNav { nav ->
         val f = SearchFilter(text = "walk")
-        nav.openSearch(f)
-        nav.openSearch(f)
+        nav.openSearch(f, from = TimelineDestination::class)
+        nav.openSearch(f, from = TimelineDestination::class)
         assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<SearchDestination>() })
         assertEquals(f, Json.decodeFromString<SearchFilter>(nav.currentBackStackEntry!!.toRoute<SearchDestination>().filter!!))
+    }
+
+    /** A late tap (another tab already on top) opens nothing over that tab. */
+    @Test fun openSearchOnlyFromItsScreen() = withNav { nav ->
+        nav.navigate(EntryEditorDestination())
+        nav.openSearch(SearchFilter(text = "walk"), from = TimelineDestination::class)
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryEditorDestination>(), nav.onTop())
     }
 
     @Test fun oddCharactersSurviveTheMoreFiltersRoute() = withNav { nav ->

@@ -11,7 +11,16 @@ import com.lattice.core.data.mood.Face
  * calendar still reads without colour vision.
  */
 @Immutable
-data class MoodColors(val awful: Color, val bad: Color, val meh: Color, val good: Color, val great: Color, val none: Color) {
+data class MoodColors(
+    val awful: Color,
+    val bad: Color,
+    val meh: Color,
+    val good: Color,
+    val great: Color,
+    val none: Color,
+    /** "Good" for lines and bars on the screen's background (at least 3:1); [good] stays the cell colour. */
+    val goodInk: Color,
+) {
     fun of(face: Face): Color = when (face) {
         Face.AWFUL -> awful
         Face.BAD -> bad
@@ -28,10 +37,11 @@ val darkMoodColors = MoodColors(
     good = Color(0xFF5CB8E8),
     great = Color(0xFFBAE6FD),
     none = Color(0xFF1B242D),
+    goodInk = Color(0xFF5CB8E8),
 )
 
-/** The faces are the same as in the dark theme; only "No check-in" changes with the background. */
-val lightMoodColors = darkMoodColors.copy(none = Color(0xFFD3C4B7))
+/** The faces are the same as in the dark theme; "No check-in" and the ink change with the background. */
+val lightMoodColors = darkMoodColors.copy(none = Color(0xFFD3C4B7), goodInk = Color(0xFF1F6E9C))
 
 /** The mood colours of the current [LatticeTheme]. */
 val LocalMoodColors = staticCompositionLocalOf { darkMoodColors }
