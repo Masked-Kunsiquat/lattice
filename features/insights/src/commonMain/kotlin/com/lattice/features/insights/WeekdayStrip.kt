@@ -17,7 +17,7 @@ import com.lattice.core.data.insights.InsightRow
 import com.lattice.core.data.insights.InsightRows
 import com.lattice.core.data.insights.Metric
 import com.lattice.core.data.insights.RowSubject
-import com.lattice.core.ui.text.signedTenths
+import com.lattice.core.ui.text.signedFigures
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
@@ -71,8 +71,9 @@ internal fun WeekdayStrip(rows: InsightRows, metric: Metric) {
         Row(Modifier.fillMaxWidth()) {
             for (cell in weekdayCells(rows)) {
                 val result = cell.result
+                val figures = (result as? WeekdayResult.Holds)?.row?.let { signedFigures(it.estimate, it.low, it.high) }.orEmpty()
                 val said = when (result) {
-                    is WeekdayResult.Holds -> stringResource(estimate, signedTenths(result.row.estimate), signedTenths(result.row.low), signedTenths(result.row.high))
+                    is WeekdayResult.Holds -> stringResource(estimate, figures[0], figures[1], figures[2])
                     WeekdayResult.Unclear -> stringResource(Res.string.insights_weekday_unclear)
                     WeekdayResult.Thin -> stringResource(Res.string.insights_weekday_thin)
                 }
@@ -85,7 +86,7 @@ internal fun WeekdayStrip(rows: InsightRows, metric: Metric) {
                     Text(initials[cell.day.ordinal], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (result is WeekdayResult.Holds) {
                         Text(
-                            signedTenths(result.row.estimate),
+                            figures[0],
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (result.better) colors.goodInk else colors.bad,
                         )

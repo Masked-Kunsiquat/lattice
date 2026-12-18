@@ -6,7 +6,7 @@ import com.lattice.core.data.insights.MIN_DAYS
 import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.signedTenths
+import com.lattice.core.ui.text.signedFigures
 import com.lattice.core.ui.text.text
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.foundation.layout.Arrangement
@@ -477,13 +477,16 @@ private fun MoodLine(line: PersonLine) {
         PersonLine.None -> return
         is PersonLine.Thin -> stringResource(Res.string.person_mood_thin, line.have, MIN_DAYS)
         is PersonLine.Unclear -> stringResource(Res.string.person_mood_unclear, pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays))
-        is PersonLine.Holds -> stringResource(
-            if (line.estimate > 0) Res.string.person_mood_better else Res.string.person_mood_worse,
-            signedTenths(line.estimate),
-            signedTenths(line.low),
-            signedTenths(line.high),
-            pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays),
-        )
+        is PersonLine.Holds -> {
+            val (shown, low, high) = signedFigures(line.estimate, line.low, line.high)
+            stringResource(
+                if (line.estimate > 0) Res.string.person_mood_better else Res.string.person_mood_worse,
+                shown,
+                low,
+                high,
+                pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays),
+            )
+        }
     }
     Text(
         text,
