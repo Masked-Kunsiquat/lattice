@@ -3,6 +3,7 @@ package com.lattice.core.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,8 +27,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.MomentLine
@@ -191,5 +196,34 @@ class SaveMomentTest {
         assertEquals(0, calls.finished)
         mainClock.advanceTimeBy(3_200)
         assertEquals(1, calls.finished)
+    }
+
+    /** A press that moves a little inside an offer button still answers (#140 review). */
+    @Test fun aPressThatMovesInsideAButtonStillAnswers() = runComposeUiTest {
+        val calls = Calls()
+        mainClock.autoAdvance = false
+        setContent { LatticeTheme { SaveMoment(moment(offer = true), TODAY, onFinished = {}, onRemindMe = { calls.remind++ }, onNotNow = {}) } }
+        onNodeWithTag("moment-remind-me").performTouchInput { down(center); moveBy(Offset(6f, 3f)); up() }
+        mainClock.advanceTimeBy(100)
+        assertEquals(1, calls.remind)
+    }
+
+    /** On a short window with large text, the offer scrolls so both answers stay reachable (#140 review). */
+    @Test fun theOfferScrollsOnASmallScreen() = runComposeUiTest {
+        val calls = Calls()
+        // The offer has no timer, so the clock may run: scrolling needs it.
+        setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                LatticeTheme {
+                    Box(Modifier.size(320.dp, 300.dp)) {
+                        SaveMoment(moment(offer = true), TODAY, onFinished = {}, onRemindMe = { calls.remind++ }, onNotNow = {})
+                    }
+                }
+            }
+        }
+        onNodeWithTag("moment-remind-me").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(1, calls.remind)
     }
 }

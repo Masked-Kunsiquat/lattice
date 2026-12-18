@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.settings.ReminderScheduleException
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
@@ -35,10 +36,20 @@ class SaveMoments(
     fun today(): LocalDate = clock.today()
 
     /**
-     * The moment for entry [entryId], at [at] in the phone's zone. A failed line read shows no line;
-     * unreadable reminder settings make no offer. Neither blocks the close.
+     * The moment for entry [entryId], at the time it was stored with ([at] if that can't be read),
+     * in the phone's zone. A failed line read shows no line; unreadable reminder settings make no
+     * offer. Neither blocks the close.
      */
     suspend fun build(entryId: Long, face: Face?, photo: PhotoRef?, at: Instant): MomentUi {
+        val savedAt = clock.now()
+        val stored = try {
+            journal.item(entryId).first()?.occurredAt
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.w(e) { "stored time unreadable: the save's own time is used" }
+            null
+        }
         val line = (journal.momentLine(entryId) as? DataResult.Success)?.data
         val offer = try {
             !reminders.checkInEnabled.first() && !reminders.checkInOffered.first()
@@ -48,27 +59,35 @@ class SaveMoments(
             log.w(e) { "reminder settings unreadable: no offer" }
             false
         }
-        return MomentUi(face, photo, at.toLocalDateTime(clock.timeZone()), line, offer)
+        val zone = clock.timeZone()
+        return MomentUi(face, photo, (stored ?: at).toLocalDateTime(zone), line, offer, savedAt = savedAt.toLocalDateTime(zone))
     }
 
     /**
-     * "Remind me": the check-in reminder on at the time of this save (now, never a backdated
-     * entry's time), rounded to 5 minutes; the offer is answered either way. Each write is tried on
-     * its own: a reschedule failure after the minute is kept must not skip turning it on.
+     * "Remind me": the check-in reminder on at [moment]'s save time ([MomentUi.savedAt]: never a
+     * backdated entry's time, nor when the answer came), rounded to 5 minutes, and the offer
+     * answered. A [ReminderScheduleException] means the value was kept and only the reschedule
+     * failed, so it carries on; a minute that was not kept leaves the reminder off and the offer
+     * unanswered, so it comes back.
      */
-    suspend fun remindMe() = withContext(NonCancellable) {
-        val now = clock.now().toLocalDateTime(clock.timeZone())
-        attempt("minute") { reminders.setCheckInMinute(roundedMinute(now)) }
+    suspend fun remindMe(moment: MomentUi) = withContext(NonCancellable) {
+        if (!attempt("minute") { reminders.setCheckInMinute(roundedMinute(moment.savedAt)) }) return@withContext
         attempt("enable") { reminders.setCheckInEnabled(true) }
         answered()
     }
 
-    private suspend fun attempt(what: String, block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: Exception) {
-            log.e(e) { "reminder offer: $what failed" }
-        }
+    /** True when [block]'s value was kept (a reschedule failure after it was kept counts). */
+    private suspend fun attempt(what: String, block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ReminderScheduleException) {
+        log.e(e) { "reminder offer: $what kept, the reschedule failed" }
+        true
+    } catch (e: Exception) {
+        log.e(e) { "reminder offer: $what failed" }
+        false
     }
 
     /** "Not now" (or Back): never asks again. */
@@ -77,6 +96,8 @@ class SaveMoments(
     private suspend fun answered() {
         try {
             reminders.markCheckInOffered()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             log.e(e) { "reminder offer: the answer could not be kept" }
         }

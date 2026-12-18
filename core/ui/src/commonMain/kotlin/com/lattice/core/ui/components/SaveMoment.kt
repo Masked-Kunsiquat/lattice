@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,7 +82,15 @@ import org.jetbrains.compose.resources.stringResource
  * local time it is for ([at]), its one true [line] (null when the read failed) and whether to make
  * the once-only reminder [offer].
  */
-data class MomentUi(val face: Face?, val photo: PhotoRef?, val at: LocalDateTime, val line: MomentLine?, val offer: Boolean)
+data class MomentUi(
+    val face: Face?,
+    val photo: PhotoRef?,
+    val at: LocalDateTime,
+    val line: MomentLine?,
+    val offer: Boolean,
+    /** When the save finished, which "Remind me" uses: never a backdated entry's time, nor the time of the answer. */
+    val savedAt: LocalDateTime = at,
+)
 
 /** An entry with no mood or photo shows a notebook: content, like the faces, never a control. */
 private const val NOTEBOOK = "\uD83D\uDCD3"
@@ -154,11 +164,10 @@ fun SaveMoment(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .testTag("save-moment")
-            // A tap closes it ("double tap to close"); while it asks, taps go nowhere, never to the
-            // form underneath, and it never reads as "disabled".
+            // A tap closes it ("double tap to close"); it never reads as "disabled".
             .then(
                 if (moment.offer) {
-                    Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+                    Modifier
                 } else {
                     Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -170,8 +179,14 @@ fun SaveMoment(
             ),
         contentAlignment = Alignment.Center,
     ) {
+        if (moment.offer) {
+            // While it asks, taps on the background go nowhere, never to the form underneath. A
+            // sibling behind the content, so a press that moves inside a button is never consumed.
+            Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
+        }
         Column(
-            Modifier.padding(Spacing.screen),
+            // A short window or large text scrolls, so both answers stay reachable.
+            Modifier.verticalScroll(rememberScrollState()).padding(Spacing.screen),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.screen),
         ) {

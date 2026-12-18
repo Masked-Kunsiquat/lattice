@@ -15,6 +15,8 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -73,7 +75,7 @@ class SaveMomentsTest {
     }
 
     @Test fun remindMeTurnsItOnAtTheRoundedTime() = runBlocking {
-        moments.remindMe()
+        moments.remindMe(moments.build(checkIn(), Face.GOOD, null, clock.now()))
         assertEquals(21 * 60 + 45, reminders.checkInMinute.first())
         assertTrue(reminders.checkInEnabled.first())
         assertTrue(reminders.checkInOffered.first())
@@ -88,7 +90,7 @@ class SaveMomentsTest {
 
     /** "Around this time tomorrow" means the time of the save, even for a backdated entry (#138 review). */
     @Test fun remindMeUsesTheSaveTimeNotTheEntrys() = runBlocking {
-        moments.remindMe()
+        moments.remindMe(moments.build(checkIn(), Face.GOOD, null, clock.now()))
         assertEquals(21 * 60 + 45, reminders.checkInMinute.first())
         db.close()
     }
@@ -101,9 +103,48 @@ class SaveMomentsTest {
                 throw ReminderScheduleException(IllegalStateException("enqueue failed"))
             }
         }
-        SaveMoments(journal, flaky, clock).remindMe()
+        SaveMoments(journal, flaky, clock).let { it.remindMe(it.build(checkIn(), Face.GOOD, null, clock.now())) }
         assertTrue(reminders.checkInEnabled.first())
         assertTrue(reminders.checkInOffered.first())
+        db.close()
+    }
+
+    /** The offer waits for an answer: the reminder is set from the save, not from the tap (#140 review). */
+    @Test fun remindMeUsesTheSaveTimeNotTheAnswerTime() = runBlocking {
+        val moment = moments.build(checkIn(), Face.GOOD, null, clock.now())
+        val later = FixedAppClock(Instant.parse("2026-12-16T22:31:00Z"))
+        SaveMoments(journal, reminders, later).remindMe(moment)
+        assertEquals(21 * 60 + 45, reminders.checkInMinute.first())
+        db.close()
+    }
+
+    /** The moment names the time the entry was stored with, not the time its save began (#140 review). */
+    @Test fun theMomentUsesTheStoredTime() = runBlocking {
+        val id = checkIn()
+        val m = moments.build(id, Face.GOOD, null, Instant.parse("2026-12-16T21:40:00Z"))
+        assertEquals(LocalDateTime(2026, 12, 16, 21, 47), m.at)
+        db.close()
+    }
+
+    /** A minute that could not be stored leaves the reminder off, and the offer comes back (#140 review). */
+    @Test fun aFailedMinuteWriteLeavesItOffAndAsksAgain() = runBlocking {
+        val broken = object : ReminderSettings by reminders {
+            override suspend fun setCheckInMinute(minute: Int) = throw IllegalStateException("disk full")
+        }
+        SaveMoments(journal, broken, clock).let { it.remindMe(it.build(checkIn(), Face.GOOD, null, clock.now())) }
+        assertFalse(reminders.checkInEnabled.first())
+        assertFalse(reminders.checkInOffered.first())
+        db.close()
+    }
+
+    /** Cancellation from inside a settings write is never logged away as a settings failure (#140 review). */
+    @Test fun cancellationFromASettingsWriteIsRethrown() = runBlocking {
+        val cancelled = object : ReminderSettings by reminders {
+            override suspend fun setCheckInMinute(minute: Int) = throw CancellationException("gone")
+        }
+        val m = moments.build(checkIn(), Face.GOOD, null, clock.now())
+        assertFailsWith<CancellationException> { SaveMoments(journal, cancelled, clock).remindMe(m) }
+        assertFalse(reminders.checkInEnabled.first())
         db.close()
     }
 }

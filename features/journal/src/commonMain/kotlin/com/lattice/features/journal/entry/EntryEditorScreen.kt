@@ -208,6 +208,15 @@ internal fun EntryEditorContent(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    // A date or time picked while the save runs, or once it is saved, would be dropped: the
+    // buttons wait, and a picker left open closes.
+    val timeLocked = state.saving || state.settling || state.saved
+    LaunchedEffect(timeLocked) {
+        if (timeLocked) {
+            pickingDate = false
+            pickingTime = false
+        }
+    }
     val highlighting = rememberTokenHighlighting()
     val field = rememberTextFieldState(state.text)
     // The text the field last handed to the view model: when it comes back as state.text it is an
@@ -242,8 +251,8 @@ internal fun EntryEditorContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { pickingDate = true }) { Text(formatDate(local.date)) }
-                OutlinedButton(onClick = { pickingTime = true }) { Text(formatTime(local.time.hour, local.time.minute)) }
+                OutlinedButton(onClick = { pickingDate = true }, enabled = !timeLocked, modifier = Modifier.testTag("entry-date")) { Text(formatDate(local.date)) }
+                OutlinedButton(onClick = { pickingTime = true }, enabled = !timeLocked, modifier = Modifier.testTag("entry-time")) { Text(formatTime(local.time.hour, local.time.minute)) }
             }
 
             OutlinedTextField(
@@ -314,7 +323,7 @@ internal fun EntryEditorContent(
         }
     }
 
-    if (pickingDate) {
+    if (pickingDate && !timeLocked) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = local.date.atUtcMidnightMillis())
         DatePickerDialog(
             onDismissRequest = { pickingDate = false },
@@ -328,10 +337,10 @@ internal fun EntryEditorContent(
                 }) { Text("OK") }
             },
             dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(Res.string.cancel)) } },
-        ) { DatePicker(state = pickerState) }
+        ) { DatePicker(state = pickerState, modifier = Modifier.testTag("entry-date-picker")) }
     }
 
-    if (pickingTime) {
+    if (pickingTime && !timeLocked) {
         val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = true)
         AlertDialog(
             onDismissRequest = { pickingTime = false },

@@ -459,8 +459,8 @@ class EntryEditorViewModel(
 
     /** The moment's "Remind me"; it finishes even as the editor closes. */
     fun remindMe() {
-        if (_state.value.moment == null) return
-        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe() }
+        val moment = _state.value.moment ?: return
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe(moment) }
     }
 
     /** The moment's "Not now" (or Back while it asks). */
