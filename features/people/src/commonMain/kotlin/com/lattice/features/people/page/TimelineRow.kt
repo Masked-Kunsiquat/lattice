@@ -1,0 +1,34 @@
+package com.lattice.features.people.page
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.components.emoji
+import com.lattice.features.people.formatDate
+
+/** An entry in the With them or Mentioned list: its date and mood, then up to three lines of text. */
+@Composable
+internal fun TimelineRow(item: TimelineItem, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(formatDate(item.localDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item.mood?.let { Text(Face.nearest(it.valence).emoji()) }
+        }
+        if (item.text.isNotBlank()) Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
+        HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+    }
+}

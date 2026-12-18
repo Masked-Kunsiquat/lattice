@@ -1,12 +1,20 @@
 package com.lattice.features.people.page
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.lattice.core.data.insights.MIN_DAYS
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import com.lattice.core.data.insights.PersonLine
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.signedFigures
 import com.lattice.core.ui.text.text
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.foundation.layout.Arrangement
@@ -47,12 +55,12 @@ import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
-import com.lattice.features.people.resources.person_mood_better
-import com.lattice.features.people.resources.person_mood_days
-import com.lattice.features.people.resources.person_mood_thin
-import com.lattice.features.people.resources.person_mood_unclear
-import com.lattice.features.people.resources.person_mood_worse
+import com.lattice.features.people.resources.menu_add_gift
+import com.lattice.features.people.resources.menu_add_link
+import com.lattice.features.people.resources.menu_stay_in_touch
 import com.lattice.features.people.resources.person_more
+import com.lattice.features.people.resources.person_see_all
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.delete
@@ -185,12 +193,35 @@ private fun memoryDialogSaver(state: PersonUiState): Saver<MemoryDialog?, Any> =
     },
 )
 
+/** How many entries each tab shows before "See all N in search" (#129): the last few times. */
+internal const val PREVIEW = 5
+
+/** "See all 56 in search ›": the rest of a tab, in search with the person filter. */
+@Composable
+private fun SeeAllRow(count: Int, tag: String, onClick: () -> Unit) {
+    Row(
+        // A button to TalkBack, and a full 48 dp touch target.
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.item),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            pluralStringResource(Res.plurals.person_see_all, count, count),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(LatticeIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
 /**
- * The stateless person page: header, Dates, the visible categories, Gifts, Relationships, Stay in
- * touch, then the With / Mentioned tabs. [message] is a failure to show: inside the open dialog if
- * there is one, else as a snackbar; [onMessageShown] clears it. [today] stamps gift dates in the
- * gift dialog as the repository would. [onManageLabels] and [onManageCategories] open the labels
- * and categories screens.
+ * The stateless person page (#129): the profile header, the stat tiles, the About card, Gift ideas
+ * and Stay in touch (each only when it has something), then the With / Mentioned tabs, each showing
+ * its newest [PREVIEW] entries and "See all N in search" ([onSearch]) when there are more.
+ * [message] is a failure to show: inside the open dialog if there is one, else as a snackbar;
+ * [onMessageShown] clears it. [today] stamps gift dates in the gift dialog as the repository would.
+ * [onManageLabels] and [onManageCategories] open the labels and categories screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -209,6 +240,7 @@ fun PersonContent(
     onManageCategories: () -> Unit = {},
     dialogSaves: DialogSaves = remember { DialogSaves() },
     moodLine: PersonLine = PersonLine.None,
+    onSearch: (SearchFilter) -> Unit = {},
 ) {
     val messageText = message?.text()
     val page = state.page
@@ -220,6 +252,9 @@ fun PersonContent(
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val cardPadding = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.tight)
     // Saveable (as kind and id), so a rotation keeps the dialog and what was typed in it.
     var dialog by rememberSaveable(stateSaver = memoryDialogSaver(state)) { mutableStateOf<MemoryDialog?>(null) }
 
@@ -273,6 +308,23 @@ fun PersonContent(
                         text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
                         onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.menu_add_gift)) },
+                        onClick = { menuOpen = false; openDialog(MemoryDialog.AddGift) },
+                        modifier = Modifier.testTag("menu-add-gift"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.menu_add_link)) },
+                        onClick = { menuOpen = false; openDialog(MemoryDialog.AddLink) },
+                        modifier = Modifier.testTag("menu-add-link"),
+                    )
+                    if (state.stayInTouch == null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.menu_stay_in_touch)) },
+                            onClick = { menuOpen = false; openDialog(MemoryDialog.StayInTouch) },
+                            modifier = Modifier.testTag("menu-stay-in-touch"),
+                        )
+                    }
                     DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = { menuOpen = false; confirmDelete = true })
                 }
             }
@@ -280,43 +332,62 @@ fun PersonContent(
     ) { padding ->
         if (page != null) {
             val items = if (tab == 0) page.withHistory else page.mentionedIn
+            val hasGifts = memory != null && (memory.openGifts.isNotEmpty() || memory.giftHistory.isNotEmpty())
+            // The items above the tabs: header, tiles, then each card that is shown.
+            val tabsIndex = 2 + listOf(memory != null, hasGifts, state.stayInTouch != null).count { it }
+            val showWith = {
+                tab = 0
+                scope.launch { listState.animateScrollToItem(tabsIndex) }
+                Unit
+            }
             LazyColumn(
+                state = listState,
                 modifier = Modifier.padding(padding).fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                item(key = "header") { Header(page, relationships?.labels.orEmpty(), relationships?.links.orEmpty(), onOpenPerson) }
-                if (memory != null) {
-                    datesSection(memory.dates, onAdd = { openDialog(MemoryDialog.AddDate) }, onEdit = { openDialog(MemoryDialog.EditDate(it)) })
-                    memory.categories.forEach { group ->
-                        categorySection(
-                            group,
-                            onAdd = { openDialog(MemoryDialog.AddDetail(group.category.id)) },
-                            onEdit = { openDialog(MemoryDialog.EditDetail(it)) },
-                            onOpenEntry = onOpenEntry,
-                            today = today,
-                        )
-                    }
-                    manageCategoriesRow(onManageCategories)
-                    giftsSection(
-                        memory.openGifts,
-                        memory.giftHistory,
-                        onAdd = { openDialog(MemoryDialog.AddGift) },
-                        onEdit = { openDialog(MemoryDialog.EditGift(it)) },
-                        onStep = actions::setGiftStatus,
+                item(key = "header") {
+                    ProfileHeader(
+                        page,
+                        labels = relationships?.labels.orEmpty(),
+                        links = relationships?.links.orEmpty(),
+                        onLabels = { openDialog(MemoryDialog.Labels) },
+                        onOpenPerson = onOpenPerson,
+                        onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
+                        onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
                     )
                 }
-                relationshipsSection(
-                    labels = relationships?.labels.orEmpty(),
-                    links = relationships?.links.orEmpty(),
-                    onAddLabel = { openDialog(MemoryDialog.Labels) },
-                    onAddLink = { openDialog(MemoryDialog.AddLink) },
-                    onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
-                    onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
-                    onOpenPerson = onOpenPerson,
-                )
-                stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
-                if (moodLine != PersonLine.None) {
-                    item(key = "mood-line") { MoodLine(moodLine) }
+                item(key = "tiles") { StatTiles(page, today, moodLine, onWith = showWith) }
+                if (memory != null) {
+                    item(key = "about") {
+                        AboutCard(
+                            dates = memory.dates,
+                            categories = memory.categories,
+                            today = today,
+                            onAddDate = { openDialog(MemoryDialog.AddDate) },
+                            onAddDetail = { openDialog(MemoryDialog.AddDetail(it)) },
+                            onAddGift = { openDialog(MemoryDialog.AddGift) },
+                            onManageCategories = onManageCategories,
+                            onEditDate = { openDialog(MemoryDialog.EditDate(it)) },
+                            onEditDetail = { openDialog(MemoryDialog.EditDetail(it)) },
+                            onOpenEntry = onOpenEntry,
+                            modifier = cardPadding,
+                        )
+                    }
+                    if (hasGifts) {
+                        item(key = "gifts") {
+                            GiftsCard(
+                                open = memory.openGifts,
+                                given = memory.giftHistory,
+                                onAdd = { openDialog(MemoryDialog.AddGift) },
+                                onEdit = { openDialog(MemoryDialog.EditGift(it)) },
+                                onStep = actions::setGiftStatus,
+                                modifier = cardPadding,
+                            )
+                        }
+                    }
+                }
+                state.stayInTouch?.let { view ->
+                    item(key = "stay-in-touch") { StayInTouchCard(view, today, onEdit = { openDialog(MemoryDialog.StayInTouch) }, modifier = cardPadding) }
                 }
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
@@ -334,7 +405,17 @@ fun PersonContent(
                         )
                     }
                 }
-                items(items, key = { "${tab}-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+                items(items.take(PREVIEW), key = { "${tab}-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+                if (items.size > PREVIEW) {
+                    item(key = "see-all-$tab") {
+                        val how = if (tab == 0) PersonFilter.How.WITH else PersonFilter.How.MENTIONED
+                        SeeAllRow(
+                            count = items.size,
+                            tag = if (tab == 0) "see-all-with" else "see-all-mentioned",
+                            onClick = { onSearch(SearchFilter(people = listOf(PersonFilter(page.person.id, how)))) },
+                        )
+                    }
+                }
             }
         }
     }
@@ -362,6 +443,7 @@ fun PersonContent(
             onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
             onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
             onDismiss = ::closeDialog,
+            onOpenEntry = d.detail.sourceEntryId?.let { entryId -> { closeDialog(); onOpenEntry(entryId) } },
         )
         MemoryDialog.AddDate -> DateDialog(
             initial = null,
@@ -468,30 +550,4 @@ fun PersonContent(
             onDismiss = { confirmDelete = false },
         )
     }
-}
-
-/** The "Days with them" line (#58): mood only, all time; the spec's words, never "causes". */
-@Composable
-private fun MoodLine(line: PersonLine) {
-    val text = when (line) {
-        PersonLine.None -> return
-        is PersonLine.Thin -> stringResource(Res.string.person_mood_thin, line.have, MIN_DAYS)
-        is PersonLine.Unclear -> stringResource(Res.string.person_mood_unclear, pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays))
-        is PersonLine.Holds -> {
-            val (shown, low, high) = signedFigures(line.estimate, line.low, line.high)
-            stringResource(
-                if (line.estimate > 0) Res.string.person_mood_better else Res.string.person_mood_worse,
-                shown,
-                low,
-                high,
-                pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays),
-            )
-        }
-    }
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.item),
-    )
 }

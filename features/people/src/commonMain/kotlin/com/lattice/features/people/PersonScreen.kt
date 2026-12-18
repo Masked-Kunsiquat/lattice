@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.people.page.PersonContent
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -22,6 +23,7 @@ fun PersonScreen(
     onBack: () -> Unit,
     onManageLabels: () -> Unit,
     onManageCategories: () -> Unit,
+    onSearch: (SearchFilter) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PersonViewModel = koinViewModel(key = "person-$id"),
 ) {
@@ -52,5 +54,6 @@ fun PersonScreen(
         onManageCategories = onManageCategories,
         dialogSaves = viewModel.dialogSaves,
         moodLine = moodLine,
+        onSearch = onSearch,
     )
 }

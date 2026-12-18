@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.people.today.TodayScreen
 import kotlinx.serialization.Serializable
 
@@ -27,8 +28,11 @@ object LabelsDestination
 @Serializable
 object TodayDestination
 
-/** [onOpenEntry] opens the entry read view; it is passed in so this module does not depend on the journal. */
-fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavController) {
+/**
+ * [onOpenEntry] opens the entry read view and [onSearch] opens search on a filter (from the person
+ * page); they are passed in so this module does not depend on the journal.
+ */
+fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, onSearch: (SearchFilter) -> Unit, navController: NavController) {
     composable<PeopleDestination> {
         PeopleListScreen(
             onOpenPerson = { navController.navigate(PersonDestination(it)) },
@@ -43,6 +47,7 @@ fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, navController: NavC
             onBack = { navController.popBackStack() },
             onManageLabels = { navController.navigate(LabelsDestination) },
             onManageCategories = { navController.navigate(CategoriesDestination) },
+            onSearch = onSearch,
         )
     }
     composable<TodayDestination> {
