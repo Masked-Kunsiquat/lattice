@@ -30,7 +30,7 @@ class RelationshipsContentTest {
      * Labels and links are chips under the name; a link chip's menu opens the other person (#129).
      * Jo is Sam's mom, so Sam's page reads "Jo's child": the possessive takes what Sam is to Jo.
      */
-    @Test fun linkChipsShowOtherIsAndOpenPerson() = runComposeUiTest {
+    @Test fun linkChipsShowWhatThisPersonIsAndOpenTheOther() = runComposeUiTest {
         val opened = mutableListOf<Long>()
         showPerson(state(categories = emptyList(), labels = listOf(FAMILY, WORK), links = listOf(jo)), openedPeople = opened)
         onNodeWithTag("person-label-1").assertTextEquals("Family")
