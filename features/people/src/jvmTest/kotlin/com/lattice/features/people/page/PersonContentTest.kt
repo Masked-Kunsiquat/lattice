@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.CategoryDetails
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.repository.StayInTouchView
@@ -224,4 +225,44 @@ class PersonContentTest {
 
     private fun ComposeUiTest.onAllNodesWithTextCount(text: String): Int =
         onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
+
+    private fun ComposeUiTest.showLine(line: PersonLine) = showPerson(state(), tall = true, moodLine = line)
+
+    /** The spec's sentences, word for word (#58). */
+    @Test fun aHoldingLineReadsInFull() = runComposeUiTest {
+        showLine(PersonLine.Holds(22, 0.5, 0.1, 0.9))
+        onNodeWithText("Days with them tend to go with better mood: about +0.5 of a face (likely +0.1 to +0.9) · 22 days").assertExists()
+    }
+
+    @Test fun aWorseLineSaysWorse() = runComposeUiTest {
+        showLine(PersonLine.Holds(22, -0.5, -0.9, -0.1))
+        onNodeWithText("Days with them tend to go with worse mood: about \u22120.5 of a face (likely \u22120.9 to \u22120.1) · 22 days").assertExists()
+    }
+
+    @Test fun anUnclearLineReads() = runComposeUiTest {
+        showLine(PersonLine.Unclear(22))
+        onNodeWithText("No clear difference in mood on days with them · 22 days").assertExists()
+    }
+
+    @Test fun aThinLineSaysHowMany() = runComposeUiTest {
+        showLine(PersonLine.Thin(9))
+        onNodeWithText("Not enough days yet (9 of 14)").assertExists()
+    }
+
+    @Test fun noLineForNone() = runComposeUiTest {
+        showLine(PersonLine.None)
+        onNodeWithText("Days with them", substring = true).assertDoesNotExist()
+        onNodeWithText("Not enough days", substring = true).assertDoesNotExist()
+        onNodeWithText("No clear difference", substring = true).assertDoesNotExist()
+    }
+
+    /** The line never claims a cause, in any state. */
+    @Test fun theLineNeverSaysCauses() {
+        val lines = listOf(PersonLine.Holds(22, 0.5, 0.1, 0.9), PersonLine.Holds(22, -0.5, -0.9, -0.1), PersonLine.Unclear(22), PersonLine.Thin(9))
+        for (line in lines) runComposeUiTest {
+            showLine(line)
+            onNodeWithText("causes", substring = true, ignoreCase = true).assertDoesNotExist()
+            onNodeWithText("makes you", substring = true, ignoreCase = true).assertDoesNotExist()
+        }
+    }
 }

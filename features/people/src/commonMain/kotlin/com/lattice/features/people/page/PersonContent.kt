@@ -1,6 +1,9 @@
 package com.lattice.features.people.page
 
+import com.lattice.core.data.insights.MIN_DAYS
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.signedTenths
 import com.lattice.core.ui.text.text
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.foundation.layout.Arrangement
@@ -36,11 +39,17 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.CloseOnSave
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
+import com.lattice.features.people.resources.person_mood_better
+import com.lattice.features.people.resources.person_mood_days
+import com.lattice.features.people.resources.person_mood_thin
+import com.lattice.features.people.resources.person_mood_unclear
+import com.lattice.features.people.resources.person_mood_worse
 import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.delete
@@ -196,6 +205,7 @@ fun PersonContent(
     onManageLabels: () -> Unit = {},
     onManageCategories: () -> Unit = {},
     dialogSaves: DialogSaves = remember { DialogSaves() },
+    moodLine: PersonLine = PersonLine.None,
 ) {
     val messageText = message?.text()
     val page = state.page
@@ -302,6 +312,9 @@ fun PersonContent(
                     onOpenPerson = onOpenPerson,
                 )
                 stayInTouchSection(state.stayInTouch, onEdit = { openDialog(MemoryDialog.StayInTouch) })
+                if (moodLine != PersonLine.None) {
+                    item(key = "mood-line") { MoodLine(moodLine) }
+                }
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
                         Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })
@@ -452,4 +465,27 @@ fun PersonContent(
             onDismiss = { confirmDelete = false },
         )
     }
+}
+
+/** The "Days with them" line (#58): mood only, all time; the spec's words, never "causes". */
+@Composable
+private fun MoodLine(line: PersonLine) {
+    val text = when (line) {
+        PersonLine.None -> return
+        is PersonLine.Thin -> stringResource(Res.string.person_mood_thin, line.have, MIN_DAYS)
+        is PersonLine.Unclear -> stringResource(Res.string.person_mood_unclear, pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays))
+        is PersonLine.Holds -> stringResource(
+            if (line.estimate > 0) Res.string.person_mood_better else Res.string.person_mood_worse,
+            signedTenths(line.estimate),
+            signedTenths(line.low),
+            signedTenths(line.high),
+            pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays),
+        )
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.item),
+    )
 }

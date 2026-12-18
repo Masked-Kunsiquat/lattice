@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.CategoryDetails
 import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.DetailCategory
@@ -134,10 +135,11 @@ internal fun ComposeUiTest.showPerson(
     recreation: Recreation? = null,
     // Outside the composition, like the ViewModel's: it outlives a recreation.
     dialogSaves: DialogSaves = DialogSaves(),
+    moodLine: PersonLine = PersonLine.None,
 ) {
     setContent {
-        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves) }
-            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves)
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine)
     }
 }
 
@@ -178,6 +180,7 @@ private fun PersonPage(
     managed: MutableList<String>,
     tall: Boolean,
     dialogSaves: DialogSaves,
+    moodLine: PersonLine,
 ) {
     LatticeTheme {
         Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
@@ -194,6 +197,7 @@ private fun PersonPage(
                 onManageLabels = { managed += "labels" },
                 onManageCategories = { managed += "categories" },
                 dialogSaves = dialogSaves,
+                moodLine = moodLine,
             )
         }
     }

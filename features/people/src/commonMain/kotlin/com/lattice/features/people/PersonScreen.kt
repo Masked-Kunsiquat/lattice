@@ -34,6 +34,7 @@ fun PersonScreen(
     val editError by viewModel.editError.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val today by viewModel.today.collectAsStateWithLifecycle()
+    val moodLine by viewModel.moodLine.collectAsStateWithLifecycle()
     LaunchedEffect(state.loaded, state.page == null) { if (state.loaded && state.page == null) onBack() }
 
     PersonContent(
@@ -50,5 +51,6 @@ fun PersonScreen(
         onManageLabels = onManageLabels,
         onManageCategories = onManageCategories,
         dialogSaves = viewModel.dialogSaves,
+        moodLine = moodLine,
     )
 }
