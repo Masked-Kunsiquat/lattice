@@ -1,6 +1,7 @@
 package com.lattice.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,8 @@ import com.lattice.core.ui.theme.Spacing
 
 /**
  * A card that holds one part of a page: an optional [title] (a heading) and, when [onAdd] is set,
- * an add icon button read as [addDescription], then [content].
+ * an add icon button read as [addDescription] (with [addModifier]; [addMenu] is composed beside it,
+ * so a dropdown opened by [onAdd] anchors to the button), then [content].
  */
 @Composable
 fun SectionCard(
@@ -30,6 +32,8 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     onAdd: (() -> Unit)? = null,
     addDescription: String? = null,
+    addModifier: Modifier = Modifier,
+    addMenu: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     OutlinedCard(
@@ -48,7 +52,10 @@ fun SectionCard(
                         modifier = Modifier.weight(1f).semantics { if (title != null) heading() },
                     )
                     if (onAdd != null) {
-                        IconButton(onClick = onAdd) { Icon(LatticeIcons.Add, contentDescription = addDescription) }
+                        Box {
+                            IconButton(onClick = onAdd, modifier = addModifier) { Icon(LatticeIcons.Add, contentDescription = addDescription) }
+                            addMenu()
+                        }
                     }
                 }
             }

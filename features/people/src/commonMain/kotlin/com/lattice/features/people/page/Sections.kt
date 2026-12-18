@@ -18,95 +18,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.GiftStatus
-import com.lattice.core.data.model.CategoryDetails
-import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.Gift
-import com.lattice.core.data.model.PersonDate
-import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.components.AddButton
 import com.lattice.core.ui.components.emoji
 import com.lattice.features.people.formatDate
-import com.lattice.features.people.formatDateRow
 import com.lattice.features.people.formatGiftRow
-import com.lattice.features.people.formatShortDate
 import com.lattice.features.people.formatStayInTouch
-import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
-import com.lattice.features.people.resources.detail_from_entry
 import com.lattice.features.people.resources.gift_mark_bought
 import com.lattice.features.people.resources.gift_mark_given
-import com.lattice.features.people.resources.manage_categories
 import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.section_add
-import com.lattice.features.people.resources.section_dates
 import com.lattice.features.people.resources.section_gifts
-import com.lattice.features.people.resources.section_add_date
 import com.lattice.features.people.resources.section_add_gift
-import com.lattice.features.people.resources.section_add_to
 
 // Each section's first row (its header, or its lone "+ Add …" row when empty) carries the tag
 // "section-…", so tests can check the order of sections.
-
-internal fun LazyListScope.datesSection(
-    dates: List<PersonDateView>,
-    onAdd: () -> Unit,
-    onEdit: (PersonDate) -> Unit,
-) {
-    if (dates.isEmpty()) {
-        item(key = "dates-add") { AddRow(stringResource(Res.string.section_add_date), "section-dates", onAdd) }
-        return
-    }
-    item(key = "dates-header") { SectionHeader(stringResource(Res.string.section_dates), "section-dates", "add-dates", onAdd) }
-    items(dates, key = { "date-${it.date.id}" }) { view ->
-        Text(
-            formatDateRow(view),
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.fillMaxWidth().testTag("date-${view.date.id}")
-                .clickable { onEdit(view.date) }.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    }
-}
-
-internal fun LazyListScope.categorySection(
-    group: CategoryDetails,
-    onAdd: () -> Unit,
-    onEdit: (Detail) -> Unit,
-    onOpenEntry: (Long) -> Unit,
-    today: LocalDate,
-) {
-    val id = group.category.id
-    if (group.details.isEmpty()) {
-        item(key = "category-$id-add") { AddRow(stringResource(Res.string.section_add_to, group.category.name), "section-category-$id", onAdd) }
-        return
-    }
-    item(key = "category-$id-header") { SectionHeader(group.category.name, "section-category-$id", "add-category-$id", onAdd) }
-    items(group.details, key = { "detail-${it.id}" }) { detail -> DetailRow(detail, today, { onEdit(detail) }, onOpenEntry) }
-}
-
-@Composable
-private fun DetailRow(detail: Detail, today: LocalDate, onEdit: () -> Unit, onOpenEntry: (Long) -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().testTag("detail-${detail.id}").clickable(onClick = onEdit)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(detail.text, style = MaterialTheme.typography.bodyLarge)
-        val entryId = detail.sourceEntryId
-        if (entryId != null) {
-            val date = detail.sourceDate?.let { " · ${formatShortDate(it, today)}" }.orEmpty()
-            Text(
-                stringResource(Res.string.detail_from_entry, date),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testTag("detail-source-${detail.id}").clickable { onOpenEntry(entryId) }
-                    .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
-            )
-        }
-    }
-}
 
 internal fun LazyListScope.giftsSection(
     open: List<Gift>,
@@ -158,15 +88,6 @@ internal fun LazyListScope.stayInTouchSection(view: StayInTouchView?, onEdit: ()
             modifier = Modifier.fillMaxWidth().testTag("section-stay-in-touch").clickable(onClick = onEdit)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
-    }
-}
-
-/** After the categories: opens the categories screen. */
-internal fun LazyListScope.manageCategoriesRow(onManage: () -> Unit) {
-    item(key = "manage-categories") {
-        TextButton(onClick = onManage, modifier = Modifier.testTag("manage-categories").padding(horizontal = 4.dp)) {
-            Text(stringResource(Res.string.manage_categories))
-        }
     }
 }
 

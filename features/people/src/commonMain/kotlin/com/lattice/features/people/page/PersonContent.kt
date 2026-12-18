@@ -39,6 +39,7 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.CloseOnSave
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
@@ -303,17 +304,21 @@ fun PersonContent(
                 }
                 item(key = "tiles") { StatTiles(page, today, moodLine, onWith = { tab = 0 }) }
                 if (memory != null) {
-                    datesSection(memory.dates, onAdd = { openDialog(MemoryDialog.AddDate) }, onEdit = { openDialog(MemoryDialog.EditDate(it)) })
-                    memory.categories.forEach { group ->
-                        categorySection(
-                            group,
-                            onAdd = { openDialog(MemoryDialog.AddDetail(group.category.id)) },
-                            onEdit = { openDialog(MemoryDialog.EditDetail(it)) },
-                            onOpenEntry = onOpenEntry,
+                    item(key = "about") {
+                        AboutCard(
+                            dates = memory.dates,
+                            categories = memory.categories,
                             today = today,
+                            onAddDate = { openDialog(MemoryDialog.AddDate) },
+                            onAddDetail = { openDialog(MemoryDialog.AddDetail(it)) },
+                            onAddGift = { openDialog(MemoryDialog.AddGift) },
+                            onManageCategories = onManageCategories,
+                            onEditDate = { openDialog(MemoryDialog.EditDate(it)) },
+                            onEditDetail = { openDialog(MemoryDialog.EditDetail(it)) },
+                            onOpenEntry = onOpenEntry,
+                            modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.tight),
                         )
                     }
-                    manageCategoriesRow(onManageCategories)
                     giftsSection(
                         memory.openGifts,
                         memory.giftHistory,
@@ -367,6 +372,7 @@ fun PersonContent(
             onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
             onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
             onDismiss = ::closeDialog,
+            onOpenEntry = d.detail.sourceEntryId?.let { entryId -> { closeDialog(); onOpenEntry(entryId) } },
         )
         MemoryDialog.AddDate -> DateDialog(
             initial = null,

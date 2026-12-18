@@ -66,6 +66,8 @@ class LatticeIconsTest {
      */
     @Test fun noControlIsAGlyph() {
         val allowed = setOf("", "·", "@", "#")
+        // Whole strings that are values, never controls: the person page's empty tile ("–") and "about zero" (#129).
+        val dataValues = setOf("–", "≈ 0")
         // Control symbols are flagged anywhere in a literal or a string, even beside words ("$label ▾"). "×3" (a count) is data.
         val controlGlyphs = listOf("▾", "▸", "▴", "◂", "↑", "↓", "⋮", "‹", "⌄", "✎", "✍", "ℹ", "\uD83D\uDD0D")
         val controlEscapes = listOf("25BE", "25B8", "25B4", "25C2", "2191", "2193", "22EE", "2039", "2304", "270E", "270D", "2139", "D83D\\uDD0D").map { "\\u$it" }
@@ -89,6 +91,7 @@ class LatticeIconsTest {
         }
         val inStrings = strings.flatMap { file ->
             Regex("""<(?:string|item)[^>]*>([^<]*)<""").findAll(file.readText()).map { it.groupValues[1].trim() }
+                .filter { it !in dataValues }
                 .filter { Regex("""^[^\w\s"%\\]{1,2}(\s|$)""").containsMatchIn(it) || isControl(it) }
                 .map { "${file.parentFile.parentFile.parentFile.parentFile.parentFile.name}/strings.xml $it" }.toList()
         }

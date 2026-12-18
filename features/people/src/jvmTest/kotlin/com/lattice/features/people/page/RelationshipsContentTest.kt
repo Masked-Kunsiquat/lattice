@@ -161,7 +161,8 @@ class RelationshipsContentTest {
     @Test fun manageCategoriesOpensCategories() = runComposeUiTest {
         val managed = mutableListOf<String>()
         showPerson(state(), managed = managed)
-        onNodeWithTag("manage-categories").performClick()
+        onNodeWithTag("about-add").performClick()
+        onNodeWithTag("about-manage-categories").performClick()
         waitForIdle()
         assertEquals(listOf("categories"), managed)
     }

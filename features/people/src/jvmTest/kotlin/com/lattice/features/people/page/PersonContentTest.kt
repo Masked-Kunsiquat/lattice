@@ -2,6 +2,8 @@ package com.lattice.features.people.page
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -48,7 +50,7 @@ class PersonContentTest {
             ),
             tall = true,
         )
-        val tags = listOf("section-tiles", "section-dates", "section-category-1", "section-category-2", "section-gifts", "section-stay-in-touch", "section-tabs")
+        val tags = listOf("section-tiles", "section-about", "date-1", "about-category-1", "about-category-2", "section-gifts", "section-stay-in-touch", "section-tabs")
         val tops = tags.map { onNodeWithTag(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops, "section tops $tops")
         assertEquals(tops.size, tops.toSet().size)
@@ -56,16 +58,55 @@ class PersonContentTest {
         onNodeWithText("Stay in touch: every 3 weeks · last with Nov 28").assertExists()
     }
 
-    @Test fun emptySectionShowsOnlyAddRow() = runComposeUiTest {
-        show(state())
-        onNodeWithText("Add a date").assertExists()
-        onNodeWithText("Add to Notes").assertExists()
-        onNodeWithText("Add to Likes").assertExists()
-        onNodeWithText("Add a gift idea").assertExists()
-        // No separate header or header "Add" for an empty section.
+    /** Nothing noted yet: one line instead of a stack of empty sections; "+" holds the rest (#129). */
+    @Test fun aNewPersonSeesOneAboutLine() = runComposeUiTest {
+        val categories = listOf(NOTES, LIKES, DISLIKES).map { CategoryDetails(it, emptyList()) }
+        show(state(categories = categories))
+        onNodeWithTag("about-empty").assertTextEquals("Birthdays, notes, likes… Tap + to add the first.")
+        onNodeWithText("Add a date").assertDoesNotExist()
+        onNodeWithText("Add to Notes").assertDoesNotExist()
         onNodeWithText("Dates").assertDoesNotExist()
-        onNodeWithTag("add-dates").assertDoesNotExist()
-        onNodeWithText("Gifts").assertDoesNotExist()
+        onNodeWithTag("about-add").assertContentDescriptionEquals("Add to About").performClick()
+        onNodeWithTag("about-add-date").assertTextEquals("Date")
+        onNodeWithTag("about-add-category-1").assertTextEquals("Notes")
+        onNodeWithTag("about-add-category-2").assertTextEquals("Likes")
+        onNodeWithTag("about-add-category-3").assertTextEquals("Dislikes")
+        onNodeWithTag("about-add-gift").assertTextEquals("Gift idea")
+        onNodeWithTag("about-manage-categories").assertTextEquals("Manage categories")
+    }
+
+    @Test fun aCategoryFromThePlusMenuOpensItsDialog() = runComposeUiTest {
+        val actions = RecordingActions()
+        show(state(), actions)
+        openAbout("about-add-category-2")
+        onNodeWithText("Add to Likes").assertExists()
+        onNodeWithTag("detail-text").performTextReplacement("Spicy food")
+        onNodeWithText("Save").performClick()
+        waitForIdle()
+        assertEquals(listOf("addDetail(2,Spicy food)"), actions.calls)
+    }
+
+    /** Likes and Dislikes are chips; one noted from an entry shows ↗ and its dialog opens the entry. */
+    @Test fun likesAreChipsAndASourcedChipOpensItsEntry() = runComposeUiTest {
+        val opened = mutableListOf<Long>()
+        show(
+            state(categories = listOf(CategoryDetails(LIKES, listOf(detail(5, LIKES.id, "Spicy food", sourceEntryId = 42, sourceDate = TODAY), detail(6, LIKES.id, "Jazz"))))),
+            opened = opened,
+        )
+        onNodeWithTag("about-category-2").assertTextEquals("LIKES")
+        onNodeWithTag("detail-6").assertTextEquals("Jazz")
+        onNodeWithTag("detail-source-5").assertDoesNotExist()
+        onNodeWithTag("detail-5").assertTextEquals("Spicy food ↗").performClick()
+        onNodeWithTag("detail-open-entry").assertTextEquals("Open entry").performClick()
+        waitForIdle()
+        assertEquals(listOf(42L), opened)
+        onNodeWithTag("detail-text").assertDoesNotExist()
+    }
+
+    @Test fun aChipWithoutASourceHasNoOpenEntry() = runComposeUiTest {
+        show(state(categories = listOf(CategoryDetails(LIKES, listOf(detail(6, LIKES.id, "Jazz"))))))
+        onNodeWithTag("detail-6").performClick()
+        onNodeWithTag("detail-open-entry").assertDoesNotExist()
     }
 
     @Test fun detailWithSourceShowsLinkAndOpensEntry() = runComposeUiTest {
@@ -200,20 +241,20 @@ class PersonContentTest {
 
     @Test fun giftHintShownWhenGivenBefore() = runComposeUiTest {
         show(state(), RecordingActions(given = listOf("a", "b", "c")))
-        onNodeWithText("Add a gift idea").performClick()
+        openAbout("about-add-gift")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("You've given Sam: a, b, c") == 1 }
     }
 
     @Test fun noGiftHintWhenNothingGiven() = runComposeUiTest {
         show(state(), RecordingActions())
-        onNodeWithText("Add a gift idea").performClick()
+        openAbout("about-add-gift")
         waitForIdle()
         onNodeWithText("You've given", substring = true).assertDoesNotExist()
     }
 
     @Test fun birthdayHeadsUpPrefillsThree() = runComposeUiTest {
         show(state())
-        onNodeWithText("Add a date").performClick()
+        openAbout("about-add-date")
         onNodeWithTag("date-heads-up").assertTextContains("0")
         onNodeWithText("Birthday").performClick()
         onNodeWithTag("date-heads-up").assertTextContains("3")
@@ -221,12 +262,17 @@ class PersonContentTest {
 
     @Test fun anEditedHeadsUpSurvivesALabelChange() = runComposeUiTest {
         show(state())
-        onNodeWithText("Add a date").performClick()
+        openAbout("about-add-date")
         onNodeWithTag("date-heads-up").performTextReplacement("10")
         onNodeWithText("Birthday").performClick()
         onNodeWithTag("date-heads-up").assertTextContains("10")
         onNodeWithTag("date-label").performTextReplacement("Name day")
         onNodeWithTag("date-heads-up").assertTextContains("10")
+    }
+
+    private fun ComposeUiTest.openAbout(item: String) {
+        onNodeWithTag("about-add").performClick()
+        onNodeWithTag(item).performClick()
     }
 
     private fun ComposeUiTest.onAllNodesWithTextCount(text: String): Int =

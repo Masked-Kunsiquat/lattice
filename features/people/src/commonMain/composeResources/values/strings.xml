@@ -143,10 +143,8 @@
     <string name="person_edit">Edit person</string>
     <string name="person_delete_title">Delete %1$s?</string>
     <string name="person_delete_text">Their entries are kept. Their @handle stays in the text, but it will no longer link to anyone. Their details, dates, gifts, labels, links and stay-in-touch reminder are deleted too. Archive them instead to keep everything.</string>
-    <string name="section_dates">Dates</string>
     <string name="section_gifts">Gifts</string>
     <string name="section_add">Add</string>
-    <string name="section_add_date">Add a date</string>
     <string name="section_add_to">Add to %1$s</string>
     <string name="section_add_gift">Add a gift idea</string>
     <string name="move_up">Move up</string>
@@ -204,4 +202,11 @@
     <string name="link_open">Open %1$s</string>
     <string name="menu_add_link">Add link…</string>
     <string name="menu_stay_in_touch">Stay in touch…</string>
+    <!-- The About card (#129) -->
+    <string name="about_title">About</string>
+    <string name="about_empty">Birthdays, notes, likes… Tap + to add the first.</string>
+    <string name="about_add_date">Date</string>
+    <string name="about_add_gift">Gift idea</string>
+    <string name="detail_chip_sourced">%1$s ↗</string>
+    <string name="detail_open_entry">Open entry</string>
 </resources>

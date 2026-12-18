@@ -28,13 +28,15 @@ import com.lattice.features.people.resources.cancel
 import com.lattice.features.people.resources.delete
 import com.lattice.features.people.resources.detail
 import com.lattice.features.people.resources.detail_delete_title
+import com.lattice.features.people.resources.detail_open_entry
 import com.lattice.features.people.resources.save
 import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.detail_delete_text
 
 /**
  * Adds or edits a detail. The category chips move it between visible categories. [onDelete] is
- * null when adding; when set, Delete asks first.
+ * null when adding; when set, Delete asks first. [onOpenEntry], set for a detail noted from an
+ * entry, adds "Open entry".
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -47,6 +49,7 @@ internal fun DetailDialog(
     onSave: (categoryId: Long, text: String) -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
+    onOpenEntry: (() -> Unit)? = null,
 ) {
     var text by rememberSaveable { mutableStateOf(initialText) }
     var categoryId by rememberSaveable { mutableLongStateOf(initialCategoryId) }
@@ -80,6 +83,9 @@ internal fun DetailDialog(
                             FilterChip(selected = c.id == categoryId, onClick = { categoryId = c.id }, label = { Text(c.name) })
                         }
                     }
+                }
+                if (onOpenEntry != null) {
+                    TextButton(onClick = onOpenEntry, modifier = Modifier.testTag("detail-open-entry")) { Text(stringResource(Res.string.detail_open_entry)) }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
