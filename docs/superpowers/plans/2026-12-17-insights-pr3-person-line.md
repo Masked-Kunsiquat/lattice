@@ -14,7 +14,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-16-insights-v1-design.md` ("Person page", Population "A person", Anti-goals).
 
-**Branch:** `feature/insights-person-line`, stacked on `feature/insights-tab` (#122).
+**Branch:** `feature/insights-person-line`, off `main` (written stacked on `feature/insights-tab`; rebased once #122 merged).
 - Ruling: the plan first said "off main", but `signedTenths` and its callers, including `WeekdayStrip`, exist only on #122's branch, and both PRs touch `InsightsRepository.kt`.
 - Cost if wrong: one retarget when #122 merges, which GitHub does itself.
 
