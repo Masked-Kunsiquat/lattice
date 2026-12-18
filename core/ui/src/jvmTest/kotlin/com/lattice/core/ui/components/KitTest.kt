@@ -11,8 +11,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -74,6 +77,38 @@ class KitTest {
         onNodeWithText("Cancel").performClick()
         assertEquals(1, confirmed)
         assertEquals(1, dismissed)
+    }
+
+    /** A stat tile is one item: read as "caption: value", one click (#129). */
+    @Test fun aStatTileReadsAsOneItemAndClicks() = runComposeUiTest {
+        var clicks = 0
+        setContent { StatTile("Yesterday", "Last with", onClick = { clicks++ }) }
+        onNodeWithContentDescription("Last with: Yesterday").assertHasClickAction().performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test fun aSectionCardsAddIsALabelledIcon() = runComposeUiTest {
+        var adds = 0
+        setContent { SectionCard("About", onAdd = { adds++ }, addDescription = "Add to About") { Text("body") } }
+        onNode(hasText("About") and isHeading()).assertExists()
+        onNodeWithText("body").assertExists()
+        onNodeWithContentDescription("Add to About").performClick()
+        assertEquals(1, adds)
+    }
+
+    @Test fun aFoldedSectionOpensOnATap() = runComposeUiTest {
+        setContent { FoldedSection("Given · 2") { Text("Board game") } }
+        onNodeWithText("Board game").assertDoesNotExist()
+        onNodeWithText("Given · 2").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()
+        onNodeWithText("Board game").assertExists()
+        onNodeWithText("Given · 2").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+    }
+
+    /** The face is decorative: the name beside it says who it is. */
+    @Test fun theFaceIsDecorative() = runComposeUiTest {
+        setContent { InitialsFace("Sam Lee", seed = 1) }
+        // The merged tree is what accessibility services read; the unmerged test tree keeps every node.
+        onNodeWithText("SL").assertDoesNotExist()
     }
 
     @Test fun emptyStateShowsText() = runComposeUiTest {
