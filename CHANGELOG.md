@@ -10,6 +10,33 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ---
 
+## [0.3.0] — 2026-12-18
+
+**Insights:** what tends to go with better or worse days, worked out on the phone from your own entries. There are also real icons across the app, and a mood grid whose corners have names.
+
+### Added
+- **The Insights tab** (#58): pick a span (90 days, a year, all time) and Mood or Energy.
+  - **"Tends to go with better / worse mood" rows** for trackers, such as "about +0.6 of a face (likely +0.3 to +0.9)", with a range bar and the day counts behind each row. A row appears only when the difference holds up under a statistical test across all the rows. Everything else is folded into "No clear difference" and "Not enough days yet".
+  - **"By day of the week"**, a mood calendar for the year, and a trend chart (weeks or months, with the typical range).
+  - **Tap a tracker row** to open search on the days behind it.
+  - A note explains how to read the rows: "tends to go with" describes days that happen together, and says nothing about why.
+- **"Days with them"** on a person's page: whether days you marked being with them tend to go with better or worse mood. Only an explicit "with" counts, never a mention.
+- **The mood grid names its corners:** Tense, Excited, Down, Relaxed. These replace the axis caption, and TalkBack reads the mood you set (#108).
+
+### Changed
+- **Real icons** (Material Symbols, Rounded) replace the text and glyph controls: Back, close, more, search, edit, add, fold and move arrows, and the tab bar. Each has a spoken label, and the archived folds say whether they are open. Emoji stay for trackers and moods (#123).
+- **Search by a value tracker** (Sleep, say) counts only real values: a bare `#sleep` is never an hour, so "Sleep at least 7" and Insights' Sleep rows agree on which days count (#124).
+- **Screen text** lives in string resources, so it can be reviewed in one place and translated later (#7, #110).
+
+### Fixed
+- **A tiny difference that holds up** shows two decimals ("+0.04") instead of reading as "+0.0" (#126).
+- **Import errors** wrapped inside another error now show their real message: no double period on the Data screen, and the Daylio import recognises a problem with the file (#116, #118).
+
+### Upgrading
+- Installs over 0.2.x and keeps the journal; the database schema is unchanged.
+
+---
+
 ## [0.2.1] — 2026-12-16
 
 Fixes and hardening after the first release: safer imports (Lattice backups and Daylio), a mood grid you can see under wallpaper colours, and steadier "Find details".
