@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,13 +22,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.lattice.core.data.model.CategoryDetails
 import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.formatDateRow
 import com.lattice.features.people.formatShortDate
@@ -34,8 +40,8 @@ import com.lattice.features.people.resources.about_add_date
 import com.lattice.features.people.resources.about_add_gift
 import com.lattice.features.people.resources.about_empty
 import com.lattice.features.people.resources.about_title
-import com.lattice.features.people.resources.detail_chip_sourced
 import com.lattice.features.people.resources.detail_from_entry
+import com.lattice.features.people.resources.detail_from_entry_state
 import com.lattice.features.people.resources.manage_categories
 import com.lattice.features.people.resources.section_add_to
 import kotlinx.datetime.LocalDate
@@ -84,6 +90,7 @@ internal fun AboutCard(
         },
     ) {
         val noted = categories.filter { it.details.isNotEmpty() }
+        val fromEntry = stringResource(Res.string.detail_from_entry_state)
         if (dates.isEmpty() && noted.isEmpty()) {
             Text(
                 stringResource(Res.string.about_empty),
@@ -105,15 +112,28 @@ internal fun AboutCard(
                 group.category.name.uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.tight).testTag("about-category-${group.category.id}").semantics { heading() },
+                // Read as written: all capitals can be spelled out letter by letter.
+                modifier = Modifier.padding(top = Spacing.tight).testTag("about-category-${group.category.id}").semantics {
+                    heading()
+                    contentDescription = group.category.name
+                },
             )
             if (group.category.builtinKey in CHIP_CATEGORIES) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                     group.details.forEach { detail ->
+                        val sourced = detail.sourceEntryId != null
                         SuggestionChip(
                             onClick = { onEditDetail(detail) },
-                            label = { Text(if (detail.sourceEntryId != null) stringResource(Res.string.detail_chip_sourced, detail.text) else detail.text) },
-                            modifier = Modifier.testTag("detail-${detail.id}"),
+                            label = {
+                                Text(detail.text)
+                            },
+                            // The mark is drawn, not read: the chip says where it came from instead.
+                            icon = if (sourced) {
+                                { Icon(LatticeIcons.FromElsewhere, contentDescription = null, modifier = Modifier.size(SuggestionChipDefaults.IconSize)) }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.testTag("detail-${detail.id}").semantics { if (sourced) stateDescription = fromEntry },
                         )
                     }
                 }

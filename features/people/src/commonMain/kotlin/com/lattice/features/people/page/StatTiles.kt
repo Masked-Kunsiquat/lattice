@@ -1,8 +1,11 @@
 package com.lattice.features.people.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -69,12 +72,12 @@ internal fun StatTiles(page: PersonPage, today: LocalDate, moodLine: PersonLine,
     // An empty or thin tile reads its caption ("Mood those days: 14 days needed"), never "–".
     val moodDescription = if (caption == moodCaption) "$moodCaption: $moodValue" else "$moodCaption: $caption"
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.item).testTag("section-tiles"),
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = Spacing.screen, vertical = Spacing.item).testTag("section-tiles"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
     ) {
-        StatTile(formatLastWith(page.lastWith, today), stringResource(Res.string.tile_last_with), onWith, Modifier.weight(1f).testTag("tile-last-with"))
-        StatTile(daysWith(page).toString(), stringResource(Res.string.tile_days_with), onWith, Modifier.weight(1f).testTag("tile-days-with"))
-        StatTile(moodValue, caption, { sheet = true }, Modifier.weight(1f).testTag("tile-mood"), valueColor = valueColor, description = moodDescription)
+        StatTile(formatLastWith(page.lastWith, today), stringResource(Res.string.tile_last_with), onWith, Modifier.weight(1f).fillMaxHeight().testTag("tile-last-with"))
+        StatTile(daysWith(page).toString(), stringResource(Res.string.tile_days_with), onWith, Modifier.weight(1f).fillMaxHeight().testTag("tile-days-with"))
+        StatTile(moodValue, caption, { sheet = true }, Modifier.weight(1f).fillMaxHeight().testTag("tile-mood"), valueColor = valueColor, description = moodDescription)
     }
     if (sheet) {
         AlertDialog(

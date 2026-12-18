@@ -1,9 +1,17 @@
 package com.lattice.features.people.page
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -17,11 +25,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.CategoryDetails
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.PersonUiState
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -98,7 +108,9 @@ class PersonContentTest {
         onNodeWithTag("about-category-2").assertTextEquals("LIKES")
         onNodeWithTag("detail-6").assertTextEquals("Jazz")
         onNodeWithTag("detail-source-5").assertDoesNotExist()
-        onNodeWithTag("detail-5").assertTextEquals("Spicy food ↗").performClick()
+        // The ↗ is drawn, not read: the chip says where it came from instead.
+        onNodeWithTag("detail-5").assertTextEquals("Spicy food")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "From your entry")).performClick()
         onNodeWithTag("detail-open-entry").assertTextEquals("Open entry").performClick()
         waitForIdle()
         assertEquals(listOf(42L), opened)
@@ -230,6 +242,53 @@ class PersonContentTest {
         show(state(openGifts = listOf(gift(1, "Cookbook", GiftStatus.IDEA))), actions)
         onNodeWithContentDescription("Add to Gift ideas").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("Add a gift idea") >= 1 }
+    }
+
+    /** On a phone-wide screen the three tiles keep one height, whichever caption wraps (#129 review). */
+    @Test fun theTilesShareOneHeight() = runComposeUiTest {
+        val page = state(lastWith = LocalDate(2026, 1, 10)).page!!
+        setContent { LatticeTheme { Box(Modifier.width(360.dp)) { StatTiles(page, TODAY, PersonLine.Thin(9), onWith = {}) } } }
+        val heights = listOf("tile-last-with", "tile-days-with", "tile-mood").map { onNodeWithTag(it).getBoundsInRoot().let { it.bottom - it.top } }
+        assertEquals(1, heights.toSet().size, "heights $heights")
+    }
+
+    @Test fun theMenuAddsAGiftIdea() = runComposeUiTest {
+        show(state())
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithTag("menu-add-gift").assertTextEquals("Gift idea…").performClick()
+        onNodeWithText("Add a gift idea").assertExists()
+    }
+
+    @Test fun theMenuEditsThePerson() = runComposeUiTest {
+        show(state())
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithText("Edit").performClick()
+        onNodeWithText("Edit person").assertExists()
+    }
+
+    @Test fun theMenuArchivesThePerson() = runComposeUiTest {
+        val actions = RecordingActions()
+        show(state(), actions)
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithText("Archive").performClick()
+        waitForIdle()
+        assertEquals(listOf("setArchived(true)"), actions.calls)
+    }
+
+    /** Typed changes are not dropped by leaving for the entry: Open entry waits until they are saved or undone. */
+    @Test fun openEntryWaitsWhileTheDetailIsEdited() = runComposeUiTest {
+        show(state(categories = listOf(CategoryDetails(LIKES, listOf(detail(5, LIKES.id, "Spicy food", sourceEntryId = 42, sourceDate = TODAY))))))
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithTag("detail-open-entry").assertIsEnabled()
+        onNodeWithTag("detail-text").performTextReplacement("Spicy noodles")
+        onNodeWithTag("detail-open-entry").assertIsNotEnabled()
+    }
+
+    /** "+ Label" reads as what it does; a category heading reads as written, not spelled out. */
+    @Test fun headerAndHeadingsReadWell() = runComposeUiTest {
+        show(state(categories = listOf(CategoryDetails(LIKES, listOf(detail(6, LIKES.id, "Jazz"))))))
+        onNodeWithTag("add-label").assertContentDescriptionEquals("Add label")
+        onNodeWithTag("about-category-2").assertContentDescriptionEquals("Likes")
     }
 
     /** "Days with" scrolls the page down to the With them list (#129). */

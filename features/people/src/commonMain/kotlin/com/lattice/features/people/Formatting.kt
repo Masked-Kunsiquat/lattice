@@ -83,15 +83,15 @@ internal fun formatGiftRow(gift: Gift): String {
     return listOfNotNull(gift.status.label(), gift.text, gift.occasion, date).joinToString(" · ")
 }
 
-/** `Stay in touch: every 3 weeks · next by Dec 19`, or `… · due now` once it is due. */
+/** `Stay in touch: every 3 weeks · next by Dec 19` (with the year when it is not [today]'s), or `… · due now` once it is due. */
 @Composable
-internal fun formatStayInTouch(view: StayInTouchView): String {
+internal fun formatStayInTouch(today: LocalDate, view: StayInTouchView): String {
     // 1 is its own phrase. The plural keeps the number in every form: a locale's "one" can be 21 (Russian).
     val every = if (view.everyWeeks == 1) {
         stringResource(Res.string.stay_in_touch_every_week)
     } else {
         pluralStringResource(Res.plurals.stay_in_touch_every, view.everyWeeks, view.everyWeeks)
     }
-    val next = if (view.due) stringResource(Res.string.stay_in_touch_due_now) else stringResource(Res.string.stay_in_touch_next_by, formatShortDate(view.dueOn))
+    val next = if (view.due) stringResource(Res.string.stay_in_touch_due_now) else stringResource(Res.string.stay_in_touch_next_by, formatShortDate(view.dueOn, today))
     return stringResource(Res.string.stay_in_touch_line, "$every · $next")
 }

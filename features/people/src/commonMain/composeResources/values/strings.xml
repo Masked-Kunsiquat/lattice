@@ -195,7 +195,10 @@
         <item quantity="other">%1$d months ago</item>
     </plurals>
     <string name="label_add_chip">Label</string>
-    <string name="link_chip">%1$s's %2$s ›</string>
+    <string name="link_chip">%1$s's %2$s</string>
+    <string name="label_add">Add label</string>
+    <string name="label_edit_action">Edit labels</string>
+    <string name="menu_add_gift">Gift idea…</string>
     <string name="link_open">Open %1$s</string>
     <string name="menu_add_link">Add link…</string>
     <string name="menu_stay_in_touch">Stay in touch…</string>
@@ -204,7 +207,7 @@
     <string name="about_empty">Birthdays, notes, likes… Tap + to add the first.</string>
     <string name="about_add_date">Date</string>
     <string name="about_add_gift">Gift idea</string>
-    <string name="detail_chip_sourced">%1$s ↗</string>
+    <string name="detail_from_entry_state">From your entry</string>
     <string name="detail_open_entry">Open entry</string>
     <!-- The gifts card (#129) -->
     <string name="gifts_title">Gift ideas</string>

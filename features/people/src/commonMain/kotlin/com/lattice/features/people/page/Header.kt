@@ -25,9 +25,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PersonLinkView
@@ -38,7 +43,9 @@ import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.handles_also
+import com.lattice.features.people.resources.label_add
 import com.lattice.features.people.resources.label_add_chip
+import com.lattice.features.people.resources.label_edit_action
 import com.lattice.features.people.resources.link_chip
 import com.lattice.features.people.resources.link_edit
 import com.lattice.features.people.resources.link_open
@@ -49,7 +56,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The profile header (#129): the face, the name and `@handle`, other handles and "Archived", then
  * the label chips (each opens the labels dialog; "+ Label" when there are none) and the link chips
- * ("Jo's mom ›"), whose menu opens Jo, edits the link or unlinks it.
+ * ("Jo's mom", with a chevron), whose menu opens Jo, edits the link or unlinks it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,12 +90,17 @@ internal fun ProfileHeader(
         if (page.person.archived) {
             Text(stringResource(Res.string.person_archived), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        val editLabels = stringResource(Res.string.label_edit_action)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.item, Alignment.CenterHorizontally),
             modifier = Modifier.fillMaxWidth(),
         ) {
             labels.forEach { label ->
-                SuggestionChip(onClick = onLabels, label = { Text(label.name) }, modifier = Modifier.testTag("person-label-${label.id}"))
+                SuggestionChip(
+                    onClick = onLabels,
+                    label = { Text(label.name) },
+                    modifier = Modifier.testTag("person-label-${label.id}").semantics { onClick(label = editLabels) { onLabels(); true } },
+                )
             }
             if (labels.isEmpty()) AddLabelChip(onLabels)
             links.forEach { link -> LinkChip(link, onOpenPerson, onEditLink, onUnlink) }
@@ -100,14 +112,19 @@ internal fun ProfileHeader(
 @Composable
 private fun AddLabelChip(onClick: () -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
+    val description = stringResource(Res.string.label_add)
     AssistChip(
         onClick = onClick,
         label = { Text(stringResource(Res.string.label_add_chip)) },
         leadingIcon = { Icon(LatticeIcons.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
         border = null,
-        modifier = Modifier.testTag("add-label").drawBehind {
+        modifier = Modifier.testTag("add-label").semantics { contentDescription = description }.drawBehind {
+            // If the chip sits centred in a larger touch area, outline the chip, not the area.
+            val chip = minOf(AssistChipDefaults.Height.toPx(), size.height)
             drawRoundRect(
                 color = outline,
+                topLeft = Offset(0f, (size.height - chip) / 2),
+                size = Size(size.width, chip),
                 cornerRadius = CornerRadius(8.dp.toPx()),
                 style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
             )
@@ -115,7 +132,7 @@ private fun AddLabelChip(onClick: () -> Unit) {
     )
 }
 
-/** "Jo's mom ›": a menu to open Jo, edit the link or unlink (through its confirmation). */
+/** "Jo's mom" with a chevron: a menu to open Jo, edit the link or unlink (through its confirmation). */
 @Composable
 private fun LinkChip(
     link: PersonLinkView,
@@ -125,9 +142,10 @@ private fun LinkChip(
 ) {
     var open by rememberSaveable(link.linkId) { mutableStateOf(false) }
     Box {
-        SuggestionChip(
+        AssistChip(
             onClick = { open = true },
             label = { Text(stringResource(Res.string.link_chip, link.otherName, link.otherIs)) },
+            trailingIcon = { Icon(LatticeIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
             modifier = Modifier.testTag("person-link-${link.linkId}"),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

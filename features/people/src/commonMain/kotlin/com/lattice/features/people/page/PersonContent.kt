@@ -47,6 +47,7 @@ import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
+import com.lattice.features.people.resources.menu_add_gift
 import com.lattice.features.people.resources.menu_add_link
 import com.lattice.features.people.resources.menu_stay_in_touch
 import com.lattice.features.people.resources.person_more
@@ -275,6 +276,11 @@ fun PersonContent(
                         onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
                     )
                     DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.menu_add_gift)) },
+                        onClick = { menuOpen = false; openDialog(MemoryDialog.AddGift) },
+                        modifier = Modifier.testTag("menu-add-gift"),
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(Res.string.menu_add_link)) },
                         onClick = { menuOpen = false; openDialog(MemoryDialog.AddLink) },
                         modifier = Modifier.testTag("menu-add-link"),
@@ -348,7 +354,7 @@ fun PersonContent(
                     }
                 }
                 state.stayInTouch?.let { view ->
-                    item(key = "stay-in-touch") { StayInTouchCard(view, onEdit = { openDialog(MemoryDialog.StayInTouch) }, modifier = cardPadding) }
+                    item(key = "stay-in-touch") { StayInTouchCard(view, today, onEdit = { openDialog(MemoryDialog.StayInTouch) }, modifier = cardPadding) }
                 }
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {

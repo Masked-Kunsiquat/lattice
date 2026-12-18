@@ -20,6 +20,7 @@ import com.lattice.core.ui.resources.group
 import com.lattice.core.ui.resources.group_filled
 import com.lattice.core.ui.resources.info
 import com.lattice.core.ui.resources.more_vert
+import com.lattice.core.ui.resources.north_east
 import com.lattice.core.ui.resources.search
 import com.lattice.core.ui.resources.settings
 import com.lattice.core.ui.resources.settings_filled
@@ -42,6 +43,8 @@ object LatticeIcons {
     val ExpandMore: Painter @Composable get() = painterResource(Res.drawable.expand_more)
     val ChevronLeft: Painter @Composable get() = painterResource(Res.drawable.chevron_left)
     val ChevronRight: Painter @Composable get() = painterResource(Res.drawable.chevron_right)
+    /** Marks something that came from elsewhere, such as a detail noted from an entry. */
+    val FromElsewhere: Painter @Composable get() = painterResource(Res.drawable.north_east)
     val MoveUp: Painter @Composable get() = painterResource(Res.drawable.arrow_upward)
     val MoveDown: Painter @Composable get() = painterResource(Res.drawable.arrow_downward)
     val Journal: Painter @Composable get() = painterResource(Res.drawable.book_2)

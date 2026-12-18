@@ -24,7 +24,8 @@ import com.lattice.core.ui.theme.Spacing
 /**
  * A card that holds one part of a page: an optional [title] (a heading) and, when [onAdd] is set,
  * an add icon button read as [addDescription] (with [addModifier]; [addMenu] is composed beside it,
- * so a dropdown opened by [onAdd] anchors to the button), then [content].
+ * so a dropdown opened by [onAdd] anchors to the button), then [content]. With [onClick] the whole
+ * card is one tap target.
  */
 @Composable
 fun SectionCard(
@@ -34,12 +35,11 @@ fun SectionCard(
     addDescription: String? = null,
     addModifier: Modifier = Modifier,
     addMenu: @Composable () -> Unit = {},
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OutlinedCard(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    val colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    val body: @Composable ColumnScope.() -> Unit = {
         Column(
             Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen, top = if (title != null || onAdd != null) Spacing.tight else Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.item),
@@ -61,5 +61,10 @@ fun SectionCard(
             }
             content()
         }
+    }
+    if (onClick != null) {
+        OutlinedCard(onClick = onClick, modifier = modifier.fillMaxWidth(), colors = colors, content = body)
+    } else {
+        OutlinedCard(modifier = modifier.fillMaxWidth(), colors = colors, content = body)
     }
 }

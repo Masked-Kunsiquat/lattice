@@ -31,6 +31,7 @@ class LatticeIconsTest {
         "ExpandMore" to { LatticeIcons.ExpandMore },
         "ChevronLeft" to { LatticeIcons.ChevronLeft },
         "ChevronRight" to { LatticeIcons.ChevronRight },
+        "FromElsewhere" to { LatticeIcons.FromElsewhere },
         "MoveUp" to { LatticeIcons.MoveUp },
         "MoveDown" to { LatticeIcons.MoveDown },
         "Journal" to { LatticeIcons.Journal },
@@ -47,7 +48,7 @@ class LatticeIconsTest {
     @Test fun iconFilesArePlain() {
         val folder = File("src/commonMain/composeResources/drawable")
         val files = folder.listFiles().orEmpty().filter { it.extension == "xml" }
-        assertEquals(20, files.size)
+        assertEquals(21, files.size)
         for (file in files) {
             val xml = file.readText()
             assertTrue("android:fillColor=\"#000000\"" in xml, file.name)

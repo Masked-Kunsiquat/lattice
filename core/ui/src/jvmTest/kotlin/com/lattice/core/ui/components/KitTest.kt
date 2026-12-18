@@ -1,12 +1,17 @@
 package com.lattice.core.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -102,6 +109,26 @@ class KitTest {
         onNodeWithText("Given · 2").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()
         onNodeWithText("Board game").assertExists()
         onNodeWithText("Given · 2").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+    }
+
+    /** A long value ("12 months ago") wraps in a narrow tile instead of being cut off (#129 review). */
+    @Test fun aLongTileValueWrapsInsteadOfClipping() = runComposeUiTest {
+        setContent {
+            Row {
+                Box(Modifier.width(100.dp)) { StatTile("Today", "Last with", {}, Modifier.testTag("short")) }
+                Box(Modifier.width(100.dp)) { StatTile("12 months ago", "Last with", {}, Modifier.testTag("long")) }
+            }
+        }
+        val short = onNodeWithTag("short").getBoundsInRoot().let { it.bottom - it.top }
+        val long = onNodeWithTag("long").getBoundsInRoot().let { it.bottom - it.top }
+        assertTrue(long > short, "long $long, short $short")
+    }
+
+    @Test fun aClickableSectionCardClicks() = runComposeUiTest {
+        var clicks = 0
+        setContent { SectionCard(null, Modifier.testTag("card"), onClick = { clicks++ }) { Text("Stay in touch") } }
+        onNodeWithTag("card").assertHasClickAction().performClick()
+        assertEquals(1, clicks)
     }
 
     /** The face is decorative: the name beside it says who it is. */

@@ -10,7 +10,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.Gift
@@ -26,6 +25,7 @@ import com.lattice.features.people.resources.gift_mark_given
 import com.lattice.features.people.resources.gifts_given
 import com.lattice.features.people.resources.gifts_title
 import com.lattice.features.people.resources.section_add_to
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -82,11 +82,12 @@ private fun GiftRow(gift: Gift, onEdit: () -> Unit, onStep: (Long, GiftStatus) -
 
 /** "Stay in touch: every 3 weeks · next by Dec 19", shown only when it is on; a tap opens its dialog. */
 @Composable
-internal fun StayInTouchCard(view: StayInTouchView, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StayInTouchCard(view: StayInTouchView, today: LocalDate, onEdit: () -> Unit, modifier: Modifier = Modifier) {
     SectionCard(
         title = null,
-        modifier = modifier.testTag("section-stay-in-touch").clip(MaterialTheme.shapes.medium).clickable(onClick = onEdit),
+        modifier = modifier.testTag("section-stay-in-touch"),
+        onClick = onEdit,
     ) {
-        Text(formatStayInTouch(view), style = MaterialTheme.typography.bodyMedium)
+        Text(formatStayInTouch(today, view), style = MaterialTheme.typography.bodyMedium)
     }
 }

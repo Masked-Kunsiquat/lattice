@@ -1,7 +1,10 @@
 package com.lattice.features.people.page
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -28,9 +31,10 @@ class RelationshipsContentTest {
         val opened = mutableListOf<Long>()
         showPerson(state(categories = emptyList(), labels = listOf(FAMILY, WORK), links = listOf(jo)), openedPeople = opened)
         onNodeWithTag("person-label-1").assertTextEquals("Family")
+            .assert(SemanticsMatcher("taps edit labels") { it.config[SemanticsActions.OnClick].label == "Edit labels" })
         onNodeWithTag("person-label-3").assertTextEquals("Work")
         onNodeWithTag("add-label").assertDoesNotExist()
-        onNodeWithTag("person-link-7").assertTextEquals("Jo's mom ›").performClick()
+        onNodeWithTag("person-link-7").assertTextEquals("Jo's mom").performClick()
         onNodeWithTag("link-open-7").assertTextEquals("Open Jo").performClick()
         waitForIdle()
         assertEquals(listOf(2L), opened)
