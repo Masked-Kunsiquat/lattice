@@ -13,6 +13,7 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.repository.ok
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -20,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.datetime.plus
 
 class InsightsRepositoryTest {
     private val f = RepoFixture()
@@ -98,5 +100,39 @@ class InsightsRepositoryTest {
         f.db.useWriterConnection { it.execSQL("UPDATE entries SET valence = NULL WHERE id = $id") }
         checkIn("2026-05-01T12:00:00Z")
         assertEquals(day("2026-03-02"), ok(insights.firstInsightDay()))
+    }
+
+    /** [n] daily check-ins from [start] at noon UTC, moods varied, "with" [with]. */
+    private suspend fun days(start: String, n: Int, with: List<Long> = emptyList()) {
+        val first = day(start)
+        repeat(n) { k ->
+            val d = first.plus(DatePeriod(days = k))
+            checkIn("${d}T12:00:00Z", mood = Mood(listOf(-0.5, 0.0, 0.5)[k % 3], null), with = with)
+        }
+    }
+
+    /** Only "with" counts: a person who is only @mentioned has no line, even when others were "with" (#58). */
+    @Test fun aPersonNeverWithHasNoLine() = runBlocking {
+        val sam = ok(f.people.create("Sam", "sam"))
+        val bo = ok(f.people.create("Bo", "bo"))
+        entry("Lunch with @sam", "2026-11-30T12:00:00Z", Mood(0.5, null))
+        days("2026-12-01", 20, with = listOf(bo))
+        assertEquals(PersonLine.None, ok(insights.personLine(sam, day("2026-12-31"))))
+    }
+
+    @Test fun aPersonWithFewDaysIsThin() = runBlocking {
+        val sam = ok(f.people.create("Sam", "sam"))
+        days("2026-11-01", 3, with = listOf(sam))
+        days("2026-11-04", 20)
+        assertEquals(PersonLine.Thin(3), ok(insights.personLine(sam, day("2026-12-31"))))
+    }
+
+    /** Days before anyone was ever "with" are not "without": 30 such days would lift the thin side to 14. */
+    @Test fun daysBeforeAnyWithDoNotCount() = runBlocking {
+        val sam = ok(f.people.create("Sam", "sam"))
+        days("2026-10-01", 30)
+        days("2026-11-01", 14, with = listOf(sam))
+        days("2026-11-15", 5)
+        assertEquals(PersonLine.Thin(5), ok(insights.personLine(sam, day("2026-12-31"))))
     }
 }

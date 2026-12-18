@@ -11,10 +11,21 @@ class InsightsRepository(private val db: LatticeDatabase) {
     private val dao = db.insightsDao()
 
     /** The facts for [from]..[to] inclusive, read in one transaction. */
-    suspend fun load(from: LocalDate, to: LocalDate): DataResult<InsightsData> = dataCall {
+    suspend fun load(from: LocalDate, to: LocalDate): DataResult<InsightsData> = dataCall { read(from, to) }
+
+    /**
+     * [personId]'s "Days with them" line (mood, all time through [today]), for the person page:
+     * [PersonLine.None] until anyone has been marked "with". A mention never counts.
+     */
+    suspend fun personLine(personId: Long, today: LocalDate): DataResult<PersonLine> = dataCall {
+        val first = dao.firstContactDay()?.let(LocalDate::parse) ?: return@dataCall PersonLine.None
+        com.lattice.core.data.insights.personLine(read(first, today), personId)
+    }
+
+    private suspend fun read(from: LocalDate, to: LocalDate): InsightsData {
         val a = from.toString()
         val b = to.toString()
-        db.readTransaction {
+        return db.readTransaction {
             val totals = dao.trackerTotals(a, b).groupBy { it.date }
             InsightsData(
                 days = dao.dayMoods(a, b).map { row ->
