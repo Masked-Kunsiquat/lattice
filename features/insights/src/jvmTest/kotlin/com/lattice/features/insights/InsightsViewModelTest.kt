@@ -20,7 +20,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -40,6 +39,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 class InsightsViewModelTest {
+    private val mainThread = Executors.newSingleThreadExecutor()
+    private val main = mainThread.asCoroutineDispatcher()
     private lateinit var db: LatticeDatabase
     private val now = Instant.parse("2026-12-17T12:00:00Z")
     private val today = LocalDate(2026, 12, 17)
@@ -47,9 +48,10 @@ class InsightsViewModelTest {
     private val vms = mutableListOf<InsightsViewModel>()
 
     @BeforeTest fun setUp() {
-        // A test dispatcher, not Dispatchers.Unconfined: a cancelled computation resumes through dispatch(),
-        // which Unconfined refuses (an uncaught exception that fails a later coroutine test).
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        // A real thread for Main, not an unconfined dispatcher: a cancelled computation resumes through
+        // dispatch(), which both Unconfined and UnconfinedTestDispatcher refuse (an uncaught exception
+        // that fails a later coroutine test in the same JVM).
+        Dispatchers.setMain(main)
         db = inMemoryLatticeDatabase()
     }
 
@@ -57,6 +59,7 @@ class InsightsViewModelTest {
         vms.forEach { it.viewModelScope.cancel() }
         db.close()
         Dispatchers.resetMain()
+        mainThread.shutdown()
     }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle(), computeContext: CoroutineContext = Dispatchers.Default) =
@@ -186,6 +189,7 @@ class InsightsViewModelTest {
             runBlocking { withTimeout(10_000) { vm.state.first { it.view == InsightsView.Failed } } }
             gate.countDown()
             executor.submit {}.get() // the held computation has run
+            runBlocking(main) {} // and anything it handed back to Main
             assertEquals(InsightsView.Failed, vm.state.value.view)
         } finally {
             executor.shutdown()
