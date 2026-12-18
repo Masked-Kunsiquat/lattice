@@ -1,6 +1,8 @@
 package com.lattice.features.journal.entry
 
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.util.findCause
+import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import androidx.lifecycle.SavedStateHandle
@@ -20,6 +22,7 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.text.uiText
+import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
@@ -32,6 +35,7 @@ import com.lattice.features.journal.resources.message_could_not_add_person
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
 import com.lattice.features.journal.resources.message_handle_taken
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +47,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 
@@ -68,6 +73,8 @@ data class EntryEditorUiState(
     val saving: Boolean = false,
     /** True once everything is done (saved, and any unknown-handle prompt answered). */
     val saved: Boolean = false,
+    /** A new entry's save moment (#125), shown once [saved]; null for an edit or a restored save. */
+    val moment: MomentUi? = null,
     /** True from restoring a save marker until its lookup succeeds: the form can't be edited meanwhile. */
     val settling: Boolean = false,
     /** The entry's id once it is saved (for a new entry, the id it was given). */
@@ -114,6 +121,7 @@ class EntryEditorViewModel(
     private val clock: AppClock,
     private val photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
+    private val moments: SaveMoments,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EntryEditorUiState())
@@ -361,9 +369,16 @@ class EntryEditorViewModel(
                 emptySet()
             }
             val savedAs = EditorBaseline(s.text, s.mood, s.occurredAt, s.photos)
+            // Only a new entry is logging: an edit closes as before (#125). A later save keeps the first
+            // moment; a restored save marker (previous != null) means this entry was saved before.
+            val moment = s.moment ?: if (s.isNew && previous == null) {
+                moments.build(result.data, s.mood?.let { Face.nearest(it.valence) }, s.photos.firstOrNull(), s.occurredAt)
+            } else {
+                null
+            }
             _state.update {
-                if (unknown.isEmpty()) it.copy(saving = false, saved = true, savedId = result.data, baseline = savedAs)
-                else it.copy(saving = false, savedId = result.data, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs)
+                if (unknown.isEmpty()) it.copy(saving = false, saved = true, savedId = result.data, baseline = savedAs, moment = moment)
+                else it.copy(saving = false, savedId = result.data, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs, moment = moment)
             }
         }
     }
@@ -437,5 +452,19 @@ class EntryEditorViewModel(
         e.findCause<AppError.ValidationError.Refused>()?.let { return it.problem.text() }
         return e.findCause<AppError.ValidationError.HandleTaken>()?.let { uiText(Res.string.message_handle_taken, it.handle) }
             ?: GENERIC_ADD_ERROR
+    }
+
+    /** The day the save moment names its entry against. */
+    fun today(): LocalDate = moments.today()
+
+    /** The moment's "Remind me"; it finishes even as the editor closes. */
+    fun remindMe() {
+        val moment = _state.value.moment ?: return
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe(moment) }
+    }
+
+    /** The moment's "Not now" (or Back while it asks). */
+    fun notNow() {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.notNow() }
     }
 }

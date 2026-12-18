@@ -1,5 +1,6 @@
 package com.lattice.core.data.repository
 
+import com.lattice.core.data.db.dao.TappedTrackerRow
 import com.lattice.core.data.model.TrackerDay
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
@@ -31,8 +32,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
@@ -223,6 +228,28 @@ class JournalRepository(
         }?.id
     }
 
+    /**
+     * The save moment's line for entry [id] ([MomentLine]), read in one transaction; null if the
+     * entry is gone. Dates are the entries' own `local_date`, so a backdated entry gets its own week.
+     */
+    suspend fun momentLine(id: Long): DataResult<MomentLine?> = dataCall {
+        db.readTransaction {
+            val entry = dao.getEntry(id) ?: return@readTransaction null
+            val date = LocalDate.parse(entry.localDate)
+            val previous = dao.previousDate(id, entry.localDate)?.let(LocalDate::parse)
+            val gap = previous?.daysUntil(date) ?: 0
+            if (gap >= MIN_GAP_DAYS) return@readTransaction MomentLine.WelcomeBack(gap)
+            val run = dao.tappedTrackers(id)
+                .map { it to runLength(dao.trackerDates(it.id, entry.localDate), date) }
+                .filter { it.second >= MIN_RUN_DAYS }
+                .sortedWith(compareByDescending<Pair<TappedTrackerRow, Int>> { it.second }.thenBy { it.first.boardOrder })
+                .firstOrNull()
+            if (run != null) return@readTransaction MomentLine.Running(run.first.emoji, run.first.label, run.second)
+            val monday = date.minus(DatePeriod(days = date.dayOfWeek.isoDayNumber - 1))
+            MomentLine.ThisWeek(entry.kind, dao.countKindBetween(entry.kind, monday.toString(), entry.localDate))
+        }
+    }
+
     /** Every entry, newest first. */
     fun timeline(): Flow<List<TimelineItem>> = dao.timeline().map { rows -> rows.map(::toTimelineItem) }
 
@@ -341,3 +368,15 @@ class JournalRepository(
  * never deleted after a lookup that missed a row committed in between.
  */
 internal val journalPhotoLock = Mutex()
+
+/** Consecutive days in [datesDesc] (newest first) ending on [end]; 0 if [end] is not among them. */
+private fun runLength(datesDesc: List<String>, end: LocalDate): Int {
+    var expected = end
+    var n = 0
+    for (d in datesDesc.map(LocalDate::parse)) {
+        if (d != expected) break
+        n++
+        expected = expected.minus(DatePeriod(days = 1))
+    }
+    return n
+}

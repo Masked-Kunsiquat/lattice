@@ -11,8 +11,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.tokens.TokenKind
@@ -90,5 +92,23 @@ class EntryEditorFieldTest {
         val annotated = highlightTokens(text) { if (it == TokenKind.PERSON) Color.Red else Color.Blue }
         assertEquals(text, annotated.text)
         assertEquals(styles, annotated.spanStyles)
+    }
+
+    /** A date or time picked while the save runs would be dropped: they wait (#140 review). */
+    @Test fun theDateAndTimeWaitWhileSaving() = runComposeUiTest {
+        show(loading.copy(loaded = true, isNew = true, text = "Draft", saving = true))
+        onNodeWithTag("entry-date").assertIsNotEnabled()
+        onNodeWithTag("entry-time").assertIsNotEnabled()
+    }
+
+    /** A picker left open when the save starts closes, so nothing confirmed in it is lost (#140 review). */
+    @Test fun aSaveClosesAnOpenPicker() = runComposeUiTest {
+        val set = show(loading.copy(loaded = true, isNew = true, text = "Draft"))
+        onNodeWithTag("entry-date").performClick()
+        waitForIdle()
+        onNodeWithTag("entry-date-picker").assertExists()
+        set(loading.copy(loaded = true, isNew = true, text = "Draft", saving = true))
+        waitForIdle()
+        onNodeWithTag("entry-date-picker").assertDoesNotExist()
     }
 }

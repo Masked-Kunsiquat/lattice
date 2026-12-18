@@ -7,8 +7,11 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
+import com.lattice.features.journal.moment.MomentOverlay
 import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,7 +106,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Writes a new entry ([id] null) or edits one. [onSaved] runs after a save with the entry's id and
- * whether it was new; [onDeleted] runs after a delete, [onDone] on back (and when the entry is
+ * whether it was new (a new one after its save moment, #125, whose reminder offer asks for
+ * [notifications] access); [onDeleted] runs after a delete, [onDone] on back (and when the entry is
  * gone). With unsaved changes, back first asks
  * "Discard changes?".
  */
@@ -114,6 +118,7 @@ fun EntryEditorScreen(
     onDone: () -> Unit,
     onDeleted: () -> Unit = onDone,
     modifier: Modifier = Modifier,
+    notifications: NotificationAccess? = null,
     viewModel: EntryEditorViewModel = koinViewModel(),
 ) {
     LaunchedEffect(id) { viewModel.load(id) }
@@ -121,12 +126,13 @@ fun EntryEditorScreen(
     val picker = LocalPhotoPicker.current
     // Picked photos come back here, even after the activity was recreated with the picker open.
     ReceivePickedPhotos(picker, viewModel::addPhotos)
-    LaunchedEffect(state.saved, state.deleted, state.notFound) {
+    LaunchedEffect(state.saved, state.deleted, state.notFound, state.moment) {
         val savedId = state.savedId
         when {
             state.deleted -> onDeleted()
             state.notFound -> onDone()
-            state.saved && savedId != null -> onSaved(savedId, state.isNew)
+            // A new entry plays its save moment first (#125), which then closes the editor.
+            state.saved && savedId != null && state.moment == null -> onSaved(savedId, state.isNew)
         }
     }
     // Back (system or top bar) with unsaved changes asks first; a clean editor just leaves.
@@ -162,8 +168,21 @@ fun EntryEditorScreen(
         onAddPerson = viewModel::addPerson,
         onSkipPerson = viewModel::skipPerson,
         onDismissPending = viewModel::dismissPending,
-        modifier = modifier,
+        // Under the moment, the editor is out of TalkBack's reach.
+        modifier = if (state.saved && state.moment != null) modifier.clearAndSetSemantics { } else modifier,
     )
+    val moment = state.moment
+    val savedId = state.savedId
+    if (state.saved && moment != null && savedId != null) {
+        MomentOverlay(
+            moment,
+            viewModel.today(),
+            notifications,
+            onClose = { onSaved(savedId, state.isNew) },
+            onRemindMe = viewModel::remindMe,
+            onNotNow = viewModel::notNow,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -189,6 +208,15 @@ internal fun EntryEditorContent(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    // A date or time picked while the save runs, or once it is saved, would be dropped: the
+    // buttons wait, and a picker left open closes.
+    val timeLocked = state.saving || state.settling || state.saved
+    LaunchedEffect(timeLocked) {
+        if (timeLocked) {
+            pickingDate = false
+            pickingTime = false
+        }
+    }
     val highlighting = rememberTokenHighlighting()
     val field = rememberTextFieldState(state.text)
     // The text the field last handed to the view model: when it comes back as state.text it is an
@@ -223,8 +251,8 @@ internal fun EntryEditorContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { pickingDate = true }) { Text(formatDate(local.date)) }
-                OutlinedButton(onClick = { pickingTime = true }) { Text(formatTime(local.time.hour, local.time.minute)) }
+                OutlinedButton(onClick = { pickingDate = true }, enabled = !timeLocked, modifier = Modifier.testTag("entry-date")) { Text(formatDate(local.date)) }
+                OutlinedButton(onClick = { pickingTime = true }, enabled = !timeLocked, modifier = Modifier.testTag("entry-time")) { Text(formatTime(local.time.hour, local.time.minute)) }
             }
 
             OutlinedTextField(
@@ -295,7 +323,7 @@ internal fun EntryEditorContent(
         }
     }
 
-    if (pickingDate) {
+    if (pickingDate && !timeLocked) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = local.date.atUtcMidnightMillis())
         DatePickerDialog(
             onDismissRequest = { pickingDate = false },
@@ -309,10 +337,10 @@ internal fun EntryEditorContent(
                 }) { Text("OK") }
             },
             dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(Res.string.cancel)) } },
-        ) { DatePicker(state = pickerState) }
+        ) { DatePicker(state = pickerState, modifier = Modifier.testTag("entry-date-picker")) }
     }
 
-    if (pickingTime) {
+    if (pickingTime && !timeLocked) {
         val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = true)
         AlertDialog(
             onDismissRequest = { pickingTime = false },

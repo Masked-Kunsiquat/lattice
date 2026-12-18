@@ -13,18 +13,21 @@ class InMemoryReminderSettings : ReminderSettings {
     private val paused = MutableStateFlow<LocalDate?>(null)
     private val checkIn = MutableStateFlow(false)
     private val checkInAt = MutableStateFlow(1260)
+    private val offered = MutableStateFlow(false)
 
     override val digestEnabled: Flow<Boolean> = digest
     override val digestMinute: Flow<Int> = digestAt
     override val pausedUntil: Flow<LocalDate?> = paused
     override val checkInEnabled: Flow<Boolean> = checkIn
     override val checkInMinute: Flow<Int> = checkInAt
+    override val checkInOffered: Flow<Boolean> = offered
 
     override suspend fun setDigestEnabled(enabled: Boolean) { digest.value = enabled }
     override suspend fun setDigestMinute(minute: Int) { digestAt.value = minute }
     override suspend fun pauseDigest(until: LocalDate?) { paused.value = until }
     override suspend fun setCheckInEnabled(enabled: Boolean) { checkIn.value = enabled }
     override suspend fun setCheckInMinute(minute: Int) { checkInAt.value = minute }
+    override suspend fun markCheckInOffered() { offered.value = true }
 }
 
 /** Default: suggestions off. */

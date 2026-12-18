@@ -1,5 +1,7 @@
 package com.lattice.features.journal.checkin
 
+import com.lattice.core.ui.components.MomentUi
+import com.lattice.features.journal.moment.SaveMoments
 import kotlin.time.Instant
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.time.AppClock
@@ -29,6 +31,7 @@ import com.lattice.features.journal.photos.mergeRestored
 import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +41,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
@@ -69,6 +73,8 @@ private data class Form(
     val restoringPhotos: Boolean = false,
     val saving: Boolean = false,
     val saved: Boolean = false,
+    /** The save moment (#125), set with [saved] by this form's own save; never after a restored one. */
+    val moment: MomentUi? = null,
     /** True from restoring a save marker until its lookup succeeds: the form can't be edited meanwhile. */
     val settling: Boolean = false,
     val error: UiText? = null,
@@ -128,6 +134,7 @@ class CheckInViewModel(
     private val photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
     private val clock: AppClock,
+    private val moments: SaveMoments,
 ) : ViewModel() {
 
     private val form = MutableStateFlow(Form())
@@ -246,6 +253,7 @@ class CheckInViewModel(
             photosEditable = !f.saving && !f.saved && !f.settling,
             canSave = f.canSave,
             saved = f.saved,
+            moment = f.moment,
             error = f.error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState())
@@ -393,17 +401,34 @@ class CheckInViewModel(
         )
         // Kept until the form closes: if Android keeps the saved state meanwhile and the process
         // dies, the restored form can find what this save wrote (see settleInterruptedSave).
+        val startedAt = clock.now()
         savedState[CHECKIN_SAVING_KEY] =
-            SaveMarker(clock.now().toEpochMilliseconds(), draft.note.hashCode(), face.valence, null).encode()
+            SaveMarker(startedAt.toEpochMilliseconds(), draft.note.hashCode(), face.valence, null).encode()
         viewModelScope.launch {
             val result = journal.saveCheckIn(draft)
             if (result !is DataResult.Success) savedState.remove<String>(CHECKIN_SAVING_KEY)
+            // The moment is read after the save is confirmed; its read never blocks the close.
+            val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.firstOrNull(), startedAt) }
             form.update {
                 when (result) {
-                    is DataResult.Success -> it.copy(saving = false, saved = true)
+                    is DataResult.Success -> it.copy(saving = false, saved = true, moment = moment)
                     else -> it.copy(saving = false, error = uiText(Res.string.message_could_not_save))
                 }
             }
         }
+    }
+
+    /** The day the save moment names its entry against. */
+    fun today(): LocalDate = moments.today()
+
+    /** The moment's "Remind me"; it finishes even as the form closes. */
+    fun remindMe() {
+        val moment = form.value.moment ?: return
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.remindMe(moment) }
+    }
+
+    /** The moment's "Not now" (or Back while it asks). */
+    fun notNow() {
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { moments.notNow() }
     }
 }

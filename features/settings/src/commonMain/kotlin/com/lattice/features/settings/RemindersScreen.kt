@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.platform.AlwaysGrantedNotifications
+import com.lattice.core.ui.platform.NotificationAccess
 import kotlinx.datetime.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.core.ui.text.resolve

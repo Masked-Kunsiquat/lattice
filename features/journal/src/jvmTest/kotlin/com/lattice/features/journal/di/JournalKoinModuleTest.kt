@@ -3,6 +3,7 @@ package com.lattice.features.journal.di
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.NanoInitializer
+import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
@@ -21,7 +22,7 @@ class JournalKoinModuleTest {
         journalModule.verify(
             extraTypes = listOf(
                 JournalRepository::class, PeopleRepository::class, PersonMemoryRepository::class, TrackerRepository::class, AppClock::class,
-                DetailSuggester::class, SuggestionSettings::class, NanoInitializer::class, SavedStateHandle::class, PhotoStore::class, SearchRepository::class,
+                DetailSuggester::class, SuggestionSettings::class, ReminderSettings::class, NanoInitializer::class, SavedStateHandle::class, PhotoStore::class, SearchRepository::class,
             ),
         )
     }

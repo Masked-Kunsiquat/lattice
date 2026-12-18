@@ -1,5 +1,8 @@
 package com.lattice.features.journal.checkin
 
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.features.journal.TestViewModels
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.CheckInDraft
@@ -18,6 +21,8 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.features.journal.moment.SaveMoments
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -32,7 +37,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
-import kotlin.test.assertNotNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,6 +45,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import com.lattice.core.data.time.AppClock
 import com.lattice.features.journal.entry.SaveMarker
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,7 +67,7 @@ class CheckInViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), clock).also { vms.track(it) }
+        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), clock, SaveMoments(journal, InMemoryReminderSettings(), clock)).also { vms.track(it) }
         // Keep the WhileSubscribed state flow hot.
         vm.state.onEach { }.launchIn(scope)
     }
@@ -242,7 +247,7 @@ class CheckInViewModelTest {
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
 
     private fun checkIn(handle: SavedStateHandle) =
-        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle, clock).also {
+        CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), handle, clock, SaveMoments(journal, InMemoryReminderSettings(), clock)).also {
             vms.track(it)
             it.state.onEach { }.launchIn(scope)
         }
@@ -361,7 +366,7 @@ class CheckInViewModelTest {
         }
         val coffee = trackerId("coffee")
         await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
-        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late).also {
+        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late, SaveMoments(journal, InMemoryReminderSettings(), late)).also {
             vms.track(it)
             it.state.onEach { }.launchIn(scope)
         }
@@ -377,7 +382,7 @@ class CheckInViewModelTest {
             override fun now() = at
             override fun timeZone() = TimeZone.UTC
         }
-        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late).also {
+        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late, SaveMoments(journal, InMemoryReminderSettings(), late)).also {
             vms.track(it)
             it.state.onEach { }.launchIn(scope)
         }
@@ -402,7 +407,9 @@ class CheckInViewModelTest {
         // What Android kept at onStop, while the save was still running: the form and the save marker.
         val stale = SavedStateHandle(mapOf("checkin_draft" to kept, "checkin_saving" to handle.get<String>("checkin_saving")!!))
         val second = checkIn(stale)
-        assertTrue(await { second.state.first { it.saved } }.saved)
+        val restored = await { second.state.first { it.saved } }
+        // It closes as saved, with no second save moment (#125).
+        assertNull(restored.moment)
         assertNull(awaitSaved(stale, "checkin_draft") { it == null })
         assertEquals(1, await { journal.timeline().first() }.size)
     }
@@ -456,5 +463,19 @@ class CheckInViewModelTest {
         // Unlocked: the form can be edited again.
         second.setNote("edited")
         assertEquals("edited", await { second.state.first { it.note == "edited" } }.note)
+    }
+
+    /** A saved check-in brings its save moment (#125): its face, its time, its line and the offer. */
+    @Test fun aNewCheckInShowsTheMoment() {
+        loaded()
+        vm.selectFace(Face.GOOD)
+        until { it.canSave }
+        vm.save()
+        val s = until { it.saved }
+        val m = assertNotNull(s.moment)
+        assertEquals(Face.GOOD, m.face)
+        assertEquals(LocalDateTime(2026, 12, 4, 12, 0), m.at)
+        assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 1), m.line)
+        assertTrue(m.offer)
     }
 }

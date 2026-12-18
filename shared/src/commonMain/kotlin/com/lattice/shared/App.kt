@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.insights.InsightsDestination
 import com.lattice.features.insights.insightsScreen
@@ -52,7 +53,6 @@ import com.lattice.features.people.PersonDestination
 import com.lattice.features.people.TodayDestination
 import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
-import com.lattice.features.settings.NotificationAccess
 import com.lattice.features.settings.PhotoRecoveryNoticeDialog
 import com.lattice.features.settings.SettingsDestination
 import com.lattice.features.settings.settingsGraph
@@ -177,8 +177,9 @@ fun App(
                         onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
                         onDone = { navController.popBackStack() },
                         onDeleted = { navController.onEditorDeleted(it) },
+                        notifications = notifications,
                     )
-                    checkInScreen(onDone = { navController.popBackStack() })
+                    checkInScreen(onDone = { navController.popBackStack() }, notifications = notifications)
                     peopleGraph(
                         onOpenEntry = { navController.navigate(EntryDestination(it)) },
                         onSearch = { navController.openSearch(it, from = PersonDestination::class) },

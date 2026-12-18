@@ -1,7 +1,7 @@
-package com.lattice.features.settings
+package com.lattice.core.ui.platform
 
 /**
- * Notification permission, as the Settings pages need it. [request] asks the system (a no-op that
+ * Notification permission, as the Reminders page and the save moment need it. [request] asks the system (a no-op that
  * reports the current state where nothing needs asking) and reports whether notifications are on.
  */
 interface NotificationAccess {
