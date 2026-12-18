@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.PathSensitivity
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -86,4 +87,15 @@ tasks.register("test") {
     group = "verification"
     description = "Runs core/ui's Android host tests and JVM tests."
     dependsOn("testAndroidHostTest", "jvmTest")
+}
+
+// LatticeIconsTest.noControlIsAGlyph reads every module's screen code and strings (#123): make them inputs,
+// so an edit in a feature module re-runs it instead of reusing core/ui's last result.
+val screenSources = rootProject.layout.projectDirectory.asFileTree.matching {
+    include("features/*/src/*/kotlin/**/*.kt", "core/*/src/*/kotlin/**/*.kt", "shared/src/*/kotlin/**/*.kt", "app/src/*/kotlin/**/*.kt")
+    include("**/src/*/composeResources/values/strings.xml", "app/src/*/res/values/strings.xml")
+    exclude("**/build/**", "**/*Test/**")
+}
+tasks.named<Test>("jvmTest") {
+    inputs.files(screenSources).withPropertyName("screenSources").withPathSensitivity(PathSensitivity.RELATIVE)
 }

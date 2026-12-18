@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.ui.components.EmptyState
+import com.lattice.core.ui.components.FoldButton
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.features.people.today.TodayViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -108,11 +109,11 @@ fun PeopleListScreen(
             items(state.active, key = { it.id }) { PersonRow(it) { onOpenPerson(it.id) } }
             if (state.archived.isNotEmpty()) {
                 item(key = "archived-header") {
-                    Text(
-                        (if (archivedOpen) "\u25BE " else "\u25B8 ") + pluralStringResource(Res.plurals.people_archived_count, state.archived.size, state.archived.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.fillMaxWidth().clickable { archivedOpen = !archivedOpen }.padding(vertical = 16.dp),
+                    FoldButton(
+                        pluralStringResource(Res.plurals.people_archived_count, state.archived.size, state.archived.size),
+                        open = archivedOpen,
+                        onToggle = { archivedOpen = !archivedOpen },
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
                 if (archivedOpen) {

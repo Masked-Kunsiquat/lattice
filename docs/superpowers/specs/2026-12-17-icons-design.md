@@ -13,7 +13,7 @@ The app draws its own controls as text or emoji: the 📓 👥 📊 ⚙️ tabs,
   - `android:fillColor` is set to `#000000` (a colour reference crashes with "Invalid color value");
   - the `android:tint="?attr/…"` attribute is removed (Compose ignores tint; colour comes from `Icon`'s `tint`).
   
-  `tools/fetch_icons.py <name>…` fetches and normalises them, so adding an icon later is one command. The Apache 2.0 licence notice sits beside them.
+  `python -I tools/fetch_icons.py core/ui/src/commonMain/composeResources/drawable <name>[:fill]…` fetches and normalises them, so adding an icon later is one command. The Apache 2.0 notice and licence text sit beside them.
 - **The code:** a `LatticeIcons` object in `core/ui` (core/ui's `Res` is internal) exposes each icon as a `@Composable` `Painter`. Buttons use `Icon` inside `IconButton`.
 - **The swaps:**
   - **Sub-pages:** `SubPageScaffold`'s "Back" text button becomes an ← (`arrow_back`) icon button, read aloud as "Back".

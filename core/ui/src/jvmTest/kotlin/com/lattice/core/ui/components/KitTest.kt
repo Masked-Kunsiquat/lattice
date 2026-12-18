@@ -2,11 +2,18 @@ package com.lattice.core.ui.components
 
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +39,16 @@ class KitTest {
         onNodeWithText("a search box").assertExists()
         onNodeWithContentDescription("Back").assertExists()
         onNodeWithText("Back").assertDoesNotExist() // an arrow now (#123), read aloud as "Back"
+    }
+
+    /** A fold reads its state ("Collapsed", then "Expanded") with a chevron icon, not ▸ ▾ text (#123). */
+    @Test fun aFoldButtonSaysWhetherItIsOpen() = runComposeUiTest {
+        var open by mutableStateOf(false)
+        setContent { FoldButton("Archived (2)", open = open, onToggle = { open = !open }) }
+        onNodeWithText("Archived (2)").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")).performClick()
+        assertTrue(open)
+        onNodeWithText("Archived (2)").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        assertEquals(0, onAllNodesWithText("\u25B8", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
     @Test fun backCanBeDisabled() = runComposeUiTest {
