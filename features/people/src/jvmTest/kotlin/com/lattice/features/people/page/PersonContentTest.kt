@@ -168,6 +168,8 @@ class PersonContentTest {
         // Rotated while the write runs: the dialog comes back, then the write finishes.
         recreation.recreate(this)
         onNodeWithTag("detail-text").assertExists()
+        // The restored dialog still waits for the save that is running (#139).
+        onNodeWithText("Save").assertIsNotEnabled()
         runOnIdle { parked.single()() }
         onNodeWithTag("detail-text").assertDoesNotExist()
     }

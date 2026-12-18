@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 
 /**
@@ -188,21 +190,16 @@ class PersonViewModel(
         }
     }
 
-    private var addPending = false
+    private val addLock = Mutex()
 
     /**
-     * An Add save: ignored while another Add (detail, date or gift) is still being written, so a
-     * double tap cannot insert twice. The flag clears on success and on failure.
+     * An Add save (detail, date or gift): one at a time, a second waiting for the first and then
+     * running, so it always answers its dialog (#139). A double tap within one dialog never gets
+     * here twice: the page lets each dialog start one save at a time.
      */
     private fun performAdd(fallback: UiText, onDone: () -> Unit, step: suspend () -> DataResult<*>) {
-        if (addPending) return
-        addPending = true
         viewModelScope.launch {
-            val result = try {
-                step()
-            } finally {
-                addPending = false
-            }
+            val result = addLock.withLock { step() }
             if (result is DataResult.Error) {
                 _message.value = result.throwable.refusalText(fallback)
             } else {

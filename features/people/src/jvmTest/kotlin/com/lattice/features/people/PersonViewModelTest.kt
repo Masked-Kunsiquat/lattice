@@ -257,27 +257,30 @@ class PersonViewModelTest {
         assertNull(vm.message.value)
     }
 
-    @Test fun repeatedAddWhilePendingInsertsOnce() {
+    /**
+     * A second Add while one is writing waits its turn and runs (#139): dropping it left its dialog
+     * waiting with no answer. A double tap in one dialog is stopped by the page (DialogSavingTest).
+     */
+    @Test fun aSecondAddWaitsForTheFirst() {
         val sam = create("Sam", "sam")
         vm.open(sam)
         val likes = await { vm.state.first { it.memory != null } }.memory!!.categories.single { it.category.name == "Likes" }.category
         val first = CompletableDeferred<Unit>()
-        var secondRan = false
+        val second = CompletableDeferred<Unit>()
         // Hold the writer so the first add is still pending when the second tap arrives;
         // otherwise a fast first write can finish before the second call and the test races.
         db.withWriterHeld {
             vm.addDetail(likes.id, "tea") { first.complete(Unit) }
-            vm.addDetail(likes.id, "tea") { secondRan = true }
+            vm.addDetail(likes.id, "chai") { second.complete(Unit) }
         }
         await { first.await() }
-        // The flag is clear again after success: a later add goes through.
+        await { second.await() }
         val third = CompletableDeferred<Unit>()
         vm.addDetail(likes.id, "coffee") { third.complete(Unit) }
         await { third.await() }
-        val texts = await { vm.state.first { st -> st.memory!!.categories.sumOf { it.details.size } >= 2 } }
+        val texts = await { vm.state.first { st -> st.memory!!.categories.sumOf { it.details.size } >= 3 } }
             .memory!!.categories.flatMap { it.details }.map { it.text }
-        assertEquals(listOf("tea", "coffee"), texts.sortedBy { if (it == "tea") 0 else 1 })
-        assertEquals(false, secondRan)
+        assertEquals(setOf("tea", "chai", "coffee"), texts.toSet())
     }
 
     @Test fun failedAddClearsPending() {

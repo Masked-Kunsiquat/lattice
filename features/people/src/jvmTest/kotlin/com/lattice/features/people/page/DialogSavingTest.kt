@@ -19,6 +19,7 @@ import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
+import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 
@@ -106,6 +107,55 @@ class DialogSavingTest {
         onNodeWithText("Save").assertIsEnabled()
         onNodeWithText("Save").performClick()
         onNodeWithText("Couldn't save").assertExists()
+        onNodeWithText("Save").assertIsEnabled()
+        onNodeWithTag("detail-text").performTextReplacement("Still editable")
+    }
+
+    /** A retry after a failure waits too: the old message is cleared, so it can't unlock the retry. */
+    @Test fun aRetryAfterAFailureWaits() = runComposeUiTest {
+        val message = mutableStateOf<UiText?>(null)
+        val parked = mutableListOf<() -> Unit>()
+        var tries = 0
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) {
+                if (++tries == 1) message.value = UiText.Raw("Couldn't save") else parked += onDone
+            }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Save").assertIsEnabled()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Save").assertIsNotEnabled()
+        onNodeWithTag("detail-delete").assertIsNotEnabled()
+    }
+
+    /** Two taps on Save inside one frame start one save. */
+    @Test fun aDoubleTapStartsOneSave() = runComposeUiTest {
+        var calls = 0
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { calls++ }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
+        onNodeWithTag("detail-5").performClick()
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Save").performClick()
+        assertEquals(1, calls)
+    }
+
+    /** Leaving a dialog mid-save and opening it again gives an editable dialog. */
+    @Test fun aDialogReopenedMidSaveIsEditable() = runComposeUiTest {
+        val parked = mutableListOf<() -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithTag("detail-5").performClick()
         onNodeWithText("Save").assertIsEnabled()
         onNodeWithTag("detail-text").performTextReplacement("Still editable")
     }

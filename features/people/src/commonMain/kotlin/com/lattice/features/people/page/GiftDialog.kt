@@ -164,7 +164,7 @@ internal fun GiftDialog(
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("gift-delete")) { Text(stringResource(Res.string.delete)) }
+                    TextButton(onClick = { confirming = true }, enabled = !saving, modifier = Modifier.testTag("gift-delete")) { Text(stringResource(Res.string.delete)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }

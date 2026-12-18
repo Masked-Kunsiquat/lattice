@@ -97,7 +97,7 @@ internal fun DetailDialog(
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
+                    TextButton(onClick = { confirming = true }, enabled = !saving, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }

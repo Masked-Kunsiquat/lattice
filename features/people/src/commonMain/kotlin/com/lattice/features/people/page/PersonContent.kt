@@ -295,6 +295,12 @@ fun PersonContent(
         dialogSaves.start(started)
         return { dialogSaves.finish(started) }
     }
+
+    /** Starts the open dialog's save, once: a second tap before the dialog redraws does nothing. */
+    fun save(run: (onDone: () -> Unit) -> Unit) {
+        if (dialogToken in dialogSaves.saving.value) return
+        run(closer())
+    }
     CloseOnSave(dialogSaves, dialogToken) { closeDialog() }
     // While its save runs, the open dialog waits (#139); a failure (its message) lets it try again.
     val savingTokens by dialogSaves.saving.collectAsState()
@@ -440,7 +446,7 @@ fun PersonContent(
             initialText = "",
             error = messageText,
             saving = saving,
-            onSave = { categoryId, text -> actions.addDetail(categoryId, text, closer()) },
+            onSave = { categoryId, text -> save { done -> actions.addDetail(categoryId, text, done) } },
             onDelete = null,
             onDismiss = ::closeDialog,
         )
@@ -451,7 +457,7 @@ fun PersonContent(
             initialText = d.detail.text,
             error = messageText,
             saving = saving,
-            onSave = { categoryId, text -> actions.editDetail(d.detail.id, text, categoryId, closer()) },
+            onSave = { categoryId, text -> save { done -> actions.editDetail(d.detail.id, text, categoryId, done) } },
             onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
             onDismiss = ::closeDialog,
             onOpenEntry = d.detail.sourceEntryId?.let { entryId -> { closeDialog(); onOpenEntry(entryId) } },
@@ -462,7 +468,7 @@ fun PersonContent(
             error = messageText,
             saving = saving,
             onSave = { label, month, day, year, yearly, headsUp ->
-                actions.addDate(label, month, day, year, yearly, headsUp, closer())
+                save { done -> actions.addDate(label, month, day, year, yearly, headsUp, done) }
             },
             onDelete = null,
             onDismiss = ::closeDialog,
@@ -473,7 +479,7 @@ fun PersonContent(
             error = messageText,
             saving = saving,
             onSave = { label, month, day, year, yearly, headsUp ->
-                actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, closer())
+                save { done -> actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, done) }
             },
             onDelete = { actions.deleteDate(d.date.id); closeDialog() },
             onDismiss = ::closeDialog,
@@ -485,7 +491,7 @@ fun PersonContent(
             givenBefore = actions::givenBefore,
             error = messageText,
             saving = saving,
-            onSave = { text, occasion, _, _, _ -> actions.addGift(text, occasion, closer()) },
+            onSave = { text, occasion, _, _, _ -> save { done -> actions.addGift(text, occasion, done) } },
             onDelete = null,
             onDismiss = ::closeDialog,
         )
@@ -497,7 +503,7 @@ fun PersonContent(
             error = messageText,
             saving = saving,
             onSave = { text, occasion, status, bought, given ->
-                actions.editGift(d.gift.id, text, occasion, status, bought, given, closer())
+                save { done -> actions.editGift(d.gift.id, text, occasion, status, bought, given, done) }
             },
             onDelete = { actions.deleteGift(d.gift.id); closeDialog() },
             onDismiss = ::closeDialog,
@@ -507,7 +513,7 @@ fun PersonContent(
             initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
             error = messageText,
             saving = saving,
-            onSave = { ids -> actions.setLabels(ids, closer()) },
+            onSave = { ids -> save { done -> actions.setLabels(ids, done) } },
             onManage = { closeDialog(); onManageLabels() },
             onDismiss = ::closeDialog,
         )
@@ -519,7 +525,7 @@ fun PersonContent(
                 editing = null,
                 error = messageText,
                 saving = saving,
-                onSave = { otherId, otherIs, personIs -> actions.link(otherId, otherIs, personIs, closer()) },
+                onSave = { otherId, otherIs, personIs -> save { done -> actions.link(otherId, otherIs, personIs, done) } },
                 onDismiss = ::closeDialog,
             )
         }
@@ -529,7 +535,7 @@ fun PersonContent(
             editing = d.link,
             error = messageText,
             saving = saving,
-            onSave = { _, otherIs, personIs -> actions.editLink(d.link.linkId, otherIs, personIs, closer()) },
+            onSave = { _, otherIs, personIs -> save { done -> actions.editLink(d.link.linkId, otherIs, personIs, done) } },
             onDismiss = ::closeDialog,
         )
         is MemoryDialog.Unlink -> ConfirmDialog(
@@ -544,7 +550,7 @@ fun PersonContent(
             current = state.stayInTouch,
             error = messageText,
             saving = saving,
-            onSave = { weeks -> actions.setStayInTouch(weeks, closer()) },
+            onSave = { weeks -> save { done -> actions.setStayInTouch(weeks, done) } },
             onDismiss = ::closeDialog,
         )
     }
