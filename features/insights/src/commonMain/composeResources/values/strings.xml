@@ -26,6 +26,11 @@
     <string name="insights_thin_have">%1$d of %2$d</string>
     <string name="insights_show_list">Show them</string>
     <string name="insights_hide_list">Hide them</string>
+    <!-- The weekday strip: "Monday: about −0.3 of a face (likely −0.5 to −0.1)". -->
+    <string name="insights_by_weekday">By day of the week</string>
+    <string name="insights_weekday_described">%1$s: %2$s</string>
+    <string name="insights_weekday_unclear">no clear difference</string>
+    <string name="insights_weekday_thin">not enough days yet</string>
     <string name="insights_weekdays_hidden">Weekdays need the Year or All time view.</string>
     <string name="insights_estimate_mood">about %1$s of a face (likely %2$s to %3$s)</string>
     <string name="insights_estimate_energy">about %1$s of a step (likely %2$s to %3$s)</string>
@@ -68,6 +73,9 @@
         <item>Friday</item>
         <item>Saturday</item>
         <item>Sunday</item>
+    </string-array>
+    <string-array name="insights_weekday_initials">
+        <item>M</item><item>T</item><item>W</item><item>T</item><item>F</item><item>S</item><item>S</item>
     </string-array>
     <string-array name="insights_month_initials">
         <item>J</item><item>F</item><item>M</item><item>A</item><item>M</item><item>J</item>

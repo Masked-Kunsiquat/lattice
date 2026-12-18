@@ -14,12 +14,13 @@ Every claim must survive the owner's own common sense. It states how big the dif
   1. A **span picker**: "90 days", "Year" (the default; the last 365 days) and "All time", each ending today.
   2. A **Mood / Energy switch** (Mood is the default).
   3. A **caveat card** (tinted, with ℹ️), read before any claim: "Tends to go with" is not "causes". Each row compares days with it to days without, in the span above, and shows only differences that hold up after checking every row. Tap a row to read those days. (Moved here from below the lists on #122: at the bottom it was easy to miss.)
-  4. **"Tends to go with better mood"**: one row per tracker or weekday whose difference holds up (rules below), largest first.
+  4. **"Tends to go with better mood"**: one row per tracker whose difference holds up (rules below), largest first.
   5. **"Tends to go with worse mood"**: the same, most negative first. With the switch on Energy, both titles say "energy".
-  6. **"No clear difference · N"**: the rows that were tested and did not hold up, folded under that count; a tap lists them one per line, the label on the left and "N days" on the right. With none it reads "No clear difference: none".
-  7. **"Not enough days yet · N"**: the rows short of the minimum, folded the same way, each with "N of 14" on the right.
-  8. **"Mood by day"**: a year in pixels for one calendar year. Year arrows run from the first year with data to the current year. A legend lists the five faces and "No check-in". The calendar ignores the span picker.
-  9. **The trend**: average mood by week for "90 days", and by month for "Year" and "All time". A band shows the middle half of that period's days.
+  6. **"By day of the week"**: one line of seven cells, Monday first. A weekday whose difference holds up shows it ("−0.3"), tinted like the range bars; any other day shows a dot. Weekdays are tested and corrected with every other row, but shown only here, never among the rows or the folded lists (on #122: mixed in, they read as a different kind of thing). Not tappable. The 90-day view shows the "Weekdays need the Year or All time view." line instead.
+  7. **"No clear difference · N"**: the rows that were tested and did not hold up, folded under that count; a tap lists them one per line, the label on the left and "N days" on the right. With none it reads "No clear difference: none".
+  8. **"Not enough days yet · N"**: the rows short of the minimum, folded the same way, each with "N of 14" on the right.
+  9. **"Mood by day"**: a year in pixels for one calendar year. Year arrows run from the first year with data to the current year. A legend lists the five faces and "No check-in". The calendar ignores the span picker.
+  10. **The trend**: average mood by week for "90 days", and by month for "Year" and "All time". A band shows the middle half of that period's days.
 - **Row text** (owner's choice, style A):
 
   ```

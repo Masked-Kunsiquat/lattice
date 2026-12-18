@@ -45,6 +45,7 @@ class InsightsContentTest {
     private val from = LocalDate(2026, 1, 1)
     private val to = LocalDate(2026, 12, 17)
     private val exercise = TrackerEntity(id = 3, tag = "exercise", label = "exercise", emoji = "🏃", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 0)
+    private val reading = exercise.copy(id = 4, tag = "reading", label = "reading", emoji = "📖")
     private val better = InsightRow(RowSubject.Tracker(exercise, null), withDays = 118, withoutDays = 232, estimate = 0.6, low = 0.3, high = 0.9)
     private val monday = InsightRow(RowSubject.Weekday(DayOfWeek.MONDAY), withDays = 50, withoutDays = 300, estimate = -0.3, low = -0.5, high = -0.1)
 
@@ -82,10 +83,14 @@ class InsightsContentTest {
         assertEquals(listOf(better.searchFilter(from, to)), recorder.searches)
     }
 
-    @Test fun aWeekdayRowIsNotTappable() = runComposeUiTest {
+    /** Weekdays leave the rows for one strip: a number only where a day holds up, never tappable. */
+    @Test fun weekdaysReadAsAStrip() = runComposeUiTest {
         show(InsightsUiState(year = 2026, view = ready()))
-        onNodeWithText("Tends to go with worse mood").assertExists()
-        onNodeWithText("Monday").assertExists().assertHasNoClickAction()
+        onNodeWithText("Monday").assertDoesNotExist()
+        onNodeWithText("Nothing clear yet in this span.").assertExists()
+        onNodeWithText("By day of the week").performScrollTo().assertExists()
+        onNodeWithContentDescription("Monday: about −0.3 of a face (likely −0.5 to −0.1)").assertExists().assertHasNoClickAction()
+        onNodeWithContentDescription("Tuesday: not enough days yet").assertExists()
     }
 
     @Test fun energySaysEnergyAndStep() = runComposeUiTest {
@@ -131,6 +136,7 @@ class InsightsContentTest {
         val rows = InsightRows(listOf(better), emptyList(), emptyList(), emptyList(), weekdaysHidden = true)
         show(InsightsUiState(span = Span.D90, year = 2026, view = ready(rows, span = Span.D90)))
         onNodeWithText("Weekdays need the Year or All time view.").assertExists()
+        onNodeWithText("By day of the week").assertDoesNotExist()
         onNodeWithText("Nothing clear yet in this span.").assertExists()
     }
 
@@ -138,19 +144,21 @@ class InsightsContentTest {
     @Test fun unclearAndThinRowsOpenOnTap() = runComposeUiTest {
         val rows = InsightRows(
             emptyList(), emptyList(),
-            unclear = listOf(better.copy(withDays = 22)),
-            thin = listOf(ThinRow(RowSubject.Weekday(DayOfWeek.SUNDAY), 9)),
+            unclear = listOf(better.copy(withDays = 22), monday.copy(subject = RowSubject.Weekday(DayOfWeek.TUESDAY))),
+            thin = listOf(ThinRow(RowSubject.Tracker(reading, null), 9), ThinRow(RowSubject.Weekday(DayOfWeek.SUNDAY), 9)),
             weekdaysHidden = false,
         )
         show(InsightsUiState(year = 2026, view = ready(rows)))
         onNodeWithText("22 days").assertDoesNotExist()
-        onNodeWithText("Sunday").assertDoesNotExist()
+        onNodeWithText("📖 reading").assertDoesNotExist()
         onNodeWithText("No clear difference · 1").performScrollTo().performClick()
         onNodeWithText("🏃 exercise").assertExists()
         onNodeWithText("22 days").assertExists()
         onNodeWithText("Not enough days yet · 1").performScrollTo().performClick()
-        onNodeWithText("Sunday").assertExists()
+        onNodeWithText("📖 reading").assertExists()
         onNodeWithText("9 of 14").assertExists()
+        onNodeWithText("Tuesday").assertDoesNotExist()
+        onNodeWithText("Sunday").assertDoesNotExist()
     }
 
     @Test fun anEmptyListSaysNone() = runComposeUiTest {

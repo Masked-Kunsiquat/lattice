@@ -135,21 +135,26 @@ private fun Ready(view: InsightsView.Ready, onYear: (Int) -> Unit, onSearch: (Se
     // Labels come from the view, which says what its numbers were computed for (not the newer choices).
     val mood = view.metric == Metric.MOOD
     Caveat()
-    Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better, view.metric, colors.goodInk, view, onSearch)
-    Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse, view.metric, colors.bad, view, onSearch)
-    FoldedList(
-        stringResource(Res.string.insights_unclear_count, view.rows.unclear.size),
-        stringResource(Res.string.insights_unclear_none),
-        view.rows.unclear.map { FoldedItem(it.subject.label(), pluralStringResource(Res.plurals.insights_unclear_days, it.withDays, it.withDays)) },
-    )
-    FoldedList(
-        stringResource(Res.string.insights_thin_count, view.rows.thin.size),
-        stringResource(Res.string.insights_thin_none),
-        view.rows.thin.map { FoldedItem(it.subject.label(), stringResource(Res.string.insights_thin_have, it.have, MIN_DAYS)) },
-    )
+    Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better.filter { it.subject.isTracker() }, view.metric, colors.goodInk, view, onSearch)
+    Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse.filter { it.subject.isTracker() }, view.metric, colors.bad, view, onSearch)
+    // The weekdays have their own strip; with none (the 90-day view) a line says why.
     if (view.rows.weekdaysHidden) {
         Text(stringResource(Res.string.insights_weekdays_hidden), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else {
+        WeekdayStrip(view.rows, view.metric)
     }
+    val unclear = view.rows.unclear.filter { it.subject.isTracker() }
+    val thin = view.rows.thin.filter { it.subject.isTracker() }
+    FoldedList(
+        stringResource(Res.string.insights_unclear_count, unclear.size),
+        stringResource(Res.string.insights_unclear_none),
+        unclear.map { FoldedItem(it.subject.label(), pluralStringResource(Res.plurals.insights_unclear_days, it.withDays, it.withDays)) },
+    )
+    FoldedList(
+        stringResource(Res.string.insights_thin_count, thin.size),
+        stringResource(Res.string.insights_thin_none),
+        thin.map { FoldedItem(it.subject.label(), stringResource(Res.string.insights_thin_have, it.have, MIN_DAYS)) },
+    )
     HorizontalDivider()
     MoodCalendar(view.year, view.years, view.calendar, today = view.to, onYear)
     HorizontalDivider()
