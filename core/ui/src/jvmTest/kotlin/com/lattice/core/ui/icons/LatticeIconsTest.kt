@@ -11,10 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ui.components.AddButton
+import com.lattice.core.ui.resources.Res
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 @OptIn(ExperimentalTestApi::class)
 class LatticeIconsTest {
@@ -91,6 +93,12 @@ class LatticeIconsTest {
                 .map { "${file.parentFile.parentFile.parentFile.parentFile.parentFile.name}/strings.xml $it" }.toList()
         }
         assertEquals(emptyList(), inCode + inStrings)
+    }
+
+    /** Apache 2.0 4(a): the licence travels with the icons, as a Compose resource packaged into the APK. */
+    @Test fun theIconLicenceShipsAsAResource() = runBlocking {
+        val text = Res.readBytes("files/licenses/material-symbols-LICENSE.txt").decodeToString()
+        assertTrue(text.contains("Apache License") && text.contains("Version 2.0, January 2004") && text.contains("END OF TERMS AND CONDITIONS"))
     }
 
     @Test fun everyIconDraws() = runComposeUiTest {
