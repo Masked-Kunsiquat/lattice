@@ -192,10 +192,12 @@ private class FlakySettings(private val inner: InMemoryReminderSettings) : Remin
     override val pausedUntil = read(inner.pausedUntil)
     override val checkInEnabled = read(inner.checkInEnabled)
     override val checkInMinute = read(inner.checkInMinute)
+    override val checkInOffered = read(inner.checkInOffered)
 
     override suspend fun setDigestEnabled(enabled: Boolean) = write { inner.setDigestEnabled(enabled) }
     override suspend fun setDigestMinute(minute: Int) = write { inner.setDigestMinute(minute) }
     override suspend fun pauseDigest(until: LocalDate?) = write { inner.pauseDigest(until) }
     override suspend fun setCheckInEnabled(enabled: Boolean) = write { inner.setCheckInEnabled(enabled) }
     override suspend fun setCheckInMinute(minute: Int) = write { inner.setCheckInMinute(minute) }
+    override suspend fun markCheckInOffered() = write { inner.markCheckInOffered() }
 }

@@ -10,7 +10,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.lattice.features.settings.NotificationAccess
+import com.lattice.core.ui.platform.NotificationAccess
 
 /**
  * POST_NOTIFICATIONS (API 33+) and the system-wide switch, for the Reminders page. Construct it in

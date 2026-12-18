@@ -1,5 +1,6 @@
 package com.lattice.features.settings
 
+import com.lattice.core.ui.platform.NotificationAccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle

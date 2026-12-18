@@ -91,6 +91,15 @@ class ReminderStoreTest {
         assertEquals(5, changes)
     }
 
+    /** The save moment offers the check-in reminder once (#125); marking it never moves the schedule. */
+    @Test fun theCheckInOfferIsMarkedOnce() = runBlocking {
+        val s = store()
+        assertFalse(s.checkInOffered.first())
+        s.markCheckInOffered()
+        assertTrue(s.checkInOffered.first())
+        assertEquals(0, changes)
+    }
+
     @Test fun aSchedulingFailureKeepsTheValueAndSaysSo() = runBlocking {
         val s = ReminderStore(
             PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("failing.preferences_pb") },
