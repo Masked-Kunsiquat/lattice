@@ -3,12 +3,13 @@ package com.lattice.core.ui.components
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
@@ -16,14 +17,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.back
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The frame of every sub-page: a top bar with a "Back" text button, the [title] and [actions],
+ * The frame of every sub-page: a top bar with a ← Back icon button (read aloud as "Back"), the [title] and [actions],
  * over [content]. The app's outer Scaffold already applies the system bar insets, so neither this
- * Scaffold nor its top bar adds them again. [backColor] colours "Back" (the photo viewer's white);
+ * Scaffold nor its top bar adds them again. [backColor] colours the arrow (the photo viewer's white);
  * [backTag] tags it for tests.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,12 +94,12 @@ fun SubPageScaffold(
             TopAppBar(
                 title = title,
                 navigationIcon = {
-                    TextButton(
+                    IconButton(
                         onClick = onBack,
                         enabled = backEnabled,
                         modifier = if (backTag != null) Modifier.testTag(backTag) else Modifier,
-                        colors = if (backColor == Color.Unspecified) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColors(contentColor = backColor),
-                    ) { Text(stringResource(Res.string.back)) }
+                        colors = if (backColor == Color.Unspecified) IconButtonDefaults.iconButtonColors() else IconButtonDefaults.iconButtonColors(contentColor = backColor),
+                    ) { Icon(LatticeIcons.Back, contentDescription = stringResource(Res.string.back)) }
                 },
                 actions = actions,
                 colors = barColors,

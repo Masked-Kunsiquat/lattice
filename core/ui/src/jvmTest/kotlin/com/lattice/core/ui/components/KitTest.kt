@@ -1,14 +1,20 @@
 package com.lattice.core.ui.components
 
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class KitTest {
@@ -24,12 +30,22 @@ class KitTest {
     @Test fun theTitleCanBeAnyComposable() = runComposeUiTest {
         setContent { SubPageScaffold(title = { Text("a search box") }, onBack = {}) { } }
         onNodeWithText("a search box").assertExists()
-        onNodeWithText("Back").assertExists()
+        onNodeWithContentDescription("Back").assertExists()
+        onNodeWithText("Back").assertDoesNotExist() // an arrow now (#123), read aloud as "Back"
     }
 
     @Test fun backCanBeDisabled() = runComposeUiTest {
         setContent { SubPageScaffold(title = "Import", onBack = {}, backEnabled = false) { } }
-        onNodeWithText("Back").assertIsNotEnabled()
+        onNodeWithContentDescription("Back").assertIsNotEnabled()
+    }
+
+    /** The photo viewer's arrow stays white on black. */
+    @Test fun backColorTintsTheArrow() = runComposeUiTest {
+        setContent {
+            SubPageScaffold(title = {}, onBack = {}, backTag = "the-back", containerColor = Color.Black, barColors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black), backColor = Color.White) { }
+        }
+        val m = onNodeWithTag("the-back").captureToImage().toPixelMap()
+        assertTrue((0 until m.width * m.height).any { m[it % m.width, it / m.width] == Color.White })
     }
 
     @Test fun confirmDialogButtons() = runComposeUiTest {
