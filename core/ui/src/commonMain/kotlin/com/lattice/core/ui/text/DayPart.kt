@@ -3,6 +3,7 @@ package com.lattice.core.ui.text
 import androidx.compose.runtime.Composable
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.day_afternoon
+import com.lattice.core.ui.resources.day_early_morning
 import com.lattice.core.ui.resources.day_evening
 import com.lattice.core.ui.resources.day_morning
 import com.lattice.core.ui.resources.day_night
@@ -13,10 +14,14 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.stringResource
 
-/** The part of the day an entry is for (#125): morning 05–12, afternoon 12–17, evening 17–22, night 22–05. */
-enum class DayPart { MORNING, AFTERNOON, EVENING, NIGHT }
+/**
+ * The part of the day an entry is for (#125): early morning 00–05, morning 05–12, afternoon 12–17,
+ * evening 17–22, night 22–24. Night stops at midnight, so 00:55 on Saturday is never "Saturday night".
+ */
+enum class DayPart { EARLY_MORNING, MORNING, AFTERNOON, EVENING, NIGHT }
 
 fun dayPartOf(hour: Int): DayPart = when (hour) {
+    in 0..4 -> DayPart.EARLY_MORNING
     in 5..11 -> DayPart.MORNING
     in 12..16 -> DayPart.AFTERNOON
     in 17..21 -> DayPart.EVENING
@@ -34,6 +39,7 @@ fun dayLabel(date: LocalDate, today: LocalDate): String =
 @Composable
 fun loggedWhen(at: LocalDateTime, today: LocalDate): String {
     val part = when (dayPartOf(at.hour)) {
+        DayPart.EARLY_MORNING -> Res.string.day_early_morning
         DayPart.MORNING -> Res.string.day_morning
         DayPart.AFTERNOON -> Res.string.day_afternoon
         DayPart.EVENING -> Res.string.day_evening
