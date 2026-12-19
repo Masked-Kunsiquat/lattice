@@ -9,6 +9,7 @@ import com.lattice.features.journal.search.MoreFiltersViewModel
 import com.lattice.features.journal.search.SearchViewModel
 import com.lattice.features.journal.timeline.TimelineViewModel
 import org.koin.core.module.dsl.singleOf
+import com.lattice.features.journal.timeline.composer.ComposerViewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
@@ -16,6 +17,7 @@ val journalModule = module {
     singleOf(::SaveMoments)
     viewModelOf(::CheckInViewModel)
     viewModelOf(::TimelineViewModel)
+    viewModelOf(::ComposerViewModel)
     viewModelOf(::EntryEditorViewModel)
     viewModelOf(::EntryViewModel)
     viewModelOf(::PhotoViewerViewModel)
