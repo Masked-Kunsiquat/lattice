@@ -109,12 +109,9 @@ class DialogSaves {
         finished.update { it + token }
     }
 
-    /**
-     * A save failed (the page shows its message): every dialog may try again. The message does not
-     * say which save failed, so a failure from a dialog already closed also unlocks the open one.
-     */
-    fun failed() {
-        running.value = emptySet()
+    /** [token]'s save failed (the page shows why): that dialog, and only it, may try again. */
+    fun failed(token: Int) {
+        running.update { it - token }
     }
 
     /** Drops [token] and every older one: they belong to dialogs that are gone. */

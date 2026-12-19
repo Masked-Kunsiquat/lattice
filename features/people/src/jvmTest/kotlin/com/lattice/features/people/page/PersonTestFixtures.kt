@@ -110,33 +110,33 @@ internal class RecordingActions(private val given: List<String> = emptyList()) :
     override fun clearEditError() {}
     override fun setArchived(archived: Boolean) { calls += "setArchived($archived)" }
     override fun delete() { calls += "delete" }
-    override fun addDetail(categoryId: Long, text: String, onDone: () -> Unit) { calls += "addDetail($categoryId,$text)" }
-    override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { calls += "editDetail($id,$text,$categoryId)" }
+    override fun addDetail(categoryId: Long, text: String, onDone: (Boolean) -> Unit) { calls += "addDetail($categoryId,$text)" }
+    override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { calls += "editDetail($id,$text,$categoryId)" }
     override fun deleteDetail(id: Long) { calls += "deleteDetail($id)" }
-    override fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit) {
+    override fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: (Boolean) -> Unit) {
         calls += "addDate($label,$month,$day,$year,$repeatsYearly,$headsUpDays)"
     }
-    override fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit) {
+    override fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: (Boolean) -> Unit) {
         calls += "editDate($id)"
     }
     override fun deleteDate(id: Long) { calls += "deleteDate($id)" }
-    override fun addGift(text: String, occasion: String?, onDone: () -> Unit) { calls += "addGift($text,$occasion)" }
-    override fun editGift(id: Long, text: String, occasion: String?, status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?, onDone: () -> Unit) {
+    override fun addGift(text: String, occasion: String?, onDone: (Boolean) -> Unit) { calls += "addGift($text,$occasion)" }
+    override fun editGift(id: Long, text: String, occasion: String?, status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?, onDone: (Boolean) -> Unit) {
         calls += "editGift($id)"
     }
     override fun setGiftStatus(id: Long, status: GiftStatus) { calls += "setGiftStatus($id,$status)" }
     override fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?) { calls += "setGiftDate($id)" }
     override fun deleteGift(id: Long) { calls += "deleteGift($id)" }
     override suspend fun givenBefore(): List<String> = given
-    override fun setLabels(labelIds: Set<Long>, onDone: () -> Unit) { calls += "setLabels(${labelIds.sorted()})"; onDone() }
-    override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) {
-        calls += "link($otherId,$otherIs,$personIsToOther)"; onDone()
+    override fun setLabels(labelIds: Set<Long>, onDone: (Boolean) -> Unit) { calls += "setLabels(${labelIds.sorted()})"; onDone(true) }
+    override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: (Boolean) -> Unit) {
+        calls += "link($otherId,$otherIs,$personIsToOther)"; onDone(true)
     }
-    override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) {
-        calls += "editLink($linkId,$otherIs,$personIsToOther)"; onDone()
+    override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: (Boolean) -> Unit) {
+        calls += "editLink($linkId,$otherIs,$personIsToOther)"; onDone(true)
     }
     override fun unlink(linkId: Long) { calls += "unlink($linkId)" }
-    override fun setStayInTouch(weeks: Int?, onDone: () -> Unit) { calls += "setStayInTouch($weeks)"; onDone() }
+    override fun setStayInTouch(weeks: Int?, onDone: (Boolean) -> Unit) { calls += "setStayInTouch($weeks)"; onDone(true) }
 }
 
 /**

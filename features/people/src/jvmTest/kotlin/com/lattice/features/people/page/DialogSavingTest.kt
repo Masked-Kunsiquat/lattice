@@ -79,9 +79,9 @@ class DialogSavingTest {
 
     /** The page knows which dialog's save is running: its Save waits until the write answers. */
     @Test fun theOpenDialogWaitsForItsSave() = runComposeUiTest {
-        val parked = mutableListOf<() -> Unit>()
+        val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -89,7 +89,7 @@ class DialogSavingTest {
         onNodeWithText("Save").performClick()
         onNodeWithText("Save").assertIsNotEnabled()
         onNodeWithTag("detail-text").assertTakesNoText()
-        runOnIdle { parked.single()() }
+        runOnIdle { parked.single()(true) }
         onNodeWithTag("detail-text").assertDoesNotExist()
     }
 
@@ -98,7 +98,7 @@ class DialogSavingTest {
         val message = mutableStateOf<UiText?>(null)
         val failure = UiText.Raw("Couldn't save")
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { message.value = failure }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { message.value = failure; onDone(false) }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
         onNodeWithTag("detail-5").performClick()
@@ -114,11 +114,11 @@ class DialogSavingTest {
     /** A retry after a failure waits too: the old message is cleared, so it can't unlock the retry. */
     @Test fun aRetryAfterAFailureWaits() = runComposeUiTest {
         val message = mutableStateOf<UiText?>(null)
-        val parked = mutableListOf<() -> Unit>()
+        val parked = mutableListOf<(Boolean) -> Unit>()
         var tries = 0
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) {
-                if (++tries == 1) message.value = UiText.Raw("Couldn't save") else parked += onDone
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                if (++tries == 1) { message.value = UiText.Raw("Couldn't save"); onDone(false) } else parked += onDone
             }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
@@ -134,7 +134,7 @@ class DialogSavingTest {
     @Test fun aDoubleTapStartsOneSave() = runComposeUiTest {
         var calls = 0
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { calls++ }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { calls++ }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -147,9 +147,9 @@ class DialogSavingTest {
 
     /** Leaving a dialog mid-save and opening it again gives an editable dialog. */
     @Test fun aDialogReopenedMidSaveIsEditable() = runComposeUiTest {
-        val parked = mutableListOf<() -> Unit>()
+        val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -158,5 +158,24 @@ class DialogSavingTest {
         onNodeWithTag("detail-5").performClick()
         onNodeWithText("Save").assertIsEnabled()
         onNodeWithTag("detail-text").performTextReplacement("Still editable")
+    }
+
+    /** A closed dialog's save failing never unlocks the dialog open now: its own save still runs. */
+    @Test fun anOldSavesFailureKeepsTheNewOneWaiting() = runComposeUiTest {
+        val message = mutableStateOf<UiText?>(null)
+        val parked = mutableListOf<(Boolean) -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+        }
+        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Cancel").performClick()
+        onNodeWithTag("detail-5").performClick()
+        onNodeWithText("Save").performClick()
+        // The first save fails after the second started.
+        runOnIdle { message.value = UiText.Raw("Couldn't save"); parked[0](false) }
+        onNodeWithText("Save").assertIsNotEnabled()
+        onNodeWithTag("detail-text").assertTakesNoText()
     }
 }

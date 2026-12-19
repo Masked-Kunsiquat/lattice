@@ -32,7 +32,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -87,7 +86,8 @@ import org.jetbrains.compose.resources.pluralStringResource
 /**
  * What the person page can do. [PersonViewModel][com.lattice.features.people.PersonViewModel]
  * implements it; tests pass a recording fake. Every failure is reported through the ViewModel's
- * message, and `onDone` runs only on success (so a dialog stays open on a bad date, say).
+ * message. A dialog's save answers through `onDone`: `true` when it saved, `false` when it did not
+ * (so a dialog stays open on a bad date, say, and only that dialog may try again, #139).
  */
 interface PersonActions {
     /** Renames the person and makes [handle] primary. */
@@ -98,15 +98,15 @@ interface PersonActions {
     /** Deletes the person. */
     fun delete()
 
-    fun addDetail(categoryId: Long, text: String, onDone: () -> Unit = {})
-    fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit = {})
+    fun addDetail(categoryId: Long, text: String, onDone: (saved: Boolean) -> Unit = {})
+    fun editDetail(id: Long, text: String, categoryId: Long, onDone: (saved: Boolean) -> Unit = {})
     fun deleteDetail(id: Long)
 
-    fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit = {})
-    fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit = {})
+    fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: (saved: Boolean) -> Unit = {})
+    fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: (saved: Boolean) -> Unit = {})
     fun deleteDate(id: Long)
 
-    fun addGift(text: String, occasion: String?, onDone: () -> Unit = {})
+    fun addGift(text: String, occasion: String?, onDone: (saved: Boolean) -> Unit = {})
 
     /** The row dialog's save: text and occasion, then the status, then both dates as shown. */
     fun editGift(
@@ -116,7 +116,7 @@ interface PersonActions {
         status: GiftStatus,
         boughtOn: LocalDate?,
         givenOn: LocalDate?,
-        onDone: () -> Unit = {},
+        onDone: (saved: Boolean) -> Unit = {},
     )
     fun setGiftStatus(id: Long, status: GiftStatus)
     fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?)
@@ -126,15 +126,15 @@ interface PersonActions {
     suspend fun givenBefore(): List<String>
 
     /** Replaces the person's labels with exactly [labelIds]. */
-    fun setLabels(labelIds: Set<Long>, onDone: () -> Unit = {})
+    fun setLabels(labelIds: Set<Long>, onDone: (saved: Boolean) -> Unit = {})
 
     /** Links [otherId]: [otherIs] is what they are to this person, [personIsToOther] the reverse. */
-    fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit = {})
-    fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit = {})
+    fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: (saved: Boolean) -> Unit = {})
+    fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: (saved: Boolean) -> Unit = {})
     fun unlink(linkId: Long)
 
     /** Every [weeks] weeks (1–52), or null for off. */
-    fun setStayInTouch(weeks: Int?, onDone: () -> Unit = {})
+    fun setStayInTouch(weeks: Int?, onDone: (saved: Boolean) -> Unit = {})
 }
 
 /** The open memory dialog, if any. */
@@ -288,24 +288,23 @@ fun PersonContent(
      * replaced. It goes through [dialogSaves] (owned by the ViewModel), so it still reaches the
      * dialog after a rotation rebuilt the page.
      */
-    fun closer(): () -> Unit {
+    fun closer(): (Boolean) -> Unit {
         val started = dialogToken
         // A message still showing belongs to the last try: cleared, so this try's failure shows.
         onMessageShown()
         dialogSaves.start(started)
-        return { dialogSaves.finish(started) }
+        return { saved -> if (saved) dialogSaves.finish(started) else dialogSaves.failed(started) }
     }
 
     /** Starts the open dialog's save, once: a second tap before the dialog redraws does nothing. */
-    fun save(run: (onDone: () -> Unit) -> Unit) {
+    fun save(run: (onDone: (saved: Boolean) -> Unit) -> Unit) {
         if (dialogToken in dialogSaves.saving.value) return
         run(closer())
     }
     CloseOnSave(dialogSaves, dialogToken) { closeDialog() }
-    // While its save runs, the open dialog waits (#139); a failure (its message) lets it try again.
+    // While its save runs, the open dialog waits (#139); only its own failure lets it try again.
     val savingTokens by dialogSaves.saving.collectAsState()
     val saving = dialogToken in savingTokens
-    SideEffect { if (saving && messageText != null) dialogSaves.failed() }
 
     SubPageScaffold(
         modifier = modifier,

@@ -312,10 +312,11 @@ class PersonViewModelTest {
         val sam = create("Sam", "sam")
         vm.open(sam)
         await { vm.state.first { it.memory != null } }
-        var done = false
-        vm.addDate("Birthday", 2, 30, null, true, 3) { done = true }
+        // The dialog hears it did not save, so it can try again (#139).
+        val saved = CompletableDeferred<Boolean>()
+        vm.addDate("Birthday", 2, 30, null, true, 3) { saved.complete(it) }
         assertEquals("That day doesn't exist in that month.", await { vm.message.first { it != null } }.english())
-        assertEquals(false, done)
+        assertEquals(false, await { saved.await() })
     }
 
     @Test fun givenBeforeListsGivenGifts() {
@@ -363,9 +364,10 @@ class PersonViewModelTest {
         val sam = create("Sam", "sam")
         vm.open(sam)
         await { vm.state.first { it.loaded } }
-        var done = false
-        vm.link(sam, "friend", "friend") { done = true }
+        // The dialog hears it did not save, so it can try again (#139).
+        val saved = CompletableDeferred<Boolean>()
+        vm.link(sam, "friend", "friend") { saved.complete(it) }
         assertEquals("A person cannot be linked to themselves.", await { vm.message.first { it != null } }.english())
-        assertEquals(false, done)
+        assertEquals(false, await { saved.await() })
     }
 }
