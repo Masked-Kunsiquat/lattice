@@ -75,7 +75,8 @@ internal fun Composer(
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                 OutlinedTextField(
                     state = textState,
-                    enabled = !state.locked,
+                    // Read-only, not disabled: a disabled field drops focus and closes the keyboard after every save.
+                    readOnly = state.locked,
                     placeholder = { Text(stringResource(Res.string.composer_placeholder)) },
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
                     modifier = Modifier.weight(1f),

@@ -9,7 +9,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -74,7 +78,6 @@ class ComposerTest {
         onNodeWithContentDescription("Open in the full editor").assertIsNotEnabled()
         onNodeWithContentDescription("Save entry").assertIsNotEnabled()
         onNodeWithContentDescription("Good").assertIsNotEnabled()
-        onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).assertIsNotEnabled()
     }
 
     @Test fun theOpenButtonOpens() = runComposeUiTest {
@@ -97,5 +100,32 @@ class ComposerTest {
         typed.clear()
         runOnIdle { box.edit { append("b") } }
         runOnIdle { assertEquals("b", typed.last()) }
+    }
+
+    private val field = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+
+    /** The field stays enabled (so it keeps focus and the keyboard) but read-only while locked. */
+    @Test fun theFieldStaysEnabledButReadOnlyWhileLocked() = runComposeUiTest {
+        setContent {
+            LatticeTheme {
+                Composer(ComposerUiState(text = "x", saving = true), TextFieldState("x"), onFace = {}, onSend = {}, onOpen = {})
+            }
+        }
+        onNode(field).assertIsEnabled()
+        onNode(field).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetText))
+    }
+
+    @Test fun aFocusedFieldKeepsFocusAcrossASave() = runComposeUiTest {
+        var state by mutableStateOf(ComposerUiState(text = "x"))
+        val box = TextFieldState("x")
+        setContent { LatticeTheme { Composer(state, box, onFace = {}, onSend = {}, onOpen = {}) } }
+        onNode(field).requestFocus()
+        onNode(field).assertIsFocused()
+        state = ComposerUiState(text = "x", saving = true)
+        waitForIdle()
+        onNode(field).assertIsFocused()
+        state = ComposerUiState(text = "", saving = false, generation = 1)
+        waitForIdle()
+        onNode(field).assertIsFocused()
     }
 }
