@@ -56,6 +56,23 @@ class NavOptionsTest {
         assertEquals(Face.MEH, route.face)
     }
 
+    @Test fun handedTextWithRouteCharactersArrivesWhole() = withNav { nav ->
+        val text = "Tea & cake 100% = fun #1 / ? @mira\nsecond line \uD83D\uDE00 {braces} \"quotes\" \\ slash"
+        nav.navigate(EntryEditorDestination(text = text, face = null))
+        assertEquals(text, nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>().text)
+    }
+
+    @Test fun theLiteralTextNullIsNotNull() = withNav { nav ->
+        nav.navigate(EntryEditorDestination(text = "null", face = Face.GOOD))
+        val route = nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>()
+        assertEquals("null", route.text)
+    }
+
+    @Test fun noHandedTextStaysNull() = withNav { nav ->
+        nav.navigate(EntryEditorDestination())
+        assertEquals(null, nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>().text)
+    }
+
     @Test fun newEntrySaveNavigatesToReadViewWithSuggest() = withNav { nav ->
         nav.navigate(EntryEditorDestination())
         nav.onEditorSaved(id = 5, wasNew = true)

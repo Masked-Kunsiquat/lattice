@@ -29,14 +29,21 @@ import kotlinx.serialization.Serializable
 @Serializable
 object TimelineDestination
 
+private const val TEXT_MARK = "~"
+
 /**
  * The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). A new entry can start
  * from [text] and [face] (the timeline composer's open button); both are ignored for an existing entry.
  */
 @Serializable
-data class EntryEditorDestination(val id: Long? = null, val text: String? = null, val faceName: String? = null) {
-    /** Navigation has no automatic type for a nullable enum, so the face travels by name. */
-    constructor(id: Long? = null, text: String? = null, face: Face?) : this(id, text, face?.name)
+data class EntryEditorDestination(val id: Long? = null, val handedText: String? = null, val faceName: String? = null) {
+    /**
+     * Navigation has no automatic type for a nullable enum, so the face travels by name. The text travels behind
+     * a marker character, because a bare "null" would read back as no text at all.
+     */
+    constructor(id: Long? = null, text: String? = null, face: Face?) : this(id, text?.let { TEXT_MARK + it }, face?.name)
+
+    val text: String? get() = handedText?.removePrefix(TEXT_MARK)
 
     val face: Face? get() = faceName?.let { n -> Face.entries.firstOrNull { it.name == n } }
 }
