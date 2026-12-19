@@ -8,7 +8,7 @@ import kotlinx.datetime.plus
 
 /** [year]'s days with a mood, each as its nearest face. */
 fun calendarYear(data: InsightsData, year: Int): Map<LocalDate, Face> =
-    data.days.filter { it.date.year == year && it.mood != null }.associate { it.date to Face.nearest(it.mood!!) }
+    data.days.filter { it.date.year == year && it.mood != null }.associate { it.date to Face.ofDay(it.mood!!, it.lastMood ?: it.mood) }
 
 /**
  * One trend bucket from [start]: the mean of its days' moods and the 25th and 75th percentiles

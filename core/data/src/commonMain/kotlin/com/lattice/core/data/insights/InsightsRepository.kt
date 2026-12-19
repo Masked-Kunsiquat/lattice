@@ -36,6 +36,7 @@ class InsightsRepository(private val db: LatticeDatabase) {
                     date = LocalDate.parse(row.date),
                     mood = row.mood,
                     energy = row.energy,
+                    lastMood = row.lastMood,
                     trackers = totals[row.date].orEmpty().associate { it.trackerId to TrackerDayFact(it.total, it.valueSum) },
                 )
             },

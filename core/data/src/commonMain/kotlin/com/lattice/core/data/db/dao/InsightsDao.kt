@@ -4,8 +4,11 @@ import androidx.room.Dao
 import androidx.room.Query
 import com.lattice.core.data.db.entities.TrackerEntity
 
-/** One day's mean mood and energy; a mean is null when no entry that day has one. */
-data class DayMoodRow(val date: String, val mood: Double?, val energy: Double?)
+/**
+ * One day's mean mood and energy; a mean is null when no entry that day has one. [lastMood] is the
+ * valence of the day's newest entry that has one (by `occurred_at`, then id), null when none does.
+ */
+data class DayMoodRow(val date: String, val mood: Double?, val energy: Double?, val lastMood: Double?)
 
 /** A tracker's total for one day: [total] counts a bare tap as 1; [valueSum] adds only real values (null if none). */
 data class TrackerTotalRow(val date: String, val trackerId: Long, val total: Double, val valueSum: Double?)
@@ -20,7 +23,9 @@ data class ContactDayRow(val personId: Long, val date: String)
 @Dao
 interface InsightsDao {
     @Query(
-        "SELECT local_date AS date, avg(valence) AS mood, avg(energy) AS energy FROM entries " +
+        "SELECT local_date AS date, avg(valence) AS mood, avg(energy) AS energy, " +
+            "(SELECT e2.valence FROM entries e2 WHERE e2.local_date = entries.local_date AND e2.valence IS NOT NULL " +
+            "ORDER BY e2.occurred_at DESC, e2.id DESC LIMIT 1) AS lastMood FROM entries " +
             "WHERE local_date BETWEEN :from AND :to GROUP BY local_date ORDER BY local_date",
     )
     suspend fun dayMoods(from: String, to: String): List<DayMoodRow>
