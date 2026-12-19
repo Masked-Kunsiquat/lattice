@@ -50,6 +50,7 @@ internal fun DetailDialog(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
     onOpenEntry: (() -> Unit)? = null,
+    saving: Boolean = false,
 ) {
     var text by rememberSaveable { mutableStateOf(initialText) }
     var categoryId by rememberSaveable { mutableLongStateOf(initialCategoryId) }
@@ -72,6 +73,7 @@ internal fun DetailDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
+                    readOnly = saving,
                     value = text,
                     onValueChange = { text = it },
                     label = { Text(stringResource(Res.string.detail)) },
@@ -80,7 +82,7 @@ internal fun DetailDialog(
                 if (categories.size > 1) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         categories.forEach { c ->
-                            FilterChip(selected = c.id == categoryId, onClick = { categoryId = c.id }, label = { Text(c.name) })
+                            FilterChip(enabled = !saving, selected = c.id == categoryId, onClick = { categoryId = c.id }, label = { Text(c.name) })
                         }
                     }
                 }
@@ -91,11 +93,11 @@ internal fun DetailDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(categoryId, text) }) { Text(stringResource(Res.string.save)) } },
+        confirmButton = { TextButton(onClick = { onSave(categoryId, text) }, enabled = !saving) { Text(stringResource(Res.string.save)) } },
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
+                    TextButton(onClick = { confirming = true }, enabled = !saving, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }

@@ -157,9 +157,9 @@ class PersonContentTest {
 
     @Test fun aSaveFinishingAfterRecreationClosesTheRestoredDialog() = runComposeUiTest {
         val recreation = Recreation()
-        val parked = mutableListOf<() -> Unit>()
+        val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, recreation = recreation)
         onNodeWithTag("detail-5").performClick()
@@ -168,29 +168,31 @@ class PersonContentTest {
         // Rotated while the write runs: the dialog comes back, then the write finishes.
         recreation.recreate(this)
         onNodeWithTag("detail-text").assertExists()
-        runOnIdle { parked.single()() }
+        // The restored dialog still waits for the save that is running (#139).
+        onNodeWithText("Save").assertIsNotEnabled()
+        runOnIdle { parked.single()(true) }
         onNodeWithTag("detail-text").assertDoesNotExist()
     }
 
     @Test fun aLateSaveDoesNotCloseALaterDialog() = runComposeUiTest {
-        val parked = mutableListOf<() -> Unit>()
+        val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions)
         onNodeWithTag("detail-5").performClick()
         onNodeWithText("Save").performClick()
         onNodeWithText("Cancel").performClick()
         onNodeWithTag("detail-6").performClick()
-        runOnIdle { parked.single()() }
+        runOnIdle { parked.single()(true) }
         onNodeWithTag("detail-text").assertTextContains("Plays chess")
     }
 
     @Test fun savesFinishingOutOfOrderDuringRecreationStillCloseTheOpenDialog() = runComposeUiTest {
         val recreation = Recreation()
-        val parked = mutableListOf<() -> Unit>()
+        val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions, recreation = recreation)
         // Save one detail, leave its dialog, save another: both writes are still running.
@@ -203,8 +205,8 @@ class PersonContentTest {
         onNodeWithTag("detail-text").assertTextContains("Plays chess")
         // The open dialog's save finishes first, the older one right after, before the page looks.
         runOnIdle {
-            parked[1]()
-            parked[0]()
+            parked[1](true)
+            parked[0](true)
         }
         onNodeWithTag("detail-text").assertDoesNotExist()
     }

@@ -95,8 +95,23 @@ class DialogSaves {
     private val finished = MutableStateFlow<Set<Int>>(emptySet())
     val done: StateFlow<Set<Int>> = finished.asStateFlow()
 
+    private val running = MutableStateFlow<Set<Int>>(emptySet())
+
+    /** The dialogs whose save is still running: each waits, Save included, until it answers (#139). */
+    val saving: StateFlow<Set<Int>> = running.asStateFlow()
+
+    fun start(token: Int) {
+        running.update { it + token }
+    }
+
     fun finish(token: Int) {
+        running.update { it - token }
         finished.update { it + token }
+    }
+
+    /** [token]'s save failed (the page shows why): that dialog, and only it, may try again. */
+    fun failed(token: Int) {
+        running.update { it - token }
     }
 
     /** Drops [token] and every older one: they belong to dialogs that are gone. */

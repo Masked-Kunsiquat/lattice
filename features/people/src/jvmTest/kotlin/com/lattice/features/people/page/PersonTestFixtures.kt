@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -35,6 +36,7 @@ import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.PersonUiState
@@ -108,33 +110,33 @@ internal class RecordingActions(private val given: List<String> = emptyList()) :
     override fun clearEditError() {}
     override fun setArchived(archived: Boolean) { calls += "setArchived($archived)" }
     override fun delete() { calls += "delete" }
-    override fun addDetail(categoryId: Long, text: String, onDone: () -> Unit) { calls += "addDetail($categoryId,$text)" }
-    override fun editDetail(id: Long, text: String, categoryId: Long, onDone: () -> Unit) { calls += "editDetail($id,$text,$categoryId)" }
+    override fun addDetail(categoryId: Long, text: String, onDone: (Boolean) -> Unit) { calls += "addDetail($categoryId,$text)" }
+    override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { calls += "editDetail($id,$text,$categoryId)" }
     override fun deleteDetail(id: Long) { calls += "deleteDetail($id)" }
-    override fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit) {
+    override fun addDate(label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: (Boolean) -> Unit) {
         calls += "addDate($label,$month,$day,$year,$repeatsYearly,$headsUpDays)"
     }
-    override fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: () -> Unit) {
+    override fun editDate(id: Long, label: String, month: Int, day: Int, year: Int?, repeatsYearly: Boolean, headsUpDays: Int?, onDone: (Boolean) -> Unit) {
         calls += "editDate($id)"
     }
     override fun deleteDate(id: Long) { calls += "deleteDate($id)" }
-    override fun addGift(text: String, occasion: String?, onDone: () -> Unit) { calls += "addGift($text,$occasion)" }
-    override fun editGift(id: Long, text: String, occasion: String?, status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?, onDone: () -> Unit) {
+    override fun addGift(text: String, occasion: String?, onDone: (Boolean) -> Unit) { calls += "addGift($text,$occasion)" }
+    override fun editGift(id: Long, text: String, occasion: String?, status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?, onDone: (Boolean) -> Unit) {
         calls += "editGift($id)"
     }
     override fun setGiftStatus(id: Long, status: GiftStatus) { calls += "setGiftStatus($id,$status)" }
     override fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?) { calls += "setGiftDate($id)" }
     override fun deleteGift(id: Long) { calls += "deleteGift($id)" }
     override suspend fun givenBefore(): List<String> = given
-    override fun setLabels(labelIds: Set<Long>, onDone: () -> Unit) { calls += "setLabels(${labelIds.sorted()})"; onDone() }
-    override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) {
-        calls += "link($otherId,$otherIs,$personIsToOther)"; onDone()
+    override fun setLabels(labelIds: Set<Long>, onDone: (Boolean) -> Unit) { calls += "setLabels(${labelIds.sorted()})"; onDone(true) }
+    override fun link(otherId: Long, otherIs: String, personIsToOther: String, onDone: (Boolean) -> Unit) {
+        calls += "link($otherId,$otherIs,$personIsToOther)"; onDone(true)
     }
-    override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: () -> Unit) {
-        calls += "editLink($linkId,$otherIs,$personIsToOther)"; onDone()
+    override fun editLink(linkId: Long, otherIs: String, personIsToOther: String, onDone: (Boolean) -> Unit) {
+        calls += "editLink($linkId,$otherIs,$personIsToOther)"; onDone(true)
     }
     override fun unlink(linkId: Long) { calls += "unlink($linkId)" }
-    override fun setStayInTouch(weeks: Int?, onDone: () -> Unit) { calls += "setStayInTouch($weeks)"; onDone() }
+    override fun setStayInTouch(weeks: Int?, onDone: (Boolean) -> Unit) { calls += "setStayInTouch($weeks)"; onDone(true) }
 }
 
 /**
@@ -154,10 +156,12 @@ internal fun ComposeUiTest.showPerson(
     dialogSaves: DialogSaves = DialogSaves(),
     moodLine: PersonLine = PersonLine.None,
     searched: MutableList<SearchFilter> = mutableListOf(),
+    // The ViewModel's message, as state a test can set (a failed save) and the page clears.
+    message: MutableState<UiText?> = mutableStateOf(null),
 ) {
     setContent {
-        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched) }
-            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched)
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message)
     }
 }
 
@@ -200,6 +204,7 @@ private fun PersonPage(
     dialogSaves: DialogSaves,
     moodLine: PersonLine,
     searched: MutableList<SearchFilter>,
+    message: MutableState<UiText?>,
 ) {
     LatticeTheme {
         Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
@@ -208,8 +213,8 @@ private fun PersonPage(
                 actions = actions,
                 today = TODAY,
                 editError = null,
-                message = null,
-                onMessageShown = {},
+                message = message.value,
+                onMessageShown = { message.value = null },
                 onOpenEntry = { openedEntries += it },
                 onOpenPerson = { openedPeople += it },
                 onBack = {},
