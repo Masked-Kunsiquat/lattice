@@ -12,10 +12,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.ui.theme.LocalMoodColors
-import kotlin.test.assertFalse
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** A strip day's face wears its mood colour (#129), the same colour as the rows' bars. */
