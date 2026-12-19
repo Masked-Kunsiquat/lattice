@@ -6,12 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.search.MAX_SEARCH_PAGE
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
-import com.lattice.core.data.search.highlight
+import com.lattice.core.data.search.highlightRendered
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.FlowPreview
@@ -64,12 +65,13 @@ class SearchViewModel(
     people: PeopleRepository,
     trackers: TrackerRepository,
     private val clock: AppClock,
+    journal: JournalRepository,
 ) : ViewModel() {
     /** A page of results; [filter] is the one it was searched for (null: none yet). */
     private data class Page(
         val phase: SearchUiState.Phase,
         val filter: SearchFilter? = null,
-        val results: List<SearchResult> = emptyList(),
+        val items: List<TimelineItem> = emptyList(),
         val endReached: Boolean = false,
         val failed: Boolean = false,
         val moreFailed: Boolean = false,
@@ -90,7 +92,7 @@ class SearchViewModel(
     /** Filters were handed back while away: they searched (or needed nothing), so the coming resume skips its refresh. */
     private var skipNextRefresh = false
 
-    val state: StateFlow<SearchUiState> = combine(filter, page, people.people(), places, trackers.all()) { f, loaded, everyone, placeList, trackerList ->
+    val state: StateFlow<SearchUiState> = combine(filter, page, combine(people.people(), journal.handleNames(), ::Pair), places, trackers.all()) { f, loaded, (everyone, names), placeList, trackerList ->
         // A page searched for another filter is never shown under this one: it loads from nothing (a refresh keeps its filter, so its rows stay).
         val p = when {
             loaded.filter == f -> loaded
@@ -100,7 +102,8 @@ class SearchViewModel(
         SearchUiState(
             filter = f,
             phase = p.phase,
-            results = p.results,
+            // Rows show tokens as the timeline does (#129): a handle as its person's name.
+            results = p.items.map { SearchResult(it, highlightRendered(it.text, f.text, names)) },
             endReached = p.endReached,
             failed = p.failed,
             moreFailed = p.moreFailed,
@@ -151,12 +154,12 @@ class SearchViewModel(
         page.value = current.copy(moreFailed = false)
         viewModelScope.launch {
             try {
-                val r = search.search(f, SEARCH_PAGE, current.results.size)
+                val r = search.search(f, SEARCH_PAGE, current.items.size)
                 if (gen != generation) return@launch
                 page.value = if (r is DataResult.Success) {
-                    val known = current.results.mapTo(HashSet()) { it.item.id }
-                    val more = r.data.filter { it.id !in known }.map { result(it, f) }
-                    current.copy(results = current.results + more, endReached = r.data.size < SEARCH_PAGE, moreFailed = false)
+                    val known = current.items.mapTo(HashSet()) { it.id }
+                    val more = r.data.filter { it.id !in known }
+                    current.copy(items = current.items + more, endReached = r.data.size < SEARCH_PAGE, moreFailed = false)
                 } else {
                     current.copy(moreFailed = true)
                 }
@@ -199,7 +202,7 @@ class SearchViewModel(
     /** Runs the search again (the screen came back to the front), keeping as many rows as are shown. */
     fun refresh() {
         val f = filter.value
-        val size = maxOf(SEARCH_PAGE, page.value.results.size)
+        val size = maxOf(SEARCH_PAGE, page.value.items.size)
         viewModelScope.launch { firstPage(f, size) }
         loadPlaces()
     }
@@ -227,7 +230,7 @@ class SearchViewModel(
         val r = search.search(f, asked, 0)
         if (gen != generation) return
         page.value = when (r) {
-            is DataResult.Success -> Page(SearchUiState.Phase.DONE, f, r.data.map { result(it, f) }, endReached = r.data.size < asked)
+            is DataResult.Success -> Page(SearchUiState.Phase.DONE, f, r.data, endReached = r.data.size < asked)
             else -> Page(SearchUiState.Phase.DONE, f, endReached = true, failed = true)
         }
     }
@@ -237,8 +240,6 @@ class SearchViewModel(
             (search.usedTokens(ContextKind.PLACE) as? DataResult.Success)?.let { places.value = it.data }
         }
     }
-
-    private fun result(item: TimelineItem, f: SearchFilter) = SearchResult(item, highlight(item.text, f.text))
 
     /** The screen's own filter (process death) wins; then the one it was opened with (`SearchDestination.filter`); then none. */
     private fun restore(): SearchFilter =

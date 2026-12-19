@@ -65,7 +65,7 @@ class SearchViewModelTest {
     }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()): SearchViewModel =
-        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock)).also { it.state.onEach { }.launchIn(scope) }
+        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock, journal)).also { it.state.onEach { }.launchIn(scope) }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
@@ -305,5 +305,16 @@ class SearchViewModelTest {
         v.setFilter(SearchFilter(people = listOf(PersonFilter(sam, PersonFilter.How.EITHER))))
         val s = v.settled { it.filter.people.isNotEmpty() }
         assertEquals("walk", s.filter.text)
+    }
+
+    /** Search rows show tokens as the timeline does (#129): a handle as its person's name. */
+    @Test fun searchRowsRenderTokens() {
+        await { ok(people.create("Noor Haddad", "noor")) }
+        entry("Lunch with @noor")
+        val v = vm()
+        v.onText("noor")
+        val s = v.settled { it.results.isNotEmpty() }
+        assertEquals("Lunch with Noor Haddad", s.results.single().text.text)
+        assertEquals(listOf(11..21), s.results.single().text.ranges)
     }
 }

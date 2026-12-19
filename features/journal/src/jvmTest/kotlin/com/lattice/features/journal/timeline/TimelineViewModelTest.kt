@@ -74,4 +74,16 @@ class TimelineViewModelTest {
         val s = await { vm.state.first { it.days.isNotEmpty() } }
         assertNull(s.days.single().averageValence)
     }
+
+    /** The week strip's marks (#129): a day's mean face, a dot for a day with entries but no mood. */
+    @Test fun marksAreTheDaysMeanFaceOrADot() {
+        add("2026-12-04T09:00:00Z", Mood(1.0, null))
+        add("2026-12-04T10:00:00Z", Mood(0.0, null))
+        add("2026-12-03T09:00:00Z", null, "just words")
+        val s = await { vm.state.first { it.days.sumOf { d -> d.items.size } == 3 } }
+        assertEquals(DayMark.Mood(Face.nearest(0.5)), s.marks[LocalDate(2026, 12, 4)])
+        assertEquals(DayMark.Plain, s.marks[LocalDate(2026, 12, 3)])
+        assertNull(s.marks[LocalDate(2026, 12, 2)])
+        assertEquals(LocalDate(2026, 12, 3), s.firstDay)
+    }
 }
