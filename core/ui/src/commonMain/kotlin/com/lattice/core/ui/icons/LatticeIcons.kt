@@ -21,7 +21,9 @@ import com.lattice.core.ui.resources.group_filled
 import com.lattice.core.ui.resources.info
 import com.lattice.core.ui.resources.more_vert
 import com.lattice.core.ui.resources.north_east
+import com.lattice.core.ui.resources.open_in_full
 import com.lattice.core.ui.resources.search
+import com.lattice.core.ui.resources.send
 import com.lattice.core.ui.resources.settings
 import com.lattice.core.ui.resources.settings_filled
 import org.jetbrains.compose.resources.painterResource
@@ -55,4 +57,6 @@ object LatticeIcons {
     val InsightsFilled: Painter @Composable get() = painterResource(Res.drawable.bar_chart_filled)
     val Settings: Painter @Composable get() = painterResource(Res.drawable.settings)
     val SettingsFilled: Painter @Composable get() = painterResource(Res.drawable.settings_filled)
+    val Send: Painter @Composable get() = painterResource(Res.drawable.send)
+    val OpenInFull: Painter @Composable get() = painterResource(Res.drawable.open_in_full)
 }

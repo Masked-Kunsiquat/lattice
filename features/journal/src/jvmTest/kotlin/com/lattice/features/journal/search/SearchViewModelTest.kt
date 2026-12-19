@@ -278,15 +278,14 @@ class SearchViewModelTest {
         assertEquals(2, v.settled { it.results.size == 2 }.results.size)
     }
 
-    @Test fun suggestPeopleMatchesHandleOrNameArchivedLast() {
+    @Test fun suggestionsComeFromTheViewModelsPeople() {
         val mike = await { ok(people.create("Mike Ross", "mike")) }
         await { ok(people.create("Mira Calder", "mira")) }
-        await { ok(people.create("Sam Ito", "sam")) }
         await { people.setArchived(mike, true) }
         val v = vm()
-        v.settled { it.people.size == 3 }
+        v.settled { it.people.size == 2 }
+        // The matching rules are PersonSuggestionsTest's; here the list is the one the view model loaded.
         assertEquals(listOf("Mira Calder", "Mike Ross"), v.suggestPeople("mi").map { it.displayName })
-        assertEquals(listOf("Sam Ito"), v.suggestPeople("ito").map { it.displayName })
     }
 
     @Test fun onlyTheLastTextCounts() {
