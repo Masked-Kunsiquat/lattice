@@ -91,6 +91,13 @@
     <string name="timeline_empty">Nothing here yet. Tap a face to check in, or write an entry.</string>
     <string name="timeline_search">Search</string>
     <string name="timeline_today">Today</string>
+    <string name="timeline_yesterday">Yesterday</string>
+    <!-- Added to a week strip day's spoken label: "Wed 16 Dec, Good, today". -->
+    <string name="timeline_strip_today">today</string>
+    <!-- A strip day with entries but no mood (shown as a dot): "Tue 15 Dec, has entries". -->
+    <string name="timeline_strip_has_entries">has entries</string>
+    <!-- Added to a strip day's spoken label when its moods differ: "Mon 14 Dec, Meh, from Awful to Great". -->
+    <string name="timeline_strip_range">from %1$s to %2$s</string>
     <string name="entry_kind_check_in">Check-in</string>
     <!-- Entry -->
     <string name="entry_title">Entry</string>

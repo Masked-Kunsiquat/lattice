@@ -18,6 +18,12 @@ class CalendarTrendTest {
         assertEquals(mapOf(LocalDate(2026, 3, 1) to Face.GOOD, LocalDate(2026, 3, 2) to Face.AWFUL), cal)
     }
 
+    @Test fun aCalendarTieGoesToTheLastMood() {
+        val day = LocalDate(2026, 3, 1)
+        val cal = calendarYear(data(listOf(DayFacts(day, mood = 0.75, energy = null, trackers = emptyMap(), lastMood = 1.0))), 2026)
+        assertEquals(Face.GREAT, cal[day])
+    }
+
     @Test fun trendIs13WeeksFor90Days() {
         val today = LocalDate(2026, 12, 16)
         val days = (0 until 91).map { DayFacts(today.minus(DatePeriod(days = it)), 0.5, null, emptyMap()) }

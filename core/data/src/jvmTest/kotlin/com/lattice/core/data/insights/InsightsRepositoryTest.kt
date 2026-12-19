@@ -51,6 +51,36 @@ class InsightsRepositoryTest {
         assertEquals(1.0, d.energy!!, 1e-12)
     }
 
+    @Test fun lastMoodIsTheNewestEntrysMood() = runBlocking {
+        entry("a", "2026-12-01T09:00:00Z", Mood(0.5, null))
+        entry("b", "2026-12-01T20:00:00Z", Mood(1.0, null))
+        val d = load("2026-12-01", "2026-12-01").days.single()
+        assertEquals(1.0, d.lastMood!!, 1e-12)
+        assertEquals(0.75, d.mood!!, 1e-12)
+    }
+
+    /** Per day, and by time, not insert order: each day's later entry is added first. */
+    @Test fun lastMoodIsPerDayByTime() = runBlocking {
+        entry("a2", "2026-12-01T20:00:00Z", Mood(1.0, null))
+        entry("a1", "2026-12-01T09:00:00Z", Mood(0.5, null))
+        entry("b2", "2026-12-02T20:00:00Z", Mood(-1.0, null))
+        entry("b1", "2026-12-02T09:00:00Z", Mood(-0.5, null))
+        val days = load("2026-12-01", "2026-12-02").days
+        assertEquals(listOf(1.0, -1.0), days.map { it.lastMood })
+    }
+
+    @Test fun lastMoodSkipsEntriesWithoutOne() = runBlocking {
+        entry("a", "2026-12-01T09:00:00Z", Mood(1.0, null))
+        entry("b", "2026-12-01T21:00:00Z")
+        assertEquals(1.0, load("2026-12-01", "2026-12-01").days.single().lastMood!!, 1e-12)
+    }
+
+    @Test fun lastMoodBreaksSameTimeByHigherId() = runBlocking {
+        entry("a", "2026-12-01T12:00:00Z", Mood(0.5, null))
+        entry("b", "2026-12-01T12:00:00Z", Mood(1.0, null))
+        assertEquals(1.0, load("2026-12-01", "2026-12-01").days.single().lastMood!!, 1e-12)
+    }
+
     @Test fun trackerTotalsCountABareTapAsOne() = runBlocking {
         val sleep = f.trackerId("sleep")
         checkIn("2026-12-01T08:00:00Z", taps = listOf(TrackerTap(sleep, 6.5)))

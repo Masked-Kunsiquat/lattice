@@ -22,6 +22,9 @@ data class DayEventRow(
     val value: Double?,
 )
 
+/** A handle and its person's name, for showing tokens as names (#129). */
+data class HandleNameRow(val handle: String, val name: String)
+
 /** A tracker tapped in one check-in, for the save moment's run (#125). */
 data class TappedTrackerRow(
     val id: Long,
@@ -112,6 +115,10 @@ interface JournalDao {
     @Transaction
     @Query("SELECT * FROM entries ORDER BY occurred_at DESC, id DESC")
     fun timeline(): Flow<List<EntryWithRelations>>
+
+    /** Every handle (aliases too) with its person's name, archived people included. */
+    @Query("SELECT h.handle AS handle, p.display_name AS name FROM person_handles h JOIN people p ON p.id = h.person_id")
+    fun handleNames(): Flow<List<HandleNameRow>>
 
     @Transaction
     @Query("SELECT * FROM entries WHERE id = :id")

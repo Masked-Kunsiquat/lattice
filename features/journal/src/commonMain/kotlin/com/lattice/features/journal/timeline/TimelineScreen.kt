@@ -1,46 +1,65 @@
 package com.lattice.features.journal.timeline
 
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
-import com.lattice.core.ui.components.emoji
 import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.features.journal.entry.formatDate
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
-import kotlinx.datetime.LocalDate
-import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.timeline_empty
 import com.lattice.features.journal.resources.timeline_how_are_you
 import com.lattice.features.journal.resources.timeline_search
 import com.lattice.features.journal.resources.timeline_today
 import com.lattice.features.journal.resources.timeline_write
+import com.lattice.features.journal.resources.timeline_yesterday
+import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
-/** The Journal start screen: a face row that starts a check-in, then the days, newest first. */
+/** The Journal start screen: a month title and the week strip, the days with today at the bottom, then the faces. */
 @Composable
 fun TimelineScreen(
     onFace: (Face) -> Unit,
@@ -51,9 +70,17 @@ fun TimelineScreen(
     viewModel: TimelineViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, onSearch, modifier)
+    val today by viewModel.today.collectAsStateWithLifecycle()
+    // Back after midnight (or a clock change), the strip and "Today" move to the new day.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
+    TimelineContent(state, today, onFace, onWrite, onOpen, onSearch, modifier)
 }
 
+/**
+ * The flipped timeline (#129): oldest at the top, today at the bottom, like a chat, so it opens at
+ * today with no scroll. The list is reversed, with the data newest first: each day is its rows,
+ * newest first, then its heading, so on screen the heading sits above the day's oldest row.
+ */
 @Composable
 internal fun TimelineContent(
     state: TimelineUiState,
@@ -65,59 +92,126 @@ internal fun TimelineContent(
     modifier: Modifier = Modifier,
     photo: PhotoSlot = ThumbnailSlot,
 ) {
-    Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0),
-        floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onWrite, text = { Text(stringResource(Res.string.timeline_write)) }, icon = { Icon(LatticeIcons.Edit, contentDescription = null) })
-        },
-    ) { padding ->
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // The date of each list index, in the order the list emits them.
+    val indexDates = remember(state.days) { state.days.flatMap { day -> List(day.items.size + 1) { day.date } } }
+    val topDate by remember(indexDates) {
+        derivedStateOf { list.layoutInfo.visibleItemsInfo.maxOfOrNull { it.index }?.let { indexDates.getOrNull(it) } }
+    }
+    // A new newest row (saved while away, the list kept the old one in place) shows when the list
+    // was at today: the list holds its first visible row by key, so it would sit just below the screen.
+    // [seen] is the newest row last shown, kept across leaving and coming back: a return with nothing
+    // new keeps the list's place.
+    val newestId = state.days.firstOrNull()?.items?.firstOrNull()?.id
+    var seen by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(newestId) {
+        val seenIndex = seen?.let { id -> rowIndexOf(id, state.days) }
+        if (followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.scrollToItem(0)
+        if (newestId != null) seen = newestId
+    }
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.tight, top = Spacing.item), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                monthTitle(topDate ?: today, today),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f).testTag("timeline-title"),
+            )
+            IconButton(onClick = onSearch) { Icon(LatticeIcons.Search, contentDescription = stringResource(Res.string.timeline_search)) }
+        }
+        WeekStrip(
+            today = today,
+            firstDay = state.firstDay,
+            marks = state.marks,
+            onDay = { date -> listIndexOf(date, state.days)?.let { index -> scope.launch { list.scrollToHeading(index) } } },
+            modifier = Modifier.padding(horizontal = Spacing.item),
+        )
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            state = list,
+            reverseLayout = true,
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("timeline-list"),
+            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.item),
         ) {
-            item(key = "faces") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val searchLabel = stringResource(Res.string.timeline_search)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(Res.string.timeline_how_are_you), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = onSearch) { Icon(LatticeIcons.Search, contentDescription = searchLabel) }
-                    }
-                    MoodFaces(selected = null, onSelect = onFace)
-                }
-            }
             if (state.loaded && state.days.isEmpty()) {
-                item(key = "empty") {
-                    EmptyState(
-                        stringResource(Res.string.timeline_empty),
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
+                item(key = "empty") { EmptyState(stringResource(Res.string.timeline_empty)) }
             }
             state.days.forEach { day ->
-                item(key = "day-${day.date}") { DayHeader(day, today) }
-                items(day.items, key = { it.id }) { item ->
-                    EntryRow(item, state.zone, photo, onClick = { onOpen(item.id) })
+                items(day.items, key = { it.id }, contentType = { "row" }) { item ->
+                    EntryRow(item, state.zone, photo, onClick = { onOpen(item.id) }, names = state.names)
                 }
+                item(key = "day-${day.date}", contentType = "heading") { DayHeading(day.date, today) }
             }
         }
+        FaceBar(onFace, onWrite)
     }
 }
 
+/**
+ * Whether the list should scroll to a new newest row: only when the newest changed from [seen] and
+ * the list still showed that row at the bottom. The list holds its first visible row by key, so that
+ * row may have moved up to [seenIndex] (two places for a new day's first entry: its row and heading).
+ */
+internal fun followsNewest(seen: Long?, newest: Long?, firstVisible: Int, seenIndex: Int?): Boolean =
+    newest != null && seen != null && newest != seen && seenIndex != null && firstVisible <= seenIndex
+
+/** The list index of the row for entry [id], in the order the list emits [days]: each day's rows, then its heading. */
+private fun rowIndexOf(id: Long, days: List<DaySection>): Int? {
+    var index = 0
+    for (day in days) {
+        val at = day.items.indexOfFirst { it.id == id }
+        if (at >= 0) return index + at
+        index += day.items.size + 1
+    }
+    return null
+}
+
+/**
+ * Scrolls so the heading at [index] sits at the top of the list, its day below it. In the reversed
+ * list an item's offset runs up from the bottom; near the journal's start the list stops short of
+ * putting the heading at the bottom, so the scroll is measured from where it really landed.
+ */
+private suspend fun LazyListState.scrollToHeading(index: Int) {
+    scrollToItem(index)
+    val info = layoutInfo
+    val heading = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val top = info.viewportEndOffset - info.afterContentPadding
+    val rise = top - (heading.offset + heading.size)
+    // Scrolling back toward today lifts every row; never past the top.
+    if (rise > 0) scrollBy(-rise.toFloat())
+}
+
 @Composable
-private fun DayHeader(day: DaySection, today: LocalDate) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            if (day.date == today) stringResource(Res.string.timeline_today) else formatDate(day.date),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        day.averageValence?.let { Text(Face.nearest(it).emoji()) }
+private fun DayHeading(date: LocalDate, today: LocalDate) {
+    val text = when (date) {
+        today -> stringResource(Res.string.timeline_today)
+        today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.timeline_yesterday)
+        else -> headingDate(date, today)
+    }
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Read in its own case (capitals can be spelled out), and a heading TalkBack can jump between.
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.screen, bottom = Spacing.tight).semantics {
+            heading()
+            contentDescription = text
+        },
+    )
+}
+
+/** Logging until the composer (#129, PR b): the faces start a check-in, Write opens the editor. */
+@Composable
+private fun FaceBar(onFace: (Face) -> Unit, onWrite: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.timeline_how_are_you), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = onWrite) {
+                    Icon(LatticeIcons.Edit, contentDescription = null)
+                    Box(Modifier.padding(start = Spacing.item)) { Text(stringResource(Res.string.timeline_write)) }
+                }
+            }
+            MoodFaces(selected = null, onSelect = onFace, colored = true)
+        }
     }
 }

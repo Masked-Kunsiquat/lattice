@@ -250,6 +250,9 @@ class JournalRepository(
         }
     }
 
+    /** Each handle, lowercase as stored, to its person's name: aliases and archived people too (#129). */
+    fun handleNames(): Flow<Map<String, String>> = dao.handleNames().map { rows -> rows.associate { it.handle to it.name } }
+
     /** Every entry, newest first. */
     fun timeline(): Flow<List<TimelineItem>> = dao.timeline().map { rows -> rows.map(::toTimelineItem) }
 
