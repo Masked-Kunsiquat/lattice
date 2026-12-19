@@ -333,4 +333,17 @@ class ComposerViewModelTest {
         awaitSaved(handle, COMPOSER_DRAFT_KEY) { it == null }
         assertNotNull(c.state.value)
     }
+
+    @Test fun handOffWhileLockedIsNullAndClearsNothing() {
+        val c = composer()
+        c.setText("keep")
+        c.tapFace(Face.GOOD)
+        whileTheSaveWaits {
+            c.send()
+            assertNull(c.handOff())
+            assertEquals("keep", c.state.value.text)
+            assertEquals(Face.GOOD, c.state.value.face)
+        }
+        c.until { it.newestSaved != null }
+    }
 }

@@ -102,8 +102,7 @@ fun TimelineScreen(
                 onFace = { face -> if (!composerViewModel.tapFace(face)) onFace(face) },
                 onSend = composerViewModel::send,
                 onOpen = {
-                    val (text, face) = composerViewModel.handOff()
-                    onOpenEditor(text, face)
+                    composerViewModel.handOff()?.let { (text, face) -> onOpenEditor(text, face) }
                 },
             )
         },

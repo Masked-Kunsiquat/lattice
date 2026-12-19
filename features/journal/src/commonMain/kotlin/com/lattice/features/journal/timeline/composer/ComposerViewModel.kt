@@ -140,10 +140,10 @@ class ComposerViewModel(
         return true
     }
 
-    /** The box for the full editor (the ↗ button): its text and face, and the box clears. Nothing while locked. */
-    fun handOff(): Pair<String, Face?> {
+    /** The box for the full editor (the ↗ button): its text and face, and the box clears. Null (and nothing cleared) while locked. */
+    fun handOff(): Pair<String, Face?>? {
         val s = _state.value
-        if (s.locked) return "" to null
+        if (s.locked) return null
         _state.update { it.copy(text = "", face = null, error = null, generation = it.generation + 1) }
         return s.text to s.face
     }
