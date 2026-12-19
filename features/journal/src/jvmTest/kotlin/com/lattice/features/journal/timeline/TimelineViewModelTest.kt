@@ -8,6 +8,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.FixedAppClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -109,5 +111,32 @@ class TimelineViewModelTest {
         add("2026-12-03T10:00:00Z", null, "more words")
         val s = await { vm.state.first { it.days.sumOf { d -> d.items.size } == 2 } }
         assertEquals(DayMark.Plain, s.marks[LocalDate(2026, 12, 3)])
+    }
+
+    private class MovingClock(var at: Instant) : AppClock {
+        override fun now() = at
+        override fun timeZone() = TimeZone.UTC
+    }
+
+    private fun dayVm(clock: AppClock): TimelineViewModel =
+        vms.track(TimelineViewModel(journal, clock)).also { it.today.onEach { }.launchIn(scope) }
+
+    /** Back on the timeline after midnight, the strip and "Today" move to the new day. */
+    @Test fun theDayIsReadAgainOnResume() {
+        val clock = MovingClock(Instant.parse("2026-12-03T10:00:00Z"))
+        val v = dayVm(clock)
+        assertEquals(LocalDate(2026, 12, 3), v.today.value)
+        clock.at = Instant.parse("2026-12-04T08:00:00Z")
+        v.refreshDay()
+        assertEquals(LocalDate(2026, 12, 4), await { v.today.first { it == LocalDate(2026, 12, 4) } })
+    }
+
+    /** Left open across midnight, the timeline turns to the new day by itself. */
+    @Test fun theDayTurnsAtMidnight() {
+        val clock = MovingClock(Instant.parse("2026-12-03T23:59:59.900Z"))
+        val v = dayVm(clock)
+        assertEquals(LocalDate(2026, 12, 3), v.today.value)
+        clock.at = Instant.parse("2026-12-04T00:00:01Z")
+        assertEquals(LocalDate(2026, 12, 4), await { v.today.first { it == LocalDate(2026, 12, 4) } })
     }
 }

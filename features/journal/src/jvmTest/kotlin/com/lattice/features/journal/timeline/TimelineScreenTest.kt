@@ -14,6 +14,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isNotDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,6 +167,47 @@ class TimelineScreenTest {
         }
         waitForIdle()
         onNodeWithText("Just written").assertIsDisplayed()
+    }
+
+    /** Back from an entry with nothing new, the list stays where it was, even one row up. */
+    @Test fun anUnchangedListKeepsItsPlaceOnReturn() = runComposeUiTest {
+        val state = TimelineUiState(days = days(30), loaded = true, marks = emptyMap(), firstDay = today.minus(DatePeriod(days = 29)))
+        var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+        var shown by mutableStateOf(true)
+        setContent {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                LatticeTheme {
+                    Box(Modifier.size(400.dp, 700.dp)) {
+                        if (shown) TimelineContent(state, today, onFace = {}, onWrite = {}, onOpen = {}, onSearch = {}, photo = { _, _, _ -> })
+                    }
+                }
+            }
+        }
+        // One step up: today's heading at the bottom, today's row mostly below it.
+        onNodeWithTag("timeline-list").performScrollToKey("day-$today")
+        waitForIdle()
+        val before = onNodeWithText("Entry for $today").getUnclippedBoundsInRoot().top
+        val saved = runOnIdle { registry.performSave() }
+        shown = false
+        waitForIdle()
+        registry = SaveableStateRegistry(saved) { true }
+        shown = true
+        waitForIdle()
+        assertEquals(before, onNodeWithText("Entry for $today").getUnclippedBoundsInRoot().top)
+    }
+
+    /** The list follows a new newest row only from where the old newest row still was, however far it moved. */
+    @Test fun theListFollowsANewEntryOnlyFromTheBottom() {
+        // A new day's first entry pushes the old newest row up two (the row and its heading).
+        assertTrue(followsNewest(seen = 1, newest = 2, firstVisible = 2, seenIndex = 2))
+        assertTrue(followsNewest(seen = 1, newest = 2, firstVisible = 0, seenIndex = 1))
+        // Nothing new: a restored place stays.
+        assertEquals(false, followsNewest(seen = 1, newest = 1, firstVisible = 1, seenIndex = 1))
+        // Read further up: stays.
+        assertEquals(false, followsNewest(seen = 1, newest = 2, firstVisible = 9, seenIndex = 1))
+        // The first list, or the old newest gone: nothing to follow from.
+        assertEquals(false, followsNewest(seen = null, newest = 2, firstVisible = 0, seenIndex = null))
+        assertEquals(false, followsNewest(seen = 1, newest = 2, firstVisible = 0, seenIndex = null))
     }
 
     /** Tapping the journal's first day shows that day, though the list can't scroll past its top. */

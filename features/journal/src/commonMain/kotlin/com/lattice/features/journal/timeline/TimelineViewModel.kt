@@ -6,13 +6,22 @@ import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlin.time.Duration.Companion.milliseconds
 
 /** One calendar day of the timeline. [averageValence] is null when no item that day has a mood. */
 data class DaySection(
@@ -46,8 +55,24 @@ sealed interface DayMark {
 }
 
 class TimelineViewModel(journal: JournalRepository, private val clock: AppClock) : ViewModel() {
-    /** Read at render time, so "Today" follows the clock rather than the last emission. */
-    fun today(): LocalDate = clock.today()
+    private val dayCheck = MutableStateFlow(0)
+
+    /**
+     * Today's date, for the strip and the "Today" heading: read again on resume ([refreshDay]) and
+     * at each midnight while the screen collects it, as the check-in's day is.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val today: StateFlow<LocalDate> = dayCheck.transformLatest {
+        while (true) {
+            emit(clock.today())
+            val nextDay = clock.today().plus(1, DateTimeUnit.DAY).atStartOfDayIn(clock.timeZone())
+            // At least a moment, so a clock already past midnight can't spin.
+            delay(maxOf(nextDay - clock.now(), 50.milliseconds))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), clock.today())
+
+    /** Reads today's date again (the screen calls it on resume): the day may have changed. */
+    fun refreshDay() = dayCheck.update { it + 1 }
 
     val state: StateFlow<TimelineUiState> = combine(journal.timeline(), journal.handleNames()) { items, names ->
         val days = groupByDay(items)

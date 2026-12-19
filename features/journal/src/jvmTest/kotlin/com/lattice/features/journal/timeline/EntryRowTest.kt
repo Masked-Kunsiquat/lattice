@@ -1,25 +1,40 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.model.TrackerUse
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.search.Highlighted
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.core.ui.theme.LocalMoodColors
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
@@ -53,6 +68,32 @@ class EntryRowTest {
         setContent { LatticeTheme { EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), text = excerpt) } }
         val shown = onNodeWithText("…the dog by the river", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
         assertEquals(listOf(5 to 8), shown.spanStyles.map { it.start to it.end })
+    }
+
+    /** The bar sits on the row's start edge: the right in a right-to-left layout, where the text makes room for it. */
+    @Test fun theMoodBarIsOnTheStartEdgeRightToLeft() = runComposeUiTest {
+        var bar = Color.Unspecified
+        setContent {
+            LatticeTheme {
+                bar = LocalMoodColors.current.of(Face.GREAT)
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Box(Modifier.width(300.dp)) {
+                        EntryRow(item.copy(mood = Mood(1.0, null)), TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap())
+                    }
+                }
+            }
+        }
+        val m = onNodeWithTag("mood-bar", useUnmergedTree = true).captureToImage().toPixelMap()
+        var left = 0
+        var right = 0
+        for (x in 0 until m.width) for (y in 0 until m.height) {
+            val p = m[x, y]
+            if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) {
+                if (x < m.width / 2) left++ else right++
+            }
+        }
+        assertEquals(0, left, "bar pixels on the left")
+        assertTrue(right > 20, "bar pixels on the right: $right")
     }
 
     private val noor = mapOf("noor" to "Noor Haddad")

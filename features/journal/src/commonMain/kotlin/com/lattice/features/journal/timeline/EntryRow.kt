@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.TimelineItem
@@ -77,7 +79,9 @@ internal fun EntryRow(
                 // Colour alone shows nothing to TalkBack: the bar reads as its face's name.
                 Modifier.matchParentSize().padding(vertical = Spacing.item).testTag("mood-bar").semantics { contentDescription = spoken }.drawBehind {
                     val w = BAR_WIDTH.toPx()
-                    drawRoundRect(bar, size = Size(w, size.height), cornerRadius = CornerRadius(w / 2))
+                    // On the start edge, where the text leaves room: the right in a right-to-left layout.
+                    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
+                    drawRoundRect(bar, topLeft = Offset(x, 0f), size = Size(w, size.height), cornerRadius = CornerRadius(w / 2))
                 },
             )
         }

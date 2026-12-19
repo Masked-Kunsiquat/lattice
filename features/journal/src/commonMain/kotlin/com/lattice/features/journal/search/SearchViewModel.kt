@@ -9,6 +9,7 @@ import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.Highlighted
 import com.lattice.core.data.search.MAX_SEARCH_PAGE
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
@@ -82,6 +83,12 @@ class SearchViewModel(
     private val page = MutableStateFlow(Page(if (filter.value.isEmpty) SearchUiState.Phase.IDLE else SearchUiState.Phase.LOADING))
     private val places = MutableStateFlow<List<String>>(emptyList())
 
+    // Excerpts already worked out for this query and these names: another page, or any other change,
+    // reuses them instead of highlighting every loaded row again. Only touched from [state]'s collector.
+    private var excerptQuery: String? = null
+    private var excerptNames: Map<String, String>? = null
+    private val excerpts = HashMap<String, Highlighted>()
+
     /** Bumped by every first-page load, so a page that loads for an older one is dropped. */
     private var generation = 0
     /** The generation a page is loading for, if any: a page for an older filter never blocks the current one. */
@@ -103,7 +110,7 @@ class SearchViewModel(
             filter = f,
             phase = p.phase,
             // Rows show tokens as the timeline does (#129): a handle as its person's name.
-            results = p.items.map { SearchResult(it, highlightRendered(it.text, f.text, names)) },
+            results = p.items.map { SearchResult(it, excerpt(it.text, f.text, names)) },
             endReached = p.endReached,
             failed = p.failed,
             moreFailed = p.moreFailed,
@@ -129,6 +136,15 @@ class SearchViewModel(
     }
 
     fun today(): LocalDate = clock.today()
+
+    private fun excerpt(text: String, query: String, names: Map<String, String>): Highlighted {
+        if (query != excerptQuery || names != excerptNames) {
+            excerpts.clear()
+            excerptQuery = query
+            excerptNames = names
+        }
+        return excerpts.getOrPut(text) { highlightRendered(text, query, names) }
+    }
 
     /** The search box's text; it is searched once typing pauses. */
     fun onText(value: String) {

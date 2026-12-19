@@ -178,7 +178,7 @@
 - Produces:
   - `TimelineUiState(days, loaded, zone, names: Map<String, String>, marks: Map<LocalDate, DayMark>, firstDay: LocalDate?)`
   - `sealed interface DayMark { data class Mood(val face: Face) : DayMark; data object Plain : DayMark }`
-  - `internal fun dayHeading(date: LocalDate, today: LocalDate): String`: "Today", "Yesterday", "Tue 15 Dec", or "Tue 15 Dec 2025" outside the current year. Today and Yesterday come from resources.
+  - `internal fun dayHeading(date: LocalDate, today: LocalDate): String`: "Today", "Yesterday", "Tue 15 Dec", or "Mon 15 Dec 2025" outside the current year. Today and Yesterday come from resources.
   - `internal fun weekOf(page: Int, today: LocalDate): List<LocalDate>`: page 0 is the 7 days ending today, page n is 7·n days earlier.
   - `internal fun listIndexOf(date: LocalDate, days: List<DaySection>): Int?`: the heading index of that day, or the nearest earlier day's.
 

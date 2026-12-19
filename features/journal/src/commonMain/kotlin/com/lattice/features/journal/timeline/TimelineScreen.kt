@@ -24,14 +24,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.EmptyState
@@ -65,7 +70,10 @@ fun TimelineScreen(
     viewModel: TimelineViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TimelineContent(state, viewModel.today(), onFace, onWrite, onOpen, onSearch, modifier)
+    val today by viewModel.today.collectAsStateWithLifecycle()
+    // Back after midnight (or a clock change), the strip and "Today" move to the new day.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
+    TimelineContent(state, today, onFace, onWrite, onOpen, onSearch, modifier)
 }
 
 /**
@@ -93,9 +101,14 @@ internal fun TimelineContent(
     }
     // A new newest row (saved while away, the list kept the old one in place) shows when the list
     // was at today: the list holds its first visible row by key, so it would sit just below the screen.
+    // [seen] is the newest row last shown, kept across leaving and coming back: a return with nothing
+    // new keeps the list's place.
     val newestId = state.days.firstOrNull()?.items?.firstOrNull()?.id
+    var seen by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(newestId) {
-        if (newestId != null && list.firstVisibleItemIndex <= 1) list.scrollToItem(0)
+        val seenIndex = seen?.let { id -> rowIndexOf(id, state.days) }
+        if (followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.scrollToItem(0)
+        if (newestId != null) seen = newestId
     }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.tight, top = Spacing.item), verticalAlignment = Alignment.CenterVertically) {
@@ -131,6 +144,25 @@ internal fun TimelineContent(
         }
         FaceBar(onFace, onWrite)
     }
+}
+
+/**
+ * Whether the list should scroll to a new newest row: only when the newest changed from [seen] and
+ * the list still showed that row at the bottom. The list holds its first visible row by key, so that
+ * row may have moved up to [seenIndex] (two places for a new day's first entry: its row and heading).
+ */
+internal fun followsNewest(seen: Long?, newest: Long?, firstVisible: Int, seenIndex: Int?): Boolean =
+    newest != null && seen != null && newest != seen && seenIndex != null && firstVisible <= seenIndex
+
+/** The list index of the row for entry [id], in the order the list emits [days]: each day's rows, then its heading. */
+private fun rowIndexOf(id: Long, days: List<DaySection>): Int? {
+    var index = 0
+    for (day in days) {
+        val at = day.items.indexOfFirst { it.id == id }
+        if (at >= 0) return index + at
+        index += day.items.size + 1
+    }
+    return null
 }
 
 /**
