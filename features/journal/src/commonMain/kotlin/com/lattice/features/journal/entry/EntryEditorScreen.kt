@@ -3,13 +3,10 @@ package com.lattice.features.journal.entry
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.lattice.core.ui.platform.NotificationAccess
-import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.moment.MomentOverlay
 import kotlinx.coroutines.flow.drop
@@ -33,7 +30,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -44,7 +40,6 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,9 +74,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.add_as_person
-import com.lattice.features.journal.resources.add_people_text
-import com.lattice.features.journal.resources.add_people_title
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.cant_be_undone
 import com.lattice.features.journal.resources.clear
@@ -98,7 +90,6 @@ import com.lattice.features.journal.resources.editor_token_hint
 import com.lattice.features.journal.resources.editor_tracked
 import com.lattice.features.journal.resources.editor_with
 import com.lattice.features.journal.resources.keep_editing
-import com.lattice.features.journal.resources.not_now
 import com.lattice.features.journal.resources.note
 import com.lattice.features.journal.resources.save
 import com.lattice.features.journal.resources.timeline_write

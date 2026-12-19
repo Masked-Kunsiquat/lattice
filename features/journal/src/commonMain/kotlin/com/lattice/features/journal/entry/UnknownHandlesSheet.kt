@@ -19,9 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.add_as_person
 import com.lattice.features.journal.resources.add_people_text
@@ -49,13 +49,13 @@ internal fun UnknownHandlesSheet(
         ),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = Spacing.screen).padding(bottom = Spacing.screen + Spacing.item),
+            verticalArrangement = Arrangement.spacedBy(Spacing.screen),
         ) {
             Text(stringResource(Res.string.add_people_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(Res.string.add_people_text), style = MaterialTheme.typography.bodyMedium)
             handles.forEach { handle ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
                     OutlinedTextField(
                         value = names[handle] ?: handle.replaceFirstChar { it.uppercase() },
                         onValueChange = { names[handle] = it },
@@ -63,7 +63,7 @@ internal fun UnknownHandlesSheet(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                         Button(
                             onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) },
                             enabled = handle !in adding,
