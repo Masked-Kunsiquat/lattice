@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.model.PersonSummary
-import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
@@ -17,6 +16,7 @@ import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.search.highlightRendered
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.peopleMatching
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted

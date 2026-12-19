@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 /**
  * What the composer shows. [generation] goes up whenever the view model replaces the text (a clear after
@@ -323,9 +322,6 @@ class ComposerViewModel(
     fun momentShown(moment: MomentUi) {
         _state.update { if (it.moment == moment) it.copy(moment = null) else it }
     }
-
-    /** The day the save moment names its entry against. */
-    fun today(): LocalDate = moments.today()
 
     /** The moment's "Remind me"; it finishes even as the screen changes. */
     fun remindMe() {

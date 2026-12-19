@@ -1,10 +1,8 @@
 package com.lattice.features.journal.timeline
 
-import androidx.compose.foundation.text.input.TextFieldState
-import com.lattice.features.journal.timeline.composer.Composer
-import com.lattice.features.journal.timeline.composer.ComposerUiState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +31,8 @@ import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.timeline.composer.Composer
+import com.lattice.features.journal.timeline.composer.ComposerUiState
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
