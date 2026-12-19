@@ -29,9 +29,17 @@ import kotlinx.serialization.Serializable
 @Serializable
 object TimelineDestination
 
-/** The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). */
+/**
+ * The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). A new entry can start
+ * from [text] and [face] (the timeline composer's open button); both are ignored for an existing entry.
+ */
 @Serializable
-data class EntryEditorDestination(val id: Long? = null)
+data class EntryEditorDestination(val id: Long? = null, val text: String? = null, val faceName: String? = null) {
+    /** Navigation has no automatic type for a nullable enum, so the face travels by name. */
+    constructor(id: Long? = null, text: String? = null, face: Face?) : this(id, text, face?.name)
+
+    val face: Face? get() = faceName?.let { n -> Face.entries.firstOrNull { it.name == n } }
+}
 
 /**
  * The read view of one entry. [suggest] asks it to run Find details once on open (set after a new
@@ -163,9 +171,12 @@ fun NavGraphBuilder.entryEditorScreen(
     notifications: NotificationAccess? = null,
 ) {
     composable<EntryEditorDestination> { entry ->
-        val id = entry.toRoute<EntryEditorDestination>().id
+        val route = entry.toRoute<EntryEditorDestination>()
+        val id = route.id
         EntryEditorScreen(
             id = id,
+            startText = route.text,
+            startFace = route.face,
             onSaved = onSaved,
             onDone = onDone,
             onDeleted = { if (id != null) onDeleted(id) else onDone() },

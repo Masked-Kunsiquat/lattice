@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.lattice.features.journal.photos.PhotoViewerDestination
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -45,6 +46,14 @@ class NavOptionsTest {
             }
         }
         runOnIdle { block(nav) }
+    }
+
+    @Test fun aLongHandedTextArrivesWhole() = withNav { nav ->
+        val text = "a".repeat(20_000)
+        nav.navigate(EntryEditorDestination(text = text, face = Face.MEH))
+        val route = nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>()
+        assertEquals(text, route.text)
+        assertEquals(Face.MEH, route.face)
     }
 
     @Test fun newEntrySaveNavigatesToReadViewWithSuggest() = withNav { nav ->

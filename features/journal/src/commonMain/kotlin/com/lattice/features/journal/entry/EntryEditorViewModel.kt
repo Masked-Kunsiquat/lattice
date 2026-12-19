@@ -150,8 +150,11 @@ class EntryEditorViewModel(
         }
     }
 
-    /** Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless. */
-    fun load(id: Long?) {
+    /**
+     * Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless.
+     * A new entry starts from [startText] and [startFace] (the timeline composer's hand-off) unless a kept draft wins.
+     */
+    fun load(id: Long?, startText: String? = null, startFace: Face? = null) {
         if (started) return
         started = true
         entryId = id
@@ -163,8 +166,8 @@ class EntryEditorViewModel(
                 it.copy(
                     loaded = true,
                     isNew = true,
-                    text = draft?.text ?: it.text,
-                    mood = if (draft != null) draft.mood else it.mood,
+                    text = draft?.text ?: startText ?: it.text,
+                    mood = if (draft != null) draft.mood else startFace?.let { f -> Mood(f.valence, null) } ?: it.mood,
                     occurredAt = draft?.occurredAt ?: now,
                     zone = clock.timeZone(),
                     baseline = EditorBaseline(it.text, it.mood, now),

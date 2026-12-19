@@ -119,9 +119,11 @@ fun EntryEditorScreen(
     onDeleted: () -> Unit = onDone,
     modifier: Modifier = Modifier,
     notifications: NotificationAccess? = null,
+    startText: String? = null,
+    startFace: Face? = null,
     viewModel: EntryEditorViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(id) { viewModel.load(id) }
+    LaunchedEffect(id) { viewModel.load(id, startText, startFace) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker = LocalPhotoPicker.current
     // Picked photos come back here, even after the activity was recreated with the picker open.
