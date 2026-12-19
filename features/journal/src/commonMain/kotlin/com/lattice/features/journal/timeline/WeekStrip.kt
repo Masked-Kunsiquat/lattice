@@ -1,7 +1,7 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -32,13 +36,14 @@ import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.timeline_strip_has_entries
+import com.lattice.features.journal.resources.timeline_strip_range
 import com.lattice.features.journal.resources.timeline_strip_today
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * The timeline's week strip (#129): 7 days ending today, each with its weekday letter, its mark
- * ([marks]: a face ringed in its mood colour, or a dot; nothing for a day without entries) and its date, today highlighted.
+ * ([marks]: a face ringed with one arc per mood, or a dot; nothing for a day without entries) and its date, today highlighted.
  * It swipes a week at a time back to [firstDay]'s week and never past today; a tap calls [onDay].
  */
 @Composable
@@ -66,10 +71,17 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
     val hasEntries = stringResource(Res.string.timeline_strip_has_entries)
     val todayWord = stringResource(Res.string.timeline_strip_today)
     val face = (mark as? DayMark.Mood)?.face?.label()
+    // A day whose moods differ also says how far it swung, lowest to highest.
+    val range = (mark as? DayMark.Mood)?.slices?.distinct()?.takeIf { it.size > 1 }?.sortedBy { it.valence }?.let { faces ->
+        stringResource(Res.string.timeline_strip_range, faces.first().label(), faces.last().label())
+    }
     val spoken = buildString {
         append(headingDate(date, today))
         when (mark) {
-            is DayMark.Mood -> append(", ").append(face)
+            is DayMark.Mood -> {
+                append(", ").append(face)
+                if (range != null) append(", ").append(range)
+            }
             DayMark.Plain -> append(", ").append(hasEntries)
             null -> Unit
         }
@@ -89,12 +101,14 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
         Text(headingDate(date, today).take(1), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.clearAndSetSemantics {})
         Box(Modifier.height(MARK_HEIGHT), contentAlignment = Alignment.Center) {
             when (mark) {
-                // Ringed in its mood colour, as the rows' bars are, so the colours can be learned here.
-                is DayMark.Mood -> Box(
-                    Modifier.size(MARK_HEIGHT).border(RING, LocalMoodColors.current.of(mark.face), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(mark.face.emoji(), modifier = Modifier.clearAndSetSemantics {})
+                // Ringed in its mood colours, one arc per mood in logged order, as the rows' bars are coloured.
+                is DayMark.Mood -> {
+                    val moodColors = LocalMoodColors.current
+                    val colours = mark.slices.map { moodColors.of(it) }
+                    Box(Modifier.size(MARK_HEIGHT), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.matchParentSize()) { drawRing(colours, RING.toPx()) }
+                        Text(mark.face.emoji(), modifier = Modifier.clearAndSetSemantics {})
+                    }
                 }
                 DayMark.Plain -> Box(Modifier.size(DOT).clip(CircleShape).background(muted))
                 null -> Unit
@@ -112,3 +126,29 @@ private val RING = 2.dp
 
 /** A day with entries but no mood. */
 private val DOT = 6.dp
+
+/** Draws [colours] as arcs clockwise from 12 o'clock, inside the box; spaced apart while there are 2 to [MAX_GAPPED]. */
+private fun DrawScope.drawRing(colours: List<Color>, stroke: Float) {
+    if (colours.isEmpty()) return
+    val sweep = 360f / colours.size
+    val gap = if (colours.size in 2..MAX_GAPPED) GAP_DEGREES else 0f
+    val inset = stroke / 2
+    val box = Size(size.width - stroke, size.height - stroke)
+    colours.forEachIndexed { i, colour ->
+        drawArc(
+            color = colour,
+            startAngle = -90f + i * sweep + gap / 2,
+            sweepAngle = sweep - gap,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = box,
+            style = Stroke(stroke),
+        )
+    }
+}
+
+/** The space between two arcs of a day's ring. */
+private const val GAP_DEGREES = 6f
+
+/** Past this many moods the ring has no gaps, so thin arcs do not vanish. */
+private const val MAX_GAPPED = 8

@@ -34,9 +34,13 @@ data class TimelineUiState(
     val firstDay: LocalDate? = null,
 )
 
-/** A day's mark in the week strip: its mean mood's face, or a dot for entries without a mood. No entries, no mark. */
+/**
+ * A day's mark in the week strip: its [face] (nearest the mean, a tie going to the day's last mood) and
+ * one of [slices] per entry with a mood, oldest first (never empty); or a dot for entries without a
+ * mood. No entries, no mark.
+ */
 sealed interface DayMark {
-    data class Mood(val face: Face) : DayMark
+    data class Mood(val face: Face, val slices: List<Face>) : DayMark
 
     data object Plain : DayMark
 }
@@ -52,11 +56,18 @@ class TimelineViewModel(journal: JournalRepository, private val clock: AppClock)
             loaded = true,
             zone = clock.timeZone(),
             names = names,
-            marks = days.associate { day -> day.date to (day.averageValence?.let { DayMark.Mood(Face.nearest(it)) } ?: DayMark.Plain) },
+            marks = days.associate { day -> day.date to markOf(day) },
             firstDay = days.lastOrNull()?.date,
         )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineUiState())
+}
+
+/** The strip's mark for [day]: items are newest first, so the slices are read oldest first and the last mood is the first found. */
+private fun markOf(day: DaySection): DayMark {
+    val average = day.averageValence ?: return DayMark.Plain
+    val valences = day.items.mapNotNull { it.mood?.valence }
+    return DayMark.Mood(Face.ofDay(average, valences.first()), valences.reversed().map(Face::nearest))
 }
 
 /** Groups by local date, newest day first; items within a day keep the repository's newest-first order. */
