@@ -40,7 +40,6 @@ import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.label
-import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.core.ui.theme.tokenColor
@@ -71,15 +70,15 @@ internal fun EntryRow(
     showDate: Boolean = false,
     text: Highlighted? = null,
     modifier: Modifier = Modifier,
-    /** The bar grows to its full height once (a row just saved); never with reduced motion. */
+    /** The bar grows to its full height once (a row just saved); the caller leaves it off under reduced motion. */
     barGrows: Boolean = false,
 ) {
     val time = item.occurredAt.toLocalDateTime(zone)
     val clock = formatTime(time.hour, time.minute)
     val colors = TokenKind.entries.associateWith { tokenColor(it) }
-    val still = reducedMotion()
-    val grown = remember { Animatable(if (barGrows && !still) 0f else 1f) }
-    LaunchedEffect(Unit) { if (grown.value < 1f) grown.animateTo(1f, tween(BAR_GROW_MS)) }
+    // Only a row that is growing in has an animation at all (search rows and old rows never do).
+    val grown = if (barGrows) remember { Animatable(0f) } else null
+    if (grown != null) LaunchedEffect(Unit) { grown.animateTo(1f, tween(BAR_GROW_MS)) }
     Box(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         item.mood?.let { mood ->
             val face = Face.nearest(mood.valence)
@@ -92,7 +91,7 @@ internal fun EntryRow(
                     // On the start edge, where the text leaves room: the right in a right-to-left layout.
                     val x = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
                     // Growing in from the middle, so the bar opens both ways.
-                    val h = size.height * grown.value
+                    val h = size.height * (grown?.value ?: 1f)
                     drawRoundRect(bar, topLeft = Offset(x, (size.height - h) / 2), size = Size(w, h), cornerRadius = CornerRadius(w / 2))
                 },
             )

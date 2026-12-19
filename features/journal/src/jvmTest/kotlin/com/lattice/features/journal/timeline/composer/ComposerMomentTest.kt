@@ -1,5 +1,8 @@
 package com.lattice.features.journal.timeline.composer
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -94,5 +97,34 @@ class ComposerMomentTest {
         onNodeWithTag("moment-offer").performTouchInput { swipeRight() }
         mainClock.advanceTimeBy(1_000)
         assertEquals(listOf("not now", "shown"), calls)
+    }
+
+    @Test fun theMomentWaitsForItsRowThenFallsBack() = runComposeUiTest {
+        var listed by mutableStateOf(false)
+        var ready = false
+        mainClock.autoAdvance = false
+        setContent { ready = rememberMomentReady(7L, listed) }
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(false, ready)
+        listed = true
+        mainClock.advanceTimeBy(100)
+        assertEquals(true, ready)
+    }
+
+    @Test fun theMomentIsReadyAfterTheWaitWithoutItsRow() = runComposeUiTest {
+        var ready = true
+        mainClock.autoAdvance = false
+        setContent { ready = rememberMomentReady(7L, false) }
+        mainClock.advanceTimeBy(MOMENT_ROW_WAIT_MS - 500)
+        assertEquals(false, ready)
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(true, ready)
+    }
+
+    @Test fun aMomentWithNoRowToWaitForIsReadyAtOnce() = runComposeUiTest {
+        var ready = false
+        setContent { ready = rememberMomentReady(null, false) }
+        waitForIdle()
+        assertEquals(true, ready)
     }
 }

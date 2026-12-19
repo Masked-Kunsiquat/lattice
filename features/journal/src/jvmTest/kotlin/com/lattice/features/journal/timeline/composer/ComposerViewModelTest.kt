@@ -401,4 +401,26 @@ class ComposerViewModelTest {
         c.momentShown(b)
         assertNull(c.state.value.moment)
     }
+
+    @Test fun theNewRowIsNamedAsSoonAsTheSaveLandsEvenWithPromptsPending() {
+        val c = composer()
+        c.setText("with @newbie")
+        c.send(c.state.value.text)
+        val s = c.until { it.pendingNewPeople.isNotEmpty() }
+        assertEquals(entries().single().id, s.newestSaved)
+        assertNull(s.moment)
+    }
+
+    @Test fun entranceShownClearsTheRowOnceAndIgnoresAStaleId() {
+        val c = composer()
+        c.setText("hello")
+        c.send(c.state.value.text)
+        val id = c.until { it.moment != null }.newestSaved!!
+        c.entranceShown(id + 1)
+        assertEquals(id, c.state.value.newestSaved)
+        c.entranceShown(id)
+        assertNull(c.state.value.newestSaved)
+        c.entranceShown(id)
+        assertNull(c.state.value.newestSaved)
+    }
 }

@@ -15,6 +15,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.theme.LocalMoodColors
+import kotlin.math.abs
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isNotDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -244,5 +252,98 @@ class TimelineScreenTest {
     @Test fun dayHeadingsAreHeadingsReadInTheirOwnCase() = runComposeUiTest {
         show(days(3))
         onNodeWithContentDescription("Yesterday").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    private fun fresh(mood: Mood? = null) =
+        TimelineItem(999, EntryKind.ENTRY, today.atStartOfDayIn(TimeZone.UTC) + 20.hours, today, mood, "Just written", emptyList(), emptyList(), emptyList())
+
+    private fun TimelineUiState.withFresh(item: TimelineItem) =
+        copy(days = listOf(days[0].copy(items = listOf(item) + days[0].items)) + days.drop(1))
+
+    /** The pixels of [bar]'s colour in the mood bar of the row that says [text]. */
+    private fun androidx.compose.ui.test.ComposeUiTest.barPixelsOf(text: String, bar: Color): Int {
+        val bars = onAllNodes(hasTestTag("mood-bar"), useUnmergedTree = true).fetchSemanticsNodes().size
+        if (bars == 0) return 0
+        val m = onAllNodes(hasTestTag("mood-bar"), useUnmergedTree = true).onFirst().captureToImage().toPixelMap()
+        var n = 0
+        for (x in 0 until m.width) for (y in 0 until m.height) {
+            val p = m[x, y]
+            if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) n++
+        }
+        return n
+    }
+
+    /** The row just saved enters with its bar growing: short on its first frame, full once the entrance is done. */
+    @Test fun theNewRowsBarGrowsIn() = androidx.compose.ui.test.v2.runComposeUiTest {
+        val old = days(30)
+        val state = mutableStateOf(TimelineUiState(days = old, loaded = true, marks = emptyMap(), firstDay = old.last().date))
+        var newest by mutableStateOf<Long?>(null)
+        var bar = Color.Unspecified
+        setContent {
+            LatticeTheme {
+                bar = LocalMoodColors.current.of(Face.GREAT)
+                Box(Modifier.size(400.dp, 700.dp)) {
+                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest)
+                }
+            }
+        }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        runOnUiThread {
+            state.value = state.value.withFresh(fresh(Mood(1.0, null)))
+            newest = 999
+        }
+        mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
+        val start = barPixelsOf("Just written", bar)
+        mainClock.advanceTimeBy(3_000)
+        val end = barPixelsOf("Just written", bar)
+        assertTrue(end > 20, "full bar: $end")
+        assertTrue(start < end, "the bar starts shorter ($start) than it ends ($end)")
+    }
+
+    /** Saving while scrolled back brings the list to the new row, as a chat does. */
+    @Test fun aSaveWhileScrolledBackJumpsToTheNewRow() = androidx.compose.ui.test.v2.runComposeUiTest {
+        val old = days(40)
+        val state = mutableStateOf(TimelineUiState(days = old, loaded = true, marks = emptyMap(), firstDay = old.last().date))
+        var newest by mutableStateOf<Long?>(null)
+        setContent {
+            LatticeTheme {
+                Box(Modifier.size(400.dp, 700.dp)) {
+                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest)
+                }
+            }
+        }
+        onNodeWithTag("timeline-list").performScrollToKey("day-${today.minus(DatePeriod(days = 30))}")
+        waitForIdle()
+        onNodeWithText("Entry for $today").assertDoesNotExist()
+        runOnIdle {
+            state.value = state.value.withFresh(fresh())
+            newest = 999
+        }
+        waitForIdle()
+        onNodeWithText("Just written").assertIsDisplayed()
+    }
+
+    /** The entrance is reported once the row is listed, so the view model can stop naming it. */
+    @Test fun theEntranceIsReportedOnceTheRowIsListed() = androidx.compose.ui.test.v2.runComposeUiTest {
+        val old = days(5)
+        val state = mutableStateOf(TimelineUiState(days = old, loaded = true, marks = emptyMap(), firstDay = old.last().date))
+        var newest by mutableStateOf<Long?>(null)
+        val reported = mutableListOf<Long>()
+        mainClock.autoAdvance = false
+        setContent {
+            LatticeTheme {
+                Box(Modifier.size(400.dp, 700.dp)) {
+                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest, onEntranceShown = { reported += it })
+                }
+            }
+        }
+        runOnUiThread { newest = 999 }
+        mainClock.advanceTimeBy(3_000)
+        assertEquals(emptyList(), reported)
+        runOnUiThread { state.value = state.value.withFresh(fresh()) }
+        mainClock.advanceTimeBy(3_000)
+        assertEquals(listOf(999L), reported)
     }
 }

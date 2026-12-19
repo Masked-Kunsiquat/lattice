@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,8 @@ import com.lattice.features.journal.timeline.composer.Composer
 import com.lattice.features.journal.timeline.composer.ComposerMoment
 import com.lattice.features.journal.timeline.composer.ComposerViewModel
 import com.lattice.features.journal.timeline.composer.rememberComposerText
+import com.lattice.features.journal.timeline.composer.rememberMomentReady
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -82,11 +85,16 @@ fun TimelineScreen(
     // Back after midnight (or a clock change), the strip and "Today" move to the new day.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
     val box = rememberComposerText(composer, composerViewModel::setText)
+    val savedId = composer.newestSaved
+    val savedListed = remember(state.days, savedId) { savedId != null && state.days.any { day -> day.items.any { it.id == savedId } } }
+    val momentReady = rememberMomentReady(savedId, savedListed)
     TimelineContent(
         state, today, onOpen, onSearch, modifier,
-        newestSaved = composer.newestSaved.takeIf { composer.moment != null },
+        newestSaved = composer.newestSaved,
+        onEntranceShown = composerViewModel::entranceShown,
         moment = {
-            composer.moment?.let { m ->
+            // Only once the new row is in the list, so the line never comes before the entry it is about.
+            if (momentReady) composer.moment?.let { m ->
                 ComposerMoment(
                     m, notifications,
                     onShown = { composerViewModel.momentShown(m) },
@@ -138,6 +146,8 @@ internal fun TimelineContent(
     moment: @Composable () -> Unit = {},
     /** The row just saved: it animates in and its mood bar grows. */
     newestSaved: Long? = null,
+    /** [newestSaved]'s row is in the list and has made its entrance: the view model can stop naming it. */
+    onEntranceShown: (Long) -> Unit = {},
 ) {
     val list = rememberLazyListState()
     val still = reducedMotion()
@@ -153,10 +163,22 @@ internal fun TimelineContent(
     // new keeps the list's place.
     val newestId = state.days.firstOrNull()?.items?.firstOrNull()?.id
     var seen by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(newestId) {
+    //
+    // The jump is requested while composing, so the list lays out the new data already at the new row: its
+    // entrance (animateItem, the growing bar) plays on screen instead of after a scroll. A row the owner
+    // just saved ([newestSaved]) always brings the list to it, even from far back, as a chat does.
+    if (newestId != null && newestId != seen) {
         val seenIndex = seen?.let { id -> rowIndexOf(id, state.days) }
-        if (followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.scrollToItem(0)
-        if (newestId != null) seen = newestId
+        if (newestId == newestSaved || followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.requestScrollToItem(0)
+    }
+    SideEffect { if (newestId != null) seen = newestId }
+    // The saved row is listed: once its entrance is over the view model stops naming it, so it plays once.
+    val listed = newestSaved != null && state.days.any { day -> day.items.any { it.id == newestSaved } }
+    LaunchedEffect(newestSaved, listed) {
+        if (newestSaved != null && listed) {
+            if (!still) delay(ENTRANCE_MS)
+            onEntranceShown(newestSaved)
+        }
     }
     // The composer and the list rise above the keyboard together.
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
@@ -189,7 +211,7 @@ internal fun TimelineContent(
                     EntryRow(
                         item, state.zone, photo, onClick = { onOpen(item.id) }, names = state.names,
                         modifier = if (still) Modifier else Modifier.animateItem(),
-                        barGrows = item.id == newestSaved,
+                        barGrows = !still && item.id == newestSaved,
                     )
                 }
                 item(key = "day-${day.date}", contentType = "heading") {
@@ -201,6 +223,9 @@ internal fun TimelineContent(
         composer()
     }
 }
+
+/** How long a new row's entrance takes, in ms: its bar grows over [BAR_GROW_MS] after it slides in. */
+private const val ENTRANCE_MS = 800L
 
 /**
  * Whether the list should scroll to a new newest row: only when the newest changed from [seen] and

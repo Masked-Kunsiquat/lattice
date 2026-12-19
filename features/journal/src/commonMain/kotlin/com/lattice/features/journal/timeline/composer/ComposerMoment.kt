@@ -35,6 +35,26 @@ import kotlinx.coroutines.delay
 /** How long the moment's line stays above the composer, in ms (longer when the accessibility manager asks). */
 const val COMPOSER_LINE_MS = 2_000L
 
+/** How long the moment waits for its row to show in the timeline before it shows anyway (a failed read), in ms. */
+const val MOMENT_ROW_WAIT_MS = 3_000L
+
+/**
+ * Whether the save moment may show: once its row ([savedId]) is [listed] in the timeline (the timeline's query
+ * re-runs over every entry, so the row can come after the save), or [MOMENT_ROW_WAIT_MS] after the save if
+ * it never does. With no row to wait for it is ready at once.
+ */
+@Composable
+internal fun rememberMomentReady(savedId: Long?, listed: Boolean): Boolean {
+    var waited by remember(savedId) { mutableStateOf(false) }
+    LaunchedEffect(savedId) {
+        if (savedId != null) {
+            delay(MOMENT_ROW_WAIT_MS)
+            waited = true
+        }
+    }
+    return savedId == null || listed || waited
+}
+
 /**
  * The lighter save moment above the composer (#129): the entry's one true line, which goes by itself, and
  * the once-only reminder offer as a small card that stays until answered (swiping it away is "Not now").

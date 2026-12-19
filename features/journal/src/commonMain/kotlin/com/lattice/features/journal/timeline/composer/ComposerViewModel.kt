@@ -55,7 +55,7 @@ data class ComposerUiState(
     val error: UiText? = null,
     /** The save moment of the entry just saved, until the screen has shown it. */
     val moment: MomentUi? = null,
-    /** The entry the last send created: its row animates in. */
+    /** The entry the last send created, from the moment it is saved until its row has made its entrance. */
     val newestSaved: Long? = null,
     val generation: Int = 0,
     val people: List<PersonSummary> = emptyList(),
@@ -176,6 +176,8 @@ class ComposerViewModel(
             }
             savedId = result.data
             logged = true
+            // Named at once, before any prompt or the moment: the timeline brings the new row in now.
+            _state.update { it.copy(newestSaved = result.data) }
             askAboutNewPeopleOrFinish(draft.text)
         }
     }
@@ -316,6 +318,11 @@ class ComposerViewModel(
         } else {
             _state.update { it.copy(pendingNewPeople = left, addingHandles = it.addingHandles - handle, pendingErrors = it.pendingErrors - handle) }
         }
+    }
+
+    /** The row [id] has made its entrance: it is not named again (a stale id changes nothing). */
+    fun entranceShown(id: Long) {
+        _state.update { if (it.newestSaved == id) it.copy(newestSaved = null) else it }
     }
 
     /** [moment] has been shown (or answered): it is not shown again. A newer moment is left alone. */
