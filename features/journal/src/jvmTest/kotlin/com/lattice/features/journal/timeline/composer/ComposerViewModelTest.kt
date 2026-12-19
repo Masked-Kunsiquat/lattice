@@ -192,7 +192,7 @@ class ComposerViewModelTest {
         assertEquals(MomentLine.ThisWeek(EntryKind.ENTRY, 1), s.moment!!.line)
         assertNull(handle.get<String>(COMPOSER_DRAFT_KEY))
         assertNull(handle.get<String>(COMPOSER_SAVING_KEY))
-        c.momentShown()
+        c.momentShown(s.moment!!)
         assertNull(c.state.value.moment)
     }
 
@@ -386,5 +386,19 @@ class ComposerViewModelTest {
         val s = c.state.value
         assertEquals("new words", s.text)
         assertEquals(1, entries().size)
+    }
+
+    @Test fun aStaleMomentShownLeavesTheCurrentMoment() {
+        val c = composer()
+        c.setText("one")
+        c.send(c.state.value.text)
+        val a = c.until { it.moment != null }.moment!!
+        c.setText("two")
+        c.send(c.state.value.text)
+        val b = c.until { it.moment != null && it.moment != a }.moment!!
+        c.momentShown(a)
+        assertEquals(b, c.state.value.moment)
+        c.momentShown(b)
+        assertNull(c.state.value.moment)
     }
 }

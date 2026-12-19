@@ -89,7 +89,7 @@ fun TimelineScreen(
             composer.moment?.let { m ->
                 ComposerMoment(
                     m, notifications,
-                    onShown = composerViewModel::momentShown,
+                    onShown = { composerViewModel.momentShown(m) },
                     onRemindMe = composerViewModel::remindMe,
                     onNotNow = composerViewModel::notNow,
                 )

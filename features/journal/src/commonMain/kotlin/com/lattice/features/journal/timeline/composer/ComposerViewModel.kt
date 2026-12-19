@@ -319,9 +319,9 @@ class ComposerViewModel(
         }
     }
 
-    /** The moment has been shown (or answered): it is not shown again. */
-    fun momentShown() {
-        _state.update { it.copy(moment = null) }
+    /** [moment] has been shown (or answered): it is not shown again. A newer moment is left alone. */
+    fun momentShown(moment: MomentUi) {
+        _state.update { if (it.moment == moment) it.copy(moment = null) else it }
     }
 
     /** The day the save moment names its entry against. */
