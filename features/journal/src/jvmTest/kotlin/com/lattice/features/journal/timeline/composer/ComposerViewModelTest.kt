@@ -411,6 +411,17 @@ class ComposerViewModelTest {
         assertNull(s.moment)
     }
 
+    @Test fun anEntranceShownWhilePromptsArePendingIsNotNamedAgainWhenTheyClose() {
+        val c = composer()
+        c.setText("with @newbie")
+        c.send(c.state.value.text)
+        val id = c.until { it.pendingNewPeople.isNotEmpty() }.newestSaved!!
+        c.entranceShown(id)
+        c.dismissPending()
+        val s = c.until { it.moment != null }
+        assertNull(s.newestSaved)
+    }
+
     @Test fun entranceShownClearsTheRowOnceAndIgnoresAStaleId() {
         val c = composer()
         c.setText("hello")

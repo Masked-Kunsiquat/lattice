@@ -205,14 +205,13 @@ class ComposerViewModel(
         val id = savedId
         val moment = if (logged && id != null) moments.build(id, s.face, null, clock.now()) else null
         savedState.remove<String>(COMPOSER_SAVING_KEY)
-        val newest = if (logged) id else null
         savedId = null
         logged = false
         unsettled = null
         _state.update {
             it.copy(
                 text = "", face = null, saving = false, settling = false, error = null,
-                moment = moment, newestSaved = newest ?: it.newestSaved, generation = it.generation + 1,
+                moment = moment, generation = it.generation + 1,
             )
         }
     }
