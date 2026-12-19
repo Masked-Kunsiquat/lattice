@@ -304,7 +304,9 @@ class ComposerViewModel(
 
     /** The sheet was dismissed: "Not now" for every remaining handle, unless an add is running. */
     fun dismissPending() {
-        if (_state.value.addingHandles.isNotEmpty()) return
+        val s = _state.value
+        // Nothing is asked: a late dismiss (the sheet closing as the answers finish) must not clear what was typed since.
+        if (s.pendingNewPeople.isEmpty() || s.addingHandles.isNotEmpty()) return
         viewModelScope.launch { finish() }
     }
 

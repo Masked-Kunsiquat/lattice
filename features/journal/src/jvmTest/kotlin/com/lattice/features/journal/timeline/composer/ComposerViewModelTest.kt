@@ -373,4 +373,18 @@ class ComposerViewModelTest {
         assertEquals("", s.text)
         assertEquals(1, entries().size)
     }
+
+    @Test fun aSecondDismissAfterFinishingDoesNothing() {
+        val c = composer()
+        c.setText("with @newbie")
+        c.send(c.state.value.text)
+        c.until { it.pendingNewPeople.isNotEmpty() }
+        c.dismissPending()
+        c.until { it.moment != null }
+        c.setText("new words")
+        c.dismissPending()
+        val s = c.state.value
+        assertEquals("new words", s.text)
+        assertEquals(1, entries().size)
+    }
 }
