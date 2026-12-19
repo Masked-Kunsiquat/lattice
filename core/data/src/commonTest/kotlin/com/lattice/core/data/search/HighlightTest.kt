@@ -1,5 +1,6 @@
 package com.lattice.core.data.search
 
+import com.lattice.core.data.tokens.TokenKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -114,5 +115,31 @@ class HighlightTest {
         assertEquals(to, from.map(::foldForSearch).joinToString(""))
         assertEquals('a', foldForSearch('A'))
         assertEquals('7', foldForSearch('7'))
+    }
+
+    // Excerpts on rendered tokens (#129): search rows look like timeline rows.
+    private val names = mapOf("noor" to "Noor Haddad")
+
+    @Test fun aMatchInsideATokenMarksTheWholeToken() {
+        val h = highlightRendered("Lunch with @noor", "noor", names)
+        assertEquals("Lunch with Noor Haddad", h.text)
+        assertEquals(listOf(11..21), h.ranges)
+        assertEquals(listOf(11..21 to TokenKind.PERSON), h.tokens.map { it.range to it.kind })
+    }
+
+    @Test fun plainMatchesMapAcrossTokens() {
+        val h = highlightRendered("walked ~park then +work", "then", names)
+        assertEquals("walked park then work", h.text)
+        assertEquals(listOf("then"), h.marked())
+    }
+
+    @Test fun anExcerptNeverStartsInsideAToken() {
+        // The first match lies far in, so the window starts a third of a window before it: here,
+        // inside "@noor"'s rendered name, which moves back to the token's start.
+        val raw = "a".repeat(200) + " @noor " + "b".repeat(30) + " target " + "c".repeat(200)
+        val h = highlightRendered(raw, "target", names, window = 120)
+        assertEquals("…Noor Haddad", h.text.substring(0, 12))
+        assertEquals(listOf(1..11 to TokenKind.PERSON), h.tokens.map { it.range to it.kind })
+        assertEquals(listOf("target"), h.marked())
     }
 }
