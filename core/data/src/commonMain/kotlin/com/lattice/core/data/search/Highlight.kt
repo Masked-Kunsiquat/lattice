@@ -24,14 +24,17 @@ fun highlight(text: String, query: String, window: Int = 160): Highlighted = exc
  */
 fun highlightRendered(raw: String, query: String, names: Map<String, String>, window: Int = 160): Highlighted {
     val r = renderTokens(raw, names)
+    // Matches and tokens both run in order, so each match looks only at the tokens from where the last one stopped.
+    var next = 0
     val mapped = matchRanges(raw, query).map { m ->
         var a = r.rawToShown[m.first]
         var b = maxOf(a, r.rawToShown[m.last + 1] - 1)
-        for (t in r.tokens) {
-            if (t.range.first <= b && a <= t.range.last) {
-                a = minOf(a, t.range.first)
-                b = maxOf(b, t.range.last)
-            }
+        while (next < r.tokens.size && r.tokens[next].range.last < a) next++
+        var k = next
+        while (k < r.tokens.size && r.tokens[k].range.first <= b) {
+            a = minOf(a, r.tokens[k].range.first)
+            b = maxOf(b, r.tokens[k].range.last)
+            k++
         }
         a..b
     }

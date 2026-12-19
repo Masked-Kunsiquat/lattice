@@ -4,9 +4,25 @@ import com.lattice.core.data.tokens.TokenKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import kotlin.time.measureTime
 
 class HighlightTest {
     private fun Highlighted.marked(): List<String> = ranges.map { text.substring(it) }
+
+    /** Each match looks only at the tokens near it: a long entry of tokens all matching stays quick. */
+    @Test fun manyTokensHighlightQuickly() {
+        val raw = "#w ".repeat(100_000)
+        val took = TimeSource.Monotonic.measureTime { highlightRendered(raw, "w", emptyMap()) }
+        assertTrue(took < 2.seconds, "took $took")
+    }
+
+    /** A match still marks every token it touches, with tokens and matches both in order. */
+    @Test fun eachMatchMarksTheTokensItTouches() {
+        val h = highlightRendered("#walk then ~park and #walk", "walk park", emptyMap())
+        assertEquals(listOf("walk", "park", "walk"), h.marked())
+    }
 
     @Test fun wordsAreMarkedIgnoringCaseAndAccents() {
         assertEquals(listOf("walk", "café"), highlight("Long walk to the café", "WALK cafe").marked())

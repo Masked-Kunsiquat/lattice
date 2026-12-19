@@ -34,6 +34,12 @@ class RenderedTextTest {
         assertEquals(4, r.tokens.size)
     }
 
+    /** A raw offset never maps between the two halves of an emoji in the shown name. */
+    @Test fun offsetsStayOnCodePointBoundaries() {
+        val r = renderTokens("@ab", mapOf("ab" to "\uD83D\uDE00"))
+        assertEquals(listOf(0, 0, 0, 2), r.rawToShown.toList())
+    }
+
     @Test fun aTrackerShowsItsValue() {
         assertEquals("coffee 2 done", renderTokens("#coffee(2) done", names).text)
         assertEquals("walk", renderTokens("#walk", names).text)

@@ -48,10 +48,13 @@ fun renderTokens(raw: String, names: Map<String, String>): RenderedText {
         }
         val start = out.length
         out.append(shown)
-        // The symbol maps to the token's start; each later char to its place, held inside the token.
+        // The symbol maps to the token's start; each later char to its place, held inside the token
+        // and never between the halves of an emoji in the name.
         // (A combining mark typed after a handle is not part of the token: it stays plain text.)
         for (k in 0 until span.endExclusive - span.start) {
-            map[span.start + k] = start + (k - 1).coerceIn(0, shown.length - 1)
+            var i = (k - 1).coerceIn(0, shown.length - 1)
+            if (i > 0 && shown[i].isLowSurrogate()) i--
+            map[span.start + k] = start + i
         }
         tokens += RenderedToken(start until out.length, span.kind)
         at = span.endExclusive
