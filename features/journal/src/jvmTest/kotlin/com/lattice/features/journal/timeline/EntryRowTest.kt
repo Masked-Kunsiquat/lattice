@@ -3,6 +3,7 @@ package com.lattice.features.journal.timeline
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +28,8 @@ import com.lattice.core.data.model.TrackerUse
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.search.Highlighted
+import com.lattice.core.data.tokens.RenderedToken
+import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.ui.theme.LocalMoodColors
 import kotlinx.datetime.LocalDate
@@ -68,6 +71,27 @@ class EntryRowTest {
         setContent { LatticeTheme { EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), text = excerpt) } }
         val shown = onNodeWithText("…the dog by the river", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
         assertEquals(listOf(5 to 8), shown.spanStyles.map { it.start to it.end })
+    }
+
+    /**
+     * A match is drawn in the colour made for text on its background, over a token's own colour too: in the dark
+     * scheme a token's amber on the amber highlight was 1.3:1.
+     */
+    @Test fun aMatchIsReadableOnItsHighlight() = runComposeUiTest {
+        val excerpt = Highlighted("Noor by the river", listOf(0..3, 12..16), listOf(RenderedToken(0..3, TokenKind.PERSON)))
+        var onMark = Color.Unspecified
+        setContent {
+            LatticeTheme(darkTheme = true) {
+                onMark = MaterialTheme.colorScheme.onPrimaryContainer
+                EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), text = excerpt)
+            }
+        }
+        val shown = onNodeWithText("Noor by the river", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        for (at in listOf(0, 3, 12, 16)) {
+            // Later spans win where they overlap: the colour shown is the last one set at that offset.
+            val colour = shown.spanStyles.filter { at in it.start until it.end && it.item.color != Color.Unspecified }.last().item.color
+            assertEquals(onMark, colour, "offset $at")
+        }
     }
 
     /** The bar sits on the row's start edge: the right in a right-to-left layout, where the text makes room for it. */

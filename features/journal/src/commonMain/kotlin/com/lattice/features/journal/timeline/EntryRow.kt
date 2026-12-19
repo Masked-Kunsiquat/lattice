@@ -123,7 +123,12 @@ private val BAR_WIDTH = 4.dp
 
 @Composable
 private fun styled(text: String, tokens: List<RenderedToken>, colors: Map<TokenKind, Color>, marks: List<IntRange>): AnnotatedString {
-    val mark = SpanStyle(fontWeight = FontWeight.Bold, background = MaterialTheme.colorScheme.primaryContainer)
+    // A match takes the colour made for its background, over a token's colour too (amber on amber is unreadable).
+    val mark = SpanStyle(
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        fontWeight = FontWeight.Bold,
+        background = MaterialTheme.colorScheme.primaryContainer,
+    )
     return buildAnnotatedString {
         append(text)
         tokens.forEach { addStyle(SpanStyle(color = colors.getValue(it.kind)), it.range.first, it.range.last + 1) }
