@@ -127,24 +127,33 @@ private val RING = 2.dp
 /** A day with entries but no mood. */
 private val DOT = 6.dp
 
-/** Draws [colours] as arcs clockwise from 12 o'clock, inside the box; spaced apart while there are 2 to [MAX_GAPPED]. */
+/** Draws [colours] as the arcs [ringArcs] gives, inside the box. */
 private fun DrawScope.drawRing(colours: List<Color>, stroke: Float) {
-    if (colours.isEmpty()) return
-    val sweep = 360f / colours.size
-    val gap = if (colours.size in 2..MAX_GAPPED) GAP_DEGREES else 0f
     val inset = stroke / 2
     val box = Size(size.width - stroke, size.height - stroke)
-    colours.forEachIndexed { i, colour ->
+    ringArcs(colours.size).forEachIndexed { i, (start, sweep) ->
         drawArc(
-            color = colour,
-            startAngle = -90f + i * sweep + gap / 2,
-            sweepAngle = sweep - gap,
+            color = colours[i],
+            startAngle = start,
+            sweepAngle = sweep,
             useCenter = false,
             topLeft = Offset(inset, inset),
             size = box,
             style = Stroke(stroke),
         )
     }
+}
+
+/**
+ * The ring's arcs for [n] moods as (start, sweep) in degrees, clockwise from 12 o'clock (-90; angles
+ * run clockwise from 3 o'clock). Each gets an equal share, less [GAP_DEGREES] centred on its edges
+ * while there are 2 to [MAX_GAPPED]; one mood is a whole ring, more than [MAX_GAPPED] touch.
+ */
+internal fun ringArcs(n: Int): List<Pair<Float, Float>> {
+    if (n <= 0) return emptyList()
+    val sweep = 360f / n
+    val gap = if (n in 2..MAX_GAPPED) GAP_DEGREES else 0f
+    return List(n) { i -> (-90f + i * sweep + gap / 2) to (sweep - gap) }
 }
 
 /** The space between two arcs of a day's ring. */

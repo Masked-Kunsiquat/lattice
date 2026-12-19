@@ -12,6 +12,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.ui.theme.LocalMoodColors
+import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.test.Test
@@ -55,15 +56,25 @@ class WeekStripTest {
         assertTrue(great > 20, "great-coloured pixels: $great")
     }
 
-    @Test fun twelveMoodsDrawWithoutGaps() = runComposeUiTest {
-        val slices = List(12) { if (it % 2 == 0) Face.AWFUL else Face.GREAT }
-        val (awful, great) = count(DayMark.Mood(Face.MEH, slices), Face.AWFUL, Face.GREAT)
-        assertTrue(awful > 20, "awful-coloured pixels: $awful")
-        assertTrue(great > 20, "great-coloured pixels: $great")
+    /** Angles are clockwise from 3 o'clock, so -90 is 12 o'clock. */
+    @Test fun oneMoodIsAWholeRing() = assertEquals(listOf(-90f to 360f), ringArcs(1))
+
+    @Test fun twoToEightMoodsHaveGapsStartingClockwiseFromTwelve() {
+        assertEquals(listOf(-87f to 174f, 93f to 174f), ringArcs(2))
+        assertTrue(ringArcs(8).all { it.second == 360f / 8 - 6f })
     }
 
+    @Test fun twelveMoodsDrawWithoutGaps() {
+        val arcs = ringArcs(12)
+        assertEquals(12, arcs.size)
+        assertEquals(-90f, arcs.first().first)
+        assertEquals(360f, arcs.sumOf { it.second.toDouble() }.toFloat(), 1e-3f)
+        arcs.zipWithNext().forEach { (a, b) -> assertEquals(a.first + a.second, b.first, 1e-3f) }
+    }
+
+    /** Lowest to highest, whatever order they were logged in. */
     @Test fun aSwingReadsItsRange() = runComposeUiTest {
-        count(DayMark.Mood(Face.MEH, listOf(Face.AWFUL, Face.GREAT)), Face.AWFUL)
+        count(DayMark.Mood(Face.MEH, listOf(Face.GREAT, Face.MEH, Face.AWFUL)), Face.AWFUL)
         onNodeWithTag("strip-day-$day").assertContentDescriptionContains("from Awful to Great", substring = true)
     }
 

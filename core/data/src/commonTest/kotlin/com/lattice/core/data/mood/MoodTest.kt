@@ -16,8 +16,18 @@ class MoodTest {
         assertEquals(Face.GREAT, Face.ofDay(0.75, 1.0)) // good then great
         assertEquals(Face.GOOD, Face.ofDay(0.75, 0.5)) // great then good
     }
+    /** A mean a hair off halfway is still a tie (float noise), so the last mood decides; a real lean is not. */
     @Test fun aGridTieWithinToleranceGoesToTheLast() {
-        assertEquals(Face.GREAT, Face.ofDay((0.5 + 1.0) / 2 + 1e-12, 0.9))
+        assertEquals(Face.GOOD, Face.ofDay(0.75 + 1e-12, 0.5))
+        assertEquals(Face.GREAT, Face.ofDay(0.75 - 1e-12, 1.0))
+        assertEquals(Face.GREAT, Face.ofDay(0.75 + 1e-6, 0.5))
+    }
+    @Test fun tiesBelowMehFollowTheSameRule() {
+        assertEquals(Face.AWFUL, Face.ofDay(-0.75, -1.0))
+        assertEquals(Face.BAD, Face.ofDay(-0.75, -0.5))
+        assertEquals(Face.MEH, Face.ofDay(-0.25, 0.0))
+        assertEquals(Face.MEH, Face.ofDay(0.25, 0.0))
+        assertEquals(Face.AWFUL, Face.ofDay(-0.75, -0.75))
     }
     @Test fun aLastMoodHalfwayTooRoundsDown() {
         assertEquals(Face.GOOD, Face.ofDay(0.75, 0.75))
