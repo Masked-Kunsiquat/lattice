@@ -28,6 +28,12 @@ class RenderedTextTest {
         assertEquals(listOf("office" to TokenKind.PLACE, "work" to TokenKind.CONTEXT), r.tokens.map { r.shown(it) to it.kind })
     }
 
+    @Test fun underscoresShowAsSpaces() {
+        val r = renderTokens("~market_square +deep_work #long_walk(2) @no_name", emptyMap())
+        assertEquals("market square deep work long walk 2 no_name", r.text)
+        assertEquals(4, r.tokens.size)
+    }
+
     @Test fun aTrackerShowsItsValue() {
         assertEquals("coffee 2 done", renderTokens("#coffee(2) done", names).text)
         assertEquals("walk", renderTokens("#walk", names).text)

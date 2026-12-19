@@ -71,6 +71,12 @@ class EntryRowTest {
         onNodeWithText("Check-in").assertDoesNotExist()
     }
 
+    @Test fun aTrackerChipShowsUnderscoresAsSpaces() = runComposeUiTest {
+        val checkIn = item.copy(kind = EntryKind.CHECKIN, text = "", trackers = listOf(TrackerUse(1, "long_walk", "\uD83D\uDEB6", null, EventSource.TAP)))
+        setContent { LatticeTheme { EntryRow(checkIn, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = noor) } }
+        onNodeWithText("\uD83D\uDEB6 long walk").assertExists()
+    }
+
     @Test fun tokensShowAsNames() = runComposeUiTest {
         setContent { LatticeTheme { EntryRow(item.copy(text = "Lunch with @noor ~office"), TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = noor) } }
         onNodeWithText("Lunch with Noor Haddad office").assertExists()

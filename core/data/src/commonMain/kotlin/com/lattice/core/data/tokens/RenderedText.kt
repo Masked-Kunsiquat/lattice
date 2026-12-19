@@ -21,6 +21,7 @@ class RenderedText(val text: String, val tokens: List<RenderedToken>, val rawToS
 /**
  * [raw] rendered for display. [names] maps a lowercase handle to its person's name; a handle with
  * none shows as written, without its `@`. A tracker shows its tag and any value ("coffee 2").
+ * A place, context or tracker name shows each `_` as a space ("market square"); a handle keeps it.
  */
 fun renderTokens(raw: String, names: Map<String, String>): RenderedText {
     val out = StringBuilder()
@@ -40,9 +41,10 @@ fun renderTokens(raw: String, names: Map<String, String>): RenderedText {
             TokenKind.TRACKER -> {
                 val open = body.indexOf('(')
                 val value = if (open < 0) "" else body.substring(open + 1, body.length - 1).trim()
-                if (open < 0) body else if (value.isEmpty()) body.substring(0, open) else body.substring(0, open) + " " + value
+                val tag = spaced(if (open < 0) body else body.substring(0, open))
+                if (value.isEmpty()) tag else "$tag $value"
             }
-            TokenKind.CONTEXT, TokenKind.PLACE -> body
+            TokenKind.CONTEXT, TokenKind.PLACE -> spaced(body)
         }
         val start = out.length
         out.append(shown)
@@ -62,3 +64,6 @@ fun renderTokens(raw: String, names: Map<String, String>): RenderedText {
     map[raw.length] = out.length
     return RenderedText(out.toString(), tokens, map)
 }
+
+/** A token name as shown: `_` read as a space, one char for one, so offsets still line up. */
+fun spaced(name: String): String = name.replace('_', ' ')
