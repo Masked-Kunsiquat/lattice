@@ -103,7 +103,8 @@ internal fun EntryRow(
                 Text(styled(rendered.text, rendered.tokens, colors, emptyList()), style = MaterialTheme.typography.bodyLarge, maxLines = 4)
             }
             TimelinePhotos(item.photos, photo)
-            // A tracker written in the text already shows there: only tapped ones become chips.
+            // A tracker written in the text already shows there: only tapped ones become chips. A tap and a
+            // written token for the same tracker are two events (the tap carries its own amount), so both show.
             val tapped = item.trackers.filter { it.source == EventSource.TAP }
             if (tapped.isNotEmpty() || item.withPeople.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.tight), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {

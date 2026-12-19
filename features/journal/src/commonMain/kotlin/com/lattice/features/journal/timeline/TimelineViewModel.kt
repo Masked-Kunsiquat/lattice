@@ -21,7 +21,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** One calendar day of the timeline. [averageValence] is null when no item that day has a mood. */
 data class DaySection(
@@ -58,16 +62,14 @@ class TimelineViewModel(journal: JournalRepository, private val clock: AppClock)
     private val dayCheck = MutableStateFlow(0)
 
     /**
-     * Today's date, for the strip and the "Today" heading: read again on resume ([refreshDay]) and
-     * at each midnight while the screen collects it, as the check-in's day is.
+     * Today's date, for the strip and the "Today" heading: read again on resume ([refreshDay]) and,
+     * while the screen collects it, at each midnight and at least every minute ([untilDayCheck]).
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val today: StateFlow<LocalDate> = dayCheck.transformLatest {
         while (true) {
             emit(clock.today())
-            val nextDay = clock.today().plus(1, DateTimeUnit.DAY).atStartOfDayIn(clock.timeZone())
-            // At least a moment, so a clock already past midnight can't spin.
-            delay(maxOf(nextDay - clock.now(), 50.milliseconds))
+            delay(untilDayCheck(clock.now(), clock.timeZone()))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), clock.today())
 
@@ -89,6 +91,15 @@ class TimelineViewModel(journal: JournalRepository, private val clock: AppClock)
 }
 
 /** The strip's mark for [day]: items are newest first, so the slices are read oldest first and the last mood is the first found. */
+/**
+ * How long the day loop sleeps from [now]: until the next midnight in [zone], at most a minute (so a
+ * clock or zone change shows while the screen stays open) and at least 50 ms (so it can't spin).
+ */
+internal fun untilDayCheck(now: Instant, zone: TimeZone): Duration {
+    val midnight = now.toLocalDateTime(zone).date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+    return (midnight - now).coerceIn(50.milliseconds, 1.minutes)
+}
+
 private fun markOf(day: DaySection): DayMark {
     val average = day.averageValence ?: return DayMark.Plain
     val valences = day.items.mapNotNull { it.mood?.valence }
