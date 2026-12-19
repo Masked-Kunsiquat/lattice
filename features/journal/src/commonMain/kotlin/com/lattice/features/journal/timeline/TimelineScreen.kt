@@ -179,7 +179,7 @@ private fun FaceBar(onFace: (Face) -> Unit, onWrite: () -> Unit) {
                     Box(Modifier.padding(start = Spacing.item)) { Text(stringResource(Res.string.timeline_write)) }
                 }
             }
-            MoodFaces(selected = null, onSelect = onFace)
+            MoodFaces(selected = null, onSelect = onFace, colored = true)
         }
     }
 }

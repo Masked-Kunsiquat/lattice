@@ -1,6 +1,7 @@
 package com.lattice.features.journal.timeline
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.components.emoji
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.timeline_strip_has_entries
@@ -36,7 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The timeline's week strip (#129): 7 days ending today, each with its weekday letter, its mark
- * ([marks]: a face or a dot; nothing for a day without entries) and its date, today highlighted.
+ * ([marks]: a face ringed in its mood colour, or a dot; nothing for a day without entries) and its date, today highlighted.
  * It swipes a week at a time back to [firstDay]'s week and never past today; a tap calls [onDay].
  */
 @Composable
@@ -87,7 +89,13 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
         Text(headingDate(date, today).take(1), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.clearAndSetSemantics {})
         Box(Modifier.height(MARK_HEIGHT), contentAlignment = Alignment.Center) {
             when (mark) {
-                is DayMark.Mood -> Text(mark.face.emoji(), modifier = Modifier.clearAndSetSemantics {})
+                // Ringed in its mood colour, as the rows' bars are, so the colours can be learned here.
+                is DayMark.Mood -> Box(
+                    Modifier.size(MARK_HEIGHT).border(RING, LocalMoodColors.current.of(mark.face), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(mark.face.emoji(), modifier = Modifier.clearAndSetSemantics {})
+                }
                 DayMark.Plain -> Box(Modifier.size(DOT).clip(CircleShape).background(muted))
                 null -> Unit
             }
@@ -98,6 +106,9 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
 
 /** Room for a face, so a day with one is as tall as a day without. */
 private val MARK_HEIGHT = 28.dp
+
+/** The mood-colour ring around a day's face. */
+private val RING = 2.dp
 
 /** A day with entries but no mood. */
 private val DOT = 6.dp
