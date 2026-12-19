@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.composer_open
 import com.lattice.features.journal.resources.composer_placeholder
@@ -77,6 +79,7 @@ internal fun Composer(
                     state = textState,
                     // Read-only, not disabled: a disabled field drops focus and closes the keyboard after every save.
                     readOnly = state.locked,
+                    inputTransformation = CutToComposerCap,
                     placeholder = { Text(stringResource(Res.string.composer_placeholder)) },
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
                     modifier = Modifier.weight(1f),
@@ -100,7 +103,9 @@ internal fun Composer(
  */
 @Composable
 internal fun rememberComposerText(state: ComposerUiState, onText: (String) -> Unit): TextFieldState {
-    val textState = rememberTextFieldState(state.text)
+    // Not rememberTextFieldState: that saves its text in the Bundle, and a huge text would crash saving state.
+    // The view model's draft restores the text.
+    val textState = remember { TextFieldState(state.text) }
     val latestText by rememberUpdatedState(state.text)
     val latestOnText by rememberUpdatedState(onText)
     LaunchedEffect(state.generation) {
@@ -110,4 +115,17 @@ internal fun rememberComposerText(state: ComposerUiState, onText: (String) -> Un
         snapshotFlow { textState.text.toString() }.drop(1).collect { latestOnText(it) }
     }
     return textState
+}
+
+/** Where the box's text is cut to [DRAFT_TEXT_CAP]: never inside a surrogate pair. */
+internal fun composerTextCut(s: CharSequence): Int = when {
+    s.length <= DRAFT_TEXT_CAP -> s.length
+    s[DRAFT_TEXT_CAP - 1].isHighSurrogate() -> DRAFT_TEXT_CAP - 1
+    else -> DRAFT_TEXT_CAP
+}
+
+/** Text past the draft cap is cut, so a huge paste keeps its start and the draft can always be kept. */
+internal val CutToComposerCap = InputTransformation {
+    val cut = composerTextCut(asCharSequence())
+    if (cut < length) replace(cut, length, "")
 }

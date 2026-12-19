@@ -13,7 +13,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
+import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -127,5 +129,34 @@ class ComposerTest {
         state = ComposerUiState(text = "", saving = false, generation = 1)
         waitForIdle()
         onNode(field).assertIsFocused()
+    }
+
+    /** A huge paste is cut at the draft cap, so the saved state can always carry the draft. */
+    @Test fun aPasteIsCutAtTheDraftCap() = runComposeUiTest {
+        val box = TextFieldState()
+        setContent { LatticeTheme { Composer(ComposerUiState(), box, onFace = {}, onSend = {}, onOpen = {}) } }
+        onNode(field).performTextInput("x".repeat(DRAFT_TEXT_CAP + 10))
+        runOnIdle { assertEquals(DRAFT_TEXT_CAP, box.text.length) }
+    }
+
+    @Test fun aCutNeverEndsOnAHighSurrogate() {
+        val text = "a".repeat(DRAFT_TEXT_CAP - 1) + "\uD83D\uDE00" + "tail"
+        val cut = composerTextCut(text)
+        assertEquals(DRAFT_TEXT_CAP - 1, cut)
+        assertEquals(DRAFT_TEXT_CAP, composerTextCut("a".repeat(DRAFT_TEXT_CAP + 5)))
+        assertEquals(3, composerTextCut("abc"))
+    }
+
+    /** The box's text is the view model's to keep (its draft), never the Bundle's: a huge text could crash saving state. */
+    @Test fun theBoxIsNotSavedInTheBundle() = runComposeUiTest {
+        val registry = androidx.compose.runtime.saveable.SaveableStateRegistry(null) { true }
+        lateinit var box: TextFieldState
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.runtime.saveable.LocalSaveableStateRegistry provides registry) {
+                box = rememberComposerText(ComposerUiState(text = "a"), onText = {})
+            }
+        }
+        runOnIdle { box.edit { append("typed") } }
+        runOnIdle { assertEquals(emptyMap(), registry.performSave()) }
     }
 }
