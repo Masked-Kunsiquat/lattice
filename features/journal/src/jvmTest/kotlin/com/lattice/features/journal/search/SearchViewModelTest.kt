@@ -33,6 +33,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -65,7 +66,7 @@ class SearchViewModelTest {
     }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()): SearchViewModel =
-        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock)).also { it.state.onEach { }.launchIn(scope) }
+        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock, journal)).also { it.state.onEach { }.launchIn(scope) }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
@@ -305,5 +306,38 @@ class SearchViewModelTest {
         v.setFilter(SearchFilter(people = listOf(PersonFilter(sam, PersonFilter.How.EITHER))))
         val s = v.settled { it.filter.people.isNotEmpty() }
         assertEquals("walk", s.filter.text)
+    }
+
+    /** Search rows show tokens as the timeline does (#129): a handle as its person's name. */
+    /** Another page keeps the rows already highlighted: only its new rows are worked out. */
+    @Test fun anotherPageReusesTheEarlierHighlights() {
+        repeat(60) { entry("walk number $it", it) }
+        val v = vm()
+        v.onText("walk")
+        val first = v.settled { it.results.isNotEmpty() }.results.first().text
+        v.loadMore()
+        val after = v.settled { it.results.size > 50 }.results.first().text
+        assertSame(first, after)
+    }
+
+    /** A renamed person still shows under the new name in rows already loaded. */
+    @Test fun aRenameRedoesTheHighlights() {
+        val noor = await { ok(people.create("Noor Haddad", "noor")) }
+        entry("Lunch with @noor")
+        val v = vm()
+        v.onText("lunch")
+        assertEquals("Lunch with Noor Haddad", v.settled { it.results.isNotEmpty() }.results.single().text.text)
+        await { ok(people.rename(noor, "Noor Ali", "noor")) }
+        assertEquals("Lunch with Noor Ali", v.settled { it.results.singleOrNull()?.text?.text == "Lunch with Noor Ali" }.results.single().text.text)
+    }
+
+    @Test fun searchRowsRenderTokens() {
+        await { ok(people.create("Noor Haddad", "noor")) }
+        entry("Lunch with @noor")
+        val v = vm()
+        v.onText("noor")
+        val s = v.settled { it.results.isNotEmpty() }
+        assertEquals("Lunch with Noor Haddad", s.results.single().text.text)
+        assertEquals(listOf(11..21), s.results.single().text.ranges)
     }
 }

@@ -22,8 +22,9 @@ reviews:
           An @mention in text writes only entry_mentions: a mention is never contact.
         - Treating derived data (mentions, contexts, places) as the source of truth: they are rebuilt
           from entry text on save.
-        - A repository function that does not return DataResult<T>, or a catch that swallows
-          CancellationException instead of rethrowing it.
+        - A one-shot repository read or write that does not return DataResult<T>, or a catch that
+          swallows CancellationException instead of rethrowing it. Live, observed reads (for example timeline(),
+          item(id), handleNames()) return a plain Flow by design: do not flag those.
         - A destructive action (delete, replace, start fresh) without an AlertDialog confirmation.
         - Logging the database passphrase, key bytes or journal text.
         - Any network access, analytics or INTERNET permission.

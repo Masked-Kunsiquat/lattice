@@ -28,6 +28,7 @@ import com.lattice.core.ui.resources.face_bad
 import com.lattice.core.ui.resources.face_good
 import com.lattice.core.ui.resources.face_great
 import com.lattice.core.ui.resources.face_meh
+import com.lattice.core.ui.theme.LocalMoodColors
 import org.jetbrains.compose.resources.stringResource
 
 /** The emoji for a mood [Face]. */
@@ -53,6 +54,7 @@ fun Face.label(): String = when (this) {
  * A row of five face buttons, worst to best. Each is a 48dp+ touch target. [selected] is
  * highlighted; tapping a face calls [onSelect] (the timeline uses it to start a check-in).
  * [label] names the row for TalkBack when a screen has more than one ("From mood: Good").
+ * [colored] rings each face in its mood colour (the timeline's, so its row bars can be learned).
  */
 @Composable
 fun MoodFaces(
@@ -60,6 +62,7 @@ fun MoodFaces(
     onSelect: (Face) -> Unit,
     modifier: Modifier = Modifier,
     label: String? = null,
+    colored: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -78,7 +81,11 @@ fun MoodFaces(
                     .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(face) }),
                 shape = CircleShape,
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                border = when {
+                    isSelected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    colored -> BorderStroke(2.dp, LocalMoodColors.current.of(face))
+                    else -> null
+                },
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(text = face.emoji(), fontSize = 30.sp, textAlign = TextAlign.Center)

@@ -8,6 +8,27 @@ enum class Face(val valence: Double) {
 
     companion object {
         fun nearest(valence: Double): Face = entries.minBy { abs(it.valence - valence) }
+
+        /**
+         * The face for a whole day: the face nearest [mean]. When [mean] is halfway between two
+         * faces (within [TIE_TOLERANCE]), the one nearer [last], the day's last mood, wins; if
+         * [last] is halfway too, the lower face does.
+         */
+        fun ofDay(mean: Double, last: Double): Face {
+            val byDistance = entries.sortedBy { abs(it.valence - mean) }
+            val first = byDistance[0]
+            val second = byDistance[1]
+            if (abs(second.valence - mean) - abs(first.valence - mean) > TIE_TOLERANCE) return first
+            val toFirst = abs(first.valence - last)
+            val toSecond = abs(second.valence - last)
+            return when {
+                abs(toFirst - toSecond) <= TIE_TOLERANCE -> if (first.valence < second.valence) first else second
+                toFirst < toSecond -> first
+                else -> second
+            }
+        }
+
+        private const val TIE_TOLERANCE = 1e-9
     }
 }
 

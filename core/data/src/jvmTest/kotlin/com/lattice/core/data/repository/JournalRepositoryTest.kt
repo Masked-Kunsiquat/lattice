@@ -246,4 +246,15 @@ class JournalRepositoryTest {
         assertEquals(id, ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at)))
         assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at + 1.milliseconds)))
     }
+
+    /** Every handle names its person, aliases and archived people included (#129: rows show names). */
+    @Test
+    fun handleNamesCoverEveryHandle() = runTest {
+        val noor = ok(people.create("Noor Haddad", "noor"))
+        ok(people.rename(noor, "Noor Haddad", "nh"))
+        people.setArchived(noor, true)
+        val names = journal.handleNames().first()
+        assertEquals("Noor Haddad", names["noor"])
+        assertEquals("Noor Haddad", names["nh"])
+    }
 }

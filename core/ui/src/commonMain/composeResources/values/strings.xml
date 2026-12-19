@@ -70,5 +70,6 @@
     <string name="day_afternoon">afternoon</string>
     <string name="day_evening">evening</string>
     <string name="day_night">night</string>
+    <string name="day_early_morning">early morning</string>
     <string name="day_part">%1$s %2$s</string>
 </resources>

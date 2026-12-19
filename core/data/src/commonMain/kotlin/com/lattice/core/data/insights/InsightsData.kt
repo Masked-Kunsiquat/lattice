@@ -10,7 +10,14 @@ data class TrackerDayFact(val total: Double, val valueSum: Double?)
  * One day's facts: mean mood and energy (null when no entry that day has one) and each tracker's
  * totals. Health Connect (Phase 4) adds its facts here; the statistics never ask where one came from.
  */
-data class DayFacts(val date: LocalDate, val mood: Double?, val energy: Double?, val trackers: Map<Long, TrackerDayFact>)
+data class DayFacts(
+    val date: LocalDate,
+    val mood: Double?,
+    val energy: Double?,
+    val trackers: Map<Long, TrackerDayFact>,
+    /** The valence of the day's newest entry with a mood. For the calendar's tie only; the statistics never read it. */
+    val lastMood: Double? = null,
+)
 
 /** Everything Insights reads for one range of days. */
 data class InsightsData(
