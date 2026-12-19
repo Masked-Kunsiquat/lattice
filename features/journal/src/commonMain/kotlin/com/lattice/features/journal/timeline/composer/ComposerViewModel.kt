@@ -257,9 +257,10 @@ class ComposerViewModel(
             }
             savedId = id
             logged = false
-            // A draft that was over the cap was not kept, so it is blank or older: only a kept text can ask.
+            // A draft that was over the cap was not kept, so it is blank or older: only the text that was
+            // saved (the marker's hash) can ask, never an older draft's handles.
             val kept = _state.value.text.trim()
-            if (kept.isEmpty()) finish() else askAboutNewPeopleOrFinish(kept)
+            if (kept.isEmpty() || kept.hashCode() != marker.textHash) finish() else askAboutNewPeopleOrFinish(kept)
         }
     }
 

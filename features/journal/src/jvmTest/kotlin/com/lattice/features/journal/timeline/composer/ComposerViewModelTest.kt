@@ -362,4 +362,15 @@ class ComposerViewModelTest {
         assertEquals("typed later" to Face.GOOD, c.handOff("typed later"))
         assertEquals("", c.state.value.text)
     }
+
+    @Test fun aKeptDraftThatIsNotWhatWasSavedDoesNotAsk() {
+        await { journal.saveEntry(null, EntryDraft("tea with sam", null, now)) }
+        val marker = SaveMarker(now.toEpochMilliseconds(), "tea with sam".hashCode(), null, now.toEpochMilliseconds()).encode()
+        val handle = SavedStateHandle(mapOf(COMPOSER_DRAFT_KEY to ComposerDraft("older words @newbie", null).encode(), COMPOSER_SAVING_KEY to marker))
+        val c = composer(handle)
+        val s = c.until { !it.settling && !it.saving }
+        assertTrue(s.pendingNewPeople.isEmpty())
+        assertEquals("", s.text)
+        assertEquals(1, entries().size)
+    }
 }
