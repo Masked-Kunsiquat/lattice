@@ -39,6 +39,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.platform.NotificationAccess
+import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.entry.UnknownHandlesSheet
 import com.lattice.features.journal.photos.PhotoSlot
@@ -49,6 +50,7 @@ import com.lattice.features.journal.resources.timeline_search
 import com.lattice.features.journal.resources.timeline_today
 import com.lattice.features.journal.resources.timeline_yesterday
 import com.lattice.features.journal.timeline.composer.Composer
+import com.lattice.features.journal.timeline.composer.ComposerMoment
 import com.lattice.features.journal.timeline.composer.ComposerViewModel
 import com.lattice.features.journal.timeline.composer.rememberComposerText
 import kotlinx.coroutines.launch
@@ -82,6 +84,17 @@ fun TimelineScreen(
     val box = rememberComposerText(composer, composerViewModel::setText)
     TimelineContent(
         state, today, onOpen, onSearch, modifier,
+        newestSaved = composer.newestSaved.takeIf { composer.moment != null },
+        moment = {
+            composer.moment?.let { m ->
+                ComposerMoment(
+                    m, notifications,
+                    onShown = composerViewModel::momentShown,
+                    onRemindMe = composerViewModel::remindMe,
+                    onNotNow = composerViewModel::notNow,
+                )
+            }
+        },
         composer = {
             Composer(
                 composer,
@@ -124,8 +137,11 @@ internal fun TimelineContent(
     composer: @Composable () -> Unit = {},
     /** The save moment's line and offer, between the list and the composer. */
     moment: @Composable () -> Unit = {},
+    /** The row just saved: it animates in and its mood bar grows. */
+    newestSaved: Long? = null,
 ) {
     val list = rememberLazyListState()
+    val still = reducedMotion()
     val scope = rememberCoroutineScope()
     // The date of each list index, in the order the list emits them.
     val indexDates = remember(state.days) { state.days.flatMap { day -> List(day.items.size + 1) { day.date } } }
@@ -171,7 +187,11 @@ internal fun TimelineContent(
             }
             state.days.forEach { day ->
                 items(day.items, key = { it.id }, contentType = { "row" }) { item ->
-                    EntryRow(item, state.zone, photo, onClick = { onOpen(item.id) }, names = state.names)
+                    EntryRow(
+                        item, state.zone, photo, onClick = { onOpen(item.id) }, names = state.names,
+                        modifier = if (still) Modifier else Modifier.animateItem(),
+                        barGrows = item.id == newestSaved,
+                    )
                 }
                 item(key = "day-${day.date}", contentType = "heading") { DayHeading(day.date, today) }
             }

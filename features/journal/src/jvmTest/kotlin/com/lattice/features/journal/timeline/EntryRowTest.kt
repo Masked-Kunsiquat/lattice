@@ -120,6 +120,47 @@ class EntryRowTest {
         assertTrue(right > 20, "bar pixels on the right: $right")
     }
 
+    /** The pixels of the mood bar's colour in its node: how much of the bar is drawn. */
+    private fun androidx.compose.ui.test.ComposeUiTest.barPixels(bar: Color): Int {
+        val m = onNodeWithTag("mood-bar", useUnmergedTree = true).captureToImage().toPixelMap()
+        var n = 0
+        for (x in 0 until m.width) for (y in 0 until m.height) {
+            val p = m[x, y]
+            if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) n++
+        }
+        return n
+    }
+
+    @Test fun theBarGrowsInOnceWhenAsked() = runComposeUiTest {
+        var bar = Color.Unspecified
+        mainClock.autoAdvance = false
+        setContent {
+            LatticeTheme {
+                bar = LocalMoodColors.current.of(Face.GREAT)
+                EntryRow(item.copy(mood = Mood(1.0, null)), TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), barGrows = true)
+            }
+        }
+        val start = barPixels(bar)
+        mainClock.advanceTimeBy(2_000)
+        val end = barPixels(bar)
+        assertTrue(end > 20, "full bar: $end")
+        assertTrue(start < end, "the bar starts shorter ($start) than it ends ($end)")
+    }
+
+    @Test fun theBarIsFullAtOnceWhenNotAsked() = runComposeUiTest {
+        var bar = Color.Unspecified
+        mainClock.autoAdvance = false
+        setContent {
+            LatticeTheme {
+                bar = LocalMoodColors.current.of(Face.GREAT)
+                EntryRow(item.copy(mood = Mood(1.0, null)), TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap())
+            }
+        }
+        val start = barPixels(bar)
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(barPixels(bar), start)
+    }
+
     private val noor = mapOf("noor" to "Noor Haddad")
 
     /** The chips tell a check-in apart: no "Check-in" word (#129). */

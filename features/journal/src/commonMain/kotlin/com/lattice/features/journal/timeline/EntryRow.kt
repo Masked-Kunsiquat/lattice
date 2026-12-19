@@ -1,5 +1,7 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -37,6 +40,7 @@ import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.core.ui.theme.tokenColor
@@ -54,7 +58,7 @@ import kotlinx.datetime.toLocalDateTime
  * shown as names in their own colours ([names]: handle to name), the photos, then chips for a
  * check-in's tapped trackers and "with" people. [showDate] adds the date before the time (search has no
  * day headers); [text] replaces the entry's text with an already rendered excerpt whose
- * [Highlighted.ranges] are marked.
+ * [Highlighted.ranges] are marked. [barGrows] draws the bar growing in once.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,11 +70,17 @@ internal fun EntryRow(
     names: Map<String, String>,
     showDate: Boolean = false,
     text: Highlighted? = null,
+    modifier: Modifier = Modifier,
+    /** The bar grows to its full height once (a row just saved); never with reduced motion. */
+    barGrows: Boolean = false,
 ) {
     val time = item.occurredAt.toLocalDateTime(zone)
     val clock = formatTime(time.hour, time.minute)
     val colors = TokenKind.entries.associateWith { tokenColor(it) }
-    Box(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    val still = reducedMotion()
+    val grown = remember { Animatable(if (barGrows && !still) 0f else 1f) }
+    LaunchedEffect(Unit) { if (grown.value < 1f) grown.animateTo(1f, tween(BAR_GROW_MS)) }
+    Box(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         item.mood?.let { mood ->
             val face = Face.nearest(mood.valence)
             val bar = LocalMoodColors.current.of(face)
@@ -81,7 +91,9 @@ internal fun EntryRow(
                     val w = BAR_WIDTH.toPx()
                     // On the start edge, where the text leaves room: the right in a right-to-left layout.
                     val x = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
-                    drawRoundRect(bar, topLeft = Offset(x, 0f), size = Size(w, size.height), cornerRadius = CornerRadius(w / 2))
+                    // Growing in from the middle, so the bar opens both ways.
+                    val h = size.height * grown.value
+                    drawRoundRect(bar, topLeft = Offset(x, (size.height - h) / 2), size = Size(w, h), cornerRadius = CornerRadius(w / 2))
                 },
             )
         }
@@ -120,6 +132,8 @@ internal fun EntryRow(
 
 /** The bar's width: thin, so it reads as colour, not as a control. */
 private val BAR_WIDTH = 4.dp
+
+private const val BAR_GROW_MS = 350
 
 @Composable
 private fun styled(text: String, tokens: List<RenderedToken>, colors: Map<TokenKind, Color>, marks: List<IntRange>): AnnotatedString {

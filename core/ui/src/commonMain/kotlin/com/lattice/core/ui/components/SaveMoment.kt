@@ -231,18 +231,26 @@ fun SaveMoment(
                 }
             }
             if (moment.offer) {
-                Text(stringResource(Res.string.moment_offer), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                    TextButton(
-                        onClick = { if (!ended) { onNotNow(); end() } },
-                        modifier = Modifier.testTag("moment-not-now"),
-                    ) { Text(stringResource(Res.string.moment_not_now)) }
-                    Button(
-                        onClick = { if (!ended) { onRemindMe(); end() } },
-                        modifier = Modifier.testTag("moment-remind-me"),
-                    ) { Text(stringResource(Res.string.moment_remind_me)) }
-                }
+                MomentOfferCard(
+                    onRemindMe = { if (!ended) { onRemindMe(); end() } },
+                    onNotNow = { if (!ended) { onNotNow(); end() } },
+                )
             }
+        }
+    }
+}
+
+/**
+ * The once-only reminder offer (#125): its question and the two answers. The save moment shows it
+ * full screen and the timeline composer as a card; each callback is the answer, nothing more.
+ */
+@Composable
+fun MomentOfferCard(onRemindMe: () -> Unit, onNotNow: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.screen)) {
+        Text(stringResource(Res.string.moment_offer), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
+            TextButton(onClick = onNotNow, modifier = Modifier.testTag("moment-not-now")) { Text(stringResource(Res.string.moment_not_now)) }
+            Button(onClick = onRemindMe, modifier = Modifier.testTag("moment-remind-me")) { Text(stringResource(Res.string.moment_remind_me)) }
         }
     }
 }
