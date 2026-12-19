@@ -131,6 +131,6 @@ When a second screen needs the same piece (a row, a chip, a picker), move it int
 - **A mention is never contact.** `@person` in any text writes only `entry_mentions`. Only an explicit "with" tap in a check-in writes `entry_contacts`.
 - **Text is the source of truth.** Mentions, contexts and places are derived from entry text and rebuilt on save.
 - **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`. ML Kit GenAI (Gemini Nano in `app/.../ai`) brings INTERNET and ACCESS_NETWORK_STATE in through its transport library; the app manifest removes both with `tools:node="remove"` and CI checks the debug APK.
-- **Repositories** return `DataResult<T>` and rethrow `CancellationException`.
+- **Repositories** return `DataResult<T>` from one-shot reads and writes and rethrow `CancellationException`; live, observed reads (for example `timeline()`, `item(id)`, `trackerDay(date)`, `handleNames()`) return a plain `Flow`.
 - **Destructive actions** go through an `AlertDialog` confirmation.
 - **Copy** never says "causes" or "makes you". Insights say only "tends to go with", and only for rows that hold up (spec `docs/superpowers/specs/2026-12-16-insights-v1-design.md`).
