@@ -97,8 +97,16 @@ fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions =
 /** The default options for opening a check-in: single-top. */
 fun checkInNavOptions(): NavOptions = navOptions { launchSingleTop = true }
 
-fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, onOpen: (Long) -> Unit, onSearch: () -> Unit) {
-    composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen, onSearch = onSearch) }
+fun NavGraphBuilder.timelineScreen(
+    onFace: (Face) -> Unit,
+    onOpenEditor: (text: String, face: Face?) -> Unit,
+    onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
+    notifications: NotificationAccess? = null,
+) {
+    composable<TimelineDestination> {
+        TimelineScreen(onFace = onFace, onOpenEditor = onOpenEditor, onOpen = onOpen, onSearch = onSearch, notifications = notifications)
+    }
 }
 
 /**

@@ -70,8 +70,6 @@ class PhotoDisplayTest {
             TimelineContent(
                 state = TimelineUiState(days = listOf(DaySection(day, null, listOf(item(photos)))), loaded = true),
                 today = day,
-                onFace = {},
-                onWrite = {},
                 onOpen = {},
                 onSearch = {},
                 photo = fake,

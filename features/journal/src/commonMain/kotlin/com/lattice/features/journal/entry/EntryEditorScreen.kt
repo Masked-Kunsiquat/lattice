@@ -379,56 +379,6 @@ internal fun EntryEditorContent(
     }
 }
 
-/** Asks about each handle that matches nobody yet. The entry is already saved when this shows. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun UnknownHandlesSheet(
-    handles: List<String>,
-    adding: Set<String>,
-    errors: Map<String, UiText>,
-    onAdd: (String, String) -> Unit,
-    onSkip: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val names = remember { mutableStateMapOf<String, String>() }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(stringResource(Res.string.add_people_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(Res.string.add_people_text), style = MaterialTheme.typography.bodyMedium)
-            handles.forEach { handle ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = names[handle] ?: handle.replaceFirstChar { it.uppercase() },
-                        onValueChange = { names[handle] = it },
-                        label = { Text("@$handle") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) },
-                            enabled = handle !in adding,
-                        ) {
-                            Text(stringResource(Res.string.add_as_person))
-                        }
-                        TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text(stringResource(Res.string.not_now)) }
-                    }
-                    errors[handle]?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-                }
-            }
-        }
-    }
-}
-
 private fun LocalDate.atUtcMidnightMillis(): Long =
     LocalDateTime(this, LocalTime(0, 0)).toInstant(TimeZone.UTC).toEpochMilliseconds()
 

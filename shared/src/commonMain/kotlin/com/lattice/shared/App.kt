@@ -151,9 +151,10 @@ fun App(
                 ) {
                     timelineScreen(
                         onFace = { navController.navigateToCheckIn(it) },
-                        onWrite = { navController.navigate(EntryEditorDestination()) },
+                        onOpenEditor = { text, face -> navController.navigate(EntryEditorDestination(text = text, face = face)) },
                         onOpen = { navController.navigate(EntryDestination(it)) },
                         onSearch = { navController.navigate(SearchDestination()) { launchSingleTop = true } },
+                        notifications = notifications,
                     )
                     searchScreen(
                         onOpen = { navController.navigate(EntryDestination(it)) },

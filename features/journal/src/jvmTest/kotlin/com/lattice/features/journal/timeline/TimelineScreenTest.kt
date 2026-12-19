@@ -1,5 +1,8 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.foundation.text.input.TextFieldState
+import com.lattice.features.journal.timeline.composer.Composer
+import com.lattice.features.journal.timeline.composer.ComposerUiState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,7 +66,10 @@ class TimelineScreenTest {
         setContent {
             LatticeTheme {
                 Box(Modifier.size(400.dp, 700.dp)) {
-                    TimelineContent(state, today, onFace = onFace, onWrite = {}, onOpen = {}, onSearch = {}, photo = { _, _, _ -> })
+                    TimelineContent(
+                        state, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> },
+                        composer = { Composer(ComposerUiState(), TextFieldState(), onFace = onFace, onSend = {}, onOpen = {}) },
+                    )
                 }
             }
         }
@@ -119,7 +125,7 @@ class TimelineScreenTest {
         onNodeWithText("Entry for $day").assertIsDisplayed()
     }
 
-    @Test fun theFaceBarStillStartsACheckIn() = runComposeUiTest {
+    @Test fun aFaceOnTheComposerReachesTheTimeline() = runComposeUiTest {
         val faces = mutableListOf<Face>()
         show(days(3), onFace = { faces += it })
         onNodeWithContentDescription("Great").performClick()
@@ -146,7 +152,7 @@ class TimelineScreenTest {
             CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
                 LatticeTheme {
                     Box(Modifier.size(400.dp, 700.dp)) {
-                        if (shown) TimelineContent(state.value, today, onFace = {}, onWrite = {}, onOpen = {}, onSearch = {}, photo = { _, _, _ -> })
+                        if (shown) TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> })
                     }
                 }
             }
@@ -178,7 +184,7 @@ class TimelineScreenTest {
             CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
                 LatticeTheme {
                     Box(Modifier.size(400.dp, 700.dp)) {
-                        if (shown) TimelineContent(state, today, onFace = {}, onWrite = {}, onOpen = {}, onSearch = {}, photo = { _, _, _ -> })
+                        if (shown) TimelineContent(state, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> })
                     }
                 }
             }

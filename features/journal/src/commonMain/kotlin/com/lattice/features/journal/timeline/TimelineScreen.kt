@@ -2,13 +2,12 @@ package com.lattice.features.journal.timeline
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -17,9 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -40,18 +37,20 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.EmptyState
-import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.entry.UnknownHandlesSheet
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.timeline_empty
-import com.lattice.features.journal.resources.timeline_how_are_you
 import com.lattice.features.journal.resources.timeline_search
 import com.lattice.features.journal.resources.timeline_today
-import com.lattice.features.journal.resources.timeline_write
 import com.lattice.features.journal.resources.timeline_yesterday
+import com.lattice.features.journal.timeline.composer.Composer
+import com.lattice.features.journal.timeline.composer.ComposerViewModel
+import com.lattice.features.journal.timeline.composer.rememberComposerText
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -59,21 +58,53 @@ import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** The Journal start screen: a month title and the week strip, the days with today at the bottom, then the faces. */
+/**
+ * The Journal start screen: a month title and the week strip, the days with today at the bottom, then the
+ * composer. A face tap with a blank box starts a check-in ([onFace]); [onOpenEditor] takes the box's text
+ * and face to the full editor.
+ */
 @Composable
 fun TimelineScreen(
     onFace: (Face) -> Unit,
-    onWrite: () -> Unit,
+    onOpenEditor: (String, Face?) -> Unit,
     onOpen: (Long) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    notifications: NotificationAccess? = null,
     viewModel: TimelineViewModel = koinViewModel(),
+    composerViewModel: ComposerViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val today by viewModel.today.collectAsStateWithLifecycle()
+    val composer by composerViewModel.state.collectAsStateWithLifecycle()
     // Back after midnight (or a clock change), the strip and "Today" move to the new day.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
-    TimelineContent(state, today, onFace, onWrite, onOpen, onSearch, modifier)
+    val box = rememberComposerText(composer, composerViewModel::setText)
+    TimelineContent(
+        state, today, onOpen, onSearch, modifier,
+        composer = {
+            Composer(
+                composer,
+                box,
+                onFace = { face -> if (!composerViewModel.tapFace(face)) onFace(face) },
+                onSend = composerViewModel::send,
+                onOpen = {
+                    val (text, face) = composerViewModel.handOff()
+                    onOpenEditor(text, face)
+                },
+            )
+        },
+    )
+    if (composer.pendingNewPeople.isNotEmpty()) {
+        UnknownHandlesSheet(
+            handles = composer.pendingNewPeople.toList(),
+            adding = composer.addingHandles,
+            errors = composer.pendingErrors,
+            onAdd = composerViewModel::addPerson,
+            onSkip = composerViewModel::skipPerson,
+            onDismiss = composerViewModel::dismissPending,
+        )
+    }
 }
 
 /**
@@ -85,12 +116,14 @@ fun TimelineScreen(
 internal fun TimelineContent(
     state: TimelineUiState,
     today: LocalDate,
-    onFace: (Face) -> Unit,
-    onWrite: () -> Unit,
     onOpen: (Long) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     photo: PhotoSlot = ThumbnailSlot,
+    /** The composer, pinned under the list. */
+    composer: @Composable () -> Unit = {},
+    /** The save moment's line and offer, between the list and the composer. */
+    moment: @Composable () -> Unit = {},
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -110,7 +143,8 @@ internal fun TimelineContent(
         if (followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.scrollToItem(0)
         if (newestId != null) seen = newestId
     }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The composer and the list rise above the keyboard together.
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.tight, top = Spacing.item), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 monthTitle(topDate ?: today, today),
@@ -142,7 +176,8 @@ internal fun TimelineContent(
                 item(key = "day-${day.date}", contentType = "heading") { DayHeading(day.date, today) }
             }
         }
-        FaceBar(onFace, onWrite)
+        moment()
+        composer()
     }
 }
 
@@ -197,21 +232,4 @@ private fun DayHeading(date: LocalDate, today: LocalDate) {
             contentDescription = text
         },
     )
-}
-
-/** Logging until the composer (#129, PR b): the faces start a check-in, Write opens the editor. */
-@Composable
-private fun FaceBar(onFace: (Face) -> Unit, onWrite: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(Res.string.timeline_how_are_you), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = onWrite) {
-                    Icon(LatticeIcons.Edit, contentDescription = null)
-                    Box(Modifier.padding(start = Spacing.item)) { Text(stringResource(Res.string.timeline_write)) }
-                }
-            }
-            MoodFaces(selected = null, onSelect = onFace, colored = true)
-        }
-    }
 }

@@ -87,6 +87,9 @@
     <string name="photo_open">Open</string>
     <!-- Timeline -->
     <string name="timeline_write">Write</string>
+    <string name="composer_placeholder">Write something…</string>
+    <string name="composer_send">Save entry</string>
+    <string name="composer_open">Open in the full editor</string>
     <string name="timeline_how_are_you">How are you?</string>
     <string name="timeline_empty">Nothing here yet. Tap a face to check in, or write an entry.</string>
     <string name="timeline_search">Search</string>
