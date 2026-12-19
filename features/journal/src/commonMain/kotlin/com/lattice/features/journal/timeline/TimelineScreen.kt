@@ -192,7 +192,9 @@ internal fun TimelineContent(
                         barGrows = item.id == newestSaved,
                     )
                 }
-                item(key = "day-${day.date}", contentType = "heading") { DayHeading(day.date, today) }
+                item(key = "day-${day.date}", contentType = "heading") {
+                    DayHeading(day.date, today, if (still) Modifier else Modifier.animateItem())
+                }
             }
         }
         moment()
@@ -235,7 +237,7 @@ private suspend fun LazyListState.scrollToHeading(index: Int) {
 }
 
 @Composable
-private fun DayHeading(date: LocalDate, today: LocalDate) {
+private fun DayHeading(date: LocalDate, today: LocalDate, modifier: Modifier = Modifier) {
     val text = when (date) {
         today -> stringResource(Res.string.timeline_today)
         today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.timeline_yesterday)
@@ -246,7 +248,7 @@ private fun DayHeading(date: LocalDate, today: LocalDate) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         // Read in its own case (capitals can be spelled out), and a heading TalkBack can jump between.
-        modifier = Modifier.fillMaxWidth().padding(top = Spacing.screen, bottom = Spacing.tight).semantics {
+        modifier = modifier.fillMaxWidth().padding(top = Spacing.screen, bottom = Spacing.tight).semantics {
             heading()
             contentDescription = text
         },
