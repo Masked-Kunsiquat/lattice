@@ -18,6 +18,7 @@ import androidx.compose.ui.test.requestFocus
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -158,5 +159,15 @@ class ComposerTest {
         }
         runOnIdle { box.edit { append("typed") } }
         runOnIdle { assertEquals(emptyMap(), registry.performSave()) }
+    }
+
+    @Test fun theComposerShowsAtMostThreeSuggestions() = runComposeUiTest {
+        val people = (1..5).map { PersonSummary(it.toLong(), "Mira $it", "mira$it", lastWith = null) }
+        setContent {
+            LatticeTheme {
+                Composer(ComposerUiState(text = "hi @mira", people = people), TextFieldState("hi @mira", TextRange(8)), onFace = {}, onSend = {}, onOpen = {})
+            }
+        }
+        assertEquals(3, onAllNodesWithText("Mira", substring = true).fetchSemanticsNodes().size)
     }
 }

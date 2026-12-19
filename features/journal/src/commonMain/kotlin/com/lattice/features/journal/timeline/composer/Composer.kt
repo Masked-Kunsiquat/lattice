@@ -61,7 +61,7 @@ internal fun Composer(
             verticalArrangement = Arrangement.spacedBy(Spacing.tight),
         ) {
             val at = atWord(textState)
-            val suggestions = if (state.locked) emptyList() else at?.let { peopleMatching(state.people, it.prefix) }.orEmpty()
+            val suggestions = if (state.locked) emptyList() else at?.let { peopleMatching(state.people, it.prefix, limit = MAX_SUGGESTIONS) }.orEmpty()
             if (suggestions.isNotEmpty()) {
                 PersonSuggestionRows(suggestions, onPick = { person ->
                     // Bounds from now, not from the last composition: a keystroke may have come in between.
@@ -116,6 +116,9 @@ internal fun rememberComposerText(state: ComposerUiState, onText: (String) -> Un
     }
     return textState
 }
+
+/** The composer sits above the keyboard with little room, so it offers fewer people than search. */
+private const val MAX_SUGGESTIONS = 3
 
 /** Where the box's text is cut to [DRAFT_TEXT_CAP]: never inside a surrogate pair. */
 internal fun composerTextCut(s: CharSequence): Int = when {
