@@ -92,7 +92,7 @@ class ComposerViewModelTest {
         c.setText("  Tea with @sam  ")
         c.tapFace(Face.GOOD)
         await { people.create("Sam Ito", "sam") }
-        c.send()
+        c.send(c.state.value.text)
         c.until { it.newestSaved != null }
         val e = entries().single()
         assertEquals(EntryKind.ENTRY, e.kind)
@@ -131,7 +131,7 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("   ")
         assertFalse(c.state.value.canSend)
-        c.send()
+        c.send(c.state.value.text)
         assertTrue(entries().isEmpty())
         assertFalse(c.state.value.saving)
     }
@@ -154,9 +154,9 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("once")
         whileTheSaveWaits {
-            c.send()
+            c.send(c.state.value.text)
             assertTrue(c.state.value.saving)
-            c.send()
+            c.send(c.state.value.text)
         }
         c.until { it.newestSaved != null }
         assertEquals(1, entries().size)
@@ -167,7 +167,7 @@ class ComposerViewModelTest {
         c.setText("first words")
         c.tapFace(Face.GOOD)
         whileTheSaveWaits {
-            c.send()
+            c.send(c.state.value.text)
             c.setText("more")
             c.tapFace(Face.GREAT)
             assertEquals("first words", c.state.value.text)
@@ -182,7 +182,7 @@ class ComposerViewModelTest {
         c.setText("a quiet day")
         c.tapFace(Face.MEH)
         val before = c.state.value.generation
-        c.send()
+        c.send(c.state.value.text)
         val s = c.until { it.moment != null }
         assertEquals("", s.text)
         assertNull(s.face)
@@ -225,7 +225,7 @@ class ComposerViewModelTest {
         val c = composer(handle, brokenJournal)
         c.setText("keep me")
         c.tapFace(Face.GOOD)
-        c.send()
+        c.send(c.state.value.text)
         val s = c.until { it.error != null && !it.saving }
         assertEquals(uiText(Res.string.message_could_not_save).english(), s.error.english())
         assertEquals("keep me", s.text)
@@ -239,7 +239,7 @@ class ComposerViewModelTest {
     @Test fun anUnknownHandleAsksBeforeClearing() {
         val c = composer()
         c.setText("with @newbie")
-        c.send()
+        c.send(c.state.value.text)
         val s = c.until { it.pendingNewPeople.isNotEmpty() }
         assertEquals(setOf("newbie"), s.pendingNewPeople)
         assertEquals("with @newbie", s.text)
@@ -255,7 +255,7 @@ class ComposerViewModelTest {
     @Test fun dismissingThePromptsClears() {
         val c = composer()
         c.setText("with @newbie")
-        c.send()
+        c.send(c.state.value.text)
         c.until { it.pendingNewPeople.isNotEmpty() }
         c.dismissPending()
         val s = c.until { it.moment != null }
@@ -311,7 +311,7 @@ class ComposerViewModelTest {
         assertTrue(s.settling)
         assertTrue(s.canSend)
         assertTrue(s.locked)
-        c.send()
+        c.send(c.state.value.text)
         assertEquals(SETTLE_ERROR.english(), c.until { it.error != null && !it.saving }.error.english())
         assertEquals(marker, handle.get<String>(COMPOSER_SAVING_KEY))
         assertTrue(entries().isEmpty())
@@ -326,7 +326,7 @@ class ComposerViewModelTest {
         c.tapFace(Face.GOOD)
         awaitSaved(handle, COMPOSER_DRAFT_KEY) { it?.contains("long") == true }
         val before = c.state.value.generation
-        assertEquals("long" to Face.GOOD, c.handOff())
+        assertEquals("long" to Face.GOOD, c.handOff(c.state.value.text))
         assertEquals("", c.state.value.text)
         assertNull(c.state.value.face)
         assertTrue(c.state.value.generation > before)
@@ -339,11 +339,27 @@ class ComposerViewModelTest {
         c.setText("keep")
         c.tapFace(Face.GOOD)
         whileTheSaveWaits {
-            c.send()
-            assertNull(c.handOff())
+            c.send(c.state.value.text)
+            assertNull(c.handOff(c.state.value.text))
             assertEquals("keep", c.state.value.text)
             assertEquals(Face.GOOD, c.state.value.face)
         }
         c.until { it.newestSaved != null }
+    }
+
+    @Test fun sendUsesTheFieldsCurrentText() {
+        val c = composer()
+        c.setText("typed")
+        c.send("typed later")
+        c.until { it.newestSaved != null }
+        assertEquals("typed later", entries().single().text)
+    }
+
+    @Test fun handOffUsesTheFieldsCurrentText() {
+        val c = composer()
+        c.setText("typed")
+        c.tapFace(Face.GOOD)
+        assertEquals("typed later" to Face.GOOD, c.handOff("typed later"))
+        assertEquals("", c.state.value.text)
     }
 }

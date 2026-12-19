@@ -140,15 +140,18 @@ class ComposerViewModel(
         return true
     }
 
-    /** The box for the full editor (the ↗ button): its text and face, and the box clears. Null (and nothing cleared) while locked. */
-    fun handOff(): Pair<String, Face?>? {
+    /** The box for the full editor (the ↗ button): its text and face, and the box clears. Null (and nothing cleared) while locked. [text] is the field's text now, so a keystroke from the last frame is never lost. */
+    fun handOff(text: String): Pair<String, Face?>? {
+        if (_state.value.locked) return null
+        setText(text)
         val s = _state.value
-        if (s.locked) return null
         _state.update { it.copy(text = "", face = null, error = null, generation = it.generation + 1) }
         return s.text to s.face
     }
 
-    fun send() {
+    /** Saves the box. [text] is the field's text now, so a keystroke from the last frame is never lost. */
+    fun send(text: String) {
+        setText(text)
         val s = _state.value
         if (!s.canSend) return
         if (s.settling) {
