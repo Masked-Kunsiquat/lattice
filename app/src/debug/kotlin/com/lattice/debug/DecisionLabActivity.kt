@@ -34,12 +34,10 @@ import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.decision.BooleanResult
-import com.google.mlkit.genai.decision.ChoiceResult
 import com.google.mlkit.genai.decision.DecisionMaker
 import com.google.mlkit.genai.decision.DecisionMaking
 import com.google.mlkit.genai.decision.ScoreResult
 import com.google.mlkit.genai.decision.booleanQuestion
-import com.google.mlkit.genai.decision.choiceQuestion
 import com.google.mlkit.genai.decision.decisionRequest
 import com.google.mlkit.genai.decision.scoreQuestion
 import com.lattice.core.ui.theme.LatticeTheme
@@ -49,8 +47,7 @@ import kotlin.time.TimeSource
 
 /**
  * SPIKE (debug builds only): try the ML Kit Decisions API (alpha, Gemini Nano v4) on journal-like
- * text. Three questions in one request: what kind of help an entry could use (the routing idea), whether
- * it states a fact about another person, and how positive it is. Results stay on screen; nothing is
+ * text. One request: a yes/no per kind of help an entry could use (the routing idea) and how positive it is. Results stay on screen; nothing is
  * logged or saved, and the samples are invented.
  */
 class DecisionLabActivity : ComponentActivity() {
@@ -76,6 +73,7 @@ private val SAMPLES = listOf(
     "Sam's birthday is on the 14th. She keeps talking about wanting to try a pottery class.",
     "Haven't seen Jo in months. I really miss our Sunday walks.",
     "Slept badly, long day at work, too tired to cook. Ordered noodles.",
+    "Mum's surgery went well. Her birthday is next Friday and she wants a new gardening book. I should call her more.",
 )
 
 @Composable
@@ -168,36 +166,42 @@ private fun DecisionLab(client: () -> DecisionMaker) {
 }
 
 private suspend fun decide(client: DecisionMaker, text: String): String {
+    // One yes/no per route (round 2): an entry can need two kinds of help, and "none" is every answer
+    // being no. A forced choice picked a route even for an entry only about the writer.
     val request = decisionRequest(text) {
-        choiceQuestion("route", "What kind of help could this journal entry use?") {
-            option("person_detail", "It tells something about another person: what they like or dislike, their family, work or plans")
-            option("date", "It mentions a date worth remembering for someone: a birthday, anniversary, move or event")
-            option("gift", "It contains a gift idea for someone")
-            option("keep_in_touch", "The writer misses someone or hasn't seen them in a while")
-            option("none", "None of these")
+        for ((id, question) in ROUTES) {
+            booleanQuestion(id, question, "Yes", "No")
         }
-        booleanQuestion(
-            "fact",
-            "Does this entry state a fact about another person, not only about the writer?",
-            "Yes, it says something about another person",
-            "No, only about the writer or what happened",
-        )
         scoreQuestion("mood", "How positive is the writer's mood in this entry?") {
-            level("very negative"); level("negative"); level("neutral"); level("positive"); level("very positive")
+            MOODS.forEach { level(it) }
         }
     }
     val response = client.decide(request)
-    return response.results.joinToString("\n\n") { r ->
-        when (r) {
-            is ChoiceResult -> "Route: ${r.selectedLabel} (confidence ${r.confidence.pct()})\n" +
-                r.probabilities.entries.sortedByDescending { it.value }.joinToString("\n") { "  ${it.key}: ${it.value.pct()}" }
-            is BooleanResult -> "Fact about another person: ${r.value} (p(true) ${r.probabilityTrue.pct()}, confidence ${r.confidence.pct()})"
-            is ScoreResult -> "Mood: level ${r.mostLikelyLevel} of 5, score ${"%.2f".format(r.score)} (confidence ${r.confidence.pct()})\n  " +
-                r.probabilities.joinToString("  ") { it.pct() }
-            else -> "${r.questionId}: $r"
+    val routes = response.results.filterIsInstance<BooleanResult>()
+    val yes = routes.filter { it.value }.joinToString(", ") { it.questionId }.ifEmpty { "none" }
+    val mood = response.results.filterIsInstance<ScoreResult>().firstOrNull()
+    return buildString {
+        appendLine("Routes: $yes")
+        routes.sortedByDescending { it.probabilityTrue }.forEach { r ->
+            appendLine("  ${r.questionId}: ${if (r.value) "yes" else "no"}, p(yes) ${r.probabilityTrue.pct()}, confidence ${r.confidence.pct()}")
+        }
+        if (mood != null) {
+            appendLine()
+            // The level is counted from 0.
+            appendLine("Mood: ${MOODS.getOrElse(mood.mostLikelyLevel) { "?" }} (${mood.mostLikelyLevel + 1} of 5, confidence ${mood.confidence.pct()})")
+            append("  ").append(MOODS.zip(mood.probabilities).joinToString("  ") { (m, p) -> "$m ${p.pct()}" })
         }
     }
 }
+
+private val ROUTES = listOf(
+    "person_detail" to "Does this entry say something about another person: what they like or dislike, their family, work, health or plans?",
+    "date" to "Does this entry mention a date worth remembering for another person, such as a birthday, anniversary, move or event?",
+    "gift" to "Does this entry hint at a gift idea for another person: something they want, love or want to try?",
+    "keep_in_touch" to "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
+)
+
+private val MOODS = listOf("very negative", "negative", "neutral", "positive", "very positive")
 
 private fun Float.pct(): String = "${"%.0f".format(this * 100)}%"
 
