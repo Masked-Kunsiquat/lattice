@@ -29,6 +29,8 @@ import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.settings.resources.settings_backups_stopped
 import com.lattice.features.settings.resources.settings_data
 import com.lattice.features.settings.resources.settings_data_summary
+import com.lattice.features.settings.resources.licences_title
+import com.lattice.features.settings.resources.settings_licences_summary
 
 /** The Settings tab: links to the tracker board editor and to export/import. */
 @Composable
@@ -42,6 +44,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     /** True when automatic backups have stopped: the Data row says so instead of its usual subtitle. */
     backupsStopped: Boolean = false,
+    /** Opens the open-source licences (#134); null where the build carries no list, which hides the row. */
+    onLicences: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(stringResource(Res.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
@@ -51,6 +55,7 @@ fun SettingsScreen(
         SettingsRow(stringResource(Res.string.settings_categories), stringResource(Res.string.settings_categories_summary), onCategories)
         SettingsRow(stringResource(Res.string.settings_labels), stringResource(Res.string.settings_labels_summary), onLabels)
         SettingsRow(stringResource(Res.string.settings_data), if (backupsStopped) stringResource(Res.string.settings_backups_stopped) else stringResource(Res.string.settings_data_summary), onData)
+        onLicences?.let { SettingsRow(stringResource(Res.string.licences_title), stringResource(Res.string.settings_licences_summary), it) }
     }
 }
 

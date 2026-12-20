@@ -1,6 +1,8 @@
 [versions]
 koin-bom = "4.2.2"
 agp = "9.5.3"
+# Open-source licences screen (#134): a build-time plugin only, nothing of it ships.
+aboutlibraries = "15.3.0"
 kotlin = "2.4.21"
 ksp = "2.3.15"
 # Coverage reports only (#75): no threshold fails the build.
@@ -115,3 +117,4 @@ room = { id = "androidx.room", version.ref = "room" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMultiplatform" }
 android-lint = { id = "com.android.lint", version.ref = "agp" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+aboutlibraries-android = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibraries" }

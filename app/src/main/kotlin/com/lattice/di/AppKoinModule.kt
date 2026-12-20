@@ -12,6 +12,8 @@ import com.lattice.backup.BackupWorker
 import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.data.DocumentCallbacks
+import com.lattice.data.RawLicenceSource
+import com.lattice.features.settings.licences.LicenceSource
 import com.lattice.features.journal.photos.PickedPhotoInbox
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.ai.MlKitDetailSuggester
@@ -60,6 +62,8 @@ val appModule = module {
     single { PickedPhotoInbox() }
     // Process-wide, like the photo inbox: a SAF result that reaches a recreated activity still finds its callback.
     single { DocumentCallbacks() }
+    // The open-source licences page (#134) reads the list the build generated.
+    single<LicenceSource> { RawLicenceSource(androidContext()) }
     // Gemini Nano via ML Kit (AICore). The client is created on first use, not here.
     single<NanoInitializer> { MlKitNanoInitializer() }
     single<DetailSuggester> { MlKitDetailSuggester() }
