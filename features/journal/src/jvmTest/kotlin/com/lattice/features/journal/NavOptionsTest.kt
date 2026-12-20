@@ -2,17 +2,18 @@ package com.lattice.features.journal
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import com.lattice.features.journal.photos.PhotoViewerDestination
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
+import com.lattice.features.journal.photos.PhotoViewerDestination
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +46,31 @@ class NavOptionsTest {
             }
         }
         runOnIdle { block(nav) }
+    }
+
+    @Test fun aLongHandedTextArrivesWhole() = withNav { nav ->
+        val text = "a".repeat(20_000)
+        nav.navigate(EntryEditorDestination(text = text, face = Face.MEH))
+        val route = nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>()
+        assertEquals(text, route.text)
+        assertEquals(Face.MEH, route.face)
+    }
+
+    @Test fun handedTextWithRouteCharactersArrivesWhole() = withNav { nav ->
+        val text = "Tea & cake 100% = fun #1 / ? @mira\nsecond line \uD83D\uDE00 {braces} \"quotes\" \\ slash"
+        nav.navigate(EntryEditorDestination(text = text, face = null))
+        assertEquals(text, nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>().text)
+    }
+
+    @Test fun theLiteralTextNullIsNotNull() = withNav { nav ->
+        nav.navigate(EntryEditorDestination(text = "null", face = Face.GOOD))
+        val route = nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>()
+        assertEquals("null", route.text)
+    }
+
+    @Test fun noHandedTextStaysNull() = withNav { nav ->
+        nav.navigate(EntryEditorDestination())
+        assertEquals(null, nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>().text)
     }
 
     @Test fun newEntrySaveNavigatesToReadViewWithSuggest() = withNav { nav ->

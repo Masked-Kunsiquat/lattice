@@ -12,6 +12,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.TrackerTap
@@ -21,6 +22,7 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.english
 import com.lattice.features.journal.moment.SaveMoments
+import com.lattice.features.journal.timeline.composer.composerTextCut
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
@@ -376,6 +378,68 @@ class EntryEditorViewModelTest {
         assertEquals("half written", s.text)
         assertEquals(Mood(0.5, -1.0), s.mood)
         assertTrue(s.isDirty)
+    }
+
+    @Test fun aNewEntryStartsFromHandedText() {
+        val e = editor(SavedStateHandle())
+        e.load(null, "Walked @sam", Face.GOOD)
+        val s = e.loaded()
+        assertEquals("Walked @sam", s.text)
+        assertEquals(Mood(Face.GOOD.valence, null), s.mood)
+        assertTrue(s.isDirty)
+    }
+
+    /** The longest text the composer keeps, handed over: its draft is kept, so a kill in the editor loses nothing. */
+    @Test fun aHandOffAtTheComposersCapComesBackAfterAKill() {
+        val text = "a".repeat(DRAFT_TEXT_CAP).let { it.take(composerTextCut(it)) }
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null, text, Face.AWFUL)
+        first.loaded()
+        awaitSaved(handle, EDITOR_DRAFT_KEY) { it != null }
+
+        val second = editor(handle)
+        second.load(null, text, Face.AWFUL)
+        assertEquals(text, second.loaded().text)
+    }
+
+    @Test fun aRestoredDraftWinsOverHandedText() {
+        val handle = SavedStateHandle()
+        handle[EDITOR_DRAFT_KEY] = EditorDraft.of("kept", null, now).encode()
+        val e = editor(handle)
+        e.load(null, "handed", Face.GREAT)
+        val s = e.loaded()
+        assertEquals("kept", s.text)
+        assertNull(s.mood)
+    }
+
+    @Test fun handedTextIsIgnoredForAnExistingEntry() {
+        vm.load(null)
+        until { it.loaded }
+        vm.setText("stored text")
+        vm.save()
+        until { it.saved }
+        val id = await { journal.timeline().first().single() }.id
+        val e = editor(SavedStateHandle())
+        e.load(id, "handed", Face.BAD)
+        assertEquals("stored text", await { e.state.first { it.loaded && it.text.isNotEmpty() } }.text)
+    }
+
+    @Test fun theHandedSeedIsRememberedAsTaken() {
+        val handle = SavedStateHandle()
+        val e = editor(handle)
+        e.load(null, "tea", Face.GOOD)
+        e.loaded()
+        assertEquals(true, handle.get<Boolean>("editor_seeded"))
+    }
+
+    /** The owner cleared the handed text: after a kill the route still carries it, but it is not applied again. */
+    @Test fun aConsumedSeedIsNotAppliedAgain() {
+        val e = editor(SavedStateHandle(mapOf("editor_seeded" to true)))
+        e.load(null, "tea", Face.GOOD)
+        val s = e.loaded()
+        assertEquals("", s.text)
+        assertNull(s.mood)
     }
 
     @Test fun existingEntryDraftWinsOverTheDatabase() {

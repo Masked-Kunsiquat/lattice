@@ -38,7 +38,9 @@ import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.EmptyState
+import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.components.atWord
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
@@ -155,21 +157,17 @@ internal fun SearchContent(
                 SearchChips(chipsFor(state.filter, state.people, state.trackers, today), onFilter, onPick = { picker = it }, onMoreFilters = onMoreFilters)
             }
             if (suggestions.isNotEmpty()) {
-                items(suggestions, key = { "person-${it.id}" }) { person ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable {
-                            // Bounds from now, not from the last composition: a keystroke may have come in between.
-                            val word = atWord(textState) ?: return@clickable
-                            textState.edit { replace(word.start, word.end, "") }
-                            // The new text first, so the filter that comes with the chip never holds the @word.
-                            onText(textState.text.toString())
-                            if (state.filter.people.none { it.personId == person.id }) {
-                                onFilter(state.filter.copy(people = state.filter.people + PersonFilter(person.id, PersonFilter.How.EITHER)))
-                            }
-                        }.padding(vertical = Spacing.item),
-                    ) {
-                        Text("${person.displayName}  @${person.handle}", style = MaterialTheme.typography.bodyLarge)
-                    }
+                item(key = "suggestions") {
+                    PersonSuggestionRows(suggestions, onPick = { person ->
+                        // Bounds from now, not from the last composition: a keystroke may have come in between.
+                        val word = atWord(textState) ?: return@PersonSuggestionRows
+                        textState.edit { replace(word.start, word.end, "") }
+                        // The new text first, so the filter that comes with the chip never holds the @word.
+                        onText(textState.text.toString())
+                        if (state.filter.people.none { it.personId == person.id }) {
+                            onFilter(state.filter.copy(people = state.filter.people + PersonFilter(person.id, PersonFilter.How.EITHER)))
+                        }
+                    })
                 }
             } else {
                 when {
@@ -195,20 +193,6 @@ internal fun SearchContent(
         }
     }
     picker?.let { FilterPicker(it, state, today, onFilter, onClose = { picker = null }) }
-}
-
-/** The `@word` the cursor is in: its bounds in the box and the name prefix after `@`; null otherwise. */
-internal data class AtWord(val start: Int, val end: Int, val prefix: String)
-
-internal fun atWord(textState: TextFieldState): AtWord? {
-    val text = textState.text.toString()
-    val cursor = textState.selection.end.coerceIn(0, text.length)
-    var start = cursor
-    while (start > 0 && !text[start - 1].isWhitespace()) start--
-    var end = cursor
-    while (end < text.length && !text[end].isWhitespace()) end++
-    if (end - start < 2 || text[start] != '@') return null
-    return AtWord(start, end, text.substring(start + 1, end))
 }
 
 /** Screen B's hand-back ([json]): applied if it reads as a filter, and cleared either way, so a bad one never lingers. */

@@ -20,6 +20,12 @@ const val DRAFT_TEXT_CAP = 100_000
 /** The `SavedStateHandle` key of the entry editor's unsaved form. */
 internal const val EDITOR_DRAFT_KEY = "editor_draft"
 
+/**
+ * Set once a new entry has taken the text and face handed to it (the timeline composer's ↗). The route still
+ * carries them after a process death; without this, clearing the seeded text would bring it back.
+ */
+internal const val EDITOR_SEEDED_KEY = "editor_seeded"
+
 /** The entry editor's [SaveMarker], from a save's start until the editor closes or the save fails. */
 internal const val EDITOR_SAVING_KEY = "editor_saving"
 

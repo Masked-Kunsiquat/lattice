@@ -55,6 +55,7 @@ fun Face.label(): String = when (this) {
  * highlighted; tapping a face calls [onSelect] (the timeline uses it to start a check-in).
  * [label] names the row for TalkBack when a screen has more than one ("From mood: Good").
  * [colored] rings each face in its mood colour (the timeline's, so its row bars can be learned).
+ * [enabled] false turns every face off (the composer, while it saves).
  */
 @Composable
 fun MoodFaces(
@@ -63,6 +64,7 @@ fun MoodFaces(
     modifier: Modifier = Modifier,
     label: String? = null,
     colored: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -78,7 +80,7 @@ fun MoodFaces(
                     .widthIn(min = 56.dp)
                     .heightIn(min = 56.dp)
                     .semantics { contentDescription = description }
-                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(face) }),
+                    .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(face) }),
                 shape = CircleShape,
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                 border = when {

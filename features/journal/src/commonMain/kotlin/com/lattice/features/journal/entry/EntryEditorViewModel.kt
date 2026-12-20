@@ -1,10 +1,8 @@
 package com.lattice.features.journal.entry
 
 import com.lattice.core.data.mood.Face
-import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.text
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import co.touchlab.kermit.Logger
@@ -19,7 +17,6 @@ import com.lattice.core.data.model.TrackerUse
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.AppClock
-import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.moment.SaveMoments
@@ -31,10 +28,8 @@ import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
 import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.message_could_not_add_person
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
-import com.lattice.features.journal.resources.message_handle_taken
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -113,8 +108,6 @@ data class EditorBaseline(val text: String, val mood: Mood?, val occurredAt: Ins
 
 private val log = Logger.withTag("EntryEditor")
 
-private val GENERIC_ADD_ERROR: UiText = uiText(Res.string.message_could_not_add_person)
-
 class EntryEditorViewModel(
     private val journal: JournalRepository,
     private val people: PeopleRepository,
@@ -150,8 +143,11 @@ class EntryEditorViewModel(
         }
     }
 
-    /** Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless. */
-    fun load(id: Long?) {
+    /**
+     * Opens a new entry (null) or an existing one. Only the first call counts, so recomposition is harmless.
+     * A new entry starts from [startText] and [startFace] (the timeline composer's hand-off) unless a kept draft wins.
+     */
+    fun load(id: Long?, startText: String? = null, startFace: Face? = null) {
         if (started) return
         started = true
         entryId = id
@@ -159,12 +155,17 @@ class EntryEditorViewModel(
         val draft = EditorDraft.decode(savedState[EDITOR_DRAFT_KEY])
         if (id == null) {
             val now = clock.now()
+            // The hand-off is taken once: after a kill the route still holds it, but the owner may have cleared it.
+            val seeded = savedState.get<Boolean>(EDITOR_SEEDED_KEY) == true
+            val seedText = if (seeded) null else startText
+            val seedFace = if (seeded) null else startFace
+            if (!seeded && (startText != null || startFace != null)) savedState[EDITOR_SEEDED_KEY] = true
             _state.update {
                 it.copy(
                     loaded = true,
                     isNew = true,
-                    text = draft?.text ?: it.text,
-                    mood = if (draft != null) draft.mood else it.mood,
+                    text = draft?.text ?: seedText ?: it.text,
+                    mood = if (draft != null) draft.mood else seedFace?.let { f -> Mood(f.valence, null) } ?: it.mood,
                     occurredAt = draft?.occurredAt ?: now,
                     zone = clock.timeZone(),
                     baseline = EditorBaseline(it.text, it.mood, now),
@@ -400,7 +401,7 @@ class EntryEditorViewModel(
             val failure: UiText? = try {
                 when (val r = createPerson(displayName, handle)) {
                     is DataResult.Success -> null
-                    is DataResult.Error -> describe(r.throwable)
+                    is DataResult.Error -> personAddError(r.throwable)
                     DataResult.Loading -> GENERIC_ADD_ERROR
                 }
             } catch (e: CancellationException) {
@@ -446,12 +447,6 @@ class EntryEditorViewModel(
                 else -> _state.update { it.copy(error = uiText(Res.string.message_could_not_delete)) }
             }
         }
-    }
-
-    private fun describe(e: Throwable): UiText {
-        e.findCause<AppError.ValidationError.Refused>()?.let { return it.problem.text() }
-        return e.findCause<AppError.ValidationError.HandleTaken>()?.let { uiText(Res.string.message_handle_taken, it.handle) }
-            ?: GENERIC_ADD_ERROR
     }
 
     /** The day the save moment names its entry against. */

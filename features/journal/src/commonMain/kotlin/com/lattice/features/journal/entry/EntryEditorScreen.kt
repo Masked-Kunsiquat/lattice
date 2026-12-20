@@ -3,13 +3,10 @@ package com.lattice.features.journal.entry
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.lattice.core.ui.platform.NotificationAccess
-import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.moment.MomentOverlay
 import kotlinx.coroutines.flow.drop
@@ -33,7 +30,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -44,7 +40,6 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,9 +74,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.add_as_person
-import com.lattice.features.journal.resources.add_people_text
-import com.lattice.features.journal.resources.add_people_title
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.cant_be_undone
 import com.lattice.features.journal.resources.clear
@@ -98,7 +90,6 @@ import com.lattice.features.journal.resources.editor_token_hint
 import com.lattice.features.journal.resources.editor_tracked
 import com.lattice.features.journal.resources.editor_with
 import com.lattice.features.journal.resources.keep_editing
-import com.lattice.features.journal.resources.not_now
 import com.lattice.features.journal.resources.note
 import com.lattice.features.journal.resources.save
 import com.lattice.features.journal.resources.timeline_write
@@ -119,9 +110,11 @@ fun EntryEditorScreen(
     onDeleted: () -> Unit = onDone,
     modifier: Modifier = Modifier,
     notifications: NotificationAccess? = null,
+    startText: String? = null,
+    startFace: Face? = null,
     viewModel: EntryEditorViewModel = koinViewModel(),
 ) {
-    LaunchedEffect(id) { viewModel.load(id) }
+    LaunchedEffect(id) { viewModel.load(id, startText, startFace) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker = LocalPhotoPicker.current
     // Picked photos come back here, even after the activity was recreated with the picker open.
@@ -374,56 +367,6 @@ internal fun EntryEditorContent(
             onSkip = onSkipPerson,
             onDismiss = onDismissPending,
         )
-    }
-}
-
-/** Asks about each handle that matches nobody yet. The entry is already saved when this shows. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun UnknownHandlesSheet(
-    handles: List<String>,
-    adding: Set<String>,
-    errors: Map<String, UiText>,
-    onAdd: (String, String) -> Unit,
-    onSkip: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val names = remember { mutableStateMapOf<String, String>() }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(stringResource(Res.string.add_people_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(Res.string.add_people_text), style = MaterialTheme.typography.bodyMedium)
-            handles.forEach { handle ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = names[handle] ?: handle.replaceFirstChar { it.uppercase() },
-                        onValueChange = { names[handle] = it },
-                        label = { Text("@$handle") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onAdd(handle, names[handle] ?: handle.replaceFirstChar { it.uppercase() }) },
-                            enabled = handle !in adding,
-                        ) {
-                            Text(stringResource(Res.string.add_as_person))
-                        }
-                        TextButton(onClick = { onSkip(handle) }, enabled = handle !in adding) { Text(stringResource(Res.string.not_now)) }
-                    }
-                    errors[handle]?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-                }
-            }
-        }
     }
 }
 

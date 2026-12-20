@@ -1,5 +1,8 @@
 package com.lattice.features.journal.timeline
 
+import androidx.compose.foundation.text.input.TextFieldState
+import com.lattice.features.journal.timeline.composer.Composer
+import com.lattice.features.journal.timeline.composer.ComposerUiState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,8 +26,6 @@ class TimelineSearchButtonTest {
                 TimelineContent(
                     state = TimelineUiState(loaded = true),
                     today = LocalDate(2026, 12, 10),
-                    onFace = {},
-                    onWrite = {},
                     onOpen = {},
                     onSearch = { opened++ },
                     photo = { _, _, _ -> },
@@ -37,23 +38,23 @@ class TimelineSearchButtonTest {
         assertEquals(1, opened)
     }
 
-    /** The timeline's controls are icons, not emoji (#123): Write keeps its text and gains a pen icon. */
-    @Test fun writeAndSearchAreIcons() = runComposeUiTest {
+    /** The timeline's controls are icons, not emoji (#123): the composer's two buttons and search. */
+    @Test fun theComposerAndSearchAreIcons() = runComposeUiTest {
         setContent {
             LatticeTheme {
                 TimelineContent(
                     state = TimelineUiState(loaded = true),
                     today = LocalDate(2026, 12, 10),
-                    onFace = {},
-                    onWrite = {},
                     onOpen = {},
                     onSearch = {},
                     photo = { _, _, _ -> },
+                    composer = { Composer(ComposerUiState(text = "x"), TextFieldState("x"), onFace = {}, onSend = {}, onOpen = {}) },
                 )
             }
         }
-        onNodeWithText("Write", useUnmergedTree = true).assertExists()
-        for (glyph in listOf("\u270D\uFE0F", "\uD83D\uDD0D")) {
+        onNodeWithContentDescription("Save entry").assertExists()
+        onNodeWithContentDescription("Open in the full editor").assertExists()
+        for (glyph in listOf("\u270D\uFE0F", "\uD83D\uDD0D", "\u27A4", "\u2197")) {
             assertEquals(0, onAllNodesWithText(glyph, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, glyph)
         }
     }

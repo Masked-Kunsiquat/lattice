@@ -29,9 +29,24 @@ import kotlinx.serialization.Serializable
 @Serializable
 object TimelineDestination
 
-/** The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). */
+private const val TEXT_MARK = "~"
+
+/**
+ * The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). A new entry can start
+ * from [text] and [face] (the timeline composer's open button); both are ignored for an existing entry.
+ */
 @Serializable
-data class EntryEditorDestination(val id: Long? = null)
+data class EntryEditorDestination(val id: Long? = null, val handedText: String? = null, val faceName: String? = null) {
+    /**
+     * Navigation has no automatic type for a nullable enum, so the face travels by name. The text travels behind
+     * a marker character, because a bare "null" would read back as no text at all.
+     */
+    constructor(id: Long? = null, text: String? = null, face: Face?) : this(id, text?.let { TEXT_MARK + it }, face?.name)
+
+    val text: String? get() = handedText?.removePrefix(TEXT_MARK)
+
+    val face: Face? get() = faceName?.let { n -> Face.entries.firstOrNull { it.name == n } }
+}
 
 /**
  * The read view of one entry. [suggest] asks it to run Find details once on open (set after a new
@@ -89,8 +104,16 @@ fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions =
 /** The default options for opening a check-in: single-top. */
 fun checkInNavOptions(): NavOptions = navOptions { launchSingleTop = true }
 
-fun NavGraphBuilder.timelineScreen(onFace: (Face) -> Unit, onWrite: () -> Unit, onOpen: (Long) -> Unit, onSearch: () -> Unit) {
-    composable<TimelineDestination> { TimelineScreen(onFace = onFace, onWrite = onWrite, onOpen = onOpen, onSearch = onSearch) }
+fun NavGraphBuilder.timelineScreen(
+    onFace: (Face) -> Unit,
+    onOpenEditor: (text: String, face: Face?) -> Unit,
+    onOpen: (Long) -> Unit,
+    onSearch: () -> Unit,
+    notifications: NotificationAccess? = null,
+) {
+    composable<TimelineDestination> {
+        TimelineScreen(onFace = onFace, onOpenEditor = onOpenEditor, onOpen = onOpen, onSearch = onSearch, notifications = notifications)
+    }
 }
 
 /**
@@ -163,9 +186,12 @@ fun NavGraphBuilder.entryEditorScreen(
     notifications: NotificationAccess? = null,
 ) {
     composable<EntryEditorDestination> { entry ->
-        val id = entry.toRoute<EntryEditorDestination>().id
+        val route = entry.toRoute<EntryEditorDestination>()
+        val id = route.id
         EntryEditorScreen(
             id = id,
+            startText = route.text,
+            startFace = route.face,
             onSaved = onSaved,
             onDone = onDone,
             onDeleted = { if (id != null) onDeleted(id) else onDone() },

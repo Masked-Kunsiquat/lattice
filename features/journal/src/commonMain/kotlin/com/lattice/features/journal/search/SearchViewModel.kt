@@ -16,6 +16,7 @@ import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.search.highlightRendered
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.peopleMatching
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -224,14 +225,7 @@ class SearchViewModel(
     }
 
     /** People whose handle, or a word of whose name, starts with [prefix]: live people first. */
-    fun suggestPeople(prefix: String): List<PersonSummary> {
-        val p = prefix.lowercase()
-        if (p.isEmpty()) return emptyList()
-        return state.value.people
-            .filter { person -> person.handle.lowercase().startsWith(p) || person.displayName.lowercase().split(' ').any { it.startsWith(p) } }
-            .sortedBy { it.archived }
-            .take(5)
-    }
+    fun suggestPeople(prefix: String): List<PersonSummary> = peopleMatching(state.value.people, prefix)
 
     private suspend fun firstPage(f: SearchFilter, size: Int) {
         val gen = ++generation
