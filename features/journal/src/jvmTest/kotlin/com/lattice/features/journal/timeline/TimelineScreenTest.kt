@@ -346,4 +346,48 @@ class TimelineScreenTest {
         mainClock.advanceTimeBy(3_000)
         assertEquals(listOf(999L), reported)
     }
+
+    /** The row can reach the list before the view model names it (two flows): naming it later still brings it in. */
+    @Test fun aRowNamedAfterItArrivedStillScrollsToIt() = androidx.compose.ui.test.v2.runComposeUiTest {
+        val old = days(40)
+        val state = mutableStateOf(TimelineUiState(days = old, loaded = true, marks = emptyMap(), firstDay = old.last().date))
+        var newest by mutableStateOf<Long?>(null)
+        setContent {
+            LatticeTheme {
+                Box(Modifier.size(400.dp, 700.dp)) {
+                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest)
+                }
+            }
+        }
+        onNodeWithTag("timeline-list").performScrollToKey("day-${today.minus(DatePeriod(days = 30))}")
+        waitForIdle()
+        runOnIdle { state.value = state.value.withFresh(fresh()) }
+        waitForIdle()
+        onNodeWithText("Just written").assertDoesNotExist()
+        runOnIdle { newest = 999 }
+        waitForIdle()
+        onNodeWithText("Just written").assertIsDisplayed()
+    }
+
+    /** A saved row that is not the newest (the clock went back) is brought into view all the same. */
+    @Test fun aSavedRowThatIsNotTheNewestIsScrolledTo() = androidx.compose.ui.test.v2.runComposeUiTest {
+        val old = days(40)
+        val state = mutableStateOf(TimelineUiState(days = old, loaded = true, marks = emptyMap(), firstDay = old.last().date))
+        var newest by mutableStateOf<Long?>(null)
+        setContent {
+            LatticeTheme {
+                Box(Modifier.size(400.dp, 700.dp)) {
+                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest)
+                }
+            }
+        }
+        onNodeWithTag("timeline-list").performScrollToKey("day-${today.minus(DatePeriod(days = 30))}")
+        waitForIdle()
+        val older = today.minus(DatePeriod(days = 3))
+        onNodeWithText("Entry for $older").assertDoesNotExist()
+        // Day "back" has id back + 1.
+        runOnIdle { newest = 4L }
+        waitForIdle()
+        onNodeWithText("Entry for $older").assertIsDisplayed()
+    }
 }

@@ -163,15 +163,20 @@ internal fun TimelineContent(
     // new keeps the list's place.
     val newestId = state.days.firstOrNull()?.items?.firstOrNull()?.id
     var seen by rememberSaveable { mutableStateOf<Long?>(null) }
-    //
-    // The jump is requested while composing, so the list lays out the new data already at the new row: its
-    // entrance (animateItem, the growing bar) plays on screen instead of after a scroll. A row the owner
-    // just saved ([newestSaved]) always brings the list to it, even from far back, as a chat does.
     if (newestId != null && newestId != seen) {
         val seenIndex = seen?.let { id -> rowIndexOf(id, state.days) }
-        if (newestId == newestSaved || followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.requestScrollToItem(0)
+        if (followsNewest(seen, newestId, list.firstVisibleItemIndex, seenIndex)) list.requestScrollToItem(0)
     }
     SideEffect { if (newestId != null) seen = newestId }
+    // The row the owner just saved ([newestSaved]) always brings the list to it, even from far back, as a chat
+    // does, and wherever it sits (a clock that went back leaves a later entry newest). It is tracked apart from
+    // the newest row, because the view model may name it before or after the row reaches the list. The jump
+    // is requested while composing, so the list lays out the new data already at that row: its entrance
+    // (animateItem, the growing bar) plays on screen instead of after a scroll.
+    var handledSaved by rememberSaveable { mutableStateOf<Long?>(null) }
+    val savedIndex = if (newestSaved != null && newestSaved != handledSaved) rowIndexOf(newestSaved, state.days) else null
+    if (savedIndex != null) list.requestScrollToItem(savedIndex)
+    SideEffect { if (savedIndex != null) handledSaved = newestSaved }
     // The saved row is listed: once its entrance is over the view model stops naming it, so it plays once.
     val listed = newestSaved != null && state.days.any { day -> day.items.any { it.id == newestSaved } }
     LaunchedEffect(newestSaved, listed) {
