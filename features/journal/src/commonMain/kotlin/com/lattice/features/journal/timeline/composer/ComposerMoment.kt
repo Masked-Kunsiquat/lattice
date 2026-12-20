@@ -109,8 +109,8 @@ internal fun ComposerMoment(
             val answer = { block: () -> Unit -> if (offerOpen) { offerOpen = false; block() } }
             val dismiss = rememberSwipeToDismissBoxState()
             // Swiping the card away either way is "Not now", and it never asks again.
-            LaunchedEffect(dismiss.currentValue) {
-                if (dismiss.currentValue != SwipeToDismissBoxValue.Settled) answer { notNow() }
+            LaunchedEffect(dismiss.settledValue) {
+                if (dismiss.settledValue != SwipeToDismissBoxValue.Settled) answer { notNow() }
             }
             SwipeToDismissBox(state = dismiss, backgroundContent = {}, modifier = Modifier.testTag("moment-offer")) {
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {

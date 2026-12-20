@@ -3,6 +3,7 @@ package com.lattice.features.journal.timeline.composer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -126,5 +127,23 @@ class ComposerMomentTest {
         setContent { ready = rememberMomentReady(null, false) }
         waitForIdle()
         assertEquals(true, ready)
+    }
+
+    /** A drag past the middle is not an answer until it is let go: it can still be dragged back. */
+    @Test fun anUnfinishedDragIsNotAnAnswer() = runComposeUiTest {
+        val calls = mutableListOf<String>()
+        mainClock.autoAdvance = false
+        setContent {
+            LatticeTheme {
+                ComposerMoment(moment(null, true), null, onShown = { calls += "shown" }, onRemindMe = { calls += "remind" }, onNotNow = { calls += "not now" })
+            }
+        }
+        onNodeWithTag("moment-offer").performTouchInput { down(center); moveBy(Offset(width * 0.7f, 0f)) }
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(emptyList(), calls)
+        onNodeWithTag("moment-offer").assertExists()
+        onNodeWithTag("moment-offer").performTouchInput { up() }
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("not now", "shown"), calls)
     }
 }
