@@ -120,14 +120,35 @@ internal fun rememberComposerText(state: ComposerUiState, onText: (String) -> Un
 /** The composer sits above the keyboard with little room, so it offers fewer people than search. */
 private const val MAX_SUGGESTIONS = 3
 
-/** Where the box's text is cut to [DRAFT_TEXT_CAP]: never inside a surrogate pair. */
-internal fun composerTextCut(s: CharSequence): Int = when {
-    s.length <= DRAFT_TEXT_CAP -> s.length
-    s[DRAFT_TEXT_CAP - 1].isHighSurrogate() -> DRAFT_TEXT_CAP - 1
-    else -> DRAFT_TEXT_CAP
+/** The face whose name makes the encoded draft longest: the budget is measured with it, so any face fits. */
+private val LONGEST_FACE: Face = Face.entries.maxBy { ComposerDraft.of("", it).encode().length }
+
+private fun encodedLength(text: CharSequence): Int = ComposerDraft.of(text.toString(), LONGEST_FACE).encode().length
+
+/** The worst JSON escape for one character (`\uXXXX`). */
+private const val WORST_ESCAPE = 6
+
+/**
+ * Where the box's text is cut so its saved draft, as encoded JSON, stays within [DRAFT_TEXT_CAP] (the view
+ * model stops saving a draft past it): never inside a surrogate pair. JSON escapes and the draft's other
+ * fields count, so this is measured on the encoded form, not on characters.
+ */
+internal fun composerTextCut(s: CharSequence): Int {
+    // Even if every character took the worst escape it would fit: no need to encode on each keystroke.
+    if (s.length.toLong() * WORST_ESCAPE + encodedLength("") <= DRAFT_TEXT_CAP) return s.length
+    // The encoded length only grows with the prefix, so the longest prefix that fits is found by halving.
+    var lo = 0
+    var hi = minOf(s.length, DRAFT_TEXT_CAP)
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (encodedLength(s.subSequence(0, mid)) <= DRAFT_TEXT_CAP) lo = mid else hi = mid - 1
+    }
+    var cut = lo
+    if (cut > 0 && cut < s.length && s[cut - 1].isHighSurrogate()) cut--
+    return cut
 }
 
-/** Text past the draft cap is cut, so a huge paste keeps its start and the draft can always be kept. */
+/** Text past the budget is cut, so a huge paste keeps its start and the draft can always be kept. */
 internal val CutToComposerCap = InputTransformation {
     val cut = composerTextCut(asCharSequence())
     if (cut < length) replace(cut, length, "")

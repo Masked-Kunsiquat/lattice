@@ -28,6 +28,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ComposerTest {
@@ -132,19 +133,36 @@ class ComposerTest {
         onNode(field).assertIsFocused()
     }
 
-    /** A huge paste is cut at the draft cap, so the saved state can always carry the draft. */
-    @Test fun aPasteIsCutAtTheDraftCap() = runComposeUiTest {
+    /** The longest the saved draft can be for [text], over every face. */
+    private fun encodedLength(text: String) = Face.entries.maxOf { ComposerDraft.of(text, it).encode().length }
+
+    /** A huge paste is cut so the ENCODED draft still fits the cap (the view model stops saving past it). */
+    @Test fun aPasteIsCutSoTheEncodedDraftFits() = runComposeUiTest {
         val box = TextFieldState()
         setContent { LatticeTheme { Composer(ComposerUiState(), box, onFace = {}, onSend = {}, onOpen = {}) } }
         onNode(field).performTextInput("x".repeat(DRAFT_TEXT_CAP + 10))
-        runOnIdle { assertEquals(DRAFT_TEXT_CAP, box.text.length) }
+        runOnIdle {
+            val n = encodedLength(box.text.toString())
+            assertTrue(n <= DRAFT_TEXT_CAP, "encoded $n")
+            assertTrue(n >= DRAFT_TEXT_CAP - 3, "encoded $n is cut too short")
+        }
+    }
+
+    @Test fun aPasteFullOfEscapesIsCutSoTheEncodedDraftFits() = runComposeUiTest {
+        val box = TextFieldState()
+        setContent { LatticeTheme { Composer(ComposerUiState(), box, onFace = {}, onSend = {}, onOpen = {}) } }
+        onNode(field).performTextInput("a\n\"".repeat(DRAFT_TEXT_CAP / 2))
+        runOnIdle {
+            val n = encodedLength(box.text.toString())
+            assertTrue(n <= DRAFT_TEXT_CAP, "encoded $n")
+            assertTrue(n >= DRAFT_TEXT_CAP - 6, "encoded $n is cut too short")
+        }
     }
 
     @Test fun aCutNeverEndsOnAHighSurrogate() {
-        val text = "a".repeat(DRAFT_TEXT_CAP - 1) + "\uD83D\uDE00" + "tail"
-        val cut = composerTextCut(text)
-        assertEquals(DRAFT_TEXT_CAP - 1, cut)
-        assertEquals(DRAFT_TEXT_CAP, composerTextCut("a".repeat(DRAFT_TEXT_CAP + 5)))
+        val budget = DRAFT_TEXT_CAP - encodedLength("")
+        val text = "a".repeat(budget - 1) + "\uD83D\uDE00" + "tail"
+        assertEquals(budget - 1, composerTextCut(text))
         assertEquals(3, composerTextCut("abc"))
     }
 
