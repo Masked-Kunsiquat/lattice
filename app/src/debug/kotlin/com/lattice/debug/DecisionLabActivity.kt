@@ -78,28 +78,29 @@ class DecisionLabActivity : ComponentActivity() {
 private data class Case(val text: String, val want: Set<String> = emptySet(), val ok: Set<String> = emptySet())
 
 private const val PERSON = "person_detail"
-private const val DATE = "date"
+private const val BIRTHDAY = "birthday"
+private const val EVENT = "event"
 private const val GIFT = "gift"
 private const val KEEP = "keep_in_touch"
 
 private val CASES = listOf(
-    Case("Had lunch with Sam. She just started a new job at the bakery and is moving to Leeds in March.", setOf(PERSON), setOf(DATE)),
-    Case("Sam's birthday is on the 14th. She keeps talking about wanting to try a pottery class.", setOf(DATE, GIFT), setOf(PERSON)),
+    Case("Had lunch with Sam. She just started a new job at the bakery and is moving to Leeds in March.", setOf(PERSON), setOf(EVENT)),
+    Case("Sam's birthday is on the 14th. She keeps talking about wanting to try a pottery class.", setOf(BIRTHDAY, GIFT), setOf(PERSON)),
     Case("Haven't seen Jo in months. I really miss our Sunday walks.", setOf(KEEP), setOf(PERSON)),
     Case("Slept badly, long day at work, too tired to cook. Ordered noodles."),
-    Case("Mum's surgery went well. Her birthday is next Friday and she wants a new gardening book. I should call her more.", setOf(DATE, GIFT, KEEP), setOf(PERSON)),
+    Case("Mum's surgery went well. Her birthday is next Friday and she wants a new gardening book. I should call her more.", setOf(BIRTHDAY, GIFT, KEEP), setOf(PERSON, EVENT)),
     Case("Today is my birthday. Treated myself to cake and a long nap."),
     Case("I want a new pair of running shoes, mine are falling apart."),
     Case("Gave Priya the scarf I knitted. She loved it.", setOf(PERSON), setOf(GIFT)),
     Case("Honestly don't miss my old job at all."),
     Case("Dentist on Tuesday at 3. Ugh."),
     Case("Dad mentioned he's been dying to read that new biography of the astronaut.", setOf(GIFT), setOf(PERSON)),
-    Case("Marco and Lena got engaged last night! Wedding is planned for June.", setOf(PERSON, DATE)),
+    Case("Marco and Lena got engaged last night! Wedding is planned for June.", setOf(PERSON, EVENT)),
     Case("It's been ages since I called Grandma. Should ring her this weekend.", setOf(KEEP), setOf(PERSON)),
-    Case("Sam said she hates surprises, so no party for her 30th.", setOf(PERSON, DATE)),
+    Case("Sam said she hates surprises, so no party for her 30th.", setOf(PERSON, BIRTHDAY)),
     Case("Long day. Work was fine I guess. Talked to nobody really."),
-    Case("Jo is moving to Berlin next month, the leaving drinks are on the 28th.", setOf(DATE), setOf(PERSON)),
-    Case("My sister is due in April! I'm going to be an aunt.", setOf(DATE, PERSON)),
+    Case("Jo is moving to Berlin next month, the leaving drinks are on the 28th.", setOf(EVENT), setOf(PERSON)),
+    Case("My sister is due in April! I'm going to be an aunt.", setOf(EVENT, PERSON)),
     Case("Coffee with @kim. She's training for a marathon and swears by oat milk.", setOf(PERSON), setOf(GIFT)),
     Case("Bought myself flowers. No reason, just felt like it."),
     Case("@leo keeps saying he wants to learn guitar.", setOf(PERSON), setOf(GIFT)),
@@ -270,7 +271,7 @@ private fun BooleanResult.line(): String {
 
 private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
 
-private const val ROUND = "Decisions lab, round 5: person gate, per-route thresholds, upcoming events"
+private const val ROUND = "Decisions lab, round 6: birthday and event split, wider stay in touch"
 
 private data class Route(val id: String, val question: String, val yes: String, val no: String, val threshold: Float)
 
@@ -280,17 +281,22 @@ private val ROUTES = listOf(
         PERSON, "Does this entry state a fact about another person, not only about the writer?",
         "Yes, it says something about another person", "No, only about the writer or what happened", 0.5f,
     ),
+    // Round 6: one question per kind of date (round 5's single list question lost the birthdays).
     Route(
-        DATE, "Does this mention a birthday, anniversary or upcoming event for someone else, like a wedding, a move, a trip or a baby due?",
-        "Yes, it names a date or event that matters to someone else", "No date or event that matters to anyone else", 0.5f,
+        BIRTHDAY, "Does this mention a birthday or anniversary for someone?",
+        "Yes, it names a birthday or anniversary that matters to someone", "No birthday or anniversary for anyone", 0.5f,
+    ),
+    Route(
+        EVENT, "Does this mention an upcoming event for someone else, like a wedding, a move, a trip or a baby due?",
+        "Yes, it names an event coming up for someone else", "No event coming up for anyone else", 0.5f,
     ),
     Route(
         GIFT, "Does this entry hint at a gift idea for another person?",
         "Yes, it says what someone wants, loves or would like to try", "No, nothing someone would like to receive", 0.6f,
     ),
     Route(
-        KEEP, "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
-        "Yes, the writer misses someone or hasn't seen them lately", "No, nobody is missed", 0.6f,
+        KEEP, "Does the writer miss someone, say they haven't seen or talked to someone in a while, or feel they should get in touch more?",
+        "Yes, the writer misses someone or wants to reach out to them", "No, nobody is missed", 0.6f,
     ),
 )
 
