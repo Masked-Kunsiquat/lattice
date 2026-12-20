@@ -155,12 +155,17 @@ class EntryEditorViewModel(
         val draft = EditorDraft.decode(savedState[EDITOR_DRAFT_KEY])
         if (id == null) {
             val now = clock.now()
+            // The hand-off is taken once: after a kill the route still holds it, but the owner may have cleared it.
+            val seeded = savedState.get<Boolean>(EDITOR_SEEDED_KEY) == true
+            val seedText = if (seeded) null else startText
+            val seedFace = if (seeded) null else startFace
+            if (!seeded && (startText != null || startFace != null)) savedState[EDITOR_SEEDED_KEY] = true
             _state.update {
                 it.copy(
                     loaded = true,
                     isNew = true,
-                    text = draft?.text ?: startText ?: it.text,
-                    mood = if (draft != null) draft.mood else startFace?.let { f -> Mood(f.valence, null) } ?: it.mood,
+                    text = draft?.text ?: seedText ?: it.text,
+                    mood = if (draft != null) draft.mood else seedFace?.let { f -> Mood(f.valence, null) } ?: it.mood,
                     occurredAt = draft?.occurredAt ?: now,
                     zone = clock.timeZone(),
                     baseline = EditorBaseline(it.text, it.mood, now),

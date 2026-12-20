@@ -410,6 +410,23 @@ class EntryEditorViewModelTest {
         assertEquals("stored text", await { e.state.first { it.loaded && it.text.isNotEmpty() } }.text)
     }
 
+    @Test fun theHandedSeedIsRememberedAsTaken() {
+        val handle = SavedStateHandle()
+        val e = editor(handle)
+        e.load(null, "tea", Face.GOOD)
+        e.loaded()
+        assertEquals(true, handle.get<Boolean>("editor_seeded"))
+    }
+
+    /** The owner cleared the handed text: after a kill the route still carries it, but it is not applied again. */
+    @Test fun aConsumedSeedIsNotAppliedAgain() {
+        val e = editor(SavedStateHandle(mapOf("editor_seeded" to true)))
+        e.load(null, "tea", Face.GOOD)
+        val s = e.loaded()
+        assertEquals("", s.text)
+        assertNull(s.mood)
+    }
+
     @Test fun existingEntryDraftWinsOverTheDatabase() {
         vm.load(null)
         until { it.loaded }
