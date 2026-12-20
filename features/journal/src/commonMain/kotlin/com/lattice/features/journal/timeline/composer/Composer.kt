@@ -141,6 +141,8 @@ private const val WORST_ESCAPE = 6
 internal fun composerTextCut(s: CharSequence): Int {
     // Even if every character took the worst escape it would fit: no need to encode on each keystroke.
     if (s.length.toLong() * WORST_ESCAPE + encodedLength("") <= DRAFT_TEXT_CAP) return s.length
+    // A long text that still fits costs one encode per keystroke; only one over the budget is searched.
+    if (encodedLength(s) <= DRAFT_TEXT_CAP) return s.length
     // The encoded length only grows with the prefix, so the longest prefix that fits is found by halving.
     var lo = 0
     var hi = minOf(s.length, DRAFT_TEXT_CAP)
