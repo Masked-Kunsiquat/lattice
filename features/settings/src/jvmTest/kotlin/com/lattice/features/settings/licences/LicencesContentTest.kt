@@ -1,8 +1,11 @@
 package com.lattice.features.settings.licences
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -43,6 +46,18 @@ class LicencesContentTest {
     @Test fun termsWithoutTextShowTheirLink() = runComposeUiTest {
         setContent { LatticeTheme { LicenceContent(libraries.single { it.id == "a:alpha" }, onBack = {}) } }
         onNodeWithText("Full terms: https://terms.example").assertExists()
+    }
+
+    @Test fun tappingTheTermsOpensTheirLink() = runComposeUiTest {
+        val opened = mutableListOf<String>()
+        val uris = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        setContent {
+            CompositionLocalProvider(LocalUriHandler provides uris) {
+                LatticeTheme { LicenceContent(libraries.single { it.id == "a:alpha" }, onBack = {}) }
+            }
+        }
+        onNodeWithText("Full terms: https://terms.example").performClick()
+        assertEquals(listOf("https://terms.example"), opened)
     }
 
     @Test fun settingsOffersTheLicencesOnlyWhereThereAreSome() = runComposeUiTest {

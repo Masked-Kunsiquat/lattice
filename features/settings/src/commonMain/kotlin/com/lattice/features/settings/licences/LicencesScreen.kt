@@ -18,6 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.theme.Spacing
@@ -84,10 +90,20 @@ internal fun LicenceContent(library: OpenSourceLibrary?, onBack: () -> Unit) {
                     Text(licence.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Spacing.screen, bottom = Spacing.tight))
                     when {
                         licence.text != null -> Text(licence.text, style = MaterialTheme.typography.bodySmall)
-                        licence.url != null -> Text(stringResource(Res.string.licences_full_terms, licence.url), style = MaterialTheme.typography.bodyMedium)
+                        licence.url != null -> TermsLink(stringResource(Res.string.licences_full_terms, licence.url), licence.url)
                     }
                 }
             }
         }
     }
+}
+
+/** Terms with no bundled text: the whole line opens [url] (the platform's handler: a browser). */
+@Composable
+private fun TermsLink(text: String, url: String) {
+    val link = LinkAnnotation.Url(
+        url,
+        TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)),
+    )
+    Text(buildAnnotatedString { withLink(link) { append(text) } }, style = MaterialTheme.typography.bodyMedium)
 }
