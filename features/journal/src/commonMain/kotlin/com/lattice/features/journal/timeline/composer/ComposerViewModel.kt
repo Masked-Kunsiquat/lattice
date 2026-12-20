@@ -92,6 +92,12 @@ class ComposerViewModel(
     /** True when this run made the entry, so its save moment plays; a restored save has none. */
     private var logged = false
 
+    /**
+     * The moment of this run's send, built right after the save: its save time (which the reminder offer schedules
+     * from) must not move to when the prompts are answered. Shown when [finish] clears the box.
+     */
+    private var builtMoment: MomentUi? = null
+
     /** A restored marker whose lookup failed: Send looks again instead of saving. */
     private var unsettled: SaveMarker? = null
 
@@ -178,6 +184,7 @@ class ComposerViewModel(
             logged = true
             // Named at once, before any prompt or the moment: the timeline brings the new row in now.
             _state.update { it.copy(newestSaved = result.data) }
+            builtMoment = moments.build(result.data, claimed.face, null, at)
             askAboutNewPeopleOrFinish(draft.text)
         }
     }
@@ -199,11 +206,12 @@ class ComposerViewModel(
         }
     }
 
-    /** Everything is done: builds the moment (for a send of this run), clears the box and the saved state. */
+    /** Everything is done: shows the moment (for a send of this run), clears the box and the saved state. */
     private suspend fun finish() {
-        val s = _state.updateAndGetBefore { it.copy(saving = true, settling = false, pendingNewPeople = emptySet(), pendingErrors = emptyMap()) }
+        _state.updateAndGetBefore { it.copy(saving = true, settling = false, pendingNewPeople = emptySet(), pendingErrors = emptyMap()) }
         val id = savedId
-        val moment = if (logged && id != null) moments.build(id, s.face, null, clock.now()) else null
+        val moment = if (logged && id != null) builtMoment else null
+        builtMoment = null
         savedState.remove<String>(COMPOSER_SAVING_KEY)
         savedId = null
         logged = false

@@ -434,4 +434,24 @@ class ComposerViewModelTest {
         c.entranceShown(id)
         assertNull(c.state.value.newestSaved)
     }
+
+    private class StepClock(var instant: Instant) : com.lattice.core.data.time.AppClock {
+        override fun now(): Instant = instant
+        override fun timeZone() = kotlinx.datetime.TimeZone.UTC
+    }
+
+    /** The reminder offer schedules from the moment's save time, so a prompt left open must not move it. */
+    @Test fun theMomentKeepsTheSaveTimeThroughAnOpenPrompt() {
+        val step = StepClock(now)
+        val j = JournalRepository(db, step, InMemoryPhotoStore())
+        val c = vms.track(ComposerViewModel(j, people, step, SavedStateHandle(), SaveMoments(j, InMemoryReminderSettings(), step)))
+        c.state.onEach { }.launchIn(scope)
+        c.setText("with @newbie")
+        c.send(c.state.value.text)
+        c.until { it.pendingNewPeople.isNotEmpty() }
+        step.instant = now + kotlin.time.Duration.parse("1h")
+        c.dismissPending()
+        val m = c.until { it.moment != null }.moment!!
+        assertEquals(kotlinx.datetime.LocalDateTime(2026, 12, 4, 12, 0), m.savedAt)
+    }
 }
