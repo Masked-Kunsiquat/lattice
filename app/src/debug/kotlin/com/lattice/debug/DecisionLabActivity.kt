@@ -271,7 +271,7 @@ private fun BooleanResult.line(): String {
 
 private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
 
-private const val ROUND = "Decisions lab, round 6: birthday and event split, wider stay in touch"
+private const val ROUND = "Decisions lab, round 7: round 6 dates + round 5 stay in touch (confirming 19 of 20)"
 
 private data class Route(val id: String, val question: String, val yes: String, val no: String, val threshold: Float)
 
@@ -295,8 +295,8 @@ private val ROUTES = listOf(
         "Yes, it says what someone wants, loves or would like to try", "No, nothing someone would like to receive", 0.6f,
     ),
     Route(
-        KEEP, "Does the writer miss someone, say they haven't seen or talked to someone in a while, or feel they should get in touch more?",
-        "Yes, the writer misses someone or wants to reach out to them", "No, nobody is missed", 0.6f,
+        KEEP, "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
+        "Yes, the writer misses someone or hasn't seen them lately", "No, nobody is missed", 0.6f,
     ),
 )
 
