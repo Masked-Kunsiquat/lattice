@@ -179,6 +179,22 @@ class PersonViewModelTest {
         assertNull(vm.editError.value)
     }
 
+    /**
+     * A rename confirmed while an earlier one still runs (Cancel, reopen, Save) lands after it, so the last
+     * name confirmed is the one kept. A guard: Room already queues these writes in order, so this passed
+     * before the renames were serialized too.
+     */
+    @Test fun renamesLandInTheOrderTheyWereConfirmed() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        val first = CompletableDeferred<Boolean>()
+        val second = CompletableDeferred<Boolean>()
+        vm.save("Samuel", "sam") { first.complete(it) }
+        vm.save("Sammy", "sam") { second.complete(it) }
+        await { first.await() && second.await() }
+        assertEquals("Sammy", await { vm.state.first { it.page?.person?.displayName == "Sammy" } }.page!!.person.displayName)
+    }
+
     @Test fun renameToOwnCurrentHandleSucceeds() {
         val sam = create("Sam", "sam")
         vm.open(sam)

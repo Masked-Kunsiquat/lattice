@@ -138,11 +138,15 @@ class PersonViewModel(
         _editError.value = validateEdit(name, handle)
         if (_editError.value != null) return onDone(false)
         viewModelScope.launch {
-            val result = people.rename(id, name, handle)
+            // One at a time, in the order they were confirmed: a rename from a reopened dialog waits for
+            // the one still running, so the last name confirmed is the one kept.
+            val result = renameLock.withLock { people.rename(id, name, handle) }
             _editError.value = result.editErrorOrNull()
             onDone(result is DataResult.Success)
         }
     }
+
+    private val renameLock = Mutex()
 
     private val _message = MutableStateFlow<UiText?>(null)
 
