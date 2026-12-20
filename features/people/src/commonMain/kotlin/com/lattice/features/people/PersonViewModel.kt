@@ -129,15 +129,18 @@ class PersonViewModel(
         _editError.value = null
     }
 
-    /** Renames the person and makes [handle] primary; [onSaved] runs on success, otherwise [editError] says why not. */
-    override fun save(name: String, handle: String, onSaved: () -> Unit) {
+    /**
+     * Renames the person and makes [handle] primary. [onDone] answers whether it saved; when it did not,
+     * [editError] says why (a bad name or a taken handle), and the dialog may try again (#141).
+     */
+    override fun save(name: String, handle: String, onDone: (saved: Boolean) -> Unit) {
         val id = personId.value ?: return
         _editError.value = validateEdit(name, handle)
-        if (_editError.value != null) return
+        if (_editError.value != null) return onDone(false)
         viewModelScope.launch {
             val result = people.rename(id, name, handle)
             _editError.value = result.editErrorOrNull()
-            if (result is DataResult.Success) onSaved()
+            onDone(result is DataResult.Success)
         }
     }
 

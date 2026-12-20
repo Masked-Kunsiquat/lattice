@@ -91,7 +91,7 @@ import org.jetbrains.compose.resources.pluralStringResource
  */
 interface PersonActions {
     /** Renames the person and makes [handle] primary. */
-    fun save(name: String, handle: String, onSaved: () -> Unit)
+    fun save(name: String, handle: String, onDone: (saved: Boolean) -> Unit)
     fun clearEditError()
     fun setArchived(archived: Boolean)
 
@@ -280,7 +280,16 @@ fun PersonContent(
     fun closeDialog() {
         dialogToken++
         dialog = null
+        editing = false
         onMessageShown()
+    }
+
+    /** The rename dialog is one more dialog: its own token, so its save closes it even after a rotation (#141). */
+    fun openRename() {
+        actions.clearEditError()
+        onMessageShown()
+        dialogToken++
+        editing = true
     }
 
     /**
@@ -316,7 +325,7 @@ fun PersonContent(
                 IconButton(onClick = { menuOpen = true }) { Icon(LatticeIcons.More, contentDescription = stringResource(Res.string.person_more)) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text(stringResource(Res.string.edit)) }, onClick = {
-                        menuOpen = false; actions.clearEditError(); editing = true
+                        menuOpen = false; openRename()
                     })
                     DropdownMenuItem(
                         text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
@@ -561,8 +570,9 @@ fun PersonContent(
             initialHandle = page.handles.firstOrNull()?.handle.orEmpty(),
             error = editError,
             onChange = actions::clearEditError,
-            onSave = { newName, handle -> actions.save(newName, handle) { editing = false } },
-            onDismiss = { editing = false },
+            saving = saving,
+            onSave = { newName, handle -> save { done -> actions.save(newName, handle, done) } },
+            onDismiss = ::closeDialog,
         )
     }
     if (confirmDelete) {

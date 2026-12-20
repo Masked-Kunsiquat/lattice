@@ -139,16 +139,20 @@ class PersonViewModelTest {
         create("Sam", "sam")
         val alex = create("Alex", "alex")
         vm.open(alex)
-        vm.save("Alex", "sam") { }
+        val answer = CompletableDeferred<Boolean>()
+        vm.save("Alex", "sam") { answer.complete(it) }
         assertEquals(EditError.HandleTaken, await { vm.editError.first { it != null } })
+        assertEquals(false, await { answer.await() })
     }
 
     // Validation is pure and runs before any repository call, so no person needs to exist: the id
     // is never looked up and the error is set synchronously.
     @Test fun blankNameIsInvalid() {
         vm.open(1L)
-        vm.save("  ", "alex") { }
+        var answer: Boolean? = null
+        vm.save("  ", "alex") { answer = it }
         assertEquals(EditError.InvalidName, vm.editError.value)
+        assertEquals(false, answer)
     }
 
     @Test fun tabsSeparateWithFromMentioned() {
@@ -168,7 +172,7 @@ class PersonViewModelTest {
         vm.open(sam)
         // The callback runs on the save's own thread, after the state the test waits for.
         val saved = CompletableDeferred<Unit>()
-        vm.save("Samuel", "samuel") { saved.complete(Unit) }
+        vm.save("Samuel", "samuel") { if (it) saved.complete(Unit) }
         val s = await { vm.state.first { it.page?.person?.displayName == "Samuel" } }
         assertEquals(listOf("samuel", "sam"), s.page!!.handles.map { it.handle })
         await { saved.await() }
