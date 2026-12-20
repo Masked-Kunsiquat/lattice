@@ -24,7 +24,7 @@ class SearchRepository(
         if (filter.isEmpty) return@dataCall emptyList()
         // One read transaction, so the rows loaded are the ones the filter matched.
         db.readTransaction {
-            val ids = dao.ids(buildSearchQuery(filter, limit.coerceIn(1, MAX_SEARCH_PAGE), offset.coerceAtLeast(0)))
+            val ids = dao.ids(buildSearchQuery(filter, limit.coerceIn(1, MAX_SEARCH_PAGE), offset.coerceAtLeast(0), named(filter)))
             if (ids.isEmpty()) return@readTransaction emptyList()
             val byId = dao.items(ids).associateBy { it.entry.id }
             ids.mapNotNull { byId[it]?.let(journal::toTimelineItem) }
@@ -33,8 +33,12 @@ class SearchRepository(
 
     /** How many entries match; 0 for an empty filter. */
     suspend fun count(filter: SearchFilter): DataResult<Int> = dataCall {
-        if (filter.isEmpty) 0 else dao.count(buildCountQuery(filter))
+        if (filter.isEmpty) 0 else db.readTransaction { dao.count(buildCountQuery(filter, named(filter))) }
     }
+
+    /** For each typed term, the people whose shown name holds it (#143). Reads only when there is text. */
+    private suspend fun named(filter: SearchFilter): List<List<Long>> =
+        if (searchTerms(filter.text).isEmpty()) emptyList() else nameMatches(filter.text, dao.peopleNames().map { it.id to it.name })
 
     /** The [kind] tokens (places or contexts) used in entries, most used first: the quick pickers' choices. */
     suspend fun usedTokens(kind: ContextKind): DataResult<List<String>> = dataCall { dao.usedTokens(kind) }

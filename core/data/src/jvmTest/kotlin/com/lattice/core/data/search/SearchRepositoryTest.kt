@@ -129,6 +129,50 @@ class SearchRepositoryTest {
         assertEquals(listOf(mentioned, with), ids(SearchFilter(people = listOf(PersonFilter(mira, PersonFilter.How.EITHER)))))
     }
 
+    // Rows show a handle as its person's name (#129), so typing the name you see finds the mentions (#143).
+    @Test fun aShownNameFindsTheEntriesThatMentionThePerson() = runBlocking {
+        ok(f.people.create("Mira Stone", "mira"))
+        val mentioned = entry("Called @mira about the trip", "2026-12-01T10:00:00Z")
+        val wall = entry("Fixed the stone wall", "2026-12-02T10:00:00Z")
+        entry("Nobody today", "2026-12-03T10:00:00Z")
+        for (typed in listOf("Stone", "sto", "mira stone")) {
+            assertEquals(listOf(wall, mentioned).filter { typed != "mira stone" || it == mentioned }, ids(SearchFilter(text = typed)), typed)
+        }
+        assertEquals(2, ok(search.count(SearchFilter(text = "Stone"))))
+    }
+
+    @Test fun aNameWordStillNeedsTheOtherWords() = runBlocking {
+        ok(f.people.create("Mira Stone", "mira"))
+        val trip = entry("Called @mira about the trip", "2026-12-01T10:00:00Z")
+        entry("Called @mira about dinner", "2026-12-02T10:00:00Z")
+        entry("A trip alone", "2026-12-03T10:00:00Z")
+        assertEquals(listOf(trip), ids(SearchFilter(text = "Stone trip")))
+        assertEquals(1, ok(search.count(SearchFilter(text = "Stone trip"))))
+    }
+
+    @Test fun aQuotedNameFindsItsMentions() = runBlocking {
+        ok(f.people.create("Mira Stone", "mira"))
+        val mentioned = entry("Called @mira", "2026-12-01T10:00:00Z")
+        entry("Mira went to Stone Lake", "2026-12-02T10:00:00Z")
+        assertEquals(listOf(mentioned), ids(SearchFilter(text = "\"mira stone\"")))
+    }
+
+    @Test fun archivedPeopleAndOldHandlesCount() = runBlocking {
+        val id = ok(f.people.create("Mira Stone", "ms"))
+        val old = entry("Saw @ms at the market", "2026-12-01T10:00:00Z")
+        ok(f.people.rename(id, "Mira Stone", "mira"))
+        f.people.setArchived(id, true)
+        assertEquals(listOf(old), ids(SearchFilter(text = "Stone")))
+    }
+
+    @Test fun aNameMatchFoldsCaseAndAccentsAsTheIndexDoes() = runBlocking {
+        ok(f.people.create("Zoë Ñandú", "zoe"))
+        val mentioned = entry("Lunch with @zoe", "2026-12-01T10:00:00Z")
+        for (typed in listOf("nandu", "ÑANDÚ", "zoë nan")) {
+            assertEquals(listOf(mentioned), ids(SearchFilter(text = typed)), typed)
+        }
+    }
+
     @Test fun moodRangeUsesEachEntrysMood() = runBlocking {
         val awful = entry("one", "2026-12-01T10:00:00Z", Mood(-0.8, null))
         val bad = entry("two", "2026-12-02T10:00:00Z", Mood(-0.3, null))

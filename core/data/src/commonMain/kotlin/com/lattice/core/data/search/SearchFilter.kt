@@ -94,7 +94,36 @@ data class DateRange(val from: LocalDate, val to: LocalDate)
  * nothing in it.
  */
 fun matchExpression(text: String): String? =
-    searchTerms(text).takeIf { it.isNotEmpty() }?.joinToString(" ") { t -> "\"" + t.text + (if (t.prefix) "*" else "") + "\"" }
+    searchTerms(text).takeIf { it.isNotEmpty() }?.joinToString(" ") { it.match() }
+
+/** This term alone as a `MATCH` string. */
+internal fun SearchTerm.match(): String = "\"" + text + (if (prefix) "*" else "") + "\""
+
+/**
+ * Whether [term] (folded index words, its last a prefix when [prefix]) occurs in [words] (folded
+ * index words) as the index matches it: a run of words in a row, the last one only begun when a prefix.
+ */
+internal fun containsTerm(words: List<String>, term: List<String>, prefix: Boolean): Boolean =
+    term.isNotEmpty() && (0..words.size - term.size).any { i -> termFitsAt(words, i, term, prefix) }
+
+internal fun termFitsAt(words: List<String>, i: Int, term: List<String>, prefix: Boolean): Boolean =
+    i + term.size <= words.size &&
+        term.indices.all { j -> if (prefix && j == term.lastIndex) words[i + j].startsWith(term[j]) else words[i + j] == term[j] }
+
+/**
+ * For each of [text]'s [searchTerms], the people whose name holds it as the index would match it
+ * (#143): the ones a row shows by name where the text holds only their handle. [people] is each
+ * person's id and name, archived people included.
+ */
+internal fun nameMatches(text: String, people: List<Pair<Long, String>>): List<List<Long>> {
+    val terms = searchTerms(text)
+    if (terms.isEmpty()) return emptyList()
+    val names = people.map { (id, name) -> id to indexWords(name) }
+    return terms.map { t ->
+        val termWords = indexWords(t.text)
+        names.filter { (_, words) -> containsTerm(words, termWords, t.prefix) }.map { it.first }
+    }
+}
 
 /** One typed word ([prefix]) or quoted phrase, cleaned as [matchExpression] describes. */
 internal data class SearchTerm(val text: String, val prefix: Boolean)

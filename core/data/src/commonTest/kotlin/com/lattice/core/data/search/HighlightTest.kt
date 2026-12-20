@@ -143,6 +143,15 @@ class HighlightTest {
         assertEquals(listOf(11..21 to TokenKind.PERSON), h.tokens.map { it.range to it.kind })
     }
 
+    @Test fun aWordOfTheShownNameMarksThePersonToken() {
+        for (typed in listOf("haddad", "Had", "\"noor haddad\"")) {
+            val h = highlightRendered("Lunch with @noor", typed, names)
+            assertEquals(listOf(11..21), h.ranges, typed)
+        }
+        // A name the query doesn't touch stays unmarked.
+        assertEquals(emptyList(), highlightRendered("Lunch with @noor", "lunchbox", names).ranges)
+    }
+
     @Test fun plainMatchesMapAcrossTokens() {
         val h = highlightRendered("walked ~park then +work", "then", names)
         assertEquals("walked park then work", h.text)
