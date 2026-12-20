@@ -1,6 +1,10 @@
 package com.lattice.debug
 
 import android.os.Bundle
+import android.content.ClipData
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.mutableStateListOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +88,9 @@ private fun DecisionLab(client: () -> DecisionMaker) {
     var status by remember { mutableStateOf("Checking…") }
     var featureStatus by remember { mutableStateOf<Int?>(null) }
     var text by remember { mutableStateOf(SAMPLES.first()) }
-    var output by remember { mutableStateOf("") }
+    // Every run this session, oldest first, as Markdown ready to paste back (round 4).
+    val runs = remember { mutableStateListOf<String>() }
+    val clipboard = LocalClipboard.current
     var busy by remember { mutableStateOf(false) }
     var perSentence by remember { mutableStateOf(false) }
 
@@ -109,16 +115,17 @@ private fun DecisionLab(client: () -> DecisionMaker) {
         if (busy) return
         busy = true
         scope.launch {
-            output = try {
+            val body = try {
                 val start = TimeSource.Monotonic.markNow()
                 val result = block()
-                "$label took ${start.elapsedNow().inWholeMilliseconds} ms\n\n$result"
+                "took ${start.elapsedNow().inWholeMilliseconds} ms\n\n$result"
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                "$label failed: ${e.describe()}"
+                "failed: ${e.describe()}"
             } finally {
                 busy = false
             }
+            runs += "## ${runs.size + 1}. $label\n```\n$body\n```"
         }
     }
 
@@ -165,10 +172,20 @@ private fun DecisionLab(client: () -> DecisionMaker) {
             Switch(checked = perSentence, onCheckedChange = { perSentence = it })
             Text("Per sentence")
         }
-        Button(onClick = { run("Decide") { decide(client(), text, perSentence) } }, enabled = !busy && text.isNotBlank()) {
+        Button(onClick = { run("Decide: ${sampleName(text)}, ${if (perSentence) "per sentence" else "whole entry"}") { decide(client(), text, perSentence) } }, enabled = !busy && text.isNotBlank()) {
             Text(if (busy) "Working…" else "Decide")
         }
-        SelectionContainer { Text(output, style = MaterialTheme.typography.bodyMedium) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = runs.isNotEmpty(),
+                onClick = {
+                    val all = "# $ROUND\n\n" + runs.joinToString("\n\n")
+                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Decisions lab", all))) }
+                },
+            ) { Text("Copy all (${runs.size})") }
+            OutlinedButton(onClick = { runs.clear() }, enabled = runs.isNotEmpty() && !busy) { Text("Clear") }
+        }
+        SelectionContainer { Text(runs.joinToString("\n\n"), style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -208,7 +225,7 @@ private suspend fun decide(client: DecisionMaker, text: String, perSentence: Boo
 }
 
 private fun routeRequest(text: String, withMood: Boolean) = decisionRequest(text) {
-    for ((id, question) in ROUTES) booleanQuestion(id, question, "Yes", "No", THRESHOLD)
+    for (r in ROUTES) booleanQuestion(r.id, r.question, r.yes, r.no, THRESHOLD)
     if (withMood) scoreQuestion("mood", "How positive is the writer's mood?") { MOODS.forEach { level(it) } }
 }
 
@@ -227,13 +244,36 @@ private fun BooleanResult.line(): String {
 
 private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
 
-/** Round 3: short questions, one idea each (a long list in one question scored far lower). */
+private const val ROUND = "Decisions lab, round 4: labelled answers"
+
+private data class Route(val id: String, val question: String, val yes: String, val no: String)
+
+/**
+ * Round 4: each answer is described, as round 1's 90% question was (rounds 2 and 3 used bare "Yes"/"No").
+ * The date question is round 3's, the keep-in-touch one round 2's, which were the cleanest.
+ */
 private val ROUTES = listOf(
-    "person_detail" to "Does this tell something about another person?",
-    "date" to "Does this mention a birthday, anniversary or other date for someone?",
-    "gift" to "Does this mention something another person wants or would love?",
-    "keep_in_touch" to "Does the writer miss someone or want to see or call them more?",
+    Route(
+        "person_detail", "Does this entry state a fact about another person, not only about the writer?",
+        "Yes, it says something about another person", "No, only about the writer or what happened",
+    ),
+    Route(
+        "date", "Does this mention a birthday, anniversary or other date for someone?",
+        "Yes, it names a date or day that matters to someone", "No date that matters to anyone",
+    ),
+    Route(
+        "gift", "Does this entry hint at a gift idea for another person?",
+        "Yes, it says what someone wants, loves or would like to try", "No, nothing someone would like to receive",
+    ),
+    Route(
+        "keep_in_touch", "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
+        "Yes, the writer misses someone or hasn't seen them lately", "No, nobody is missed",
+    ),
 )
+
+/** "sample 3" for an unchanged sample, else the start of the text. */
+private fun sampleName(text: String): String =
+    SAMPLES.indexOf(text).let { i -> if (i >= 0) "sample ${i + 1}" else "custom \"${text.take(40)}${if (text.length > 40) "…" else ""}\"" }
 
 private val MOODS = listOf("very negative", "negative", "neutral", "positive", "very positive")
 
