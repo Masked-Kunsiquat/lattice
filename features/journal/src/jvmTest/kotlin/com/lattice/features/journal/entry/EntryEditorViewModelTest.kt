@@ -22,6 +22,7 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.english
 import com.lattice.features.journal.moment.SaveMoments
+import com.lattice.features.journal.timeline.composer.composerTextCut
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
@@ -386,6 +387,20 @@ class EntryEditorViewModelTest {
         assertEquals("Walked @sam", s.text)
         assertEquals(Mood(Face.GOOD.valence, null), s.mood)
         assertTrue(s.isDirty)
+    }
+
+    /** The longest text the composer keeps, handed over: its draft is kept, so a kill in the editor loses nothing. */
+    @Test fun aHandOffAtTheComposersCapComesBackAfterAKill() {
+        val text = "a".repeat(DRAFT_TEXT_CAP).let { it.take(composerTextCut(it)) }
+        val handle = SavedStateHandle()
+        val first = editor(handle)
+        first.load(null, text, Face.AWFUL)
+        first.loaded()
+        awaitSaved(handle, EDITOR_DRAFT_KEY) { it != null }
+
+        val second = editor(handle)
+        second.load(null, text, Face.AWFUL)
+        assertEquals(text, second.loaded().text)
     }
 
     @Test fun aRestoredDraftWinsOverHandedText() {

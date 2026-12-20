@@ -16,6 +16,9 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
+import com.lattice.features.journal.entry.EditorDraft
+import com.lattice.core.data.mood.Mood
+import kotlin.time.Instant
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -134,7 +137,11 @@ class ComposerTest {
     }
 
     /** The longest the saved draft can be for [text], over every face. */
-    private fun encodedLength(text: String) = Face.entries.maxOf { ComposerDraft.of(text, it).encode().length }
+    /** What the composer measures: its own draft or the editor's after a hand-off, whichever is longer. */
+    private fun encodedLength(text: String) = maxOf(
+        Face.entries.maxOf { ComposerDraft.of(text, it).encode().length },
+        Face.entries.maxOf { EditorDraft.of(text, Mood(it.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length },
+    )
 
     /** A huge paste is cut so the ENCODED draft still fits the cap (the view model stops saving past it). */
     @Test fun aPasteIsCutSoTheEncodedDraftFits() = runComposeUiTest {
@@ -156,6 +163,20 @@ class ComposerTest {
             val n = encodedLength(box.text.toString())
             assertTrue(n <= DRAFT_TEXT_CAP, "encoded $n")
             assertTrue(n >= DRAFT_TEXT_CAP - 6, "encoded $n is cut too short")
+        }
+    }
+
+    /**
+     * ↗ hands the text to the editor, whose saved draft is a little longer (a time and an energy field).
+     * What the composer keeps must fit there too, or a kill in the editor loses it (CodeRabbit on #148).
+     */
+    @Test fun whatTheComposerKeepsAlsoFitsTheEditorsDraft() {
+        for (face in Face.entries) {
+            for (text in listOf("a".repeat(DRAFT_TEXT_CAP), "a\n\"".repeat(DRAFT_TEXT_CAP / 2))) {
+                val kept = text.take(composerTextCut(text))
+                val editor = EditorDraft.of(kept, Mood(face.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length
+                assertTrue(editor <= DRAFT_TEXT_CAP, "$face: the editor's draft is $editor")
+            }
         }
     }
 
