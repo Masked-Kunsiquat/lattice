@@ -74,13 +74,38 @@ class DecisionLabActivity : ComponentActivity() {
     }
 }
 
-private val SAMPLES = listOf(
-    "Had lunch with Sam. She just started a new job at the bakery and is moving to Leeds in March.",
-    "Sam's birthday is on the 14th. She keeps talking about wanting to try a pottery class.",
-    "Haven't seen Jo in months. I really miss our Sunday walks.",
-    "Slept badly, long day at work, too tired to cook. Ordered noodles.",
-    "Mum's surgery went well. Her birthday is next Friday and she wants a new gardening book. I should call her more.",
+/** An invented entry, the routes it should get ([want]) and the ones that are fine either way ([ok]). */
+private data class Case(val text: String, val want: Set<String> = emptySet(), val ok: Set<String> = emptySet())
+
+private const val PERSON = "person_detail"
+private const val DATE = "date"
+private const val GIFT = "gift"
+private const val KEEP = "keep_in_touch"
+
+private val CASES = listOf(
+    Case("Had lunch with Sam. She just started a new job at the bakery and is moving to Leeds in March.", setOf(PERSON), setOf(DATE)),
+    Case("Sam's birthday is on the 14th. She keeps talking about wanting to try a pottery class.", setOf(DATE, GIFT), setOf(PERSON)),
+    Case("Haven't seen Jo in months. I really miss our Sunday walks.", setOf(KEEP), setOf(PERSON)),
+    Case("Slept badly, long day at work, too tired to cook. Ordered noodles."),
+    Case("Mum's surgery went well. Her birthday is next Friday and she wants a new gardening book. I should call her more.", setOf(DATE, GIFT, KEEP), setOf(PERSON)),
+    Case("Today is my birthday. Treated myself to cake and a long nap."),
+    Case("I want a new pair of running shoes, mine are falling apart."),
+    Case("Gave Priya the scarf I knitted. She loved it.", setOf(PERSON), setOf(GIFT)),
+    Case("Honestly don't miss my old job at all."),
+    Case("Dentist on Tuesday at 3. Ugh."),
+    Case("Dad mentioned he's been dying to read that new biography of the astronaut.", setOf(GIFT), setOf(PERSON)),
+    Case("Marco and Lena got engaged last night! Wedding is planned for June.", setOf(PERSON, DATE)),
+    Case("It's been ages since I called Grandma. Should ring her this weekend.", setOf(KEEP), setOf(PERSON)),
+    Case("Sam said she hates surprises, so no party for her 30th.", setOf(PERSON, DATE)),
+    Case("Long day. Work was fine I guess. Talked to nobody really."),
+    Case("Jo is moving to Berlin next month, the leaving drinks are on the 28th.", setOf(DATE), setOf(PERSON)),
+    Case("My sister is due in April! I'm going to be an aunt.", setOf(DATE, PERSON)),
+    Case("Coffee with @kim. She's training for a marathon and swears by oat milk.", setOf(PERSON), setOf(GIFT)),
+    Case("Bought myself flowers. No reason, just felt like it."),
+    Case("@leo keeps saying he wants to learn guitar.", setOf(PERSON), setOf(GIFT)),
 )
+
+private val SAMPLES = CASES.map { it.text }
 
 @Composable
 private fun DecisionLab(client: () -> DecisionMaker) {
@@ -161,6 +186,7 @@ private fun DecisionLab(client: () -> DecisionMaker) {
                 ) { Text("Download") }
             }
             OutlinedButton(onClick = { run("Warm-up") { client().warmup(); "Warmed up" } }, enabled = !busy) { Text("Warm up") }
+            Button(onClick = { run("Run all ${CASES.size} entries") { runAll(client()) } }, enabled = !busy) { Text("Run all") }
         }
 
         Text("Samples (invented)", style = MaterialTheme.typography.labelLarge)
@@ -199,7 +225,7 @@ private suspend fun decide(client: DecisionMaker, text: String, perSentence: Boo
         val routes = response.results.filterIsInstance<BooleanResult>()
         val mood = response.results.filterIsInstance<ScoreResult>().firstOrNull()
         return buildString {
-            appendLine("Routes: ${routes.yesList()}")
+            appendLine("Verdict (gate + thresholds): ${verdict(routes, text).joinToString(", ").ifEmpty { "none" }}")
             routes.sortedByDescending { it.probabilityTrue }.forEach { appendLine("  ${it.line()}") }
             if (mood != null) {
                 appendLine()
@@ -225,7 +251,7 @@ private suspend fun decide(client: DecisionMaker, text: String, perSentence: Boo
 }
 
 private fun routeRequest(text: String, withMood: Boolean) = decisionRequest(text) {
-    for (r in ROUTES) booleanQuestion(r.id, r.question, r.yes, r.no, THRESHOLD)
+    for (r in ROUTES) booleanQuestion(r.id, r.question, r.yes, r.no, r.threshold)
     if (withMood) scoreQuestion("mood", "How positive is the writer's mood?") { MOODS.forEach { level(it) } }
 }
 
@@ -244,32 +270,74 @@ private fun BooleanResult.line(): String {
 
 private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
 
-private const val ROUND = "Decisions lab, round 4: labelled answers"
+private const val ROUND = "Decisions lab, round 5: person gate, per-route thresholds, upcoming events"
 
-private data class Route(val id: String, val question: String, val yes: String, val no: String)
+private data class Route(val id: String, val question: String, val yes: String, val no: String, val threshold: Float)
 
-/**
- * Round 4: each answer is described, as round 1's 90% question was (rounds 2 and 3 used bare "Yes"/"No").
- * The date question is round 3's, the keep-in-touch one round 2's, which were the cleanest.
- */
+/** Round 5: round 4's labelled questions; the date question names upcoming events; each route has its own threshold. */
 private val ROUTES = listOf(
     Route(
-        "person_detail", "Does this entry state a fact about another person, not only about the writer?",
-        "Yes, it says something about another person", "No, only about the writer or what happened",
+        PERSON, "Does this entry state a fact about another person, not only about the writer?",
+        "Yes, it says something about another person", "No, only about the writer or what happened", 0.5f,
     ),
     Route(
-        "date", "Does this mention a birthday, anniversary or other date for someone?",
-        "Yes, it names a date or day that matters to someone", "No date that matters to anyone",
+        DATE, "Does this mention a birthday, anniversary or upcoming event for someone else, like a wedding, a move, a trip or a baby due?",
+        "Yes, it names a date or event that matters to someone else", "No date or event that matters to anyone else", 0.5f,
     ),
     Route(
-        "gift", "Does this entry hint at a gift idea for another person?",
-        "Yes, it says what someone wants, loves or would like to try", "No, nothing someone would like to receive",
+        GIFT, "Does this entry hint at a gift idea for another person?",
+        "Yes, it says what someone wants, loves or would like to try", "No, nothing someone would like to receive", 0.6f,
     ),
     Route(
-        "keep_in_touch", "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
-        "Yes, the writer misses someone or hasn't seen them lately", "No, nobody is missed",
+        KEEP, "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
+        "Yes, the writer misses someone or hasn't seen them lately", "No, nobody is missed", 0.6f,
     ),
 )
+
+/** Gift between this and its threshold is "maybe": the extraction step would decide. */
+private const val MAYBE = 0.4f
+
+/**
+ * The routes an entry gets: each over its own threshold, and every route but person detail only when the
+ * entry is about someone else (person detail at or over its threshold, or an @mention in the text).
+ */
+private fun verdict(results: List<BooleanResult>, text: String): Set<String> {
+    val p = results.associate { it.questionId to it.probabilityTrue }
+    val aboutSomeone = (p[PERSON] ?: 0f) >= ROUTES.first { it.id == PERSON }.threshold || '@' in text
+    return ROUTES.filter { r -> (p[r.id] ?: 0f) >= r.threshold && (r.id == PERSON || aboutSomeone) }.map { it.id }.toSet()
+}
+
+private fun List<BooleanResult>.compact(): String =
+    ROUTES.joinToString("  ") { r -> "${r.id.take(6)} ${(firstOrNull { it.questionId == r.id }?.probabilityTrue ?: 0f).pct()}" }
+
+private suspend fun runAll(client: DecisionMaker): String {
+    var right = 0
+    val misses = mutableMapOf<String, Int>()
+    val extras = mutableMapOf<String, Int>()
+    val lines = CASES.mapIndexed { i, c ->
+        val results = client.decide(routeRequest(c.text, withMood = false)).results.filterIsInstance<BooleanResult>()
+        val got = verdict(results, c.text)
+        val missing = c.want - got
+        val extra = got - c.want - c.ok
+        missing.forEach { misses[it] = (misses[it] ?: 0) + 1 }
+        extra.forEach { extras[it] = (extras[it] ?: 0) + 1 }
+        val ok = missing.isEmpty() && extra.isEmpty()
+        if (ok) right++
+        val mark = if (ok) "OK  " else "MISS"
+        val detail = buildString {
+            if (missing.isNotEmpty()) append(" missing ${missing.joinToString(",")}")
+            if (extra.isNotEmpty()) append(" extra ${extra.joinToString(",")}")
+        }
+        "$mark ${i + 1}. ${c.text.take(42)}${if (c.text.length > 42) "…" else ""}\n     got ${got.joinToString(",").ifEmpty { "none" }}$detail\n     ${results.compact()}"
+    }
+    return buildString {
+        appendLine("Right: $right of ${CASES.size}")
+        if (misses.isNotEmpty()) appendLine("Missed: " + misses.entries.joinToString { "${it.key} ×${it.value}" })
+        if (extras.isNotEmpty()) appendLine("Extra: " + extras.entries.joinToString { "${it.key} ×${it.value}" })
+        appendLine()
+        append(lines.joinToString("\n"))
+    }
+}
 
 /** "sample 3" for an unchanged sample, else the start of the text. */
 private fun sampleName(text: String): String =
