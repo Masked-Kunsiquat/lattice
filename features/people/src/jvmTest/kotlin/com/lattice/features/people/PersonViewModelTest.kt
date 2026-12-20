@@ -139,16 +139,20 @@ class PersonViewModelTest {
         create("Sam", "sam")
         val alex = create("Alex", "alex")
         vm.open(alex)
-        vm.save("Alex", "sam") { }
+        val answer = CompletableDeferred<Boolean>()
+        vm.save("Alex", "sam") { answer.complete(it) }
         assertEquals(EditError.HandleTaken, await { vm.editError.first { it != null } })
+        assertEquals(false, await { answer.await() })
     }
 
     // Validation is pure and runs before any repository call, so no person needs to exist: the id
     // is never looked up and the error is set synchronously.
     @Test fun blankNameIsInvalid() {
         vm.open(1L)
-        vm.save("  ", "alex") { }
+        var answer: Boolean? = null
+        vm.save("  ", "alex") { answer = it }
         assertEquals(EditError.InvalidName, vm.editError.value)
+        assertEquals(false, answer)
     }
 
     @Test fun tabsSeparateWithFromMentioned() {
@@ -168,11 +172,27 @@ class PersonViewModelTest {
         vm.open(sam)
         // The callback runs on the save's own thread, after the state the test waits for.
         val saved = CompletableDeferred<Unit>()
-        vm.save("Samuel", "samuel") { saved.complete(Unit) }
+        vm.save("Samuel", "samuel") { if (it) saved.complete(Unit) }
         val s = await { vm.state.first { it.page?.person?.displayName == "Samuel" } }
         assertEquals(listOf("samuel", "sam"), s.page!!.handles.map { it.handle })
         await { saved.await() }
         assertNull(vm.editError.value)
+    }
+
+    /**
+     * A rename confirmed while an earlier one still runs (Cancel, reopen, Save) lands after it, so the last
+     * name confirmed is the one kept. A guard: Room already queues these writes in order, so this passed
+     * before the renames were serialized too.
+     */
+    @Test fun renamesLandInTheOrderTheyWereConfirmed() {
+        val sam = create("Sam", "sam")
+        vm.open(sam)
+        val first = CompletableDeferred<Boolean>()
+        val second = CompletableDeferred<Boolean>()
+        vm.save("Samuel", "sam") { first.complete(it) }
+        vm.save("Sammy", "sam") { second.complete(it) }
+        await { first.await() && second.await() }
+        assertEquals("Sammy", await { vm.state.first { it.page?.person?.displayName == "Sammy" } }.page!!.person.displayName)
     }
 
     @Test fun renameToOwnCurrentHandleSucceeds() {

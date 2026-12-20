@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +63,7 @@ private fun EditError.message(): String = when (this) {
 }
 
 /**
- * Add or edit a person. The handle follows the name until the user types in it (an edit starts
+ * Add or edit a person. While [saving], nothing in it can change and Save waits; Cancel still works. The handle follows the name until the user types in it (an edit starts
  * with the handle already "edited", so it is never overwritten).
  */
 @Composable
@@ -74,6 +75,7 @@ fun PersonEditDialog(
     onChange: () -> Unit,
     onSave: (name: String, handle: String) -> Unit,
     onDismiss: () -> Unit,
+    saving: Boolean = false,
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var handle by rememberSaveable { mutableStateOf(initialHandle) }
@@ -94,7 +96,8 @@ fun PersonEditDialog(
                     singleLine = true,
                     isError = error == EditError.InvalidName,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    modifier = Modifier.fillMaxWidth(),
+                    readOnly = saving,
+                    modifier = Modifier.fillMaxWidth().testTag("person-name"),
                 )
                 OutlinedTextField(
                     value = handle,
@@ -107,7 +110,8 @@ fun PersonEditDialog(
                     prefix = { Text("@") },
                     singleLine = true,
                     isError = error == EditError.InvalidHandle || error == EditError.HandleTaken,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    readOnly = saving,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("person-handle"),
                 )
                 error?.let {
                     Text(
@@ -120,7 +124,7 @@ fun PersonEditDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, handle) }, enabled = name.isNotBlank() && handle.isNotBlank()) { Text(stringResource(Res.string.save)) }
+            TextButton(onClick = { onSave(name, handle) }, enabled = !saving && name.isNotBlank() && handle.isNotBlank()) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )

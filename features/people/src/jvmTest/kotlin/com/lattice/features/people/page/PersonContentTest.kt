@@ -174,6 +174,25 @@ class PersonContentTest {
         onNodeWithTag("detail-text").assertDoesNotExist()
     }
 
+    /** A rename that finishes after a rotation closes the restored dialog (#141). */
+    @Test fun aRenameFinishingAfterRecreationClosesTheRestoredDialog() = runComposeUiTest {
+        val recreation = Recreation()
+        val parked = mutableListOf<(Boolean) -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { parked += onDone }
+        }
+        showPerson(state(), actions, recreation = recreation)
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithText("Edit").performClick()
+        onNodeWithTag("person-name").performTextReplacement("Samuel")
+        onNodeWithText("Save").performClick()
+        recreation.recreate(this)
+        onNodeWithText("Edit person").assertExists()
+        onNodeWithText("Save").assertIsNotEnabled()
+        runOnIdle { parked.single()(true) }
+        onNodeWithText("Edit person").assertDoesNotExist()
+    }
+
     @Test fun aLateSaveDoesNotCloseALaterDialog() = runComposeUiTest {
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {

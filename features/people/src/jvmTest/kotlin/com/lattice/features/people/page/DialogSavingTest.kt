@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +20,7 @@ import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.people.PersonEditDialog
 import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -75,6 +77,48 @@ class DialogSavingTest {
         dialog { StayInTouchDialog("Sam", StayInTouchView(3, null, LocalDate(2026, 12, 19), false), null, {}, {}, saving = true) }
         onNodeWithTag("touch-off").assertIsNotEnabled()
         onNodeWithTag("touch-save").assertIsNotEnabled()
+    }
+
+    @Test fun aRenameWaits() = runComposeUiTest {
+        dialog { PersonEditDialog("Edit person", "Sam", "sam", null, {}, { _, _ -> }, {}, saving = true) }
+        onNodeWithTag("person-name").assertTakesNoText()
+        onNodeWithTag("person-handle").assertTakesNoText()
+        onNodeWithText("Save").assertIsNotEnabled()
+        onNodeWithText("Cancel").assertIsEnabled()
+    }
+
+    private fun ComposeUiTest.openRename() {
+        onNodeWithContentDescription("More").performClick()
+        onNodeWithText("Edit").performClick()
+    }
+
+    /** The rename waits for its save too, so a name typed meanwhile is never dropped when it closes (#141). */
+    @Test fun theRenameWaitsForItsSave() = runComposeUiTest {
+        val parked = mutableListOf<(Boolean) -> Unit>()
+        val actions = object : PersonActions by RecordingActions() {
+            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { parked += onDone }
+        }
+        showPerson(state(), actions)
+        openRename()
+        onNodeWithTag("person-name").performTextReplacement("Samuel")
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Save").assertIsNotEnabled()
+        onNodeWithTag("person-name").assertTakesNoText()
+        runOnIdle { parked.single()(true) }
+        onNodeWithText("Edit person").assertDoesNotExist()
+    }
+
+    /** A rename that fails (a taken handle, say) unlocks the dialog to try again. */
+    @Test fun aFailedRenameUnlocksTheDialog() = runComposeUiTest {
+        val actions = object : PersonActions by RecordingActions() {
+            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { onDone(false) }
+        }
+        showPerson(state(), actions)
+        openRename()
+        onNodeWithText("Save").performClick()
+        onNodeWithText("Edit person").assertExists()
+        onNodeWithText("Save").assertIsEnabled()
+        onNodeWithTag("person-name").performTextReplacement("Still editable")
     }
 
     /** The page knows which dialog's save is running: its Save waits until the write answers. */

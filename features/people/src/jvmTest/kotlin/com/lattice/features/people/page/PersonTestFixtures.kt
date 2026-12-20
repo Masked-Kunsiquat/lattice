@@ -106,7 +106,7 @@ internal val BIRTHDAY = PersonDateView(PersonDate(1, 1, "Birthday", 3, 14, 1990,
 /** Records every call; [givenBefore] answers with [given]. Relationship and touch actions succeed. */
 internal class RecordingActions(private val given: List<String> = emptyList()) : PersonActions {
     val calls = mutableListOf<String>()
-    override fun save(name: String, handle: String, onSaved: () -> Unit) { calls += "save($name,$handle)" }
+    override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { calls += "save($name,$handle)" }
     override fun clearEditError() {}
     override fun setArchived(archived: Boolean) { calls += "setArchived($archived)" }
     override fun delete() { calls += "delete" }
