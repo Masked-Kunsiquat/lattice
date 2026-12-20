@@ -188,4 +188,20 @@ class ComposerTest {
         }
         assertEquals(3, onAllNodesWithText("Mira", substring = true).fetchSemanticsNodes().size)
     }
+
+    /** Picking a suggestion edits the box without the cut, so it must not push the draft past its budget. */
+    @Test fun aSuggestionThatWouldOverflowTheBudgetIsNotInserted() = runComposeUiTest {
+        val noor = PersonSummary(2, "Noor Haddad", "noor", lastWith = null)
+        val budget = DRAFT_TEXT_CAP - encodedLength("")
+        val text = "a".repeat(budget - 4) + " @no"
+        val box = TextFieldState(text, TextRange(text.length))
+        setContent {
+            LatticeTheme { Composer(ComposerUiState(text = text, people = listOf(noor)), box, onFace = {}, onSend = {}, onOpen = {}) }
+        }
+        onNodeWithText("Noor Haddad  @noor").performClick()
+        runOnIdle {
+            assertEquals(text, box.text.toString())
+            assertTrue(encodedLength(box.text.toString()) <= DRAFT_TEXT_CAP)
+        }
+    }
 }

@@ -67,9 +67,14 @@ internal fun Composer(
                     // Bounds from now, not from the last composition: a keystroke may have come in between.
                     val word = atWord(textState) ?: return@PersonSuggestionRows
                     val insert = "@${person.handle} "
-                    textState.edit {
-                        replace(word.start, word.end, insert)
-                        selection = TextRange(word.start + insert.length)
+                    // edit {} skips the input transformation, so the budget is checked here: no room, no insert.
+                    val text = textState.text
+                    val proposed = StringBuilder(text.length + insert.length).append(text, 0, word.start).append(insert).append(text, word.end, text.length)
+                    if (composerTextCut(proposed) == proposed.length) {
+                        textState.edit {
+                            replace(word.start, word.end, insert)
+                            selection = TextRange(word.start + insert.length)
+                        }
                     }
                 })
             }
