@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.genai.common.DownloadStatus
@@ -84,6 +86,7 @@ private fun DecisionLab(client: () -> DecisionMaker) {
     var text by remember { mutableStateOf(SAMPLES.first()) }
     var output by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var perSentence by remember { mutableStateOf(false) }
 
     suspend fun refresh() {
         status = try {
@@ -158,47 +161,78 @@ private fun DecisionLab(client: () -> DecisionMaker) {
             SAMPLES.forEachIndexed { i, s -> OutlinedButton(onClick = { text = s }) { Text("${i + 1}") } }
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Entry") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-        Button(onClick = { run("Decide") { decide(client(), text) } }, enabled = !busy && text.isNotBlank()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(checked = perSentence, onCheckedChange = { perSentence = it })
+            Text("Per sentence")
+        }
+        Button(onClick = { run("Decide") { decide(client(), text, perSentence) } }, enabled = !busy && text.isNotBlank()) {
             Text(if (busy) "Working…" else "Decide")
         }
         SelectionContainer { Text(output, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
-private suspend fun decide(client: DecisionMaker, text: String): String {
-    // One yes/no per route (round 2): an entry can need two kinds of help, and "none" is every answer
-    // being no. A forced choice picked a route even for an entry only about the writer.
-    val request = decisionRequest(text) {
-        for ((id, question) in ROUTES) {
-            booleanQuestion(id, question, "Yes", "No")
-        }
-        scoreQuestion("mood", "How positive is the writer's mood in this entry?") {
-            MOODS.forEach { level(it) }
-        }
-    }
-    val response = client.decide(request)
-    val routes = response.results.filterIsInstance<BooleanResult>()
-    val yes = routes.filter { it.value }.joinToString(", ") { it.questionId }.ifEmpty { "none" }
-    val mood = response.results.filterIsInstance<ScoreResult>().firstOrNull()
-    return buildString {
-        appendLine("Routes: $yes")
-        routes.sortedByDescending { it.probabilityTrue }.forEach { r ->
-            appendLine("  ${r.questionId}: ${if (r.value) "yes" else "no"}, p(yes) ${r.probabilityTrue.pct()}, confidence ${r.confidence.pct()}")
-        }
-        if (mood != null) {
-            appendLine()
-            // The level is counted from 0.
-            appendLine("Mood: ${MOODS.getOrElse(mood.mostLikelyLevel) { "?" }} (${mood.mostLikelyLevel + 1} of 5, confidence ${mood.confidence.pct()})")
-            append("  ").append(MOODS.zip(mood.probabilities).joinToString("  ") { (m, p) -> "$m ${p.pct()}" })
+/** Round 3: yes at or above this, and "not sure" within [UNSURE] of the middle. Leans to yes: a later step re-checks. */
+private const val THRESHOLD = 0.4f
+private const val UNSURE = 0.1f
+
+private suspend fun decide(client: DecisionMaker, text: String, perSentence: Boolean): String {
+    if (!perSentence) {
+        val response = client.decide(routeRequest(text, withMood = true))
+        val routes = response.results.filterIsInstance<BooleanResult>()
+        val mood = response.results.filterIsInstance<ScoreResult>().firstOrNull()
+        return buildString {
+            appendLine("Routes: ${routes.yesList()}")
+            routes.sortedByDescending { it.probabilityTrue }.forEach { appendLine("  ${it.line()}") }
+            if (mood != null) {
+                appendLine()
+                // The level is counted from 0.
+                appendLine("Mood: ${MOODS.getOrElse(mood.mostLikelyLevel) { "?" }} (${mood.mostLikelyLevel + 1} of 5)")
+                append("  ").append(MOODS.zip(mood.probabilities).joinToString("  ") { (m, p) -> "$m ${p.pct()}" })
+            }
         }
     }
+    val sentences = SENTENCE_END.split(text.trim()).map { it.trim() }.filter { it.isNotEmpty() }
+    val all = mutableListOf<BooleanResult>()
+    val lines = sentences.mapIndexed { i, sentence ->
+        val start = TimeSource.Monotonic.markNow()
+        val routes = client.decide(routeRequest(sentence, withMood = false)).results.filterIsInstance<BooleanResult>()
+        all += routes
+        val ms = start.elapsedNow().inWholeMilliseconds
+        "${i + 1}. \"${sentence.take(48)}${if (sentence.length > 48) "…" else ""}\" ($ms ms)\n   ${routes.yesList()}" +
+            routes.filter { it.probabilityTrue >= THRESHOLD - UNSURE }.sortedByDescending { it.probabilityTrue }
+                .joinToString("") { "\n     ${it.line()}" }
+    }
+    val union = all.filter { it.probabilityTrue >= THRESHOLD }.map { it.questionId }.distinct()
+    return "Routes over the entry: ${union.joinToString(", ").ifEmpty { "none" }}\n\n" + lines.joinToString("\n\n")
 }
 
+private fun routeRequest(text: String, withMood: Boolean) = decisionRequest(text) {
+    for ((id, question) in ROUTES) booleanQuestion(id, question, "Yes", "No", THRESHOLD)
+    if (withMood) scoreQuestion("mood", "How positive is the writer's mood?") { MOODS.forEach { level(it) } }
+}
+
+private fun List<BooleanResult>.yesList(): String =
+    filter { it.probabilityTrue >= THRESHOLD }.joinToString(", ") { it.questionId }.ifEmpty { "none" }
+
+private fun BooleanResult.line(): String {
+    val p = probabilityTrue
+    val verdict = when {
+        p >= THRESHOLD + UNSURE -> "yes"
+        p >= THRESHOLD - UNSURE -> "not sure"
+        else -> "no"
+    }
+    return "$questionId: $verdict, p(yes) ${p.pct()}"
+}
+
+private val SENTENCE_END = Regex("(?<=[.!?])\\s+|\\n+")
+
+/** Round 3: short questions, one idea each (a long list in one question scored far lower). */
 private val ROUTES = listOf(
-    "person_detail" to "Does this entry say something about another person: what they like or dislike, their family, work, health or plans?",
-    "date" to "Does this entry mention a date worth remembering for another person, such as a birthday, anniversary, move or event?",
-    "gift" to "Does this entry hint at a gift idea for another person: something they want, love or want to try?",
-    "keep_in_touch" to "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
+    "person_detail" to "Does this tell something about another person?",
+    "date" to "Does this mention a birthday, anniversary or other date for someone?",
+    "gift" to "Does this mention something another person wants or would love?",
+    "keep_in_touch" to "Does the writer miss someone or want to see or call them more?",
 )
 
 private val MOODS = listOf("very negative", "negative", "neutral", "positive", "very positive")
