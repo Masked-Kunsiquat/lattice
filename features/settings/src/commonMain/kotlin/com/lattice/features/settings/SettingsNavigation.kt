@@ -7,6 +7,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import com.lattice.features.settings.licences.LicenceScreen
+import com.lattice.features.settings.licences.LicenceSource
+import com.lattice.features.settings.licences.LicencesScreen
 import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.features.settings.daylio.DaylioImportDestination
 import com.lattice.features.settings.daylio.DaylioImportScreen
@@ -38,6 +42,14 @@ object SuggestionsDestination
 @Serializable
 object DataDestination
 
+/** The open-source licences (#134). */
+@Serializable
+object LicencesDestination
+
+/** One library's licence texts, by its id in the licence list. */
+@Serializable
+data class LicenceDestination(val id: String)
+
 /**
  * The Settings tab and its pages. [documents] is null where there are no file pickers (export and
  * import are then disabled). [onImportCompleted] runs after the database was replaced; the
@@ -61,8 +73,11 @@ fun NavGraphBuilder.settingsGraph(
         val stopped by remember {
             koin.getOrNull<AutoBackupSettings>()?.let { backupStoppedFlow(it, koin.get<AppClock>(), resumes) } ?: flowOf(false)
         }.collectAsState(false)
+        // The licence list is generated into the Android build; elsewhere the row is hidden.
+        val licences = koin.getOrNull<LicenceSource>() != null
         SettingsScreen(
             backupsStopped = stopped,
+            onLicences = if (licences) ({ navController.navigate(LicencesDestination) }) else null,
             onTrackerBoard = { navController.navigate(TrackerBoardDestination) },
             onData = { navController.navigate(DataDestination) },
             onReminders = { navController.navigate(RemindersDestination) },
@@ -89,6 +104,12 @@ fun NavGraphBuilder.settingsGraph(
             onBack = { navController.popBackStack() },
             onDaylioImport = if (daylio) ({ navController.navigate(DaylioImportDestination) }) else null,
         )
+    }
+    composable<LicencesDestination> {
+        LicencesScreen(onOpen = { navController.navigate(LicenceDestination(it)) }, onBack = { navController.popBackStack() })
+    }
+    composable<LicenceDestination> { entry ->
+        LicenceScreen(id = entry.toRoute<LicenceDestination>().id, onBack = { navController.popBackStack() })
     }
     composable<DaylioImportDestination> {
         DaylioImportScreen(

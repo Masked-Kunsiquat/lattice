@@ -1,6 +1,7 @@
 package com.lattice.features.settings.di
 
 import com.lattice.features.settings.DataViewModel
+import com.lattice.features.settings.licences.LicencesViewModel
 import com.lattice.features.settings.NoPhotoRecoveryPending
 import com.lattice.features.settings.PhotoRecoveryNotice
 import com.lattice.features.settings.PhotoRecoveryStatus
@@ -18,6 +19,8 @@ val settingsModule = module {
     viewModelOf(::DataViewModel)
     viewModelOf(::SuggestionsViewModel)
     viewModelOf(::RemindersViewModel)
+    // LicenceSource is bound on Android only; the licence pages are reachable only there.
+    viewModelOf(::LicencesViewModel)
     // ZipWalker is bound on Android only; elsewhere the Daylio import is hidden.
     viewModel { DaylioImportViewModel(get(), get(), getOrNull<ZipWalker>()) }
     // One per process: the start-up "photos not restored yet" notice is shown once.

@@ -4,6 +4,19 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.aboutlibraries.android)
+}
+
+// The open-source licences screen (#134): each variant's dependencies are written to res/raw at build
+// time, so the list can't fall out of date. Never online: no licence or funding lookups.
+aboutLibraries {
+    offlineMode = true
+    collect {
+        // Material Symbols (not a dependency) and the licence texts, which an offline build cannot fetch.
+        configPath = file("aboutlibraries")
+        fetchRemoteLicense = false
+        fetchRemoteFunding = false
+    }
 }
 
 // Signing credentials, resolved in priority order:
@@ -100,6 +113,26 @@ androidComponents {
         tasks.matching { it.name == "assemble$taskSuffix" }.configureEach { finalizedBy(copyApk) }
     }
 }
+
+// Every licence a release dependency names must carry its full text (#134: Apache 2.0 section 4(a)),
+// except the terms that are links rather than licences. A new licence fails the build here until its
+// text is added under app/aboutlibraries/licenses/. Runs with `lint` and `check`.
+val checkLicenceTexts = tasks.register("checkLicenceTexts") {
+    val export = layout.buildDirectory.file("generated/aboutLibraries/release/res/raw/aboutlibraries.json")
+    // Google's ML Kit and Android SDK terms: links, not open-source licences.
+    val termsOnly = setOf("ASDKL", "9962f44671a86e167c028415c7e21548")
+    dependsOn("prepareLibraryDefinitionsRelease")
+    inputs.file(export)
+    doLast {
+        @Suppress("UNCHECKED_CAST")
+        val data = groovy.json.JsonSlurper().parse(export.get().asFile) as Map<String, Any?>
+        val licences = data["licenses"] as Map<String, Map<String, Any?>>
+        val used = (data["libraries"] as List<Map<String, Any?>>).flatMap { it["licenses"] as List<String> }.toSet()
+        val missing = used.filter { id -> id !in termsOnly && (licences[id]?.get("content") as? String).isNullOrBlank() }
+        check(missing.isEmpty()) { "Licences with no bundled text: $missing. Add each under app/aboutlibraries/licenses/." }
+    }
+}
+tasks.matching { it.name == "lint" || it.name == "check" }.configureEach { dependsOn(checkLicenceTexts) }
 
 kotlin {
     compilerOptions {

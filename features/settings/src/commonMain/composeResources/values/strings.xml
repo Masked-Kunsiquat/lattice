@@ -20,6 +20,10 @@
     <string name="settings_data">Data</string>
     <string name="settings_backups_stopped">Backups stopped</string>
     <string name="settings_data_summary">Export or import everything</string>
+    <string name="licences_title">Open-source licences</string>
+    <string name="settings_licences_summary">The libraries Lattice is built with</string>
+    <string name="licences_failed">The licences couldn't be read.</string>
+    <string name="licences_full_terms">Full terms: %1$s</string>
     <string name="photo_recovery_title">Photos not restored yet</string>
     <string name="photo_recovery_text">Some photos from your last import are still being restored. Restart Lattice to try again.</string>
     <string name="ok">OK</string>
