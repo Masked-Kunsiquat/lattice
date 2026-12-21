@@ -83,3 +83,27 @@ internal data class EditorDraft(
             saved?.let { runCatching { Json.decodeFromString(serializer(), it).also { d -> d.mood } }.getOrNull() }
     }
 }
+
+/**
+ * The longest prefix whose saved editor form fits in [DRAFT_TEXT_CAP]. Measure the encoded JSON,
+ * since quotes, newlines and control characters can expand to several characters when escaped.
+ */
+internal fun editorTextCut(text: CharSequence, mood: Mood?, occurredAt: Instant): Int {
+    fun encodedLength(prefix: CharSequence) = EditorDraft.of(prefix.toString(), mood, occurredAt).encode().length
+
+    // JSON escapes at most six characters per UTF-16 code unit. Most edits fit this cheap bound.
+    val emptyLength = encodedLength("")
+    if (text.length.toLong() * 6 + emptyLength <= DRAFT_TEXT_CAP) return text.length
+    if (encodedLength(text) <= DRAFT_TEXT_CAP) return text.length
+
+    // The encoded length grows with the prefix, so find the longest one that fits.
+    var lo = 0
+    var hi = minOf(text.length, DRAFT_TEXT_CAP)
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (encodedLength(text.subSequence(0, mid)) <= DRAFT_TEXT_CAP) lo = mid else hi = mid - 1
+    }
+    var cut = lo
+    if (cut > 0 && cut < text.length && text[cut - 1].isHighSurrogate()) cut--
+    return cut
+}

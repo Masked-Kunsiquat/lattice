@@ -1,8 +1,11 @@
 package com.lattice.features.journal.entry
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.semantics.SemanticsActions
@@ -21,6 +24,8 @@ import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /** The editor's text field: what the view model holds and what the field shows stay the same. */
@@ -73,6 +78,40 @@ class EntryEditorFieldTest {
         onNodeWithTag("entry-text").performTextInput("Walked ~park")
         waitForIdle()
         assertEquals("Walked ~park", texts.last())
+    }
+
+    @Test fun aLargePasteIsCutToTheEncodedDraftBudget() = runComposeUiTest {
+        val initial = loading.copy(loaded = true, isNew = true)
+        show(initial)
+        val paste = "a\n\"".repeat((DRAFT_TEXT_CAP + 10) / 3)
+        onNodeWithTag("entry-text").performTextInput(paste)
+        waitForIdle()
+
+        val kept = texts.last()
+        assertTrue(kept.length < paste.length)
+        assertTrue(EditorDraft.of(kept, initial.mood, initial.occurredAt).encode().length <= DRAFT_TEXT_CAP)
+        assertTrue(kept.startsWith("a\n\""))
+    }
+
+    @Test fun theTextFieldDoesNotSaveAnotherCopyOfItsText() = runComposeUiTest {
+        val registry = SaveableStateRegistry(null) { true }
+        val state = loading.copy(loaded = true, isNew = true, text = "large draft")
+        setContent {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                LatticeTheme {
+                    EntryEditorContent(
+                        state = state,
+                        onBack = {}, onText = {}, onMood = {}, onClearMood = {}, onOccurredAt = {},
+                        onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onDelete = {}, onAddPerson = { _, _ -> },
+                        onSkipPerson = {}, onDismissPending = {},
+                    )
+                }
+            }
+        }
+        waitForIdle()
+
+        val saved = registry.performSave().orEmpty().values.joinToString()
+        assertFalse(saved.contains("large draft"), saved)
     }
 
     @Test fun theFieldIsReadOnlyWhileSaving() = runComposeUiTest {
