@@ -115,11 +115,11 @@ fun TimelineScreen(
             )
         },
     )
-    if (composer.pendingNewPeople.isNotEmpty()) {
+    if (composer.peoplePrompt.pending.isNotEmpty()) {
         UnknownHandlesSheet(
-            handles = composer.pendingNewPeople.toList(),
-            adding = composer.addingHandles,
-            errors = composer.pendingErrors,
+            handles = composer.peoplePrompt.pending.toList(),
+            adding = composer.peoplePrompt.adding,
+            errors = composer.peoplePrompt.errors,
             onAdd = composerViewModel::addPerson,
             onSkip = composerViewModel::skipPerson,
             onDismiss = composerViewModel::dismissPending,

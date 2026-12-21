@@ -75,12 +75,7 @@ data class EntryEditorUiState(
     /** The entry's id once it is saved (for a new entry, the id it was given). */
     val savedId: Long? = null,
     val deleted: Boolean = false,
-    /** Lowercase handles in the saved text that match no person; the sheet asks about each. */
-    val pendingNewPeople: Set<String> = emptySet(),
-    /** Handles whose create is running; their rows are disabled and the sheet can't be dismissed. */
-    val addingHandles: Set<String> = emptySet(),
-    /** Per-handle create failures, shown on that handle's row. */
-    val pendingErrors: Map<String, UiText> = emptyMap(),
+    val peoplePrompt: PeoplePrompt = PeoplePrompt(),
     val error: UiText? = null,
     /** What was loaded, or last saved: [isDirty] compares against it. Null until loaded. */
     val baseline: EditorBaseline? = null,
@@ -379,7 +374,7 @@ class EntryEditorViewModel(
             }
             _state.update {
                 if (unknown.isEmpty()) it.copy(saving = false, saved = true, savedId = result.data, baseline = savedAs, moment = moment)
-                else it.copy(saving = false, savedId = result.data, pendingNewPeople = unknown, pendingErrors = emptyMap(), baseline = savedAs, moment = moment)
+                else it.copy(saving = false, savedId = result.data, peoplePrompt = PeoplePrompt(pending = unknown), baseline = savedAs, moment = moment)
             }
         }
     }
@@ -388,56 +383,17 @@ class EntryEditorViewModel(
     internal var createPerson: suspend (displayName: String, handle: String) -> DataResult<Long> =
         { name, handle -> people.create(name, handle) }
 
-    /** Creates the person (which relinks earlier mentions). A failure stays on that handle's row. */
-    fun addPerson(handle: String, displayName: String) {
-        if (handle !in _state.value.pendingNewPeople) return
-        // Claim the handle atomically so a double tap can't start a second create.
-        val before = _state.getAndUpdate {
-            if (handle in it.addingHandles) it
-            else it.copy(addingHandles = it.addingHandles + handle, pendingErrors = it.pendingErrors - handle)
-        }
-        if (handle in before.addingHandles) return
-        viewModelScope.launch {
-            val failure: UiText? = try {
-                when (val r = createPerson(displayName, handle)) {
-                    is DataResult.Success -> null
-                    is DataResult.Error -> personAddError(r.throwable)
-                    DataResult.Loading -> GENERIC_ADD_ERROR
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                GENERIC_ADD_ERROR
-            } finally {
-                // Every path leaves the handle no longer in flight, so the sheet can always be dismissed.
-                _state.update { it.copy(addingHandles = it.addingHandles - handle) }
-            }
-            if (failure == null) resolve(handle)
-            else _state.update { it.copy(pendingErrors = it.pendingErrors + (handle to failure)) }
-        }
-    }
+    private val peoplePromptActions = PeoplePromptActions(
+        scope = viewModelScope,
+        change = { change -> _state.getAndUpdate { it.copy(peoplePrompt = change(it.peoplePrompt)) }.peoplePrompt },
+        onFinished = { _state.update { it.copy(saved = true) } },
+    )
 
-    /** "Not now": leaves the handle as plain text. Ignored while that handle is being added. */
-    fun skipPerson(handle: String) {
-        if (handle in _state.value.addingHandles) return
-        resolve(handle)
-    }
+    fun addPerson(handle: String, displayName: String) = peoplePromptActions.add(handle, displayName, createPerson)
 
-    /** The sheet was dismissed: "Not now" for every remaining handle, unless an add is running. */
-    fun dismissPending() {
-        if (_state.value.addingHandles.isNotEmpty()) return
-        _state.update { it.copy(pendingNewPeople = emptySet(), pendingErrors = emptyMap(), saved = true) }
-    }
+    fun skipPerson(handle: String) = peoplePromptActions.skip(handle)
 
-    private fun resolve(handle: String) = _state.update {
-        val left = it.pendingNewPeople - handle
-        it.copy(
-            pendingNewPeople = left,
-            addingHandles = it.addingHandles - handle,
-            pendingErrors = it.pendingErrors - handle,
-            saved = left.isEmpty(),
-        )
-    }
+    fun dismissPending() = peoplePromptActions.dismiss()
 
     fun delete() {
         val id = entryId ?: return

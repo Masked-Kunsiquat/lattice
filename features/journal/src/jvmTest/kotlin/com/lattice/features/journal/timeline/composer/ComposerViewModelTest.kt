@@ -240,15 +240,15 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("with @newbie")
         c.send(c.state.value.text)
-        val s = c.until { it.pendingNewPeople.isNotEmpty() }
-        assertEquals(setOf("newbie"), s.pendingNewPeople)
+        val s = c.until { it.peoplePrompt.pending.isNotEmpty() }
+        assertEquals(setOf("newbie"), s.peoplePrompt.pending)
         assertEquals("with @newbie", s.text)
         assertTrue(s.locked)
         assertNull(s.moment)
         c.addPerson("newbie", "Newbie")
         val done = c.until { it.moment != null }
         assertEquals("", done.text)
-        assertTrue(done.pendingNewPeople.isEmpty())
+        assertTrue(done.peoplePrompt.pending.isEmpty())
         assertEquals(listOf("Newbie"), entries().single().mentioned.map { it.displayName })
     }
 
@@ -256,7 +256,7 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("with @newbie")
         c.send(c.state.value.text)
-        c.until { it.pendingNewPeople.isNotEmpty() }
+        c.until { it.peoplePrompt.pending.isNotEmpty() }
         c.dismissPending()
         val s = c.until { it.moment != null }
         assertEquals("", s.text)
@@ -283,8 +283,8 @@ class ComposerViewModelTest {
 
     @Test fun aRestoredSaveThatLandedAsksAgain() {
         val c = composer(keptState("with @newbie", landed = true))
-        val s = c.until { it.pendingNewPeople.isNotEmpty() }
-        assertEquals(setOf("newbie"), s.pendingNewPeople)
+        val s = c.until { it.peoplePrompt.pending.isNotEmpty() }
+        assertEquals(setOf("newbie"), s.peoplePrompt.pending)
         assertEquals("with @newbie", s.text)
         assertEquals(1, entries().size)
     }
@@ -369,7 +369,7 @@ class ComposerViewModelTest {
         val handle = SavedStateHandle(mapOf(COMPOSER_DRAFT_KEY to ComposerDraft("older words @newbie", null).encode(), COMPOSER_SAVING_KEY to marker))
         val c = composer(handle)
         val s = c.until { !it.settling && !it.saving }
-        assertTrue(s.pendingNewPeople.isEmpty())
+        assertTrue(s.peoplePrompt.pending.isEmpty())
         assertEquals("", s.text)
         assertEquals(1, entries().size)
     }
@@ -378,7 +378,7 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("with @newbie")
         c.send(c.state.value.text)
-        c.until { it.pendingNewPeople.isNotEmpty() }
+        c.until { it.peoplePrompt.pending.isNotEmpty() }
         c.dismissPending()
         c.until { it.moment != null }
         c.setText("new words")
@@ -406,7 +406,7 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("with @newbie")
         c.send(c.state.value.text)
-        val s = c.until { it.pendingNewPeople.isNotEmpty() }
+        val s = c.until { it.peoplePrompt.pending.isNotEmpty() }
         assertEquals(entries().single().id, s.newestSaved)
         assertNull(s.moment)
     }
@@ -415,7 +415,7 @@ class ComposerViewModelTest {
         val c = composer()
         c.setText("with @newbie")
         c.send(c.state.value.text)
-        val id = c.until { it.pendingNewPeople.isNotEmpty() }.newestSaved!!
+        val id = c.until { it.peoplePrompt.pending.isNotEmpty() }.newestSaved!!
         c.entranceShown(id)
         c.dismissPending()
         val s = c.until { it.moment != null }
@@ -448,7 +448,7 @@ class ComposerViewModelTest {
         c.state.onEach { }.launchIn(scope)
         c.setText("with @newbie")
         c.send(c.state.value.text)
-        c.until { it.pendingNewPeople.isNotEmpty() }
+        c.until { it.peoplePrompt.pending.isNotEmpty() }
         step.instant = now + kotlin.time.Duration.parse("1h")
         c.dismissPending()
         val m = c.until { it.moment != null }.moment!!
