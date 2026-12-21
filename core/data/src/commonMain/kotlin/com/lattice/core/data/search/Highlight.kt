@@ -1,6 +1,7 @@
 package com.lattice.core.data.search
 
 import com.lattice.core.data.tokens.RenderedToken
+import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.data.tokens.renderTokens
 
 /**
@@ -38,22 +39,23 @@ fun highlightRendered(raw: String, query: String, names: Map<String, String>, wi
         }
         a..b
     }
-    return excerpt(r.text, merge(mapped), r.tokens, window)
+    // A person shown by a name the query touches is marked too: search found them by it (#143).
+    val terms = foldedTerms(query)
+    val names = r.tokens.filter { t ->
+        t.kind == TokenKind.PERSON && indexWords(r.text.substring(t.range.first, t.range.last + 1)).let { w -> terms.any { (tw, p) -> containsTerm(w, tw, p) } }
+    }.map { it.range }
+    return excerpt(r.text, merge(mapped + names), r.tokens, window)
 }
 
 /** Each match of [query] in [text], merged, inclusive. */
 private fun matchRanges(text: String, query: String): List<IntRange> {
-    val terms = searchTerms(query).map { t -> words(t.text).map { it.folded } to t.prefix }.filter { it.first.isNotEmpty() }
+    val terms = foldedTerms(query)
     val ws = words(text)
+    val folded = ws.map { it.folded }
     val found = mutableListOf<IntRange>()
     for (i in ws.indices) {
         for ((termWords, prefix) in terms) {
-            if (i + termWords.size > ws.size) continue
-            val fits = termWords.indices.all { j ->
-                val w = ws[i + j].folded
-                if (prefix && j == termWords.lastIndex) w.startsWith(termWords[j]) else w == termWords[j]
-            }
-            if (!fits) continue
+            if (!termFitsAt(folded, i, termWords, prefix)) continue
             val last = ws[i + termWords.lastIndex]
             // A prefix ends after its last folded char, and takes the accents that follow it.
             val end = if (prefix) {
@@ -68,6 +70,10 @@ private fun matchRanges(text: String, query: String): List<IntRange> {
     }
     return merge(found)
 }
+
+/** [query]'s terms as folded index words, each with whether its last word is a prefix. */
+private fun foldedTerms(query: String): List<Pair<List<String>, Boolean>> =
+    searchTerms(query).map { t -> words(t.text).map { it.folded } to t.prefix }.filter { it.first.isNotEmpty() }
 
 /** [text] cut to [window] around the first of [ranges], with [ranges] and [tokens] moved to fit. */
 private fun excerpt(text: String, ranges: List<IntRange>, tokens: List<RenderedToken>, window: Int): Highlighted {

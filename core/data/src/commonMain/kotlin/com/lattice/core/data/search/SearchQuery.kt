@@ -9,32 +9,54 @@ import com.lattice.core.data.db.TrackerKind
 /** How the database stores [TrackerKind.VALUE], bound into the tracker conditions. */
 private val VALUE_KIND = Converters().trackerKindToDb(TrackerKind.VALUE)
 
-/** The ids of the entries [filter] matches, newest first. Every value is bound, never written into the SQL. */
-internal fun buildSearchQuery(filter: SearchFilter, limit: Int, offset: Int): RoomRawQuery {
-    val (from, where, args) = parts(filter)
+/**
+ * The ids of the entries [filter] matches, newest first. Every value is bound, never written into the SQL.
+ * [named] holds, for each of the text's search terms, the people whose shown name holds it ([nameMatches]).
+ */
+internal fun buildSearchQuery(filter: SearchFilter, limit: Int, offset: Int, named: List<List<Long>> = emptyList()): RoomRawQuery {
+    val (from, where, args) = parts(filter, named)
     return raw("SELECT e.id $from$where ORDER BY e.occurred_at DESC, e.id DESC LIMIT ? OFFSET ?", args + limit.toLong() + offset.toLong())
 }
 
 /** How many entries [filter] matches. */
-internal fun buildCountQuery(filter: SearchFilter): RoomRawQuery {
-    val (from, where, args) = parts(filter)
+internal fun buildCountQuery(filter: SearchFilter, named: List<List<Long>> = emptyList()): RoomRawQuery {
+    val (from, where, args) = parts(filter, named)
     return raw("SELECT count(*) $from$where", args)
 }
 
 private data class Parts(val from: String, val where: String, val args: List<Any>)
 
-private fun parts(filter: SearchFilter): Parts {
+private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
     val conditions = mutableListOf<String>()
     val args = mutableListOf<Any>()
-    val match = matchExpression(filter.text)
-    // With text, the index drives the query (CROSS JOIN keeps that order); otherwise entries alone.
-    val from = if (match != null) {
-        args += match
+    val terms = searchTerms(filter.text)
+    // A term some person's shown name holds also finds the entries mentioning them (#143); every other
+    // term goes into the one index match, which then drives the query (CROSS JOIN keeps that order).
+    val plain = terms.filterIndexed { i, _ -> named.getOrNull(i).isNullOrEmpty() }
+    val from = if (plain.isNotEmpty()) {
+        args += plain.joinToString(" ") { it.match() }
+        conditions += "entries_fts MATCH ?"
         "FROM entries_fts f CROSS JOIN entries e ON e.id = f.rowid"
     } else {
         "FROM entries e"
     }
-    if (match != null) conditions += "entries_fts MATCH ?"
+    terms.forEachIndexed { i, term ->
+        val people = named.getOrNull(i).orEmpty()
+        if (people.isEmpty()) return@forEachIndexed
+        val marks = people.joinToString(", ") { "?" }
+        conditions += if (plain.isEmpty()) {
+            // With only name terms, use indexed ID sets to avoid scanning every entry.
+            "e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ? UNION " +
+                "SELECT entry_id FROM entry_mentions WHERE person_id IN ($marks))"
+        } else {
+            // A plain term already drives the outer query through FTS. Probe mentions only for
+            // those candidate entries instead of materializing every entry for the named people.
+            "(e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ?) OR " +
+                "EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id AND m.person_id IN ($marks)))"
+        }
+        args += term.match()
+        args.addAll(people)
+    }
 
     for (p in filter.people) {
         val with = "EXISTS (SELECT 1 FROM entry_contacts c WHERE c.entry_id = e.id AND c.person_id = ?)"
