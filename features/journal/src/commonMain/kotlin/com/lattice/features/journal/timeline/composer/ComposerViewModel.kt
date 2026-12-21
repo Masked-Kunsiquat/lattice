@@ -17,10 +17,10 @@ import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.GENERIC_ADD_ERROR
+import com.lattice.features.journal.entry.PeoplePrompt
+import com.lattice.features.journal.entry.PeoplePromptActions
 import com.lattice.features.journal.entry.SETTLE_ERROR
 import com.lattice.features.journal.entry.SaveMarker
-import com.lattice.features.journal.entry.personAddError
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_save
@@ -46,12 +46,7 @@ data class ComposerUiState(
     val saving: Boolean = false,
     /** True from restoring a save marker until its lookup succeeds: the box can't be edited meanwhile. */
     val settling: Boolean = false,
-    /** Lowercase handles in the saved text that match no person; the sheet asks about each. */
-    val pendingNewPeople: Set<String> = emptySet(),
-    /** Handles whose create is running; their rows are disabled and the sheet can't be dismissed. */
-    val addingHandles: Set<String> = emptySet(),
-    /** Per-handle create failures, shown on that handle's row. */
-    val pendingErrors: Map<String, UiText> = emptyMap(),
+    val peoplePrompt: PeoplePrompt = PeoplePrompt(),
     val error: UiText? = null,
     /** The save moment of the entry just saved, until the screen has shown it. */
     val moment: MomentUi? = null,
@@ -61,10 +56,10 @@ data class ComposerUiState(
     val people: List<PersonSummary> = emptyList(),
 ) {
     /** Saving, checking a restored save, or asking about new people: the box, faces and buttons are off. */
-    val locked: Boolean get() = saving || settling || pendingNewPeople.isNotEmpty()
+    val locked: Boolean get() = saving || settling || peoplePrompt.pending.isNotEmpty()
 
     /** A failed restore check can always be retried (the button checks again); otherwise there must be text to send. */
-    val canSend: Boolean get() = !saving && (settling || (text.isNotBlank() && pendingNewPeople.isEmpty()))
+    val canSend: Boolean get() = !saving && (settling || (text.isNotBlank() && peoplePrompt.pending.isEmpty()))
 }
 
 private val log = Logger.withTag("Composer")
@@ -100,6 +95,14 @@ class ComposerViewModel(
 
     /** A restored marker whose lookup failed: Send looks again instead of saving. */
     private var unsettled: SaveMarker? = null
+
+    private val peoplePromptActions by lazy {
+        PeoplePromptActions(
+            scope = viewModelScope,
+            change = { change -> _state.getAndUpdate { it.copy(peoplePrompt = change(it.peoplePrompt)) }.peoplePrompt },
+            onFinished = { finish() },
+        )
+    }
 
     init {
         // A box kept from before a background kill: the owner was typing, so it comes back.
@@ -202,13 +205,13 @@ class ComposerViewModel(
         if (unknown.isEmpty()) {
             finish()
         } else {
-            _state.update { it.copy(saving = false, settling = false, pendingNewPeople = unknown, pendingErrors = emptyMap()) }
+            _state.update { it.copy(saving = false, settling = false, peoplePrompt = PeoplePrompt(pending = unknown)) }
         }
     }
 
     /** Everything is done: shows the moment (for a send of this run), clears the box and the saved state. */
     private suspend fun finish() {
-        _state.updateAndGetBefore { it.copy(saving = true, settling = false, pendingNewPeople = emptySet(), pendingErrors = emptyMap()) }
+        _state.updateAndGetBefore { it.copy(saving = true, settling = false, peoplePrompt = PeoplePrompt()) }
         val id = savedId
         val moment = if (logged && id != null) builtMoment else null
         builtMoment = null
@@ -276,56 +279,11 @@ class ComposerViewModel(
     internal var createPerson: suspend (displayName: String, handle: String) -> DataResult<Long> =
         { name, handle -> people.create(name, handle) }
 
-    /** Creates the person (which relinks earlier mentions). A failure stays on that handle's row. */
-    fun addPerson(handle: String, displayName: String) {
-        if (handle !in _state.value.pendingNewPeople) return
-        val before = _state.getAndUpdate {
-            if (handle in it.addingHandles) it
-            else it.copy(addingHandles = it.addingHandles + handle, pendingErrors = it.pendingErrors - handle)
-        }
-        if (handle in before.addingHandles) return
-        viewModelScope.launch {
-            val failure: UiText? = try {
-                when (val r = createPerson(displayName, handle)) {
-                    is DataResult.Success -> null
-                    is DataResult.Error -> personAddError(r.throwable)
-                    DataResult.Loading -> GENERIC_ADD_ERROR
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                GENERIC_ADD_ERROR
-            } finally {
-                // Every path leaves the handle no longer in flight, so the sheet can always be dismissed.
-                _state.update { it.copy(addingHandles = it.addingHandles - handle) }
-            }
-            if (failure == null) resolve(handle)
-            else _state.update { it.copy(pendingErrors = it.pendingErrors + (handle to failure)) }
-        }
-    }
+    fun addPerson(handle: String, displayName: String) = peoplePromptActions.add(handle, displayName, createPerson)
 
-    /** "Not now": leaves the handle as plain text. Ignored while that handle is being added. */
-    fun skipPerson(handle: String) {
-        if (handle in _state.value.addingHandles) return
-        resolve(handle)
-    }
+    fun skipPerson(handle: String) = peoplePromptActions.skip(handle)
 
-    /** The sheet was dismissed: "Not now" for every remaining handle, unless an add is running. */
-    fun dismissPending() {
-        val s = _state.value
-        // Nothing is asked: a late dismiss (the sheet closing as the answers finish) must not clear what was typed since.
-        if (s.pendingNewPeople.isEmpty() || s.addingHandles.isNotEmpty()) return
-        viewModelScope.launch { finish() }
-    }
-
-    private fun resolve(handle: String) {
-        val left = _state.value.pendingNewPeople - handle
-        if (left.isEmpty()) {
-            viewModelScope.launch { finish() }
-        } else {
-            _state.update { it.copy(pendingNewPeople = left, addingHandles = it.addingHandles - handle, pendingErrors = it.pendingErrors - handle) }
-        }
-    }
+    fun dismissPending() = peoplePromptActions.dismiss()
 
     /** The row [id] has made its entrance: it is not named again (a stale id changes nothing). */
     fun entranceShown(id: Long) {

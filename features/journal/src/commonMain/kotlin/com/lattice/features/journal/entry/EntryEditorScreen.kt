@@ -363,11 +363,11 @@ internal fun EntryEditorContent(
         )
     }
 
-    if (state.pendingNewPeople.isNotEmpty()) {
+    if (state.peoplePrompt.pending.isNotEmpty()) {
         UnknownHandlesSheet(
-            handles = state.pendingNewPeople.toList(),
-            adding = state.addingHandles,
-            errors = state.pendingErrors,
+            handles = state.peoplePrompt.pending.toList(),
+            adding = state.peoplePrompt.adding,
+            errors = state.peoplePrompt.errors,
             onAdd = onAddPerson,
             onSkip = onSkipPerson,
             onDismiss = onDismissPending,

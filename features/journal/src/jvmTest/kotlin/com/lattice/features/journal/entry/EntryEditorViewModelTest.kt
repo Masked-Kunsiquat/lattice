@@ -109,8 +109,8 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @jo")
         vm.save()
-        val s = until { it.pendingNewPeople.isNotEmpty() }
-        assertEquals(setOf("jo"), s.pendingNewPeople)
+        val s = until { it.peoplePrompt.pending.isNotEmpty() }
+        assertEquals(setOf("jo"), s.peoplePrompt.pending)
         assertFalse(s.saved)
         val stored = await { journal.timeline().first().single() }
         assertEquals("met @jo", stored.text)
@@ -121,7 +121,16 @@ class EntryEditorViewModelTest {
         val after = await { journal.item(stored.id).first() }
         assertEquals(listOf("Jo"), after!!.mentioned.map { it.displayName })
         // No race: resolve() clears the handle and sets saved in one update.
-        assertTrue(vm.state.value.pendingNewPeople.isEmpty())
+        assertTrue(vm.state.value.peoplePrompt.pending.isEmpty())
+    }
+
+    @Test fun dismissWithoutPendingPeopleDoesNothing() {
+        vm.load(null)
+        until { it.loaded }
+
+        vm.dismissPending()
+
+        assertFalse(vm.state.value.saved)
     }
 
     @Test fun duplicateHandleShowsErrorAndKeepsPrompt() {
@@ -131,12 +140,12 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @kim")
         vm.save()
-        until { it.pendingNewPeople.isNotEmpty() }
+        until { it.peoplePrompt.pending.isNotEmpty() }
         await { people.create("Kim", "kim") }
         vm.addPerson("kim", "Kim again")
-        val s = until { it.pendingErrors.isNotEmpty() }
-        assertEquals(setOf("kim"), s.pendingNewPeople)
-        assertEquals("Handle @kim is already taken", s.pendingErrors.getValue("kim").english())
+        val s = until { it.peoplePrompt.errors.isNotEmpty() }
+        assertEquals(setOf("kim"), s.peoplePrompt.pending)
+        assertEquals("Handle @kim is already taken", s.peoplePrompt.errors.getValue("kim").english())
         assertFalse(s.saved)
     }
 
@@ -146,10 +155,10 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @kim")
         vm.save()
-        until { it.pendingNewPeople.isNotEmpty() }
+        until { it.peoplePrompt.pending.isNotEmpty() }
         vm.addPerson("kim", "  ")
-        val s = until { it.pendingErrors.isNotEmpty() }
-        assertEquals("Name is blank", s.pendingErrors.getValue("kim").english())
+        val s = until { it.peoplePrompt.errors.isNotEmpty() }
+        assertEquals("Name is blank", s.peoplePrompt.errors.getValue("kim").english())
     }
 
     /** A refusal that comes back wrapped still reads as the refusal. */
@@ -161,9 +170,9 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @kim")
         vm.save()
-        until { it.pendingNewPeople.isNotEmpty() }
+        until { it.peoplePrompt.pending.isNotEmpty() }
         vm.addPerson("kim", "Kim")
-        assertEquals("Name is blank", until { it.pendingErrors.isNotEmpty() }.pendingErrors.getValue("kim").english())
+        assertEquals("Name is blank", until { it.peoplePrompt.errors.isNotEmpty() }.peoplePrompt.errors.getValue("kim").english())
     }
 
     private fun openWith(text: String, handles: Int) {
@@ -171,7 +180,7 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText(text)
         vm.save()
-        until { it.pendingNewPeople.size == handles }
+        until { it.peoplePrompt.pending.size == handles }
     }
 
     @Test fun addPersonDoubleTapCreatesOnce() {
@@ -181,13 +190,13 @@ class EntryEditorViewModelTest {
         vm.createPerson = { name, handle -> calls++; gate.await(); people.create(name, handle) }
         vm.addPerson("jo", "Jo")
         vm.addPerson("jo", "Jo")
-        assertEquals(setOf("jo"), vm.state.value.addingHandles)
+        assertEquals(setOf("jo"), vm.state.value.peoplePrompt.adding)
         gate.complete(Unit)
         until { it.saved }
         assertEquals(1, calls)
         assertEquals(1, await { people.people().first().size })
         // No race: resolve() clears the errors and sets saved in one update.
-        assertTrue(vm.state.value.pendingErrors.isEmpty())
+        assertTrue(vm.state.value.peoplePrompt.errors.isEmpty())
     }
 
     @Test fun errorIsPerHandle() {
@@ -195,17 +204,17 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @kim and @lee")
         vm.save()
-        until { it.pendingNewPeople.size == 2 }
+        until { it.peoplePrompt.pending.size == 2 }
         await { people.create("Kim", "kim") }
         vm.addPerson("kim", "Kim again")
-        val s = until { it.pendingErrors.isNotEmpty() }
-        assertEquals(setOf("kim"), s.pendingErrors.keys)
-        assertTrue(s.addingHandles.isEmpty())
-        assertEquals(setOf("kim", "lee"), s.pendingNewPeople)
+        val s = until { it.peoplePrompt.errors.isNotEmpty() }
+        assertEquals(setOf("kim"), s.peoplePrompt.errors.keys)
+        assertTrue(s.peoplePrompt.adding.isEmpty())
+        assertEquals(setOf("kim", "lee"), s.peoplePrompt.pending)
         // A retry clears the handle's own error; the other handle was never touched.
         vm.addPerson("lee", "Lee")
-        val after = until { "lee" !in it.pendingNewPeople }
-        assertEquals(setOf("kim"), after.pendingErrors.keys)
+        val after = until { "lee" !in it.peoplePrompt.pending }
+        assertEquals(setOf("kim"), after.peoplePrompt.errors.keys)
     }
 
     @Test fun dismissIgnoredWhileAddInFlight() {
@@ -213,15 +222,15 @@ class EntryEditorViewModelTest {
         val gate = CompletableDeferred<Unit>()
         vm.createPerson = { name, handle -> gate.await(); people.create(name, handle) }
         vm.addPerson("jo", "Jo")
-        assertEquals(setOf("jo"), vm.state.value.addingHandles)
+        assertEquals(setOf("jo"), vm.state.value.peoplePrompt.adding)
         vm.dismissPending()
         vm.skipPerson("jo")
-        assertEquals(setOf("jo", "al"), vm.state.value.pendingNewPeople)
+        assertEquals(setOf("jo", "al"), vm.state.value.peoplePrompt.pending)
         assertFalse(vm.state.value.saved)
         gate.complete(Unit)
-        val s = until { "jo" !in it.pendingNewPeople }
-        assertEquals(setOf("al"), s.pendingNewPeople)
-        assertTrue(s.addingHandles.isEmpty())
+        val s = until { "jo" !in it.peoplePrompt.pending }
+        assertEquals(setOf("al"), s.peoplePrompt.pending)
+        assertTrue(s.peoplePrompt.adding.isEmpty())
         vm.dismissPending()
         until { it.saved }
     }
@@ -230,9 +239,9 @@ class EntryEditorViewModelTest {
         openWith("met @jo", 1)
         vm.createPerson = { _, _ -> throw IllegalStateException("boom") }
         vm.addPerson("jo", "Jo")
-        val s = until { it.pendingErrors.isNotEmpty() }
-        assertTrue(s.addingHandles.isEmpty())
-        assertEquals(setOf("jo"), s.pendingNewPeople)
+        val s = until { it.peoplePrompt.errors.isNotEmpty() }
+        assertTrue(s.peoplePrompt.adding.isEmpty())
+        assertEquals(setOf("jo"), s.peoplePrompt.pending)
         vm.dismissPending()
         until { it.saved }
     }
@@ -242,7 +251,7 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @jo")
         vm.save()
-        until { it.pendingNewPeople.isNotEmpty() }
+        until { it.peoplePrompt.pending.isNotEmpty() }
         vm.skipPerson("jo")
         until { it.saved }
         assertEquals(0, await { people.people().first().size })
@@ -624,7 +633,7 @@ class EntryEditorViewModelTest {
         first.loaded()
         first.setText("lunch with @nobody")
         first.save()
-        await { first.state.first { it.pendingNewPeople.isNotEmpty() } }
+        await { first.state.first { it.peoplePrompt.pending.isNotEmpty() } }
         // Still unsaved as far as closing goes: a kill now must not lead to a second entry.
         assertNotNull(SaveMarker.decode(handle.get<String>("editor_saving")))
     }
@@ -693,7 +702,7 @@ class EntryEditorViewModelTest {
         until { it.loaded }
         vm.setText("met @jo")
         vm.save()
-        val prompted = until { it.pendingNewPeople.isNotEmpty() }
+        val prompted = until { it.peoplePrompt.pending.isNotEmpty() }
         assertFalse(prompted.saved)
         vm.skipPerson("jo")
         val s = until { it.saved }
