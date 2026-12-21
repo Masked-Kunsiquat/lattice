@@ -44,8 +44,16 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
         val people = named.getOrNull(i).orEmpty()
         if (people.isEmpty()) return@forEachIndexed
         val marks = people.joinToString(", ") { "?" }
-        conditions += "e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ? UNION " +
-            "SELECT entry_id FROM entry_mentions WHERE person_id IN ($marks))"
+        conditions += if (plain.isEmpty()) {
+            // With only name terms, use indexed ID sets to avoid scanning every entry.
+            "e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ? UNION " +
+                "SELECT entry_id FROM entry_mentions WHERE person_id IN ($marks))"
+        } else {
+            // A plain term already drives the outer query through FTS. Probe mentions only for
+            // those candidate entries instead of materializing every entry for the named people.
+            "(e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ?) OR " +
+                "EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id AND m.person_id IN ($marks)))"
+        }
         args += term.match()
         args.addAll(people)
     }
