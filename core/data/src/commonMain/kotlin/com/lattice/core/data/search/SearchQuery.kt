@@ -44,8 +44,8 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
         val people = named.getOrNull(i).orEmpty()
         if (people.isEmpty()) return@forEachIndexed
         val marks = people.joinToString(", ") { "?" }
-        conditions += "(e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ?) OR " +
-            "EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id AND m.person_id IN ($marks)))"
+        conditions += "e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ? UNION " +
+            "SELECT entry_id FROM entry_mentions WHERE person_id IN ($marks))"
         args += term.match()
         args.addAll(people)
     }
