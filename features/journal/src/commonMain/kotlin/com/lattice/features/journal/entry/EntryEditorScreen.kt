@@ -377,8 +377,25 @@ internal fun EntryEditorContent(
 
 /** Keeps the editor's saved JSON draft within its Bundle budget, even for escaped text. */
 private fun editorTextCap(mood: Mood?, occurredAt: Instant) = InputTransformation {
-    val cut = editorTextCut(asCharSequence(), mood, occurredAt)
-    if (cut < length) replace(cut, length, "")
+    if (changes.changeCount == 1) {
+        val original = originalText.toString()
+        val oldRange = changes.getOriginalRange(0)
+        val newRange = changes.getRange(0)
+        val current = asCharSequence()
+        val before = original.substring(0, oldRange.min)
+        val after = original.substring(oldRange.max)
+        val inserted = current.subSequence(newRange.min, newRange.max)
+        val previousEncodedLength = EditorDraft.of(original, mood, occurredAt).encode().length
+        val maxEncodedLength = maxOf(DRAFT_TEXT_CAP, previousEncodedLength)
+        val cut = editorInsertedTextCut(before, inserted, after, mood, occurredAt, maxEncodedLength)
+        if (cut < inserted.length) replace(newRange.min, newRange.max, inserted.subSequence(0, cut))
+    } else {
+        val maxEncodedLength = maxOf(DRAFT_TEXT_CAP, editorDraftEncodedLength(originalText, mood, occurredAt))
+        if (editorDraftEncodedLength(asCharSequence(), mood, occurredAt) > maxEncodedLength) {
+            // Preserve the original buffer if an IME reports an over-budget edit as multiple changes.
+            revertAllChanges()
+        }
+    }
 }
 
 private fun LocalDate.atUtcMidnightMillis(): Long =

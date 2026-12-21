@@ -17,7 +17,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.tokens.TokenKind
@@ -81,16 +84,39 @@ class EntryEditorFieldTest {
     }
 
     @Test fun aLargePasteIsCutToTheEncodedDraftBudget() = runComposeUiTest {
-        val initial = loading.copy(loaded = true, isNew = true)
+        val initial = loading.copy(loaded = true, isNew = true, text = "tail")
         show(initial)
         val paste = "a\n\"".repeat((DRAFT_TEXT_CAP + 10) / 3)
+        onNodeWithTag("entry-text").performTextInputSelection(TextRange(0))
         onNodeWithTag("entry-text").performTextInput(paste)
         waitForIdle()
 
         val kept = texts.last()
-        assertTrue(kept.length < paste.length)
+        assertTrue(kept.length < paste.length + initial.text.length)
         assertTrue(EditorDraft.of(kept, initial.mood, initial.occurredAt).encode().length <= DRAFT_TEXT_CAP)
         assertTrue(kept.startsWith("a\n\""))
+        assertTrue(kept.endsWith("tail"))
+    }
+
+    @Test fun editingAnOverBudgetEntryDoesNotTruncateItsExistingSuffix() = runComposeUiTest {
+        val original = "x".repeat(DRAFT_TEXT_CAP + 1)
+        val initial = loading.copy(loaded = true, isNew = false, text = original)
+        show(initial)
+        onNodeWithTag("entry-text").performTextInput("y")
+        waitForIdle()
+
+        onNodeWithTag("entry-text").assertFieldText(original)
+    }
+
+    @Test fun deletingFromAnOverBudgetEntryDoesNotApplyAnotherCap() = runComposeUiTest {
+        val original = "x".repeat(DRAFT_TEXT_CAP + 1)
+        val initial = loading.copy(loaded = true, isNew = false, text = original)
+        show(initial)
+        val afterDelete = original.dropLast(1)
+        onNodeWithTag("entry-text").performTextReplacement(afterDelete)
+        waitForIdle()
+
+        onNodeWithTag("entry-text").assertFieldText(afterDelete)
     }
 
     @Test fun theTextFieldDoesNotSaveAnotherCopyOfItsText() = runComposeUiTest {
