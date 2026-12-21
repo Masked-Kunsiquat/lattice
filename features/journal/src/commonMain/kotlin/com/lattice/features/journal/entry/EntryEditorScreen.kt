@@ -1,8 +1,10 @@
 package com.lattice.features.journal.entry
 
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -211,7 +213,9 @@ internal fun EntryEditorContent(
         }
     }
     val highlighting = rememberTokenHighlighting()
-    val field = rememberTextFieldState(state.text)
+    // The draft in SavedStateHandle restores the text. Do not save another, uncapped copy in the Bundle.
+    val field = remember { TextFieldState(state.text) }
+    val textCap = remember(state.mood, state.occurredAt) { editorTextCap(state.mood, state.occurredAt) }
     // The text the field last handed to the view model: when it comes back as state.text it is an
     // echo, and the field (maybe already a keystroke ahead) is left alone.
     val sent = remember { SentText() }
@@ -250,12 +254,13 @@ internal fun EntryEditorContent(
 
             OutlinedTextField(
                 state = field,
+                inputTransformation = textCap,
                 label = { Text(if (state.isCheckIn) stringResource(Res.string.note) else stringResource(Res.string.timeline_write)) },
                 supportingText = { Text(stringResource(Res.string.editor_token_hint)) },
                 outputTransformation = highlighting,
                 // The view model ignores edits while a save runs or is being checked.
                 readOnly = state.saving || state.settling,
-                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6),
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6, maxHeightInLines = 12),
                 modifier = Modifier.fillMaxWidth().testTag("entry-text"),
             )
 
@@ -367,6 +372,29 @@ internal fun EntryEditorContent(
             onSkip = onSkipPerson,
             onDismiss = onDismissPending,
         )
+    }
+}
+
+/** Keeps the editor's saved JSON draft within its Bundle budget, even for escaped text. */
+private fun editorTextCap(mood: Mood?, occurredAt: Instant) = InputTransformation {
+    if (changes.changeCount == 1) {
+        val original = originalText.toString()
+        val oldRange = changes.getOriginalRange(0)
+        val newRange = changes.getRange(0)
+        val current = asCharSequence()
+        val before = original.substring(0, oldRange.min)
+        val after = original.substring(oldRange.max)
+        val inserted = current.subSequence(newRange.min, newRange.max)
+        val previousEncodedLength = EditorDraft.of(original, mood, occurredAt).encode().length
+        val maxEncodedLength = maxOf(DRAFT_TEXT_CAP, previousEncodedLength)
+        val cut = editorInsertedTextCut(before, inserted, after, mood, occurredAt, maxEncodedLength)
+        if (cut < inserted.length) replace(newRange.min, newRange.max, inserted.subSequence(0, cut))
+    } else {
+        val maxEncodedLength = maxOf(DRAFT_TEXT_CAP, editorDraftEncodedLength(originalText, mood, occurredAt))
+        if (editorDraftEncodedLength(asCharSequence(), mood, occurredAt) > maxEncodedLength) {
+            // Preserve the original buffer if an IME reports an over-budget edit as multiple changes.
+            revertAllChanges()
+        }
     }
 }
 

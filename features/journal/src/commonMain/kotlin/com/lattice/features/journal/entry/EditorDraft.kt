@@ -83,3 +83,35 @@ internal data class EditorDraft(
             saved?.let { runCatching { Json.decodeFromString(serializer(), it).also { d -> d.mood } }.getOrNull() }
     }
 }
+
+internal fun editorDraftEncodedLength(text: CharSequence, mood: Mood?, occurredAt: Instant): Int =
+    EditorDraft.of(text.toString(), mood, occurredAt).encode().length
+
+/**
+ * The longest prefix whose saved editor form fits in [DRAFT_TEXT_CAP]. Measure the encoded JSON,
+ * since quotes, newlines and control characters can expand to several characters when escaped.
+ */
+internal fun editorInsertedTextCut(
+    before: CharSequence,
+    inserted: CharSequence,
+    after: CharSequence,
+    mood: Mood?,
+    occurredAt: Instant,
+    maxEncodedLength: Int,
+): Int {
+    fun encodedLength(insertedPrefix: CharSequence) =
+        EditorDraft.of(before.toString() + insertedPrefix + after, mood, occurredAt).encode().length
+
+    if (encodedLength(inserted) <= maxEncodedLength) return inserted.length
+
+    // The encoded length grows with the inserted prefix, so find the longest one that fits.
+    var lo = 0
+    var hi = inserted.length
+    while (lo < hi) {
+        val mid = (lo + hi + 1) / 2
+        if (encodedLength(inserted.subSequence(0, mid)) <= maxEncodedLength) lo = mid else hi = mid - 1
+    }
+    var cut = lo
+    if (cut > 0 && cut < inserted.length && inserted[cut - 1].isHighSurrogate()) cut--
+    return cut
+}
