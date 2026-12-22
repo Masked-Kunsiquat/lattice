@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
@@ -79,7 +81,7 @@ private data class Form(
     val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !addingPhotos && !restoringPhotos))
 }
 
-private const val RECENT_PEOPLE = 8
+private const val RECENT_PEOPLE = 3
 
 /** The check-in's [SaveMarker], from a save's start until the form closes or the save fails. */
 private const val CHECKIN_SAVING_KEY = "checkin_saving"
@@ -209,7 +211,8 @@ class CheckInViewModel(
         today,
     ) { f, board, everyone, today ->
         boardKinds.value = board.associate { it.id to it.kind }
-        val all = everyone.filter { !it.archived }.map {
+        val available = everyone.filter { !it.archived }
+        val all = available.map {
             PersonChip(it.id, it.displayName, it.id in f.with, f.with[it.id])
         }
         val recent = all.take(RECENT_PEOPLE)
@@ -241,7 +244,7 @@ class CheckInViewModel(
                 EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
             },
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected },
-            allPeople = all,
+            searchablePeople = available,
             note = f.note,
             photos = f.photos,
             addingPhotos = f.addingPhotos || f.restoringPhotos,
@@ -255,6 +258,9 @@ class CheckInViewModel(
 
     /** Reads today's date again (the screen calls it on resume): the day may have changed. */
     fun refreshDay() = dayCheck.update { it + 1 }
+
+    /** The display-only time shown in the check-in header, in the app's current time zone. */
+    fun localNow(): LocalDateTime = clock.now().toLocalDateTime(clock.timeZone())
 
     /**
      * A check-in restored with a save marker was saved, or was being saved, when Android kept the

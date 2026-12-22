@@ -256,9 +256,18 @@ fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
 }
 
 /** [notifications] is what the save moment's reminder offer asks for access with (#125). */
-fun NavGraphBuilder.checkInScreen(onDone: () -> Unit, notifications: NotificationAccess? = null) {
+fun NavGraphBuilder.checkInScreen(
+    onDone: () -> Unit,
+    onOpenPeople: () -> Unit,
+    notifications: NotificationAccess? = null,
+) {
     composable<CheckInDestination> { entry ->
-        CheckInScreen(face = entry.toRoute<CheckInDestination>().face, onDone = onDone, notifications = notifications)
+        CheckInScreen(
+            face = entry.toRoute<CheckInDestination>().face,
+            onDone = onDone,
+            onOpenPeople = onOpenPeople,
+            notifications = notifications,
+        )
     }
 }
 

@@ -1,0 +1,143 @@
+package com.lattice.features.journal.checkin
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.mood.EnergyStep
+import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class CheckInContentTest {
+    private val now = LocalDateTime(2026, 12, 21, 17, 30)
+    private val today = LocalDate(2026, 12, 21)
+
+    private fun ComposeUiTest.show(
+        state: () -> CheckInUiState,
+        onFace: (Face) -> Unit = {},
+        onToggleWith: (Long) -> Unit = {},
+        onClose: () -> Unit = {},
+    ) = setContent {
+        LatticeTheme {
+            CheckInContent(
+                state = state(), now = now, today = today,
+                onFace = onFace, onEnergy = {}, onTapTracker = {}, onResetTracker = {},
+                onTrackerValue = { _, _ -> }, onToggleWith = onToggleWith, onMode = { _, _ -> }, onNote = {},
+                onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onClose = onClose, onOpenPeople = {},
+            )
+        }
+    }
+
+    @Test fun moodQuestionIsTheOnlyStepUntilFaceAndSaveIsPinnedDisabled() = runComposeUiTest {
+        var state by mutableStateOf(CheckInUiState())
+        show({ state }, onFace = { state = state.copy(face = it, canSave = true) })
+        onNodeWithText("How are you?").assertExists()
+        onNodeWithText("What did today hold?").assertDoesNotExist()
+        onNodeWithTag("checkin-save").assertIsNotEnabled()
+        onNodeWithContentDescription("How are you?: Good").performClick()
+        onNodeWithText("Who were you with?").assertExists()
+        onNodeWithTag("checkin-save").assertIsEnabled()
+    }
+
+    @Test fun aCheckInOpenedWithAFaceSkipsTheQuestion() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GREAT, canSave = true) })
+        onNodeWithText("Who were you with?").assertExists()
+        onNodeWithTag("checkin-save").assertIsEnabled()
+    }
+
+    @Test fun moreTrackersExpandInPlace() = runComposeUiTest {
+        val board = (1L..8L).map { id ->
+            BoardTracker(id, "•", "Tracker $id", TrackerKind.TOGGLE, null, false, 0, null)
+        }
+        show({ CheckInUiState(face = Face.GOOD, board = board) })
+        onNodeWithTag("tracker-7").assertExists()
+        onNodeWithTag("tracker-8").assertDoesNotExist()
+        onNodeWithText("1 more tracker").assertExists()
+        onNodeWithTag("tracker-more").performClick()
+        onNodeWithTag("tracker-8").assertExists()
+        onNodeWithTag("tracker-more").assertDoesNotExist()
+    }
+
+    @Test fun aHiddenTrackerHoldingATapShowsEveryTracker() = runComposeUiTest {
+        val board = (1L..8L).map { id ->
+            BoardTracker(id, "•", "Tracker $id", TrackerKind.TOGGLE, null, active = id == 8L, count = 0, value = null)
+        }
+        show({ CheckInUiState(face = Face.GOOD, board = board) })
+        onNodeWithTag("tracker-8").assertExists()
+        onNodeWithTag("tracker-more").assertDoesNotExist()
+    }
+
+    @Test fun searchPickMarksPersonWithoutCreatingOne() = runComposeUiTest {
+        val person = PersonSummary(4, "Dana Lee", "dana", null)
+        var picked = 0L
+        show({ CheckInUiState(face = Face.GOOD, searchablePeople = listOf(person)) }, onToggleWith = { picked = it })
+        onNodeWithTag("people-open-search").performClick()
+        onNodeWithTag("people-search").performTextInput("lee")
+        onNodeWithText("Dana Lee  @dana").assertExists().performClick()
+        assertEquals(4L, picked)
+        onNodeWithTag("people-search").assertDoesNotExist()
+    }
+
+    @Test fun searchWithNoMatchPointsToPeople() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GOOD, searchablePeople = listOf(PersonSummary(4, "Dana Lee", "dana", null))) })
+        onNodeWithTag("people-open-search").performClick()
+        onNodeWithTag("people-search").performTextInput("zz")
+        onNodeWithTag("people-no-match").assertExists()
+        onNodeWithTag("people-open-tab").assertExists()
+    }
+
+    @Test fun pickingSomeoneAlreadyMarkedKeepsThemMarked() = runComposeUiTest {
+        val person = PersonSummary(4, "Dana Lee", "dana", null)
+        var toggles = 0
+        show(
+            {
+                CheckInUiState(
+                    face = Face.GOOD,
+                    people = listOf(PersonChip(4, "Dana Lee", selected = true, mode = null)),
+                    searchablePeople = listOf(person),
+                )
+            },
+            onToggleWith = { toggles++ },
+        )
+        onNodeWithTag("people-open-search").performClick()
+        onNodeWithTag("people-search").performTextInput("dana")
+        onNodeWithText("Dana Lee  @dana").performClick()
+        assertEquals(0, toggles)
+    }
+
+    @Test fun closeWithOnlyAFaceLeavesAtOnce() = runComposeUiTest {
+        var closed = 0
+        show({ CheckInUiState(face = Face.GOOD) }, onClose = { closed++ })
+        onNodeWithTag("checkin-close").performClick()
+        assertEquals(1, closed)
+        onNodeWithText("Discard this check-in?").assertDoesNotExist()
+    }
+
+    @Test fun closeWithSomethingEnteredAsksFirst() = runComposeUiTest {
+        var closed = 0
+        show({ CheckInUiState(face = Face.GOOD, energy = EnergyStep.HIGH) }, onClose = { closed++ })
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithText("Discard this check-in?").assertExists()
+        onNodeWithTag("confirm-cancel").performClick()
+        assertEquals(0, closed)
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithTag("confirm-delete").performClick()
+        assertEquals(1, closed)
+    }
+}
