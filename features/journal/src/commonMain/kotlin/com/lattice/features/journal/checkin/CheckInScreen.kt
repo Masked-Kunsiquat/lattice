@@ -341,7 +341,7 @@ private fun CheckInForm(
     ) {
         item(key = "mood") {
             SectionCard(title = stringResource(Res.string.timeline_how_are_you)) {
-                MoodFaces(selected = state.face, onSelect = onFace, label = stringResource(Res.string.timeline_how_are_you))
+                MoodFaces(selected = state.face, onSelect = onFace, label = stringResource(Res.string.timeline_how_are_you), dimOthers = true)
             }
         }
         item(key = "energy") {
