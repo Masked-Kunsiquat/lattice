@@ -13,6 +13,7 @@ import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.moment.MomentOverlay
 import kotlinx.coroutines.flow.drop
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -268,7 +269,8 @@ internal fun EntryEditorContent(
         )
     }
 
-    if (confirmDiscard) {
+    // A prompt opened while a save ran has nothing left to discard once the save lands (or the entry is gone).
+    if (confirmDiscard && !state.saved && !state.deleted) {
         ConfirmDialog(
             title = stringResource(Res.string.discard_title),
             text = stringResource(Res.string.discard_text),
@@ -461,19 +463,25 @@ private fun LongEntryEditor(
             onClose = onBack,
             closeModifier = Modifier.testTag("editor-close"),
         ) {
-            AssistChip(
-                onClick = onPickDate,
-                enabled = !timeLocked,
-                label = { Text(formatEntryDate(local.date, state.today)) },
-                modifier = Modifier.testTag("entry-date"),
-            )
-            Spacer(Modifier.width(Spacing.item))
-            AssistChip(
-                onClick = onPickTime,
-                enabled = !timeLocked,
-                label = { Text(formatTime(local.time.hour, local.time.minute)) },
-                modifier = Modifier.testTag("entry-time"),
-            )
+            // With large text the chips scroll rather than squeeze out ⋮, the only way to Delete.
+            Row(
+                modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AssistChip(
+                    onClick = onPickDate,
+                    enabled = !timeLocked,
+                    label = { Text(formatEntryDate(local.date, state.today)) },
+                    modifier = Modifier.testTag("entry-date"),
+                )
+                AssistChip(
+                    onClick = onPickTime,
+                    enabled = !timeLocked,
+                    label = { Text(formatTime(local.time.hour, local.time.minute)) },
+                    modifier = Modifier.testTag("entry-time"),
+                )
+            }
             if (!state.isNew) {
                 var menuOpen by remember { mutableStateOf(false) }
                 Box {

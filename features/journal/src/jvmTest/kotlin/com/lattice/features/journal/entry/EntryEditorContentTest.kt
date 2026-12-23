@@ -1,5 +1,8 @@
 package com.lattice.features.journal.entry
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,7 +12,17 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
@@ -31,6 +44,13 @@ import kotlin.time.Instant
 class EntryEditorContentTest {
     private var closed = 0
     private var deleted = 0
+    /** System Back the editor didn't take: the screen under it would handle it. */
+    private var unhandledBacks = 0
+    private val back = DirectNavigationEventInput()
+    private val dispatcher = NavigationEventDispatcher(onBackCompletedFallback = { unhandledBacks++ }).apply { addInput(back) }
+    private val backOwner = object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = dispatcher
+    }
 
     private val at = Instant.parse("2026-12-04T09:05:00Z")
     private val clean = EntryEditorUiState(
@@ -48,10 +68,17 @@ class EntryEditorContentTest {
     private fun SemanticsNodeInteraction.assertFieldText(text: String) =
         assert(SemanticsMatcher("field text is $text") { it.config.getOrNull(SemanticsProperties.EditableText)?.text == text })
 
-    private fun androidx.compose.ui.test.ComposeUiTest.show(initial: EntryEditorUiState): (EntryEditorUiState) -> Unit {
+    private fun androidx.compose.ui.test.ComposeUiTest.show(
+        initial: EntryEditorUiState,
+        fontScale: Float? = null,
+    ): (EntryEditorUiState) -> Unit {
         var state by mutableStateOf(initial)
         setContent {
-            LatticeTheme {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides backOwner,
+                LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale),
+            ) { LatticeTheme { Box(if (fontScale == null) Modifier else Modifier.width(360.dp)) {
                 EntryEditorContent(
                     state = state,
                     onClose = { closed++ },
@@ -67,7 +94,7 @@ class EntryEditorContentTest {
                     onSkipPerson = {},
                     onDismissPending = {},
                 )
-            }
+            } } }
         }
         return { state = it }
     }
@@ -89,6 +116,46 @@ class EntryEditorContentTest {
         onNodeWithTag("confirm-delete").performClick()
         waitForIdle()
         assertEquals(1, closed)
+    }
+
+    @Test fun systemBackWithChangesAsksFirst() = runComposeUiTest {
+        show(clean.copy(text = "A longer walk"))
+        runOnIdle { back.backCompleted() }
+        waitForIdle()
+        onNodeWithText("Discard changes?").assertExists()
+        assertEquals(0, unhandledBacks)
+    }
+
+    @Test fun aSavedEditorLeavesWithoutAsking() = runComposeUiTest {
+        show(clean.copy(text = "A longer walk", saved = true))
+        runOnIdle { back.backCompleted() }
+        waitForIdle()
+        assertEquals(1, unhandledBacks)
+        onNodeWithTag("editor-close").performClick()
+        waitForIdle()
+        assertEquals(1, closed)
+        onNodeWithText("Discard changes?").assertDoesNotExist()
+    }
+
+    @Test fun anOpenDiscardPromptClosesWhenTheSaveLands() = runComposeUiTest {
+        val dirty = clean.copy(text = "A longer walk", saving = true)
+        val set = show(dirty)
+        onNodeWithTag("editor-close").performClick()
+        waitForIdle()
+        onNodeWithText("Discard changes?").assertExists()
+        set(dirty.copy(saving = false, saved = true))
+        waitForIdle()
+        onNodeWithText("Discard changes?").assertDoesNotExist()
+        assertEquals(0, closed)
+    }
+
+    @Test fun moreStaysReachableWithLargeTextAndAnOlderDate() = runComposeUiTest {
+        show(long.copy(occurredAt = Instant.parse("2025-12-04T09:05:00Z")), fontScale = 2f)
+        val root = onRoot().getBoundsInRoot()
+        val more = onNodeWithTag("editor-more").getBoundsInRoot()
+        kotlin.test.assertTrue(more.right <= root.right && more.right - more.left >= 40.dp, "More is clipped: $more in $root")
+        onNodeWithTag("editor-more").performClick()
+        onNodeWithTag("editor-delete").assertExists()
     }
 
     @Test fun checkInModeIsUnchanged() = runComposeUiTest {
@@ -165,5 +232,9 @@ class EntryEditorContentTest {
         show(long.copy(error = UiText.Raw("Couldn't save")))
         onNodeWithTag("editor-error").assertExists()
         onNodeWithText("Couldn't save").assertExists()
+        kotlin.test.assertTrue(
+            onNodeWithTag("editor-error").getBoundsInRoot().bottom <= onNodeWithTag("editor-save").getBoundsInRoot().top,
+            "the error line sits above Save",
+        )
     }
 }
