@@ -48,6 +48,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
 private const val SETTLE = "Couldn't check whether your last save went through. Tap Save to check again."
@@ -80,6 +81,15 @@ class EntryEditorViewModelTest {
         vms.clear(scope)
         db.close()
         Dispatchers.resetMain()
+    }
+
+    @Test fun loadsPeopleNamesAndToday() {
+        await { people.create("Sam", "sam") }
+        vm.load(null, null, null)
+        val s = until { it.people.isNotEmpty() && it.names.isNotEmpty() }
+        assertEquals(listOf("sam"), s.people.map { it.handle })
+        assertEquals(mapOf("sam" to "Sam"), s.names)
+        assertEquals(LocalDate(2026, 12, 4), s.today)
     }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }

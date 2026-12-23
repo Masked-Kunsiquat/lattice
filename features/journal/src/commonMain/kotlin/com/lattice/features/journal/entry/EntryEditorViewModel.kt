@@ -11,6 +11,7 @@ import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonRef
+import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.model.TrackerUse
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -79,6 +81,12 @@ data class EntryEditorUiState(
     val error: UiText? = null,
     /** What was loaded, or last saved: [isDirty] compares against it. Null until loaded. */
     val baseline: EditorBaseline? = null,
+    /** Everyone, archived included, for `@` suggestions. */
+    val people: List<PersonSummary> = emptyList(),
+    /** Handle to shown name, for the "Shows as" preview. */
+    val names: Map<String, String> = emptyMap(),
+    /** The day the header's date is named against; see [EntryEditorViewModel.refreshToday]. */
+    val today: LocalDate = LocalDate(1970, 1, 1),
 ) {
     /** A failed restore check can always be retried; otherwise the form needs something to save. */
     val canSave: Boolean
@@ -136,6 +144,18 @@ class EntryEditorViewModel(
                     if (encoded.length <= DRAFT_TEXT_CAP) savedState[EDITOR_DRAFT_KEY] = encoded
                 }
         }
+        // Suggestions and the preview are a courtesy: an unreadable list only leaves them empty.
+        viewModelScope.launch {
+            people.people()
+                .catch { e -> if (e is CancellationException) throw e else log.e(e) { "people list unreadable: no suggestions" } }
+                .collect { list -> _state.update { it.copy(people = list) } }
+        }
+        viewModelScope.launch {
+            journal.handleNames()
+                .catch { e -> if (e is CancellationException) throw e else log.e(e) { "handle names unreadable: no preview" } }
+                .collect { map -> _state.update { it.copy(names = map) } }
+        }
+        refreshToday()
     }
 
     /**
@@ -403,6 +423,12 @@ class EntryEditorViewModel(
                 else -> _state.update { it.copy(error = uiText(Res.string.message_could_not_delete)) }
             }
         }
+    }
+
+    /** Reads the day again (the screen calls it on each resume, so a header left open past midnight follows). */
+    fun refreshToday() {
+        val day = moments.today()
+        _state.update { if (it.today == day) it else it.copy(today = day) }
     }
 
     /** The day the save moment names its entry against. */

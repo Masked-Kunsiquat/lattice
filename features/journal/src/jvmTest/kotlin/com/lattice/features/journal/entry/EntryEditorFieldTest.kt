@@ -42,7 +42,7 @@ class EntryEditorFieldTest {
             LatticeTheme {
                 EntryEditorContent(
                     state = state,
-                    onBack = {},
+                    onClose = {},
                     // Like the view model: an edit during a save is ignored.
                     onText = { t -> texts += t; if (!state.saving) state = state.copy(text = t) },
                     onMood = {},
@@ -127,7 +127,7 @@ class EntryEditorFieldTest {
                 LatticeTheme {
                     EntryEditorContent(
                         state = state,
-                        onBack = {}, onText = {}, onMood = {}, onClearMood = {}, onOccurredAt = {},
+                        onClose = {}, onText = {}, onMood = {}, onClearMood = {}, onOccurredAt = {},
                         onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onDelete = {}, onAddPerson = { _, _ -> },
                         onSkipPerson = {}, onDismissPending = {},
                     )
