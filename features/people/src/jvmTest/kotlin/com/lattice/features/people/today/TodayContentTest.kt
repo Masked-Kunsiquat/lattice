@@ -1,6 +1,15 @@
 package com.lattice.features.people.today
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -33,15 +42,34 @@ class TodayContentTest {
         opened: MutableList<Long> = mutableListOf(),
         checkIns: MutableList<Long> = mutableListOf(),
         today: LocalDate = LocalDate(2026, 12, 4),
+        fontScale: Float? = null,
     ) {
         setContent {
-            LatticeTheme {
-                TodayContent(
-                    plan, today, actions, message = null, onMessageShown = {},
-                    onOpenPerson = { opened += it }, onCheckIn = { checkIns += it }, onBack = {},
-                )
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale)) {
+                LatticeTheme {
+                    Box(if (fontScale == null) Modifier else Modifier.width(360.dp)) {
+                        TodayContent(
+                            plan, today, actions, message = null, onMessageShown = {},
+                            onOpenPerson = { opened += it }, onCheckIn = { checkIns += it }, onBack = {},
+                        )
+                    }
+                }
             }
         }
+    }
+
+    /** Large text on a narrow phone: each snooze button keeps a usable width (a Row would squeeze the last to 0 dp). */
+    @Test fun snoozeButtonsStayReachableWithLargeText() = runComposeUiTest {
+        val actions = Recording()
+        show(TodayPlan(listOf(TOUCH), emptyList(), emptyList()), actions, fontScale = 2f)
+        val root = onRoot().getBoundsInRoot()
+        for (tag in listOf("snooze-1-touch:8", "snooze-7-touch:8")) {
+            val b = onNodeWithTag(tag).getBoundsInRoot()
+            kotlin.test.assertTrue(b.right <= root.right && b.right - b.left >= 40.dp, "$tag is clipped: $b in $root")
+        }
+        onNodeWithTag("snooze-7-touch:8").performClick()
+        assertEquals(listOf("snooze(touch:8,7)"), actions.calls)
     }
 
     @Test fun rowOpensPerson() = runComposeUiTest {

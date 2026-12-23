@@ -1,6 +1,8 @@
 package com.lattice.features.people.today
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -159,6 +161,7 @@ fun TodayContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DueCard(item: TodayItem, today: LocalDate, actions: TodayActions, onOpenPerson: (Long) -> Unit, onCheckIn: (Long) -> Unit) {
     // The outer wrapper carries one tag and the clickable card the other: a Modifier holds only one testTag.
@@ -182,7 +185,8 @@ private fun DueCard(item: TodayItem, today: LocalDate, actions: TodayActions, on
                     Text(stringResource(Res.string.today_check_in_with, item.personName))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.tight), verticalAlignment = Alignment.CenterVertically) {
+            // Wraps with large text: in a Row the last button would be squeezed to nothing.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.tight), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(Res.string.today_snooze_label),
                     style = MaterialTheme.typography.bodyMedium,

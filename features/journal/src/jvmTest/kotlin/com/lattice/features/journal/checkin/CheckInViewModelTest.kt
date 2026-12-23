@@ -531,6 +531,9 @@ class CheckInViewModelTest {
         val st = await { second.state.first { s -> s.searchablePeople.size == 2 && s.people.any { it.id == a && it.selected } } }
         assertEquals("kept", st.note)
         assertTrue(st.people.none { it.id == b && it.selected })
+        // The seed wasn't applied, so no mark is exempt from the discard prompt, now or after another restore.
+        assertEquals(null, st.seededWith)
+        assertEquals(null, await { checkIn(handle).state.first { it.searchablePeople.size == 2 } }.seededWith)
     }
 
     @Test fun theSeedIsTakenOnce() {

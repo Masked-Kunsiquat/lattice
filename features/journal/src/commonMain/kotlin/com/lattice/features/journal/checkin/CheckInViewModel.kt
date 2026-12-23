@@ -96,6 +96,9 @@ private const val CHECKIN_DRAFT_KEY = "checkin_draft"
 /** The `SavedStateHandle` key of the person a check-in was seeded with: the seed is taken once, even if unmarked. */
 private const val CHECKIN_SEEDED_WITH_KEY = "checkin_seeded_with"
 
+/** Stored under [CHECKIN_SEEDED_WITH_KEY] when the seed was taken but a restored form won: no person was marked. */
+private const val SEED_NOT_APPLIED = 0L
+
 /** [Form]'s fields the owner entered, as kept in the saved state across a background kill. Enums by name. */
 @Serializable
 private data class SavedForm(
@@ -151,7 +154,7 @@ class CheckInViewModel(
         // A form kept from before a background kill comes back first, then is mirrored on every change.
         val kept = readSavedForm(savedState[CHECKIN_DRAFT_KEY])
         if (kept != null) form.value = kept
-        savedState.get<Long>(CHECKIN_SEEDED_WITH_KEY)?.let { seeded -> form.update { it.copy(seededWith = seeded) } }
+        savedState.get<Long>(CHECKIN_SEEDED_WITH_KEY)?.takeIf { it != SEED_NOT_APPLIED }?.let { seeded -> form.update { it.copy(seededWith = seeded) } }
         settleInterruptedSave()
         viewModelScope.launch {
             // Only the saved fields: photo, error and saving flags don't re-encode the draft.
@@ -342,11 +345,11 @@ class CheckInViewModel(
      */
     fun seedWith(personId: Long) {
         if (savedState.contains(CHECKIN_SEEDED_WITH_KEY)) return
-        savedState[CHECKIN_SEEDED_WITH_KEY] = personId
-        form.update { f ->
-            val seeded = f.copy(seededWith = personId)
-            if (f.isEmpty() && !f.settling && !f.saving) seeded.copy(with = mapOf(personId to null)) else seeded
-        }
+        val f = form.value
+        // A restored form wins: the seed is still taken (never applied later), but no mark is exempt from the discard prompt.
+        val applies = f.isEmpty() && !f.settling && !f.saving
+        savedState[CHECKIN_SEEDED_WITH_KEY] = if (applies) personId else SEED_NOT_APPLIED
+        if (applies) form.update { it.copy(seededWith = personId, with = mapOf(personId to null)) }
     }
 
     fun toggleWith(personId: Long) = edit { f ->
