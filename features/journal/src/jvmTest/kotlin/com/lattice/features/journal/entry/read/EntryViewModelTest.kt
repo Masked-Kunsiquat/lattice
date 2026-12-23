@@ -2,6 +2,7 @@ package com.lattice.features.journal.entry.read
 
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
+import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.db.testing.withWriterHeld
@@ -27,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -100,6 +102,16 @@ class EntryViewModelTest {
         val s = until { it.loaded && it.people.size == 3 && it.categories.isNotEmpty() }
         assertEquals(listOf(sam, zoe), s.people.take(2).map { it.id })
         assertEquals(listOf("Notes", "Likes"), s.categories.map { it.name })
+    }
+
+    @Test fun loadsNamesAndContactModes() {
+        val sam = create("Sam", "sam")
+        val id = ok(await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "Lunch.")) })
+        vm.open(id, suggest = false)
+        val s = until { it.loaded && it.names.isNotEmpty() && it.contactModes.isNotEmpty() }
+        assertEquals("Sam", s.names["sam"])
+        assertEquals(mapOf(sam to ContactMode.IN_PERSON), s.contactModes)
+        assertEquals(LocalDate(2026, 12, 4), s.today)
     }
 
     @Test fun missingEntryIsNotFound() {
