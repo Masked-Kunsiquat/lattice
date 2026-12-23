@@ -107,6 +107,21 @@
     <string name="save_to">Save to…</string>
     <string name="find_details">Find details</string>
     <string name="edit">Edit</string>
+    <string name="entry_energy_low">Low energy</string>
+    <string name="entry_energy_ok">OK energy</string>
+    <string name="entry_energy_high">High energy</string>
+    <string name="entry_no_mood">No mood set</string>
+    <!-- The header's first line: the mood word, then the energy word ("Good · High energy"). -->
+    <string name="entry_mood_energy">%1$s · %2$s</string>
+    <!-- The header's second line: the kind, the date and the time ("Entry · Fri 4 Dec, 09:05"). -->
+    <string name="entry_header_when">%1$s · %2$s, %3$s</string>
+    <string name="entry_people">People</string>
+    <!-- A person's note on the People card. -->
+    <string name="entry_person_with">with</string>
+    <string name="entry_person_with_in_person">with · in person</string>
+    <string name="entry_person_with_call">with · call</string>
+    <string name="entry_person_with_messages">with · messages</string>
+    <string name="entry_person_mentioned">mentioned</string>
     <string name="people_with">With</string>
     <string name="people_mentioned">Mentioned</string>
     <string name="sentence_select">Select</string>

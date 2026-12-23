@@ -173,15 +173,6 @@ private data class EntryKey(val text: String, val with: List<Long>, val mentione
 // Ids sorted by id: the item lists people by name, so renaming someone must not count as a change.
 private fun TimelineItem.key() = EntryKey(text, withPeople.map { it.id }.sorted(), mentioned.map { it.id }.sorted())
 
-/** One emission of everything the read view follows. */
-private data class EntryRead(
-    val item: TimelineItem?,
-    val everyone: List<PersonSummary>,
-    val categories: List<DetailCategory>,
-    val names: Map<String, String>,
-    val modes: Map<Long, ContactMode?>,
-)
-
 /** At most this many suggestions are kept per person. */
 private const val MAX_PER_PERSON = 3
 
@@ -245,13 +236,15 @@ class EntryViewModel(
                 if (on) watchNano()
             }
         }
+        // Their own collectors, not part of the entry's combine below: a name or contact change must
+        // never re-emit an older entry, which would drop a Find details run that read the newer text.
+        viewModelScope.launch { journal.handleNames().collect { names -> _state.update { it.copy(names = names) } } }
+        viewModelScope.launch { journal.contactModes(id).collect { modes -> _state.update { it.copy(contactModes = modes) } } }
         viewModelScope.launch {
             // Follows the entry, so an edit or a delete made in the editor shows on return.
-            combine(
-                journal.item(id), people.people(), memory.categories(), journal.handleNames(), journal.contactModes(id),
-            ) { item, everyone, categories, names, modes ->
-                EntryRead(item, everyone, categories, names, modes)
-            }.collect { (item, everyone, categories, names, modes) ->
+            combine(journal.item(id), people.people(), memory.categories()) { item, everyone, categories ->
+                Triple(item, everyone, categories)
+            }.collect { (item, everyone, categories) ->
                 // The names the screen shows (from everyone), set before the state publishes them.
                 // A search finishing concurrently publishes its card with a compare-and-set that
                 // reads this map inside the update: if this emission's update lands first, the
@@ -272,8 +265,6 @@ class EntryViewModel(
                             sentences = splitSentences(item.text),
                             people = orderPeople(item, everyone),
                             categories = categories.filterNot { c -> c.hidden },
-                            names = names,
-                            contactModes = modes,
                             card = it.card.renamed(),
                         )
                     }
