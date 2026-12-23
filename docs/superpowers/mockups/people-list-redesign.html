@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice people list mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #e9e7ef; font-family: system-ui, sans-serif; color: #24232b; }
+  @media (prefers-color-scheme: dark) { body { background: #08090c; color: #f0eef7; } }
+  #mock {
+    color-scheme: light dark;
+    --app-bg: light-dark(#f4f3f7, #101116);
+    --surface: light-dark(#ffffff, #1b1c23);
+    --raised: light-dark(#efedf5, #272832);
+    --ink: light-dark(#24232b, #f0eef7);
+    --muted: light-dark(#666372, #b0adbb);
+    --line: light-dark(#d8d5e0, #3b3946);
+    --accent: light-dark(#6652a3, #cbbaff);
+    --accent-ink: light-dark(#ffffff, #21173c);
+    --selected: light-dark(#e7e0fb, #39304e);
+    --danger: light-dark(#a33438, #ffb4ab);
+    --badge: light-dark(#b3261e, #ffb4ab);
+    --badge-ink: light-dark(#ffffff, #690005);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 840px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; padding: 14px 12px 6px 18px; }
+  .appbar .title { flex: 1; font-size: 22px; font-weight: 650; }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 999px; cursor: pointer; position: relative; }
+  .textbtn:hover { background: var(--raised); }
+  .textbtn.quiet { color: var(--ink); font-weight: 500; }
+  .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--badge); color: var(--badge-ink); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+  .scroll { flex: 1; overflow-y: auto; padding: 4px 14px 96px; display: grid; gap: 10px; align-content: start; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 0 14px; }
+  .search input { flex: 1; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; padding: 11px 0; outline: none; }
+  .search button { border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .todaycard { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 12px 14px; cursor: pointer; }
+  .todaycard:hover { background: var(--raised); }
+  .todaycard .body { flex: 1; min-width: 0; }
+  .todaycard .head { font-weight: 620; }
+  .todaycard .line { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rows { display: grid; gap: 2px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-radius: 14px; cursor: pointer; }
+  .row:hover { background: var(--raised); }
+  .face { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; flex: none; color: #fff; }
+  .row .who { flex: 1; min-width: 0; }
+  .row .name { font-size: 15px; font-weight: 600; }
+  .row .handle { color: var(--muted); font-size: 13px; }
+  .row .last { color: var(--muted); font-size: 13px; text-align: right; }
+  .row.archived { opacity: .7; }
+  .fold { border: 0; background: transparent; color: var(--ink); font: inherit; padding: 8px 6px; text-align: left; cursor: pointer; border-radius: 10px; }
+  .fold:hover { background: var(--raised); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .fab { position: absolute; right: 16px; bottom: 18px; border: 0; border-radius: 16px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; padding: 15px 18px; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 18px; }
+  .dialog { width: 100%; background: var(--surface); border-radius: 24px; padding: 20px; }
+  .dialog h2 { margin: 0 0 12px; font-size: 19px; }
+  .dialog label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .dialog input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--app-bg); color: var(--ink); font: inherit; margin-bottom: 10px; }
+  .dialog .err { color: var(--danger); font-size: 13px; margin: -4px 0 10px; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 84px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="controls">
+    <button data-due="true" aria-pressed="true">Something due today</button>
+    <button data-due="false" aria-pressed="false">Nothing due</button>
+    <button data-empty="true" aria-pressed="false">No people yet</button>
+  </div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes">
+      <h3>People list</h3>
+      <ul>
+        <li><b>Search</b> narrows the list in place by name or @handle (try "an", "@sam" or "lee sam"), together with the label filter. Each word must match.</li>
+        <li><b>Today card</b> shows only when something is due: one line, then a tap opens Today. The top-bar <b>Today</b> button stays, so snoozed items are reachable when nothing is due.</li>
+        <li><b>Rows:</b> initials face (the slot a person's photo fills after #128), name over @handle, and "last with" in the person page's words.</li>
+        <li><b>Sorted</b> by last contact, as today. <b>Archived</b> people fold away; while searching, matching archived people show under a plain heading, and the fold is back as it was afterwards.</li>
+        <li><b>Add person</b> opens today's dialog; the handle is suggested from the name, and a taken handle is refused.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const hues = ["#6b5fb5", "#2f7d6b", "#b0543a", "#3d6fb0", "#8a4f9c", "#7a6a2c"];
+  let people = [
+    { id: 1, name: "Sam Lee", handle: "sam", last: "Yesterday", labels: ["friend"], archived: false },
+    { id: 2, name: "Ana K.", handle: "ana", last: "3 weeks ago", labels: ["friend", "work"], archived: false },
+    { id: 3, name: "Mum", handle: "mum", last: "5 days ago", labels: ["family"], archived: false },
+    { id: 4, name: "Ravi M.", handle: "ravi", last: "Never", labels: ["work"], archived: false },
+    { id: 5, name: "Jo Park", handle: "jo", last: "2 months ago", labels: [], archived: false },
+    { id: 6, name: "Old Flatmate", handle: "flatmate", last: "Dec 4 2025", labels: [], archived: true },
+    { id: 7, name: "Chris D.", handle: "chris", last: "Never", labels: ["work"], archived: true },
+  ];
+  const labels = ["family", "friend", "work"];
+  const ui = { due: true, empty: false, query: "", label: null, archivedOpen: false, dialog: false, name: "", handle: "", handleTouched: false, err: "", toast: "" };
+
+  const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  const suggest = n => n.toLowerCase().normalize("NFD").replace(/[^\p{L}\p{N}\s]/gu, "").trim().split(/\s+/)[0] || "";
+  function matches(p) {
+    const words = queryWords();
+    const parts = [p.handle, ...p.name.toLowerCase().split(" ")];
+    const byText = words.every(w => parts.some(part => part.startsWith(w)));
+    const byLabel = !ui.label || p.labels.includes(ui.label);
+    return byText && byLabel;
+  }
+  function queryWords() { return ui.query.trim().toLowerCase().replace(/^@/, "").split(/\s+/).filter(Boolean); }
+  function row(p) {
+    return `<div class="row ${p.archived ? "archived" : ""}" data-id="${p.id}"><div class="face" style="background:${hues[p.id % hues.length]}" aria-hidden="true">${initials(p.name)}</div>
+      <div class="who"><div class="name">${esc(p.name)}</div><div class="handle">@${esc(p.handle)}</div></div><div class="last">${esc(p.last)}</div></div>`;
+  }
+
+  function draw() {
+    const list = ui.empty ? [] : people;
+    const active = list.filter(p => !p.archived && matches(p));
+    const archived = list.filter(p => p.archived && matches(p));
+    const dueCount = ui.due && !ui.empty ? 2 : 0;
+    const searching = queryWords().length > 0;
+    let body = "";
+    if (!ui.empty) {
+      body += `<div class="search"><span aria-hidden="true">🔍</span><input id="q" placeholder="Search people" aria-label="Search people" value="${esc(ui.query)}">${searching ? `<button data-act="clear" aria-label="Clear search">✕</button>` : ""}</div>`;
+      body += `<div class="chips"><button class="chip" data-label="" aria-pressed="${ui.label === null}">All</button>${labels.map(l => `<button class="chip" data-label="${l}" aria-pressed="${ui.label === l}">${l}</button>`).join("")}</div>`;
+      if (dueCount && !searching) body += `<div class="todaycard" data-act="today"><span aria-hidden="true" style="font-size:20px">🔔</span><div class="body"><div class="head">Today · 2 reminders</div><div class="line">🎂 Birthday · Ana K., in 3 days · ☎ Stay in touch · Jo Park</div></div><span aria-hidden="true">›</span></div>`;
+    }
+    if (ui.empty) body += `<div class="empty">No people yet. Add someone to keep track of when you last saw them.</div>`;
+    else if (!active.length && !archived.length) body += `<div class="empty">${searching ? "No one matches." : "No one has this label yet."}</div>`;
+    else {
+      body += `<div class="rows">${active.map(row).join("")}</div>`;
+      if (archived.length) {
+        body += searching
+          ? `<div class="fold" style="cursor:default;color:var(--muted)">Archived (${archived.length})</div>`
+          : `<button class="fold" data-act="fold" aria-expanded="${ui.archivedOpen}">${ui.archivedOpen ? "▾" : "▸"} Archived (${archived.length})</button>`;
+        if (ui.archivedOpen || searching) body += `<div class="rows">${archived.map(row).join("")}</div>`;
+      }
+    }
+    device.innerHTML = `
+      <div class="appbar"><div class="title">People</div><button class="textbtn" data-act="today">Today${dueCount ? `<span class="badge">${dueCount}</span>` : ""}</button></div>
+      <div class="scroll">${body}</div>
+      <button class="fab" data-act="add">＋ Add person</button>
+      ${ui.dialog ? dialog() : ""}${ui.toast ? `<div class="toast">${ui.toast}</div>` : ""}`;
+    wire();
+  }
+
+  function dialog() {
+    return `<div class="scrim"><div class="dialog"><h2>Add person</h2>
+      <label for="pn">Name</label><input id="pn" value="${esc(ui.name)}" placeholder="Name">
+      <label for="ph">Handle</label><input id="ph" value="${esc(ui.handle)}" placeholder="handle">
+      ${ui.err ? `<div class="err">${ui.err}</div>` : ""}
+      <div class="actions"><button class="textbtn quiet" data-act="dlg-cancel">Cancel</button><button class="textbtn" data-act="dlg-save" ${ui.name.trim() && ui.handle.trim() ? "" : "disabled style='opacity:.4'"}>Save</button></div></div></div>`;
+  }
+
+  function wire() {
+    const q = device.querySelector("#q");
+    if (q) q.addEventListener("input", () => { ui.query = q.value; const pos = q.selectionStart; draw(); const n = device.querySelector("#q"); n.focus(); n.setSelectionRange(pos, pos); });
+    device.querySelectorAll("[data-label]").forEach(b => b.addEventListener("click", () => { ui.label = b.dataset.label || null; draw(); }));
+    device.querySelectorAll(".row").forEach(r => r.addEventListener("click", () => flash(`Opens ${people.find(p => p.id == r.dataset.id).name}'s page`)));
+    on("clear", () => { ui.query = ""; draw(); });
+    on("fold", () => { ui.archivedOpen = !ui.archivedOpen; draw(); });
+    on("today", () => flash(ui.due ? "Opens Today: 2 due" : "Opens Today: nothing due; snoozed items listed"));
+    on("add", () => { Object.assign(ui, { dialog: true, name: "", handle: "", handleTouched: false, err: "" }); draw(); device.querySelector("#pn").focus(); });
+    const pn = device.querySelector("#pn"), ph = device.querySelector("#ph");
+    if (pn) pn.addEventListener("input", () => { ui.name = pn.value; if (!ui.handleTouched) ui.handle = suggest(pn.value); ui.err = ""; draw(); const n = device.querySelector("#pn"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+    if (ph) ph.addEventListener("input", () => { ui.handle = ph.value; ui.handleTouched = true; ui.err = ""; draw(); const n = device.querySelector("#ph"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+    on("dlg-cancel", () => { ui.dialog = false; draw(); });
+    on("dlg-save", () => {
+      const h = ui.handle.trim().toLowerCase();
+      if (people.some(p => p.handle === h)) { ui.err = `Handle @${h} is already taken`; draw(); return; }
+      people.unshift({ id: Date.now() % 1000, name: ui.name.trim(), handle: h, last: "Never", labels: [], archived: false });
+      ui.dialog = false; ui.empty = false; flash(`Added ${ui.name.trim()}`);
+    });
+  }
+  function on(act, fn) { device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", fn)); }
+  function flash(msg) { ui.toast = msg; draw(); setTimeout(() => { ui.toast = ""; draw(); }, 1600); }
+
+  document.querySelectorAll(".controls button").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.due) { ui.due = b.dataset.due === "true"; ui.empty = false; }
+    if (b.dataset.empty) ui.empty = true;
+    document.querySelectorAll(".controls button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    draw();
+  }));
+  draw();
+})();
+</script>
+</body>
+</html>
