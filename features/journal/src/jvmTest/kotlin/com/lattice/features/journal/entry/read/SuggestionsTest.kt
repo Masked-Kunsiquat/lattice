@@ -284,6 +284,38 @@ class SuggestionsTest {
         assertEquals(1, details(sam).size)
     }
 
+    @Test fun suggestionsAreShownRendered() {
+        val sam = create("Sam", "sam")
+        val id = entry("@sam likes #coffee at ~the_market.")
+        suggester.answer = { listOf(RawSuggestion(0, "likes #coffee at ~the_market", "Likes")) }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        val row = vm.ready().perPerson.single().items.single()
+        assertEquals("likes coffee at the market", row.text)
+        vm.saveSuggestion(sam, row, row.text, vm.target(row.category))
+        vm.until { it.message != null }
+        assertEquals(listOf("likes coffee at the market"), details(sam).map { it.text })
+    }
+
+    @Test fun suggestionsThatRenderAlikeOrToAKnownDetailAreDropped() {
+        val sam = create("Sam", "sam")
+        ok(await { memory.addDetail(sam, likesId(), "likes the market") })
+        val id = entry("@sam likes #coffee and ~the_market. Sam likes coffee.")
+        suggester.answer = {
+            listOf(
+                RawSuggestion(0, "likes #coffee", "Likes"),
+                RawSuggestion(1, "likes coffee", "Likes"),
+                RawSuggestion(0, "likes ~the_market", "Likes"),
+            )
+        }
+        val vm = newVm()
+        vm.openReady(id)
+        vm.findDetails()
+        // "likes #coffee" and "likes coffee" show alike: one row. "likes ~the_market" shows as a detail Sam already has.
+        assertEquals(listOf("likes coffee"), vm.ready().perPerson.single().items.map { it.text })
+    }
+
     @Test fun doubleTapSaveWritesOneDetail() {
         val sam = create("Sam", "sam")
         val id = entry("@sam loves figs.")

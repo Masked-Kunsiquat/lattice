@@ -73,6 +73,21 @@ class JournalRepositoryTest {
         assertEquals(clock.today(), people.page(samId).first()!!.lastWith)
     }
 
+    @Test fun contactModesReadsEachContactsMode() = runTest {
+        val zoe = ok(people.create("Zoe", "zoe"))
+        val id = ok(
+            journal.saveCheckIn(
+                CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(samId, ContactMode.CALL), WithPerson(zoe, null)), ""),
+            ),
+        )
+        assertEquals(mapOf(samId to ContactMode.CALL, zoe to null), journal.contactModes(id).first())
+    }
+
+    @Test fun contactModesIsEmptyForAnEntryWithNoContacts() = runTest {
+        val id = ok(journal.saveEntry(null, EntryDraft("Thinking about @sam", null, clock.now())))
+        assertEquals(emptyMap(), journal.contactModes(id).first())
+    }
+
     @Test fun localDateIsFixedAtWriteTime() = runTest {
         // 2026-12-05T03:30Z written in America/Chicago is 2026-12-04
         val at = Instant.parse("2026-12-05T03:30:00Z")

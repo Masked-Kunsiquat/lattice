@@ -44,14 +44,17 @@ import org.jetbrains.compose.resources.stringResource
 private const val GIFT_KEY = -1L
 
 /**
- * "Save to…": the [sentence] in an editable field (so it can be trimmed), then a person ([people]
+ * "Save to…": [initialText] (the [sentence] as the entry shows it) in an editable field (so it can be
+ * trimmed), then a person ([people]
  * already ordered: the entry's people first), then a category ([categories] plus "Gift idea").
  * Save is enabled once the text is not blank and a person and a category are chosen.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SaveToSheet(
+    /** The raw sentence: the sheet's identity, and the save's (two sentences may show alike). */
     sentence: String,
+    initialText: String,
     people: List<PersonSummary>,
     categories: List<DetailCategory>,
     /** Whether a save for this sentence and [personId] is still writing (perhaps from an earlier sheet). */
@@ -60,7 +63,7 @@ internal fun SaveToSheet(
     onSave: (personId: Long, target: SaveTarget, text: String, done: (saved: Boolean) -> Unit) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var text by rememberSaveable(sentence) { mutableStateOf(sentence) }
+    var text by rememberSaveable(sentence) { mutableStateOf(initialText) }
     var personId by rememberSaveable(sentence) { mutableStateOf<Long?>(null) }
     var categoryKey by rememberSaveable(sentence) { mutableStateOf<Long?>(null) }
     val target: SaveTarget? = when (val key = categoryKey) {

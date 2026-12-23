@@ -20,29 +20,22 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.Highlighted
-import com.lattice.core.data.tokens.RenderedToken
-import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.theme.LocalMoodColors
+import com.lattice.core.ui.text.tokenText
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.core.ui.theme.tokenColor
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.entry.formatTime
@@ -75,7 +68,6 @@ internal fun EntryRow(
 ) {
     val time = item.occurredAt.toLocalDateTime(zone)
     val clock = formatTime(time.hour, time.minute)
-    val colors = TokenKind.entries.associateWith { tokenColor(it) }
     // Only a row that is growing in has an animation at all (search rows and old rows never do).
     val grown = if (barGrows) remember { Animatable(0f) } else null
     if (grown != null) LaunchedEffect(Unit) { grown.animateTo(1f, tween(BAR_GROW_MS)) }
@@ -108,10 +100,10 @@ internal fun EntryRow(
             )
             if (text != null) {
                 // No line limit: the excerpt is already short, and a limit could hide its only match.
-                if (text.text.isNotBlank()) Text(styled(text.text, text.tokens, colors, text.ranges), style = MaterialTheme.typography.bodyLarge)
+                if (text.text.isNotBlank()) Text(tokenText(text.text, text.tokens, text.ranges), style = MaterialTheme.typography.bodyLarge)
             } else if (item.text.isNotBlank()) {
                 val rendered = remember(item.text, names) { renderTokens(item.text, names) }
-                Text(styled(rendered.text, rendered.tokens, colors, emptyList()), style = MaterialTheme.typography.bodyLarge, maxLines = 4)
+                Text(tokenText(rendered), style = MaterialTheme.typography.bodyLarge, maxLines = 4)
             }
             TimelinePhotos(item.photos, photo)
             // A tracker written in the text already shows there: only tapped ones become chips. A tap and a
@@ -133,18 +125,3 @@ internal fun EntryRow(
 private val BAR_WIDTH = 4.dp
 
 private const val BAR_GROW_MS = 350
-
-@Composable
-private fun styled(text: String, tokens: List<RenderedToken>, colors: Map<TokenKind, Color>, marks: List<IntRange>): AnnotatedString {
-    // A match takes the colour made for its background, over a token's colour too (amber on amber is unreadable).
-    val mark = SpanStyle(
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
-        fontWeight = FontWeight.Bold,
-        background = MaterialTheme.colorScheme.primaryContainer,
-    )
-    return buildAnnotatedString {
-        append(text)
-        tokens.forEach { addStyle(SpanStyle(color = colors.getValue(it.kind)), it.range.first, it.range.last + 1) }
-        marks.forEach { addStyle(mark, it.first, it.last + 1) }
-    }
-}

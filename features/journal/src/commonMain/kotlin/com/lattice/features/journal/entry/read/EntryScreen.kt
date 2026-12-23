@@ -1,6 +1,9 @@
 package com.lattice.features.journal.entry.read
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -43,16 +50,30 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.PersonRef
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.mood.EnergyStep
+import com.lattice.core.data.tokens.renderTokens
+import com.lattice.core.data.tokens.spaced
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.loggedWhen
 import com.lattice.core.ui.text.text
+import com.lattice.core.ui.text.tokenText
+import com.lattice.core.ui.theme.LocalMoodColors
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.checkin.formatValue
-import com.lattice.features.journal.entry.formatDate
+import com.lattice.features.journal.entry.formatEntryDate
 import com.lattice.features.journal.entry.formatTime
-import com.lattice.features.journal.entry.highlightTokens
-import com.lattice.features.journal.entry.rememberTokenColors
 import com.lattice.features.journal.photos.PhotoGrid
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
@@ -62,11 +83,21 @@ import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.edit
+import com.lattice.features.journal.resources.entry_energy_high
+import com.lattice.features.journal.resources.entry_energy_low
+import com.lattice.features.journal.resources.entry_energy_ok
+import com.lattice.features.journal.resources.entry_header_when
 import com.lattice.features.journal.resources.entry_kind_check_in
+import com.lattice.features.journal.resources.entry_mood_energy
+import com.lattice.features.journal.resources.entry_no_mood
+import com.lattice.features.journal.resources.entry_people
+import com.lattice.features.journal.resources.entry_person_mentioned
+import com.lattice.features.journal.resources.entry_person_with
+import com.lattice.features.journal.resources.entry_person_with_call
+import com.lattice.features.journal.resources.entry_person_with_in_person
+import com.lattice.features.journal.resources.entry_person_with_messages
 import com.lattice.features.journal.resources.entry_title
 import com.lattice.features.journal.resources.find_details
-import com.lattice.features.journal.resources.people_mentioned
-import com.lattice.features.journal.resources.people_with
 import com.lattice.features.journal.resources.save_to
 import com.lattice.features.journal.resources.sentence_select
 import org.jetbrains.compose.resources.stringResource
@@ -108,7 +139,10 @@ fun EntryScreen(
     // Suggestions only run while Lattice is on screen: leaving the read view (another screen on
     // top, the app in the background) stops a search; the card then offers Try again.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopSuggestions() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resumeSuggestions() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshToday()
+        viewModel.resumeSuggestions()
+    }
     EntryContent(
         state = state,
         onBack = onBack,
@@ -165,11 +199,10 @@ internal fun EntryContent(
         onMessageShown()
     }
     val scheme = MaterialTheme.colorScheme
-    val colors = rememberTokenColors()
 
     SubPageScaffold(
         modifier = modifier,
-        title = if (state.entry?.kind == EntryKind.CHECKIN) stringResource(Res.string.entry_kind_check_in) else stringResource(Res.string.entry_title),
+        title = state.entry?.let { loggedWhen(it.occurredAt.toLocalDateTime(state.zone), state.today) }.orEmpty(),
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
@@ -200,44 +233,25 @@ internal fun EntryContent(
         val entry = state.entry ?: return@SubPageScaffold
         val local = entry.occurredAt.toLocalDateTime(state.zone)
         Column(
-            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.item),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                entry.mood?.let { Text(Face.nearest(it.valence).emoji(), style = MaterialTheme.typography.titleLarge) }
-                Text(
-                    "${formatDate(local.date)} · ${formatTime(local.time.hour, local.time.minute)}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            if (entry.trackers.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    entry.trackers.forEach { t ->
-                        AssistChip(onClick = {}, enabled = false, label = {
-                            Text(buildString {
-                                append(t.emoji).append(' ').append(t.tag)
-                                t.value?.let { append(' ').append(formatValue(it)) }
-                            })
-                        })
-                    }
-                }
-            }
-            PeopleRow(stringResource(Res.string.people_with), "with", entry.withPeople, onOpenPerson)
-            PeopleRow(stringResource(Res.string.people_mentioned), "mentioned", entry.mentioned, onOpenPerson)
-            SuggestionCard(state.card, state.saveTargets, cardActions)
+            EntryHeader(entry.kind, entry.mood, local, state.today)
 
             val selectLabel = stringResource(Res.string.sentence_select)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                 state.sentences.forEachIndexed { i, sentence ->
                     val isSelected = selected == i
+                    // Shown as the timeline shows text: names for handles, no symbols or (values).
+                    val shown = remember(sentence, state.names) { renderTokens(sentence, state.names) }
                     Text(
-                        text = remember(sentence, colors) { highlightTokens(sentence, colors) },
+                        text = tokenText(shown),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("sentence-$i")
                             .then(
-                                if (isSelected) Modifier.background(scheme.secondaryContainer, RoundedCornerShape(4.dp))
+                                if (isSelected) Modifier.background(scheme.secondaryContainer, RoundedCornerShape(Spacing.tight))
                                 else Modifier,
                             )
                             .combinedClickable(
@@ -245,10 +259,21 @@ internal fun EntryContent(
                                 onLongClick = { selected = i },
                                 onLongClickLabel = selectLabel,
                             )
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = Spacing.tight, vertical = Spacing.tight / 2),
                     )
                 }
             }
+            // A tracker written in the text already shows there: only tapped ones become pills.
+            val tapped = entry.trackers.filter { it.source == EventSource.TAP }
+            if (tapped.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.tight), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                    tapped.forEach { t ->
+                        TagChip(buildString { append(t.emoji).append(' ').append(spaced(t.tag)); t.value?.let { append(' ').append(formatValue(it)) } })
+                    }
+                }
+            }
+            PeopleCard(entry.withPeople, entry.mentioned, state.contactModes, onOpenPerson)
+            SuggestionCard(state.card, state.saveTargets, cardActions)
             PhotoGrid(entry.photos, onOpenPhoto, photo)
         }
     }
@@ -257,6 +282,8 @@ internal fun EntryContent(
         key(sheet) {
             SaveToSheet(
                 sentence = sentence,
+                // The sheet starts from the sentence as shown ("Zoe", not "@zoe"); the raw one stays its key.
+                initialText = renderTokens(sentence, state.names).text,
                 people = state.people,
                 categories = state.categories,
                 isSaving = { person -> SaveRequest.Sentence(person, sentence) in state.savesInFlight },
@@ -281,22 +308,87 @@ internal fun EntryContent(
 internal fun sheetClosesAfterSave(saved: Boolean, submittedFrom: Int, current: Int, open: Boolean): Boolean =
     saved && open && submittedFrom == current
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The header card: the face in its mood's colour, the mood and energy words, then the kind, date and time. */
 @Composable
-private fun PeopleRow(label: String, tag: String, people: List<PersonRef>, onOpenPerson: (Long) -> Unit) {
-    if (people.isEmpty()) return
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
-        people.forEach { p ->
-            AssistChip(
-                onClick = { onOpenPerson(p.id) },
-                label = { Text(p.displayName) },
-                modifier = Modifier.testTag("person-$tag-${p.id}"),
-            )
+private fun EntryHeader(kind: EntryKind, mood: Mood?, local: LocalDateTime, today: LocalDate) {
+    val kindWord = if (kind == EntryKind.CHECKIN) stringResource(Res.string.entry_kind_check_in) else stringResource(Res.string.entry_title)
+    val whenLine = stringResource(Res.string.entry_header_when, kindWord, formatEntryDate(local.date, today), formatTime(local.hour, local.minute))
+    SectionCard(title = null, modifier = Modifier.testTag("entry-header").semantics(mergeDescendants = true) {}) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalAlignment = Alignment.CenterVertically) {
+            if (mood != null) {
+                val face = Face.nearest(mood.valence)
+                Box(
+                    // The words say it: the emoji is decoration for a screen reader.
+                    Modifier.clearAndSetSemantics {}.size(HEADER_FACE).border(2.dp, LocalMoodColors.current.of(face), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text(face.emoji(), style = MaterialTheme.typography.headlineMedium) }
+                val energy = mood.energy?.let {
+                    stringResource(
+                        when (EnergyStep.nearest(it)) {
+                            EnergyStep.LOW -> Res.string.entry_energy_low
+                            EnergyStep.OK -> Res.string.entry_energy_ok
+                            EnergyStep.HIGH -> Res.string.entry_energy_high
+                        },
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                    Text(
+                        if (energy != null) stringResource(Res.string.entry_mood_energy, face.label(), energy) else face.label(),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(whenLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                    Text(whenLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.entry_no_mood), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
+
+/**
+ * Who the entry is about: the people "with" it, in order, then those only mentioned (a person both
+ * is listed once, as "with"). A mention is never contact, so it never reads as "with".
+ */
+@Composable
+private fun PeopleCard(
+    withPeople: List<PersonRef>,
+    mentioned: List<PersonRef>,
+    modes: Map<Long, ContactMode?>,
+    onOpenPerson: (Long) -> Unit,
+) {
+    val onlyMentioned = mentioned.filter { m -> withPeople.none { it.id == m.id } }
+    if (withPeople.isEmpty() && onlyMentioned.isEmpty()) return
+    SectionCard(title = stringResource(Res.string.entry_people)) {
+        withPeople.forEach { p ->
+            val note = stringResource(
+                when (modes[p.id]) {
+                    ContactMode.IN_PERSON -> Res.string.entry_person_with_in_person
+                    ContactMode.CALL -> Res.string.entry_person_with_call
+                    ContactMode.MESSAGES -> Res.string.entry_person_with_messages
+                    null -> Res.string.entry_person_with
+                },
+            )
+            PersonRow(p, note, "person-with-${p.id}", onOpenPerson)
+        }
+        onlyMentioned.forEach { p -> PersonRow(p, stringResource(Res.string.entry_person_mentioned), "person-mentioned-${p.id}", onOpenPerson) }
+    }
+}
+
+@Composable
+private fun PersonRow(person: PersonRef, note: String, tag: String, onOpenPerson: (Long) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().testTag(tag).clickable(role = Role.Button) { onOpenPerson(person.id) },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        InitialsFace(person.displayName, seed = person.id, size = 40.dp)
+        Text(person.displayName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The header's face circle: a fixed square, so its ring is round whatever the emoji's glyph box. */
+private val HEADER_FACE = 56.dp

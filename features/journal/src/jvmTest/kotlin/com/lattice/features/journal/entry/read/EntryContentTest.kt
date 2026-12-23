@@ -22,7 +22,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.model.TrackerUse
+import com.lattice.core.ui.text.loggedWhen
+import kotlinx.datetime.LocalDateTime
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.model.PersonRef
@@ -60,6 +65,8 @@ class EntryContentTest {
         ),
         sentences = listOf("Lunch with @zoe.", "She starts a new job Monday!"),
         zone = TimeZone.UTC,
+        names = mapOf("zoe" to "Zoe"),
+        today = LocalDate(2026, 12, 22),
         people = listOf(sam, zoe, alex),
         categories = listOf(notes, likes),
     )
@@ -68,6 +75,7 @@ class EntryContentTest {
         val edits = mutableListOf<Unit>()
         val people = mutableListOf<Long>()
         val saves = mutableListOf<Triple<Long, SaveTarget, String>>()
+        val sentences = mutableListOf<String>()
     }
 
     private var saveSucceeds = true
@@ -81,7 +89,7 @@ class EntryContentTest {
                     onBack = {},
                     onEdit = { r.edits += Unit },
                     onOpenPerson = { r.people += it },
-                    onSaveTo = { _, person, target, text, done -> r.saves += Triple(person, target, text); done(saveSucceeds) },
+                    onSaveTo = { sentence, person, target, text, done -> r.sentences += sentence; r.saves += Triple(person, target, text); done(saveSucceeds) },
                     onFindDetails = {},
                     onMessageShown = {},
                 )
@@ -99,15 +107,117 @@ class EntryContentTest {
 
     @Test fun readViewShowsSentencesAndPeople() = runComposeUiTest {
         val r = show()
-        onNodeWithText("Lunch with @zoe.").assertExists()
+        onNodeWithText("Lunch with Zoe.").assertExists()
+        onNodeWithText("@zoe", substring = true).assertDoesNotExist()
         onNodeWithText("She starts a new job Monday!").assertExists()
-        onNodeWithText("Fri 4 Dec 2026 · 09:05", substring = true).assertExists()
+        onNodeWithText("Entry · Fri 4 Dec, 09:05").assertExists()
         onNodeWithTag("person-with-7").assertExists()
         onNodeWithTag("person-mentioned-8").performClick()
         waitForIdle()
         assertEquals(listOf(8L), r.people)
         // Suggestions are off (the default): no Find details.
         onNodeWithText("Find details").assertDoesNotExist()
+    }
+
+    private fun entryOf(
+        text: String = "Hi.",
+        mood: Mood? = Mood(0.8, null),
+        trackers: List<TrackerUse> = emptyList(),
+        withPeople: List<PersonRef> = emptyList(),
+        mentioned: List<PersonRef> = emptyList(),
+    ) = state.copy(
+        entry = state.entry!!.copy(text = text, mood = mood, trackers = trackers, withPeople = withPeople, mentioned = mentioned),
+        sentences = listOf(text),
+    )
+
+    @Test fun noRawTokenIsShown() = runComposeUiTest {
+        show(entryOf("Had #coffee(2) at ~the_market with @ghost.").copy(names = emptyMap()))
+        onNodeWithText("Had coffee 2 at the market with ghost.").assertExists()
+        listOf("#", "~", "@", "(2)").forEach { onNodeWithText(it, substring = true).assertDoesNotExist() }
+    }
+
+    @Test fun headerShowsMoodWordAndEnergy() = runComposeUiTest {
+        show(entryOf(mood = Mood(0.5, 1.0)))
+        onNodeWithText("Good · High energy").assertExists()
+    }
+
+    @Test fun headerWordsLowAndOkEnergy() = runComposeUiTest {
+        var state by mutableStateOf(entryOf(mood = Mood(-0.5, -1.0)))
+        setContent {
+            LatticeTheme {
+                EntryContent(state = state, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
+            }
+        }
+        onNodeWithText("Bad · Low energy").assertExists()
+        state = entryOf(mood = Mood(0.0, 0.0))
+        waitForIdle()
+        onNodeWithText("Meh · OK energy").assertExists()
+    }
+
+    @Test fun noMoodShowsNoMoodSet() = runComposeUiTest {
+        show(entryOf(mood = null))
+        onNodeWithText("No mood set").assertExists()
+        onNodeWithText("energy", substring = true, ignoreCase = true).assertDoesNotExist()
+    }
+
+    @Test fun titleIsTheDayPart() = runComposeUiTest {
+        var expected = ""
+        setContent {
+            expected = loggedWhen(LocalDateTime(2026, 12, 4, 9, 5), LocalDate(2026, 12, 22))
+            LatticeTheme {
+                EntryContent(state = state, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
+            }
+        }
+        onNodeWithText(expected).assertExists()
+    }
+
+    @Test fun onlyTappedTrackersBecomePills() = runComposeUiTest {
+        show(
+            entryOf(
+                trackers = listOf(
+                    TrackerUse(1, "sleep", "😴", 7.5, EventSource.TAP),
+                    TrackerUse(2, "coffee", "☕", null, EventSource.TEXT),
+                ),
+            ),
+        )
+        onNodeWithText("😴 sleep 7.5").assertExists()
+        onNodeWithText("☕ coffee").assertDoesNotExist()
+    }
+
+    @Test fun peopleCardShowsModesAndListsSomeoneOnce() = runComposeUiTest {
+        val r = show(
+            entryOf(
+                withPeople = listOf(PersonRef(7, "Sam"), PersonRef(9, "Alex")),
+                mentioned = listOf(PersonRef(7, "Sam"), PersonRef(8, "Zoe")),
+            ).copy(contactModes = mapOf(7L to ContactMode.CALL)),
+        )
+        onNodeWithText("with · call").assertExists()
+        onNodeWithText("with").assertExists()
+        onNodeWithText("mentioned").assertExists()
+        onNodeWithTag("person-mentioned-7").assertDoesNotExist()
+        onNodeWithTag("person-with-9").performClick()
+        waitForIdle()
+        assertEquals(listOf(9L), r.people)
+    }
+
+    @Test fun peopleCardWordsEachModeAndListsWithBeforeMentioned() = runComposeUiTest {
+        show(
+            entryOf(
+                withPeople = listOf(PersonRef(7, "Sam"), PersonRef(9, "Alex")),
+                mentioned = listOf(PersonRef(8, "Zoe")),
+            ).copy(contactModes = mapOf(7L to ContactMode.IN_PERSON, 9L to ContactMode.MESSAGES)),
+        )
+        onNodeWithText("with · in person").assertExists()
+        onNodeWithText("with · messages").assertExists()
+        val top = { tag: String -> onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("person-with-7") < top("person-with-9"))
+        assertTrue(top("person-with-9") < top("person-mentioned-8"))
+    }
+
+    @Test fun saveToStartsFromTheRenderedSentence() = runComposeUiTest {
+        show()
+        openSaveTo(0)
+        onNodeWithTag("save-to-text").assertTextContains("Lunch with Zoe.")
     }
 
     @Test fun findDetailsShownWhenOnAndEnabledOnlyWhenNanoReady() = runComposeUiTest {
@@ -158,6 +268,18 @@ class EntryContentTest {
         onNodeWithTag("save-to-confirm").performClick()
         waitForIdle()
         assertEquals(listOf(Triple(8L, SaveTarget.Category(1, "Notes") as SaveTarget, "She starts a new job Monday!")), r.saves)
+    }
+
+    @Test fun aSaveIsKeyedByTheRawSentenceAndSavesTheRenderedText() = runComposeUiTest {
+        // "Met @zoe." and "Met Zoe." show alike; their saves must not share one in-flight key.
+        val r = show()
+        openSaveTo(0)
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitForIdle()
+        assertEquals(listOf("Lunch with @zoe."), r.sentences)
+        assertEquals("Lunch with Zoe.", r.saves.single().third)
     }
 
     @Test fun editedTextIsSaved() = runComposeUiTest {
