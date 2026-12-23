@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice entry view + editor mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #e9e7ef; font-family: system-ui, sans-serif; color: #24232b; }
+  @media (prefers-color-scheme: dark) { body { background: #08090c; color: #f0eef7; } }
+  #mock {
+    color-scheme: light dark;
+    --app-bg: light-dark(#f4f3f7, #101116);
+    --surface: light-dark(#ffffff, #1b1c23);
+    --raised: light-dark(#efedf5, #272832);
+    --ink: light-dark(#24232b, #f0eef7);
+    --muted: light-dark(#666372, #b0adbb);
+    --line: light-dark(#d8d5e0, #3b3946);
+    --accent: light-dark(#6652a3, #cbbaff);
+    --accent-ink: light-dark(#ffffff, #21173c);
+    --selected: light-dark(#e7e0fb, #39304e);
+    --danger: light-dark(#a33438, #ffb4ab);
+    --tok-person: light-dark(#1f6f5c, #7fdcc0);
+    --tok-tracker: light-dark(#8a4b08, #ffc27a);
+    --tok-place: light-dark(#1d5aa6, #9cc7ff);
+    --tok-context: light-dark(#7b2f86, #f0a8ff);
+    --mood-good: light-dark(#3f8f5a, #7fd39a);
+    color: var(--ink); font-size: 14px; line-height: 1.45;
+    max-width: 840px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; }
+  .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 6px; padding: 12px 10px 8px; }
+  .appbar .title { flex: 1; font-size: 17px; font-weight: 600; }
+  .icon { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 18px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+  .icon:hover, .textbtn:hover { background: var(--raised); }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 999px; cursor: pointer; }
+  .textbtn.quiet { color: var(--ink); font-weight: 500; }
+  .scroll { flex: 1; overflow-y: auto; padding: 4px 14px 16px; display: grid; gap: 12px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 12px 14px; }
+  .card h4 { margin: 0 0 8px; font-size: 14px; font-weight: 620; display: flex; align-items: center; }
+  .card h4 span { flex: 1; }
+  .header { display: flex; gap: 12px; align-items: center; }
+  .bigface { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: var(--selected); border: 2px solid var(--mood-good); flex: none; }
+  .header .mood { font-size: 17px; font-weight: 600; }
+  .header .when { color: var(--muted); font-size: 13px; }
+  .text p { margin: 0 0 6px; padding: 2px 4px; border-radius: 6px; font-size: 16px; line-height: 1.55; cursor: default; user-select: none; }
+  .text p.sel { background: var(--selected); }
+  .tok-person { color: var(--tok-person); font-weight: 600; }
+  .tok-tracker { color: var(--tok-tracker); font-weight: 600; }
+  .tok-place { color: var(--tok-place); font-weight: 600; }
+  .tok-context { color: var(--tok-context); font-weight: 600; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { border: 1px solid var(--line); background: var(--raised); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  .person { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-radius: 12px; cursor: pointer; }
+  .person:hover { background: var(--raised); }
+  .initials { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--selected); color: var(--accent); flex: none; }
+  .person .name { flex: 1; }
+  .person .how { color: var(--muted); font-size: 12px; }
+  .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .photo { aspect-ratio: 1; border-radius: 10px; background: linear-gradient(135deg, var(--raised), var(--selected)); display: grid; place-items: center; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .suggest .row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .suggest .row:first-of-type { border-top: 0; }
+  .suggest .row div { flex: 1; }
+  .suggest small { display: block; color: var(--muted); }
+  .bottombar { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+  .savebar { padding: 10px 14px 14px; border-top: 1px solid var(--line); background: var(--surface); }
+  .save { width: 100%; min-height: 50px; border: 0; border-radius: 15px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; cursor: pointer; }
+  .save:disabled { background: var(--raised); color: var(--muted); cursor: default; }
+  .when-chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+  .when-chip:disabled { opacity: .5; cursor: default; }
+  textarea { width: 100%; min-height: 190px; resize: vertical; border: 1px solid var(--line); border-radius: 14px; padding: 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); }
+  textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .preview { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .suggestions { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-top: 6px; }
+  .suggestions button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); padding: 10px 12px; font: inherit; cursor: pointer; }
+  .suggestions button:last-child { border-bottom: 0; }
+  .grid { position: relative; height: 190px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); cursor: crosshair; overflow: hidden; }
+  .grid::before, .grid::after { content: ""; position: absolute; background: var(--line); }
+  .grid::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+  .grid::after { top: 50%; left: 0; right: 0; height: 1px; }
+  .corner { position: absolute; font-size: 12px; color: var(--muted); }
+  .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .addphoto { border: 1px dashed var(--line); background: transparent; color: var(--accent); border-radius: 12px; padding: 10px 12px; font: inherit; cursor: pointer; }
+  .menu { position: absolute; right: 12px; top: 52px; z-index: 6; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.2); min-width: 150px; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--danger); padding: 12px 14px; font: inherit; cursor: pointer; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 18px; }
+  .scrim.sheet { place-items: end stretch; padding: 0; }
+  .dialog { width: 100%; background: var(--surface); border-radius: 24px; padding: 20px; }
+  .sheet .dialog { border-radius: 24px 24px 0 0; }
+  .dialog h2 { margin: 0 0 6px; font-size: 19px; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+  .dialog input { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--app-bg); color: var(--ink); font: inherit; margin-bottom: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 84px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="tabs" role="tablist">
+    <button data-view="read-checkin" aria-pressed="true">Read view: check-in</button>
+    <button data-view="read-entry" aria-pressed="false">Read view: entry</button>
+    <button data-view="edit-new" aria-pressed="false">Editor: new entry</button>
+    <button data-view="edit-existing" aria-pressed="false">Editor: editing</button>
+  </div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const notes = document.getElementById("notes");
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const people = { sam: { name: "Sam Lee", ini: "SL" }, ana: { name: "Ana K.", ini: "AK" }, ravi: { name: "Ravi M.", ini: "RM" } };
+
+  // Renders tokens the way the timeline does: handles as names, other tokens without their symbol.
+  function render(raw) {
+    return esc(raw)
+      .replace(/@([a-z]+)/g, (m, h) => people[h] ? `<span class="tok-person">${people[h].name}</span>` : `<span class="tok-person">@${h}</span>`)
+      .replace(/#([a-z_]+)\((\d+(?:\.\d+)?)\)/g, (m, t, v) => `<span class="tok-tracker">${t.replace(/_/g, " ")} ${v}</span>`)
+      .replace(/#([a-z_]+)/g, (m, t) => `<span class="tok-tracker">${t.replace(/_/g, " ")}</span>`)
+      .replace(/~([a-z_]+)/g, (m, t) => `<span class="tok-place">${t.replace(/_/g, " ")}</span>`)
+      .replace(/\+([a-z_]+)/g, (m, t) => `<span class="tok-context">${t.replace(/_/g, " ")}</span>`);
+  }
+
+  const entries = {
+    "read-checkin": {
+      title: "Saturday evening", face: "🙂", mood: "Good · High energy", when: "Check-in · Sat 19 Dec, 19:40",
+      sentences: ["Walked to ~the_market with @sam this afternoon.", "Then #coffee(2) at the corner place, which was worth it.", "Feeling more like myself again."],
+      tags: ["🚶 walk", "😴 sleep 7.5"],
+      people: [["sam", "with · in person"], ["ana", "with · call"]],
+      photos: 3,
+    },
+    "read-entry": {
+      title: "Friday night", face: null, mood: null, when: "Entry · Fri 18 Dec, 22:10",
+      sentences: ["Long call with @ana about the move.", "We sketched out a plan for January and it feels less scary now. +planning", "Need to ask @ravi about the van."],
+      tags: [],
+      people: [["ana", "mentioned"], ["ravi", "mentioned"]],
+      photos: 0,
+    },
+  };
+
+  let view = "read-checkin";
+  let ui = {};
+
+  function setView(v) {
+    view = v;
+    document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
+    ui = { selected: null, sheet: false, suggest: false, toast: "", menu: false, dialog: "", text: v === "edit-existing" ? "Long call with @ana about the move. We sketched out a plan for January. +planning" : "", dirty: false, mood: v === "edit-existing" ? { x: 0.72, y: 0.66 } : null, photos: v === "edit-existing" ? 1 : 0, date: v === "edit-existing" ? "Fri 18 Dec" : "Today", time: v === "edit-existing" ? "22:10" : "19:52" };
+    draw();
+  }
+
+  function draw() {
+    if (view.startsWith("read")) drawRead(); else drawEditor();
+  }
+
+  function drawRead() {
+    const e = entries[view];
+    const header = e.mood
+      ? `<div class="card header"><div class="bigface" aria-hidden="true">${e.face}</div><div><div class="mood">${e.mood}</div><div class="when">${e.when}</div></div></div>`
+      : `<div class="card header"><div><div class="when" style="font-size:14px;color:var(--ink)">${e.when}</div><div class="when">No mood set</div></div></div>`;
+    const text = `<div class="text">${e.sentences.map((s, i) => `<p data-i="${i}" class="${ui.selected === i ? "sel" : ""}" title="Long-press (hold) to select">${render(s)}</p>`).join("")}</div>`;
+    const tags = e.tags.length ? `<div class="tags">${e.tags.map(t => `<span class="tag">${t}</span>`).join("")}</div>` : "";
+    const ppl = e.people.length ? `<div class="card"><h4><span>People</span></h4>${e.people.map(([h, how]) => `<div class="person" data-person="${h}"><div class="initials">${people[h].ini}</div><div class="name">${people[h].name}</div><div class="how">${how}</div></div>`).join("")}</div>` : "";
+    const suggest = ui.suggest ? `<div class="card suggest"><h4><span>Found in this entry</span><button class="icon" data-act="close-suggest" aria-label="Close">✕</button></h4>
+        <div class="row"><div>Likes the corner coffee place<small>Sam Lee · Likes</small></div><button class="textbtn" data-act="sugg-save">Save</button></div>
+        <div class="row"><div>Moving in January<small>Ana K. · Notes</small></div><button class="textbtn" data-act="sugg-save">Save</button></div></div>` : "";
+    const photos = e.photos ? `<div class="photos">${Array.from({ length: e.photos }, (_, i) => `<div class="photo" data-act="photo">photo ${i + 1}</div>`).join("")}</div>` : "";
+    const bottom = ui.selected !== null ? `<div class="bottombar"><button class="textbtn quiet" data-act="cancel-sel">Cancel</button><button class="textbtn" data-act="save-to">Save to…</button></div>` : "";
+    device.innerHTML = `
+      <div class="appbar"><button class="icon" aria-label="Back" data-act="back">←</button><div class="title">${e.title}</div>
+        <button class="textbtn" data-act="find">Find details</button><button class="icon" aria-label="Edit" data-act="edit">✎</button></div>
+      <div class="scroll">${header}${text}${tags}${ppl}${suggest}${photos}</div>${bottom}
+      ${ui.sheet ? saveToSheet(e) : ""}${ui.toast ? `<div class="toast">${ui.toast}</div>` : ""}`;
+    notes.innerHTML = `<h3>Read view</h3><ul>
+      <li><b>Title</b> is the day part ("Saturday evening"), as on the save moment and timeline.</li>
+      <li><b>Header card:</b> face, mood word, energy (#145), then kind and exact time. No mood: date only.</li>
+      <li><b>Text leads</b>, rendered like timeline rows: names for @handles, no # ~ + symbols. Hold a sentence to select it, then <b>Save to…</b>.</li>
+      <li><b>Tapped trackers</b> as the timeline's pills (TagChip), not disabled chips. Trackers, places and contexts written in the text already show there, so they get no pill (the timeline's rule).</li>
+      <li><b>People card:</b> initials face, "with · mode" or "mentioned"; tap opens the person.</li>
+      <li><b>Find details</b> (only when suggestions are on) shows its card; photos open the viewer.</li></ul>`;
+    wireRead(e);
+  }
+
+  function saveToSheet(e) {
+    const s = e.sentences[ui.selected] || "";
+    return `<div class="scrim sheet"><div class="dialog"><h2>Save to…</h2>
+      <input value="${esc(s.replace(/[@#~+]/g, ""))}" aria-label="Text">
+      <div class="hint" style="margin:-4px 0 8px">Person</div>
+      <div class="chips">${Object.keys(people).map((h, i) => `<button class="chip" aria-pressed="${i === 0}">${people[h].name}</button>`).join("")}</div>
+      <div class="hint" style="margin:-4px 0 8px">Category</div>
+      <div class="chips"><button class="chip" aria-pressed="true">Notes</button><button class="chip">Likes</button><button class="chip">Dislikes</button><button class="chip">Gift idea</button></div>
+      <div class="actions"><button class="textbtn quiet" data-act="sheet-cancel">Cancel</button><button class="textbtn" data-act="sheet-save">Save</button></div></div></div>`;
+  }
+
+  function wireRead(e) {
+    let timer = null;
+    device.querySelectorAll(".text p").forEach(p => {
+      const i = Number(p.dataset.i);
+      p.addEventListener("pointerdown", () => { timer = setTimeout(() => { ui.selected = i; draw(); }, 450); });
+      ["pointerup", "pointerleave"].forEach(ev => p.addEventListener(ev, () => clearTimeout(timer)));
+      p.addEventListener("click", () => { if (ui.selected !== null && ui.selected !== i) { ui.selected = i; draw(); } });
+    });
+    on("cancel-sel", () => { ui.selected = null; draw(); });
+    on("save-to", () => { ui.sheet = true; draw(); });
+    on("sheet-cancel", () => { ui.sheet = false; draw(); });
+    on("sheet-save", () => { ui.sheet = false; ui.selected = null; flash("Saved to Sam Lee"); });
+    on("find", () => { ui.suggest = true; draw(); });
+    on("close-suggest", () => { ui.suggest = false; draw(); });
+    on("sugg-save", () => flash("Saved"));
+    on("photo", () => flash("Opens the photo viewer"));
+    on("back", () => flash("Back to the timeline"));
+    on("edit", () => setView(view === "read-checkin" ? "edit-checkin-note" : "edit-existing"));
+    device.querySelectorAll("[data-person]").forEach(el => el.addEventListener("click", () => flash(`Opens ${people[el.dataset.person].name}'s page`)));
+    device.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => { c.parentElement.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", "false")); c.setAttribute("aria-pressed", "true"); }));
+  }
+
+  function drawEditor() {
+    if (view === "edit-checkin-note") {
+      device.innerHTML = `<div class="appbar"><button class="icon" data-act="back">←</button><div class="title">Edit check-in</div></div>
+        <div class="scroll"><div class="card"><h4><span>Check-ins edit on the check-in screen</span></h4>
+        <p style="margin:0;color:var(--muted)">After #162, ✎ on a check-in opens the check-in screen pre-filled (face, energy, tracker tiles, people, note, photos, plus time and Delete).<br><br>Until then, it keeps opening today's check-in variant of the editor, unchanged.</p></div></div>`;
+      notes.innerHTML = `<h3>Editing a check-in</h3><ul><li>Not part of this redesign: #162.</li><li>Nothing changes for it until #162 lands.</li></ul>`;
+      on("back", () => setView("read-checkin"));
+      return;
+    }
+    const editing = view === "edit-existing";
+    const canSave = ui.text.trim().length > 0 || ui.mood !== null || ui.photos > 0;
+    const at = (ui.text.match(/(^|\s)@([a-z]*)$/) || [])[2];
+    const matches = at !== undefined ? Object.entries(people).filter(([h, p]) => h.startsWith(at) || p.name.toLowerCase().split(" ").some(w => w.startsWith(at))) : [];
+    const dot = ui.mood ? `<div class="dot" style="left:${ui.mood.x * 100}%;top:${(1 - ui.mood.y) * 100}%"></div>` : "";
+    device.innerHTML = `
+      <div class="appbar"><button class="textbtn quiet" data-act="close">Close</button><div class="title"></div>
+        <button class="when-chip" data-act="date">${ui.date}</button><button class="when-chip" data-act="time">${ui.time}</button>
+        ${editing ? `<button class="icon" aria-label="More" data-act="menu">⋮</button>` : ""}</div>
+      <div class="scroll">
+        <div><textarea id="txt" placeholder="Write something…" aria-label="Entry text">${esc(ui.text)}</textarea>
+          <div class="hint">@person  #tracker(value)  +context  ~place</div>
+          ${matches.length ? `<div class="suggestions">${matches.map(([h, p]) => `<button data-pick="${h}">${p.name}  @${h}</button>`).join("")}</div>` : ""}
+          ${ui.text.trim() ? `<div class="preview">Shows as: ${render(ui.text)}</div>` : ""}</div>
+        <div class="card"><h4><span>Mood · optional</span><button class="textbtn" data-act="clear" ${ui.mood ? "" : "disabled style='opacity:.4'"}>Clear</button></h4>
+          <div class="grid" id="grid" aria-label="Mood grid">${dot}
+            <span class="corner" style="left:8px;top:6px">Tense</span><span class="corner" style="right:8px;top:6px">Excited</span>
+            <span class="corner" style="left:8px;bottom:6px">Down</span><span class="corner" style="right:8px;bottom:6px">Relaxed</span></div></div>
+        <div class="card"><h4><span>Photos</span></h4>
+          <div class="photos">${Array.from({ length: ui.photos }, (_, i) => `<div class="photo">photo ${i + 1}</div>`).join("")}</div>
+          <button class="addphoto" data-act="addphoto" style="margin-top:${ui.photos ? 8 : 0}px">+ Add photos</button></div>
+      </div>
+      <div class="savebar"><button class="save" data-act="save" ${canSave ? "" : "disabled"}>Save</button></div>
+      ${ui.menu ? `<div class="menu"><button data-act="delete">Delete</button></div>` : ""}
+      ${dialog()}${ui.toast ? `<div class="toast">${ui.toast}</div>` : ""}`;
+    notes.innerHTML = `<h3>${editing ? "Editor: editing an entry" : "Editor: new entry (composer ↗)"}</h3><ul>
+      <li><b>Same screen</b> for new and existing entries; editing just starts filled in.</li>
+      <li><b>Header:</b> Close on the left; date and time as tappable chips (pickers, locked while saving).${editing ? " ⋮ holds Delete, with its confirm." : ""}</li>
+      <li><b>Text box</b> keeps token colours and the hint; <b>@</b> offers people (the composer's shared piece). Try typing "@s".</li>
+      <li><b>Mood · optional</b> is the grid in a card, with Clear. Tap the grid.</li>
+      <li><b>Save is pinned</b> and always in reach.</li>
+      <li><b>Close with changes</b> asks "Discard changes?". Saving an unknown @handle asks "Add people?" (try "@zoe"). A new entry plays the save moment.</li></ul>`;
+    wireEditor(editing);
+  }
+
+  function dialog() {
+    if (ui.dialog === "discard") return `<div class="scrim"><div class="dialog"><h2>Discard changes?</h2><p>Your changes to this entry haven't been saved.</p><div class="actions"><button class="textbtn quiet" data-act="dlg-cancel">Keep editing</button><button class="textbtn" style="color:var(--danger)" data-act="dlg-discard">Discard</button></div></div></div>`;
+    if (ui.dialog === "delete") return `<div class="scrim"><div class="dialog"><h2>Delete this entry?</h2><p>This can't be undone.</p><div class="actions"><button class="textbtn quiet" data-act="dlg-cancel">Cancel</button><button class="textbtn" style="color:var(--danger)" data-act="dlg-delete">Delete</button></div></div></div>`;
+    if (ui.dialog === "people") return `<div class="scrim sheet"><div class="dialog"><h2>Add people?</h2><p>These names aren't in your people yet.</p><div class="person"><div class="initials">?</div><div class="name">@zoe</div><button class="textbtn" data-act="dlg-saved">Add as person</button></div><div class="actions"><button class="textbtn quiet" data-act="dlg-saved">Not now</button></div></div></div>`;
+    if (ui.dialog === "date") return `<div class="scrim"><div class="dialog"><h2>Date</h2><p>(The Material date picker, as today.)</p><div class="actions"><button class="textbtn quiet" data-act="dlg-cancel">Cancel</button><button class="textbtn" data-act="dlg-date">OK</button></div></div></div>`;
+    if (ui.dialog === "time") return `<div class="scrim"><div class="dialog"><h2>Time</h2><p>(The 24-hour time picker, as today.)</p><div class="actions"><button class="textbtn quiet" data-act="dlg-cancel">Cancel</button><button class="textbtn" data-act="dlg-time">OK</button></div></div></div>`;
+    return "";
+  }
+
+  function wireEditor(editing) {
+    const txt = device.querySelector("#txt");
+    txt.addEventListener("input", () => { ui.text = txt.value; ui.dirty = true; const pos = txt.selectionStart; draw(); const t = device.querySelector("#txt"); t.focus(); t.setSelectionRange(pos, pos); });
+    device.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { ui.text = ui.text.replace(/@([a-z]*)$/, "@" + b.dataset.pick + " "); ui.dirty = true; draw(); }));
+    const grid = device.querySelector("#grid");
+    grid.addEventListener("click", ev => { const r = grid.getBoundingClientRect(); ui.mood = { x: (ev.clientX - r.left) / r.width, y: 1 - (ev.clientY - r.top) / r.height }; ui.dirty = true; draw(); });
+    on("clear", () => { ui.mood = null; ui.dirty = true; draw(); });
+    on("addphoto", () => { ui.photos++; ui.dirty = true; draw(); });
+    on("close", () => { if (ui.dirty) { ui.dialog = "discard"; draw(); } else flash(editing ? "Back to the read view" : "Back to the timeline"); });
+    on("menu", () => { ui.menu = !ui.menu; draw(); });
+    on("delete", () => { ui.menu = false; ui.dialog = "delete"; draw(); });
+    on("date", () => { ui.dialog = "date"; draw(); });
+    on("time", () => { ui.dialog = "time"; draw(); });
+    on("dlg-cancel", () => { ui.dialog = ""; draw(); });
+    on("dlg-discard", () => { ui.dialog = ""; ui.dirty = false; flash("Left without saving"); });
+    on("dlg-delete", () => { ui.dialog = ""; flash("Deleted; back to the timeline"); });
+    on("dlg-date", () => { ui.dialog = ""; ui.date = "Thu 17 Dec"; ui.dirty = true; draw(); });
+    on("dlg-time", () => { ui.dialog = ""; ui.time = "21:30"; ui.dirty = true; draw(); });
+    on("dlg-saved", () => { ui.dialog = ""; ui.dirty = false; flash(editing ? "Saved; back to the read view" : "Saved; the save moment plays, then the read view"); });
+    on("save", () => { if (/@zoe\b/.test(ui.text)) { ui.dialog = "people"; draw(); } else { ui.dirty = false; flash(editing ? "Saved; back to the read view" : "Saved; the save moment plays, then the read view"); } });
+  }
+
+  function on(act, fn) { device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", fn)); }
+  function flash(msg) { ui.toast = msg; draw(); setTimeout(() => { ui.toast = ""; draw(); }, 1600); }
+
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+  setView("read-checkin");
+})();
+</script>
+</body>
+</html>
