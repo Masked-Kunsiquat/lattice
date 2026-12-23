@@ -4,11 +4,11 @@ agp = "9.5.3"
 # Open-source licences screen (#134): a build-time plugin only, nothing of it ships.
 aboutlibraries = "15.3.0"
 kotlin = "2.4.21"
-ksp = "2.3.15"
+ksp = "2.3.16"
 # Coverage reports only (#75): no threshold fails the build.
 kover = "0.9.11"
 composeBom = "2026.12.00"
-androidxCore = "1.18.0"
+androidxCore = "1.20.0"
 androidxLifecycle = "2.11.0"
 # JetBrains KMP lifecycle whose Android variant resolves to androidx.lifecycle `androidxLifecycle`; move them together.
 jetbrainsLifecycle = "2.11.0"
@@ -23,7 +23,7 @@ kotlinxCoroutines = "1.11.0"
 room = "2.8.5"
 # The androidx.sqlite version Room 2.8.4 requires; move it in step with Room.
 sqliteBundled = "2.6.2"
-sqlcipherAndroid = "4.21.0"
+sqlcipherAndroid = "4.22.0"
 androidxTestExt = "1.3.0"
 androidxTestRunner = "1.7.0"
 exifinterface = "1.4.2"
@@ -46,7 +46,7 @@ mlkitGenaiPrompt = "1.0.0"
 mlkitGenaiSchema = "1.0.0"
 # Not used directly: pins the Guava that ML Kit brings in (through kotlinx-coroutines-guava) to the
 # release that fixes GHSA-xxph-c9ww-hj94. Drop it once ML Kit itself asks for 33.7.2 or later.
-guava = "33.7.2-android"
+guava = "33.8.0-android"
 
 [libraries]
 koin-bom = { group = "io.insert-koin", name = "koin-bom", version.ref = "koin-bom" }
