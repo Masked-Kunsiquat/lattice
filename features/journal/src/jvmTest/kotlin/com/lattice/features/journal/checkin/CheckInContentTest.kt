@@ -17,6 +17,7 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -127,6 +128,19 @@ class CheckInContentTest {
         onNodeWithTag("checkin-close").performClick()
         assertEquals(1, closed)
         onNodeWithText("Discard this check-in?").assertDoesNotExist()
+    }
+
+    @Test fun closeWhilePhotosAreStillBeingAddedAsksFirst() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GOOD, addingPhotos = true) })
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithText("Discard this check-in?").assertExists()
+    }
+
+    @Test fun anErrorShowsEvenWithoutAFace() = runComposeUiTest {
+        show({ CheckInUiState(error = UiText.Raw("Couldn't check that save"), canSave = true) })
+        onNodeWithText("How are you?").assertExists()
+        onNodeWithTag("checkin-error").assertExists()
+        onNodeWithTag("checkin-save").assertIsEnabled()
     }
 
     @Test fun closeWithSomethingEnteredAsksFirst() = runComposeUiTest {

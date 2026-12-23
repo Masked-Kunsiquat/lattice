@@ -173,7 +173,7 @@ fun CheckInScreen(
 
 /** Anything beyond the face: leaving then asks first (Close and system Back). */
 internal fun CheckInUiState.hasExtras(): Boolean =
-    energy != null || board.any { it.active || it.count > 0 || it.value != null } ||
+    energy != null || addingPhotos || board.any { it.active || it.count > 0 || it.value != null } ||
         people.any { it.selected } || note.isNotBlank() || photos.isNotEmpty()
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -276,6 +276,14 @@ internal fun CheckInContent(
             }
         }
 
+        // Above Save on both steps: a restored save that can't be checked has no face, so no page.
+        state.error?.let { error ->
+            Text(
+                error.text(),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).testTag("checkin-error"),
+            )
+        }
         Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 2.dp) {
             Button(
                 onClick = onSave,
@@ -452,9 +460,6 @@ private fun CheckInForm(
                 )
                 PhotoRow(photos = state.photos, adding = state.addingPhotos, enabled = state.photosEditable, onAdd = onAddPhotos, onRemove = onRemovePhoto)
             }
-        }
-        state.error?.let { error ->
-            item(key = "error") { Text(error.text(), color = MaterialTheme.colorScheme.error) }
         }
         item(key = "list-bottom-space") { Spacer(Modifier.heightIn(min = Spacing.item)) }
     }

@@ -177,6 +177,8 @@ class CheckInViewModel(
         }
     }
     private val boardKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
+    /** The people a check-in can be "with" now (not deleted or archived); null until the list first loads. */
+    private val livePeople = MutableStateFlow<Set<Long>?>(null)
 
     /** Bumped when the screen resumes, so the day is read again (and the midnight wait restarts). */
     private val dayCheck = MutableStateFlow(0)
@@ -212,6 +214,7 @@ class CheckInViewModel(
     ) { f, board, everyone, today ->
         boardKinds.value = board.associate { it.id to it.kind }
         val available = everyone.filter { !it.archived }
+        livePeople.value = available.mapTo(HashSet()) { it.id }
         val all = available.map {
             PersonChip(it.id, it.displayName, it.id in f.with, f.with[it.id])
         }
@@ -396,7 +399,10 @@ class CheckInViewModel(
         val draft = CheckInDraft(
             mood = Mood(face.valence, f.energy?.energy),
             taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
-            with = f.with.map { (id, mode) -> WithPerson(id, mode) },
+            // Someone deleted or archived since they were marked (People opens above the check-in) has no
+            // chip left to unmark: they're left out, or the contact row would break its foreign key.
+            with = f.with.filterKeys { id -> livePeople.value?.contains(id) ?: true }
+                .map { (id, mode) -> WithPerson(id, mode) },
             note = f.note.trim(),
             photos = f.photos,
         )

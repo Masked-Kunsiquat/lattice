@@ -169,6 +169,21 @@ class CheckInViewModelTest {
         assertEquals(6.5, onlyItem().trackers.single().value)
     }
 
+    @Test fun someoneDeletedAfterBeingMarkedIsLeftOutAndTheCheckInStillSaves() {
+        val sam = await { ok(people.create("Sam", "sam")) }
+        val ada = await { ok(people.create("Ada", "ada")) }
+        await { vm.state.first { st -> st.people.any { it.id == sam } } }
+        vm.toggleWith(sam)
+        vm.toggleWith(ada)
+        // People opens above the check-in; Sam is deleted there.
+        await { ok(people.delete(sam)) }
+        until { st -> st.people.none { it.id == sam } }
+        vm.selectFace(Face.GOOD)
+        vm.save()
+        assertTrue(savedState().saved)
+        assertEquals(listOf(ada), onlyItem().withPeople.map { it.id })
+    }
+
     @Test fun withModeStored() {
         val sam = await { ok(people.create("Sam", "sam")) }
         vm.state.value // ensure subscribed
