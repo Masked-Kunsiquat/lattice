@@ -33,7 +33,6 @@
     <string name="people_no_check_ins">no check-ins with them yet</string>
     <string name="detail_delete_text">“%1$s” is removed from this page. Your entries stay as they are.</string>
     <string name="stay_in_touch_title">Stay in touch with %1$s</string>
-    <string name="today_snoozed_until">until %1$s</string>
     <string name="stay_in_touch_weeks_error">Choose between 1 and 52 weeks.</string>
     <string name="people_add">Add person</string>
     <string name="people_none_with_label">No one has this label yet.</string>
@@ -49,7 +48,6 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="today_nothing">Nothing today.</string>
-    <string name="today_snoozed">Snoozed</string>
     <string name="detail_delete_title">Delete this detail?</string>
     <string name="delete">Delete</string>
     <string name="detail">Detail</string>
@@ -150,6 +148,30 @@
     <string name="today_snooze_tomorrow">Tomorrow</string>
     <string name="today_snooze_week">1 week</string>
     <string name="today_unsnooze">Unsnooze</string>
+    <string name="today_date_headline">%1$s's %2$s</string>
+    <string name="today_when_today">Today</string>
+    <plurals name="today_when_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="today_when_on">On %1$s</string>
+    <string name="today_gift_ideas">Gift ideas: %1$s</string>
+    <string name="today_touch_headline">Stay in touch with %1$s</string>
+    <string name="today_every_week">Every week</string>
+    <plurals name="today_every_weeks">
+        <item quantity="one">Every %1$d week</item>
+        <item quantity="other">Every %1$d weeks</item>
+    </plurals>
+    <string name="today_last_with">last with %1$s</string>
+    <string name="today_no_checkins">no check-ins with them yet</string>
+    <string name="today_opener">“%1$s”</string>
+    <string name="today_check_in_with">Check in with %1$s</string>
+    <string name="today_snooze_label">Snooze:</string>
+    <plurals name="today_snoozed_count">
+        <item quantity="one">Snoozed (%1$d)</item>
+        <item quantity="other">Snoozed (%1$d)</item>
+    </plurals>
+    <string name="today_until">Until %1$s</string>
     <!-- View-model messages (#110) -->
     <string name="people_could_not_save">Could not save.</string>
     <string name="people_could_not_delete">Could not delete.</string>

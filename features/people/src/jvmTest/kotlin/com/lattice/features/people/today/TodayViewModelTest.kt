@@ -119,6 +119,15 @@ class TodayViewModelTest {
         assertEquals(1, (next!!.items.single() as DateItem).daysUntil)
     }
 
+    @Test fun todayIsTheClocksDay() {
+        assertEquals(LocalDate(2026, 12, 4), vm.today.value)
+        val clock = MovableClock(Instant.parse("2026-12-04T12:00:00Z"))
+        val moving = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
+        clock.now = Instant.parse("2026-12-05T08:00:00Z")
+        moving.refreshDay()
+        assertEquals(LocalDate(2026, 12, 5), moving.today.value)
+    }
+
     @Test fun resumingInANewZoneReplansTheSameDay() {
         // Stay in touch turned on at 23:30 UTC on Nov 20: that is Nov 21 in Paris.
         val clock = MovableClock(Instant.parse("2026-11-20T23:30:00Z"))
