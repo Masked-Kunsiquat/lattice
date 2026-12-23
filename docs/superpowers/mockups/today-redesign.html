@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice Today mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #e9e7ef; font-family: system-ui, sans-serif; color: #24232b; }
+  @media (prefers-color-scheme: dark) { body { background: #08090c; color: #f0eef7; } }
+  #mock {
+    color-scheme: light dark;
+    --app-bg: light-dark(#f4f3f7, #101116);
+    --surface: light-dark(#ffffff, #1b1c23);
+    --raised: light-dark(#efedf5, #272832);
+    --ink: light-dark(#24232b, #f0eef7);
+    --muted: light-dark(#666372, #b0adbb);
+    --line: light-dark(#d8d5e0, #3b3946);
+    --accent: light-dark(#6652a3, #cbbaff);
+    --accent-ink: light-dark(#ffffff, #21173c);
+    --selected: light-dark(#e7e0fb, #39304e);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 840px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 4px; padding: 12px 12px 6px 6px; }
+  .appbar .title { flex: 1; font-size: 20px; font-weight: 650; }
+  .icon { border: 0; background: transparent; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .icon:hover { background: var(--raised); }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 14px 40px; display: grid; gap: 10px; align-content: start; }
+  .card { display: flex; gap: 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); padding: 14px; cursor: pointer; }
+  .card:hover { background: var(--raised); }
+  .face { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; flex: none; color: #fff; }
+  .body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .head { font-size: 15px; font-weight: 620; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .extra { font-size: 13px; }
+  .opener { font-size: 13px; font-style: italic; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 6px; margin-left: -8px; }
+  .actions .label { color: var(--muted); font-size: 13px; padding-left: 8px; margin-right: 2px; }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 7px 9px; border-radius: 999px; cursor: pointer; }
+  .textbtn:hover { background: var(--selected); }
+  .tonal { border: 0; background: var(--selected); color: var(--ink); font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 999px; cursor: pointer; margin-left: 8px; margin-bottom: 4px; }
+  .break { flex-basis: 100%; height: 0; }
+  .fold { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; padding: 10px 6px; text-align: left; cursor: pointer; border-radius: 10px; }
+  .fold:hover { background: var(--raised); }
+  .snoozed { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 14px; cursor: pointer; }
+  .snoozed:hover { background: var(--raised); }
+  .snoozed .face { width: 34px; height: 34px; font-size: 12px; opacity: .8; }
+  .empty { text-align: center; color: var(--muted); padding: 34px 16px 18px; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 18px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+  /* the check-in, as it opens from the button (simplified) */
+  .checkin { position: absolute; inset: 0; z-index: 8; background: var(--app-bg); display: flex; flex-direction: column; }
+  .checkin .top { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 4px; }
+  .checkin .q { text-align: center; font-size: 20px; font-weight: 650; margin: 40px 0 18px; }
+  .faces { display: flex; justify-content: center; gap: 10px; }
+  .faces button { width: 54px; height: 54px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); font-size: 26px; cursor: pointer; }
+  .faces button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+  .faces.dim button[aria-pressed="false"] { opacity: .5; }
+  .section { margin: 22px 16px 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 12px 14px; }
+  .section h4 { margin: 0 0 8px; font-size: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; margin: 0 6px 6px 0; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .savebar { margin-top: auto; padding: 12px 14px 18px; }
+  .save { width: 100%; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; padding: 14px; cursor: pointer; }
+  .save:disabled { opacity: .4; cursor: default; }
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="controls">
+    <button data-state="due" aria-pressed="true">Things due</button>
+    <button data-state="none" aria-pressed="false">Nothing due, some snoozed</button>
+  </div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes">
+      <h3>Today</h3>
+      <ul>
+        <li><b>One card per reminder</b>, with the person's face. A tap on the card opens the person.</li>
+        <li>The old single line is split: a <b>headline</b>, the <b>when</b>, then gift ideas or the conversation opener when set.</li>
+        <li><b>Snooze:</b> Tomorrow or 1 week moves it to the Snoozed fold.</li>
+        <li><b>Check in with …</b> (stay-in-touch only) opens the check-in with that person already marked "with". Pick a face and save: the reminder clears.</li>
+        <li><b>Snoozed (N)</b> is a closed fold; Unsnooze brings an item back.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const hues = ["#6b5fb5", "#2f7d6b", "#b0543a", "#3d6fb0", "#8a4f9c", "#7a6a2c"];
+  const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  const until = days => days === 1 ? "Dec 23" : "Dec 29";
+  function seed() {
+    return [
+      { key: "date:1", kind: "date", pid: 2, name: "Ana K.", head: "🎂 Ana K.'s birthday", sub: "In 3 days · turns 30", extra: "Gift ideas: a book on birds, a scarf", snoozed: null },
+      { key: "touch:5", kind: "touch", pid: 5, name: "Jo Park", head: "Stay in touch with Jo Park", sub: "Every 2 weeks · last with Nov 28", opener: "Ask about the new job", snoozed: null },
+      { key: "date:3", kind: "date", pid: 3, name: "Mum", head: "Mum's anniversary", sub: "Today · 35 years", snoozed: null },
+      { key: "touch:4", kind: "touch", pid: 4, name: "Ravi M.", head: "Stay in touch with Ravi M.", sub: "Every week · no check-ins with them yet", snoozed: null },
+      { key: "date:7", kind: "date", pid: 1, name: "Sam Lee", head: "Sam Lee's name day", sub: "In 5 days", snoozed: "Dec 29" },
+    ];
+  }
+  let items = seed();
+  const ui = { snoozedOpen: false, toast: "", checkin: null, face: null, withOn: true };
+
+  function card(it) {
+    const extra = it.extra ? `<div class="extra">${esc(it.extra)}</div>` : "";
+    const opener = it.opener ? `<div class="opener">“${esc(it.opener)}”</div>` : "";
+    const checkIn = it.kind === "touch" ? `<div class="break"></div><button class="tonal" data-checkin="${it.key}">Check in with ${esc(it.name)}</button>` : "";
+    return `<div class="card" data-open="${it.key}"><div class="face" style="background:${hues[it.pid % hues.length]}" aria-hidden="true">${initials(it.name)}</div>
+      <div class="body"><div class="head">${esc(it.head)}</div><div class="sub">${esc(it.sub)}</div>${extra}${opener}
+      <div class="actions">${checkIn}<span class="label">Snooze:</span><button class="textbtn" data-snooze="1" data-key="${it.key}">Tomorrow</button><button class="textbtn" data-snooze="7" data-key="${it.key}">1 week</button></div></div></div>`;
+  }
+  function snoozedRow(it) {
+    return `<div class="snoozed" data-open="${it.key}"><div class="face" style="background:${hues[it.pid % hues.length]}" aria-hidden="true">${initials(it.name)}</div>
+      <div class="body"><div>${esc(it.head)}</div><div class="sub">Until ${it.snoozed}</div></div><button class="textbtn" data-unsnooze="${it.key}">Unsnooze</button></div>`;
+  }
+
+  function draw() {
+    const due = items.filter(i => !i.snoozed), snoozed = items.filter(i => i.snoozed);
+    let body = due.length ? due.map(card).join("") : `<div class="empty">Nothing today.</div>`;
+    if (snoozed.length) {
+      body += `<button class="fold" data-act="fold" aria-expanded="${ui.snoozedOpen}">${ui.snoozedOpen ? "▾" : "▸"} Snoozed (${snoozed.length})</button>`;
+      if (ui.snoozedOpen) body += snoozed.map(snoozedRow).join("");
+    }
+    device.innerHTML = `<div class="appbar"><button class="icon" aria-label="Back" data-act="back">←</button><div class="title">Today</div></div>
+      <div class="scroll">${body}</div>${ui.checkin ? checkin() : ""}${ui.toast ? `<div class="toast">${esc(ui.toast)}</div>` : ""}`;
+    wire();
+  }
+
+  function checkin() {
+    const it = items.find(i => i.key === ui.checkin);
+    const faces = ["😄", "🙂", "😐", "🙁", "😣"];
+    const rest = ui.face === null ? `<div class="hint">The rest of the check-in appears after a face.</div>` :
+      `<div class="section"><h4>With</h4><button class="chip" data-act="with" aria-pressed="${ui.withOn}">${ui.withOn ? "✓ " : ""}${esc(it.name)}</button><button class="chip" aria-pressed="false">Sam Lee</button><button class="chip" aria-pressed="false">Mum</button></div>
+       <div class="section"><h4>Trackers, note, photos…</h4><div class="sub">As in the check-in design.</div></div>`;
+    return `<div class="checkin"><div class="top"><button class="textbtn" data-act="ci-close">Close</button><span class="sub">Tue · 7:42 pm</span></div>
+      <div class="q">How are you?</div><div class="faces ${ui.face === null ? "" : "dim"}">${faces.map((f, n) => `<button data-face="${n}" aria-pressed="${ui.face === n}">${f}</button>`).join("")}</div>
+      ${rest}<div class="savebar"><button class="save" data-act="ci-save" ${ui.face === null ? "disabled" : ""}>Save</button></div></div>`;
+  }
+
+  function wire() {
+    device.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", e => {
+      if (e.target.closest("button")) return;
+      flash(`Opens ${items.find(i => i.key === el.dataset.open).name}'s page`);
+    }));
+    device.querySelectorAll("[data-snooze]").forEach(b => b.addEventListener("click", () => {
+      const it = items.find(i => i.key === b.dataset.key); it.snoozed = until(+b.dataset.snooze); draw();
+    }));
+    device.querySelectorAll("[data-unsnooze]").forEach(b => b.addEventListener("click", () => {
+      items.find(i => i.key === b.dataset.unsnooze).snoozed = null; draw();
+    }));
+    device.querySelectorAll("[data-checkin]").forEach(b => b.addEventListener("click", () => {
+      Object.assign(ui, { checkin: b.dataset.checkin, face: null, withOn: true }); draw();
+    }));
+    device.querySelectorAll("[data-face]").forEach(b => b.addEventListener("click", () => { ui.face = +b.dataset.face; draw(); }));
+    on("with", () => { ui.withOn = !ui.withOn; draw(); });
+    on("ci-close", () => { ui.checkin = null; draw(); });
+    on("ci-save", () => {
+      const it = items.find(i => i.key === ui.checkin);
+      if (ui.withOn) items = items.filter(i => i.key !== it.key);
+      ui.checkin = null;
+      flash(ui.withOn ? `Saved with ${it.name}: their reminder is done` : `Saved without ${it.name}: their reminder stays`);
+    });
+    on("fold", () => { ui.snoozedOpen = !ui.snoozedOpen; draw(); });
+    on("back", () => flash("Back to People"));
+  }
+  function on(act, fn) { device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", fn)); }
+  function flash(msg) { ui.toast = msg; draw(); setTimeout(() => { ui.toast = ""; draw(); }, 1800); }
+
+  document.querySelectorAll(".controls button").forEach(b => b.addEventListener("click", () => {
+    items = seed();
+    if (b.dataset.state === "none") items.forEach(i => { if (!i.snoozed) i.snoozed = "Dec 23"; });
+    Object.assign(ui, { snoozedOpen: false, checkin: null });
+    document.querySelectorAll(".controls button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    draw();
+  }));
+  draw();
+})();
+</script>
+</body>
+</html>

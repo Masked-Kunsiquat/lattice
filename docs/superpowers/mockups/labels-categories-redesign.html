@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice labels and categories mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #ece6df; font-family: system-ui, sans-serif; color: #221a10; }
+  @media (prefers-color-scheme: dark) { body { background: #0c0a08; color: #efe0d0; } }
+  #mock {
+    color-scheme: light dark;
+    /* Lattice's own palette (core/ui ColorLattice.kt) */
+    --app-bg: light-dark(#fff8f4, #19120a);
+    --surface: light-dark(#ffffff, #221a11);
+    --card: light-dark(#fdf1e6, #221a12);
+    --raised: light-dark(#f7e6d4, #31281e);
+    --ink: light-dark(#221a10, #efe0d0);
+    --muted: light-dark(#534434, #d8c3ad);
+    --line: light-dark(#d8c3ad, #534434);
+    --accent: light-dark(#855300, #ffc174);
+    --accent-ink: light-dark(#ffffff, #472a00);
+    --selected: light-dark(#ffddb8, #4a3415);
+    --error: light-dark(#ba1a1a, #ffb4ab);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 860px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 4px; padding: 12px 12px 2px 6px; }
+  .appbar .title { flex: 1; font-size: 20px; font-weight: 650; }
+  .icon { border: 0; background: transparent; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 12px; cursor: pointer; border-bottom: 3px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  .scroll { flex: 1; overflow-y: auto; padding: 12px 14px 30px; display: grid; gap: 12px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 6px 0 8px; }
+  .card h4 { margin: 8px 16px 2px; font-size: 13px; color: var(--muted); font-weight: 650; }
+  .card .hint { margin: 0 16px 6px; color: var(--muted); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; cursor: pointer; user-select: none; background: var(--card); min-height: 48px; }
+  .row:hover { background: var(--raised); }
+  .row.dragging { background: var(--selected); box-shadow: 0 6px 18px rgba(0,0,0,.2); position: relative; z-index: 2; }
+  .row .t { flex: 1; font-size: 15px; font-weight: 560; }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 2px 7px; }
+  .chev { color: var(--muted); font-size: 18px; padding-right: 8px; }
+  .mini { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--accent); font-size: 21px; cursor: pointer; flex: none; }
+  .mini:hover { background: var(--selected); }
+  .handle { width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); font-size: 20px; cursor: grab; touch-action: none; border-radius: 10px; flex: none; }
+  .add { justify-self: start; border: 1px solid var(--line); background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 999px; cursor: pointer; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 18px; }
+  .dialog { width: 100%; background: var(--surface); border-radius: 24px; padding: 20px; display: grid; gap: 10px; }
+  .dialog h2 { margin: 0; font-size: 18px; }
+  .dialog input { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--app-bg); color: var(--ink); font: inherit; }
+  .dialog .why { font-size: 12px; color: var(--muted); }
+  .dialog .err { font-size: 12px; color: var(--error); }
+  .dialog .actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
+  .textbtn.danger { color: var(--error); }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 18px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="controls">
+    <button data-open="labels">Open from a person's labels</button>
+    <button data-open="categories">Open from a person's About ⋮</button>
+  </div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes">
+      <h3>Labels &amp; categories</h3>
+      <ul>
+        <li>One screen, two tabs (swipe or tap). Settings opens it on Labels; a person page's "Manage labels" or "Manage categories" opens the matching tab (buttons above).</li>
+        <li><b>Labels:</b> one card. A tap opens rename (and Delete for your own).</li>
+        <li><b>Categories:</b> "On person pages" (drag ≡ to reorder, ⊖ hides) and "Hidden" (⊕ shows). A tap opens rename (and Delete for your own, asking with the details count).</li>
+        <li><b>Built-in</b> tags mark what can't be deleted; the dialog says why.</li>
+        <li>"+ Add" belongs to the open tab.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  let next = 100;
+  let labels = [{ id: 1, name: "Family", builtin: true }, { id: 2, name: "Friend", builtin: true }, { id: 3, name: "Work", builtin: true }, { id: 4, name: "Climbing club", builtin: false }];
+  let cats = [{ id: 11, name: "Notes", builtin: true, hidden: false, details: 9 }, { id: 12, name: "Likes", builtin: true, hidden: false, details: 14 }, { id: 13, name: "Hobbies", builtin: false, hidden: false, details: 2 },
+    { id: 14, name: "Dislikes", builtin: true, hidden: true, details: 3 }, { id: 15, name: "Pets", builtin: false, hidden: true, details: 0 }];
+  const ui = { tab: "labels", dialog: null, toast: "" };
+
+  function labelRow(l) { return `<div class="row" data-edit="l${l.id}"><span class="t">${esc(l.name)}</span>${l.builtin ? `<span class="tag">Built-in</span>` : ""}<span class="chev" aria-hidden="true">›</span></div>`; }
+  function catRow(c) {
+    const right = c.hidden ? `<button class="mini" data-show="${c.id}" aria-label="Show ${esc(c.name)} on person pages">⊕</button>`
+      : `<button class="mini" data-hide="${c.id}" aria-label="Hide ${esc(c.name)}">⊖</button><span class="handle" data-handle="${c.id}" aria-label="Drag to reorder ${esc(c.name)}">≡</span>`;
+    return `<div class="row" data-edit="c${c.id}"><span class="t">${esc(c.name)}</span>${c.builtin ? `<span class="tag">Built-in</span>` : ""}${right}</div>`;
+  }
+  function draw() {
+    let body;
+    if (ui.tab === "labels") {
+      body = `<div class="card">${labels.map(labelRow).join("")}</div><button class="add" data-act="add">＋ Add label</button>`;
+    } else {
+      const shown = cats.filter(c => !c.hidden), hidden = cats.filter(c => c.hidden);
+      body = `<div class="card"><h4>On person pages</h4><div class="hint">Drag to reorder.</div><div id="shown">${shown.map(catRow).join("") || `<div class="hint">None shown.</div>`}</div></div>
+        ${hidden.length ? `<div class="card"><h4>Hidden</h4><div class="hint">Hidden categories keep their details but don't show on person pages.</div>${hidden.map(catRow).join("")}</div>` : ""}
+        <button class="add" data-act="add">＋ Add category</button>`;
+    }
+    device.innerHTML = `<div class="appbar"><button class="icon" aria-label="Back">←</button><div class="title">Labels &amp; categories</div></div>
+      <div class="tabs" role="tablist"><button role="tab" data-tab="labels" aria-selected="${ui.tab === "labels"}">Labels</button><button role="tab" data-tab="categories" aria-selected="${ui.tab === "categories"}">Categories</button></div>
+      <div class="scroll" id="scroll">${body}</div>${ui.dialog ? dialog() : ""}${ui.toast ? `<div class="toast">${esc(ui.toast)}</div>` : ""}`;
+    wire();
+  }
+  function dialog() {
+    const d = ui.dialog;
+    if (d.kind === "confirm") {
+      const c = d.item;
+      const title = c.details ? `Delete "${esc(c.name)}" and its ${c.details} details?` : `Delete "${esc(c.name)}"?`;
+      const text = d.type === "label" ? "It is removed from everyone who has it. Their pages and entries stay." : c.details ? "The details are removed from every person's page. Your entries stay as they are." : "No one has details in it.";
+      return `<div class="scrim"><div class="dialog" role="alertdialog"><h2>${title}</h2><p class="why" style="font-size:14px">${text}</p><div class="actions"><span></span><span><button class="textbtn" data-act="cancel">Cancel</button><button class="textbtn danger" data-act="really-delete">Delete</button></span></div></div></div>`;
+    }
+    const isNew = d.item == null, noun = d.type === "label" ? "label" : "category";
+    const why = !isNew && d.item.builtin ? `<div class="why">Built-in: it can be renamed${d.type === "category" ? " or hidden" : ""}, not deleted.</div>` : "";
+    return `<div class="scrim"><div class="dialog" role="dialog"><h2>${isNew ? `Add ${noun}` : `Rename ${noun}`}</h2>
+      <input id="name" value="${esc(d.name)}" placeholder="Name" aria-label="Name">${d.err ? `<div class="err">${d.err}</div>` : ""}${why}
+      <div class="actions">${!isNew && !d.item.builtin ? `<button class="textbtn danger" data-act="delete">Delete</button>` : "<span></span>"}<span><button class="textbtn" data-act="cancel">Cancel</button><button class="textbtn" data-act="save">Save</button></span></div></div></div>`;
+  }
+  function wire() {
+    const on = (act, fn) => device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", fn));
+    device.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
+    device.querySelectorAll("[data-edit]").forEach(r => r.addEventListener("click", e => {
+      if (e.target.closest("button,.handle")) return;
+      const key = r.dataset.edit, type = key[0] === "l" ? "label" : "category", id = +key.slice(1);
+      const item = (type === "label" ? labels : cats).find(x => x.id === id);
+      ui.dialog = { kind: "edit", type, item, name: item.name }; draw(); device.querySelector("#name").focus();
+    }));
+    device.querySelectorAll("[data-hide]").forEach(b => b.addEventListener("click", () => { cats.find(c => c.id == b.dataset.hide).hidden = true; draw(); }));
+    device.querySelectorAll("[data-show]").forEach(b => b.addEventListener("click", () => { const c = cats.find(x => x.id == b.dataset.show); c.hidden = false; draw(); }));
+    on("add", () => { ui.dialog = { kind: "edit", type: ui.tab === "labels" ? "label" : "category", item: null, name: "" }; draw(); device.querySelector("#name").focus(); });
+    on("cancel", () => { ui.dialog = null; draw(); });
+    const nm = device.querySelector("#name");
+    if (nm) nm.addEventListener("input", () => { ui.dialog.name = nm.value; ui.dialog.err = null; });
+    on("save", () => {
+      const d = ui.dialog, name = d.name.trim();
+      if (!name) { d.err = "Enter a name."; draw(); return; }
+      if (d.item) d.item.name = name; else (d.type === "label" ? labels : cats).push(d.type === "label" ? { id: next++, name, builtin: false } : { id: next++, name, builtin: false, hidden: false, details: 0 });
+      ui.dialog = null; flash("Saved");
+    });
+    on("delete", () => { const d = ui.dialog; ui.dialog = null; draw(); setTimeout(() => { ui.dialog = { kind: "confirm", type: d.type, item: d.item }; draw(); }, 250); });
+    on("really-delete", () => {
+      const d = ui.dialog;
+      if (d.type === "label") labels = labels.filter(x => x !== d.item); else cats = cats.filter(x => x !== d.item);
+      ui.dialog = null; draw();
+    });
+    device.querySelectorAll("[data-handle]").forEach(h => h.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const id = +h.dataset.handle; h.closest(".row").classList.add("dragging"); h.setPointerCapture(e.pointerId);
+      const move = ev => {
+        const list = device.querySelector("#shown"), rows = [...list.querySelectorAll(".row")];
+        const over = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY > b.top && ev.clientY < b.bottom; });
+        if (!over || over.dataset.edit === "c" + id) return;
+        const shown = cats.filter(c => !c.hidden), from = shown.findIndex(c => c.id === id), to = shown.findIndex(c => "c" + c.id === over.dataset.edit);
+        const [m] = shown.splice(from, 1); shown.splice(to, 0, m);
+        cats = shown.concat(cats.filter(c => c.hidden)); draw();
+        const nh = device.querySelector(`[data-handle="${id}"]`); nh.closest(".row").classList.add("dragging"); nh.setPointerCapture(ev.pointerId);
+        nh.addEventListener("pointermove", move); nh.addEventListener("pointerup", () => draw(), { once: true });
+      };
+      h.addEventListener("pointermove", move); h.addEventListener("pointerup", () => draw(), { once: true });
+    }));
+  }
+  function flash(msg) { ui.toast = msg; draw(); setTimeout(() => { ui.toast = ""; draw(); }, 1500); }
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { ui.tab = b.dataset.open; ui.dialog = null; draw(); });
+  draw();
+})();
+</script>
+</body>
+</html>
