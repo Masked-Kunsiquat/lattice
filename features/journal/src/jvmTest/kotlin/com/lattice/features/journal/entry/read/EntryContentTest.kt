@@ -140,6 +140,19 @@ class EntryContentTest {
         onNodeWithText("Good · High energy").assertExists()
     }
 
+    @Test fun headerWordsLowAndOkEnergy() = runComposeUiTest {
+        var state by mutableStateOf(entryOf(mood = Mood(-0.5, -1.0)))
+        setContent {
+            LatticeTheme {
+                EntryContent(state = state, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
+            }
+        }
+        onNodeWithText("Bad · Low energy").assertExists()
+        state = entryOf(mood = Mood(0.0, 0.0))
+        waitForIdle()
+        onNodeWithText("Meh · OK energy").assertExists()
+    }
+
     @Test fun noMoodShowsNoMoodSet() = runComposeUiTest {
         show(entryOf(mood = null))
         onNodeWithText("No mood set").assertExists()
@@ -184,6 +197,20 @@ class EntryContentTest {
         onNodeWithTag("person-with-9").performClick()
         waitForIdle()
         assertEquals(listOf(9L), r.people)
+    }
+
+    @Test fun peopleCardWordsEachModeAndListsWithBeforeMentioned() = runComposeUiTest {
+        show(
+            entryOf(
+                withPeople = listOf(PersonRef(7, "Sam"), PersonRef(9, "Alex")),
+                mentioned = listOf(PersonRef(8, "Zoe")),
+            ).copy(contactModes = mapOf(7L to ContactMode.IN_PERSON, 9L to ContactMode.MESSAGES)),
+        )
+        onNodeWithText("with · in person").assertExists()
+        onNodeWithText("with · messages").assertExists()
+        val top = { tag: String -> onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("person-with-7") < top("person-with-9"))
+        assertTrue(top("person-with-9") < top("person-mentioned-8"))
     }
 
     @Test fun saveToStartsFromTheRenderedSentence() = runComposeUiTest {

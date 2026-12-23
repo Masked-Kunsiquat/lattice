@@ -139,7 +139,10 @@ fun EntryScreen(
     // Suggestions only run while Lattice is on screen: leaving the read view (another screen on
     // top, the app in the background) stops a search; the card then offers Try again.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.stopSuggestions() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.resumeSuggestions() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshToday()
+        viewModel.resumeSuggestions()
+    }
     EntryContent(
         state = state,
         onBack = onBack,
@@ -314,7 +317,7 @@ private fun EntryHeader(kind: EntryKind, mood: Mood?, local: LocalDateTime, toda
                 val face = Face.nearest(mood.valence)
                 Box(
                     // The words say it: the emoji is decoration for a screen reader.
-                    Modifier.clearAndSetSemantics {}.border(2.dp, LocalMoodColors.current.of(face), CircleShape).padding(Spacing.item),
+                    Modifier.clearAndSetSemantics {}.size(HEADER_FACE).border(2.dp, LocalMoodColors.current.of(face), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Text(face.emoji(), style = MaterialTheme.typography.headlineMedium) }
                 val energy = mood.energy?.let {
@@ -384,3 +387,6 @@ private fun PersonRow(person: PersonRef, note: String, tag: String, onOpenPerson
         Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** The header's face circle: a fixed square, so its ring is round whatever the emoji's glyph box. */
+private val HEADER_FACE = 56.dp

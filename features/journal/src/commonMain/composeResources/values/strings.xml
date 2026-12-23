@@ -122,8 +122,6 @@
     <string name="entry_person_with_call">with · call</string>
     <string name="entry_person_with_messages">with · messages</string>
     <string name="entry_person_mentioned">mentioned</string>
-    <string name="people_with">With</string>
-    <string name="people_mentioned">Mentioned</string>
     <string name="sentence_select">Select</string>
     <string name="suggestions_title">Suggested details</string>
     <string name="suggestions_dismiss">Dismiss suggestions</string>

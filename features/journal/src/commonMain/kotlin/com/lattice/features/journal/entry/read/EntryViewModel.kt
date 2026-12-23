@@ -43,6 +43,7 @@ import com.lattice.features.journal.resources.message_saved_to_person
 import com.lattice.features.journal.text.text
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -238,13 +239,29 @@ class EntryViewModel(
         }
         // Their own collectors, not part of the entry's combine below: a name or contact change must
         // never re-emit an older entry, which would drop a Find details run that read the newer text.
-        viewModelScope.launch { journal.handleNames().collect { names -> _state.update { it.copy(names = names) } } }
-        viewModelScope.launch { journal.contactModes(id).collect { modes -> _state.update { it.copy(contactModes = modes) } } }
+        // The entry is published only once both have arrived, so its text never flashes with handles
+        // unrendered ("zoe" before "Zoe") or its People card with "with" before "with · call".
+        val namesArrived = CompletableDeferred<Unit>()
+        val modesArrived = CompletableDeferred<Unit>()
+        viewModelScope.launch {
+            journal.handleNames().collect { names ->
+                _state.update { it.copy(names = names) }
+                namesArrived.complete(Unit)
+            }
+        }
+        viewModelScope.launch {
+            journal.contactModes(id).collect { modes ->
+                _state.update { it.copy(contactModes = modes) }
+                modesArrived.complete(Unit)
+            }
+        }
         viewModelScope.launch {
             // Follows the entry, so an edit or a delete made in the editor shows on return.
             combine(journal.item(id), people.people(), memory.categories()) { item, everyone, categories ->
                 Triple(item, everyone, categories)
             }.collect { (item, everyone, categories) ->
+                namesArrived.await()
+                modesArrived.await()
                 // The names the screen shows (from everyone), set before the state publishes them.
                 // A search finishing concurrently publishes its card with a compare-and-set that
                 // reads this map inside the update: if this emission's update lands first, the
@@ -386,18 +403,22 @@ class EntryViewModel(
             val sentences = splitSentences(entry.text).take(MAX_SENTENCES)
             val persons = (entry.withPeople + entry.mentioned).distinctBy { it.id }.take(MAX_PEOPLE)
             val card = try {
-                val found = mutableListOf<PersonSuggestions>()
-                val names = journal.handleNames().first()
+                val grounded = mutableListOf<Triple<PersonRef, List<GroundedSuggestion>, Set<String>>>()
                 for (person in persons) {
                     val request = SuggestionRequest(sentences, person.displayName, categories)
                     val raw = suggester.suggest(request)
                     val existing = memory.existingTexts(person.id).getOrThrow()
-                    // Grounded against the raw sentence, then shown (and saved) as the entry shows it: no raw token.
+                    grounded += Triple(person, ground(request, raw, existing = existing, max = MAX_PER_PERSON), existing)
+                }
+                // Grounded against the raw sentences, then shown (and saved) as the entry shows them: no raw
+                // token. The names are read after the model ran, so a handle added meanwhile renders too.
+                val names = journal.handleNames().first()
+                val found = grounded.mapNotNull { (person, kept, existing) ->
                     val seen = HashSet<String>()
-                    val kept = ground(request, raw, existing = existing, max = MAX_PER_PERSON)
+                    val shown = kept
                         .map { it.copy(text = renderTokens(it.text, names).text) }
                         .filter { val key = it.text.trim().lowercase(); key !in existing && seen.add(key) }
-                    if (kept.isNotEmpty()) found += PersonSuggestions(person, kept)
+                    if (shown.isEmpty()) null else PersonSuggestions(person, shown)
                 }
                 if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found)
             } catch (e: CancellationException) {
@@ -526,6 +547,9 @@ class EntryViewModel(
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
+
+    /** Reads today again (the screen calls it on each resume), so the title's day part follows midnight. */
+    fun refreshToday() = _state.update { it.copy(today = clock.today()) }
 
     /**
      * Saves [text] (from the sheet opened on [sentence]) to [personId]: a detail sourced from this

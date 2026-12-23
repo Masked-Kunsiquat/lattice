@@ -14,6 +14,8 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.time.FixedAppClock
+import kotlinx.datetime.TimeZone
+import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.english
@@ -108,10 +110,29 @@ class EntryViewModelTest {
         val sam = create("Sam", "sam")
         val id = ok(await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "Lunch.")) })
         vm.open(id, suggest = false)
-        val s = until { it.loaded && it.names.isNotEmpty() && it.contactModes.isNotEmpty() }
+        // The entry is published together with its names and modes, never before them.
+        val s = until { it.loaded }
         assertEquals("Sam", s.names["sam"])
         assertEquals(mapOf(sam to ContactMode.IN_PERSON), s.contactModes)
         assertEquals(LocalDate(2026, 12, 4), s.today)
+    }
+
+    @Test fun todayIsReadAgainOnRefresh() {
+        val clock = object : AppClock {
+            var at = Instant.parse("2026-12-04T23:59:00Z")
+            override fun now() = at
+            override fun timeZone() = TimeZone.UTC
+        }
+        val id = entry("Late.")
+        val late = viewModels.track(
+            EntryViewModel(journal, people, memory, clock, ScriptedSuggester(), FakeSuggestionSettings(false), ReadyNano, SavedStateHandle()),
+        )
+        late.state.onEach { }.launchIn(scope)
+        late.open(id, suggest = false)
+        assertEquals(LocalDate(2026, 12, 4), await { late.state.first { it.loaded } }.today)
+        clock.at = Instant.parse("2026-12-05T00:01:00Z")
+        late.refreshToday()
+        assertEquals(LocalDate(2026, 12, 5), late.state.value.today)
     }
 
     @Test fun missingEntryIsNotFound() {

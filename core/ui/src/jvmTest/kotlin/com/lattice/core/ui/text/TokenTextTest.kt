@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.data.tokens.renderTokens
@@ -34,5 +35,22 @@ class TokenTextTest {
         val bold = marked!!.spanStyles.single { it.start == 0 && it.end == 6 }
         assertEquals(FontWeight.Bold, bold.item.fontWeight)
         assertTrue(plain!!.spanStyles.none { it.item.fontWeight == FontWeight.Bold })
+    }
+
+    @Test fun aMarkOverATokenTakesTheMarksColour() = runComposeUiTest {
+        var marked: AnnotatedString? = null
+        var markColor = Color.Unspecified
+        setContent {
+            LatticeTheme {
+                val rendered = renderTokens("Coffee with @sam", mapOf("sam" to "Sam Lee"))
+                val start = rendered.text.indexOf("Sam Lee")
+                marked = tokenText(rendered.text, rendered.tokens, listOf(start until start + "Sam Lee".length))
+                markColor = MaterialTheme.colorScheme.onPrimaryContainer
+            }
+        }
+        val start = marked!!.text.indexOf("Sam Lee")
+        // Later spans win: the last one covering the name is the mark, in the mark's own colour.
+        val last = marked!!.spanStyles.last { it.start <= start && it.end > start }
+        assertEquals(markColor, last.item.color)
     }
 }
