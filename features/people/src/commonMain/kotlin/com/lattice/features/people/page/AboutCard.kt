@@ -34,7 +34,7 @@ import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.formatDateRow
-import com.lattice.features.people.formatShortDate
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.about_add_date
 import com.lattice.features.people.resources.about_add_gift

@@ -88,17 +88,17 @@ fun NavController.onEditorDeleted(id: Long) {
     if (readViewOfIt) popBackStack<EntryDestination>(inclusive = true) else popBackStack()
 }
 
-/** The check-in screen; [face] preselects a mood. */
+/** The check-in screen; [face] preselects a mood and [withPerson] opens it with that person marked "with" (from Today). */
 @Serializable
-data class CheckInDestination(val face: Face? = null)
+data class CheckInDestination(val face: Face? = null, val withPerson: Long? = null)
 
 /** A check-in already on top wins: a second request (shortcut, face tap) is ignored, so the form in progress is kept. */
 fun shouldNavigateToCheckIn(checkInOnTop: Boolean): Boolean = !checkInOnTop
 
 /** Opens the check-in, unless one is already on top (then it does nothing). */
-fun NavController.navigateToCheckIn(face: Face? = null, navOptions: NavOptions = checkInNavOptions()) {
+fun NavController.navigateToCheckIn(face: Face? = null, withPerson: Long? = null, navOptions: NavOptions = checkInNavOptions()) {
     val onTop = currentBackStackEntry?.destination?.hasRoute<CheckInDestination>() == true
-    if (shouldNavigateToCheckIn(onTop)) navigate(CheckInDestination(face), navOptions)
+    if (shouldNavigateToCheckIn(onTop)) navigate(CheckInDestination(face, withPerson), navOptions)
 }
 
 /** The default options for opening a check-in: single-top. */
@@ -262,8 +262,10 @@ fun NavGraphBuilder.checkInScreen(
     notifications: NotificationAccess? = null,
 ) {
     composable<CheckInDestination> { entry ->
+        val route = entry.toRoute<CheckInDestination>()
         CheckInScreen(
-            face = entry.toRoute<CheckInDestination>().face,
+            face = route.face,
+            withPerson = route.withPerson,
             onDone = onDone,
             onOpenPeople = onOpenPeople,
             notifications = notifications,

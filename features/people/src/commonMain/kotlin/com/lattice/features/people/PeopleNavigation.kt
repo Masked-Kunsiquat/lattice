@@ -29,10 +29,15 @@ object LabelsDestination
 object TodayDestination
 
 /**
- * [onOpenEntry] opens the entry read view and [onSearch] opens search on a filter (from the person
- * page); they are passed in so this module does not depend on the journal.
+ * [onOpenEntry] opens the entry read view, [onSearch] opens search on a filter (from the person
+ * page) and [onCheckIn] opens a check-in with that person marked "with" (from Today); they are passed in so this module does not depend on the journal.
  */
-fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, onSearch: (SearchFilter) -> Unit, navController: NavController) {
+fun NavGraphBuilder.peopleGraph(
+    onOpenEntry: (Long) -> Unit,
+    onSearch: (SearchFilter) -> Unit,
+    onCheckIn: (personId: Long) -> Unit,
+    navController: NavController,
+) {
     composable<PeopleDestination> {
         PeopleListScreen(
             onOpenPerson = { navController.navigate(PersonDestination(it)) },
@@ -53,6 +58,7 @@ fun NavGraphBuilder.peopleGraph(onOpenEntry: (Long) -> Unit, onSearch: (SearchFi
     composable<TodayDestination> {
         TodayScreen(
             onOpenPerson = { navController.navigate(PersonDestination(it)) },
+            onCheckIn = onCheckIn,
             onBack = { navController.popBackStack() },
         )
     }

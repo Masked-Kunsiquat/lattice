@@ -126,6 +126,7 @@ fun CheckInScreen(
     onDone: () -> Unit,
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
+    withPerson: Long? = null,
     notifications: NotificationAccess? = null,
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
@@ -135,6 +136,10 @@ fun CheckInScreen(
     val picker = LocalPhotoPicker.current
     ReceivePickedPhotos(picker, viewModel::addPhotos)
 
+    // A person the check-in was opened with (from Today) is marked first, once; a restored draft wins.
+    LaunchedEffect(withPerson) {
+        if (withPerson != null) viewModel.seedWith(withPerson)
+    }
     // Preselect the route's face once. Saved, so a recreated screen doesn't undo the user's choice.
     var appliedFace by rememberSaveable { mutableStateOf<Face?>(null) }
     LaunchedEffect(face) {
@@ -176,7 +181,7 @@ fun CheckInScreen(
 /** Anything beyond the face: leaving then asks first (Close and system Back). */
 internal fun CheckInUiState.hasExtras(): Boolean =
     energy != null || addingPhotos || board.any { it.active || it.count > 0 || it.value != null } ||
-        people.any { it.selected } || note.isNotBlank() || photos.isNotEmpty()
+        people.any { it.selected && !(it.id == seededWith && it.mode == null) } || note.isNotBlank() || photos.isNotEmpty()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

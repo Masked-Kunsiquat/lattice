@@ -53,6 +53,8 @@ data class CheckInUiState(
     val earlierToday: List<EarlierTracker> = emptyList(),
     /** The 3 most recent non-archived people, plus any selected person beyond them. */
     val people: List<PersonChip> = emptyList(),
+    /** The person the check-in was opened with already marked "with" (from Today); that mark alone is not an extra. */
+    val seededWith: Long? = null,
     val note: String = "",
     val photos: List<PhotoRef> = emptyList(),
     /** True while picked photos are being read and stored, or staged ones put back. */

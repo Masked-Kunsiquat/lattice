@@ -14,7 +14,7 @@ object DigestText {
      * A date's label as it reads mid-line: "Sam's birthday", but a label the owner typed keeps
      * its own case ("Sam's Diwali", "Sam's Name day").
      */
-    internal fun labelInLine(label: String): String {
+    fun labelInLine(label: String): String {
         val trimmed = label.trim()
         return if (trimmed.lowercase() in COMMON_LABELS) trimmed.lowercase() else trimmed
     }

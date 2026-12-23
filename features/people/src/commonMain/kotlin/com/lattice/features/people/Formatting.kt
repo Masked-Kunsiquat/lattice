@@ -6,6 +6,7 @@ import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.features.people.resources.stay_in_touch_due_now
 import com.lattice.features.people.resources.stay_in_touch_next_by
 import kotlinx.datetime.LocalDate
@@ -33,10 +34,6 @@ internal fun formatDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]
 
 /** `Dec 4`. */
 internal fun formatShortDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}"
-
-/** "Dec 4" in [today]'s year, "Dec 4, 2025" in any other year. */
-internal fun formatShortDate(date: LocalDate, today: LocalDate): String =
-    if (date.year == today.year) formatShortDate(date) else "${formatShortDate(date)}, ${date.year}"
 
 /** `(today)`, `(in 1 day)`, `(in 99 days)`. */
 @Composable

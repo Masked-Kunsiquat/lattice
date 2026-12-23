@@ -27,6 +27,9 @@ import kotlin.time.Instant
 
 data class StayInTouchView(val everyWeeks: Int, val lastWith: LocalDate?, val dueOn: LocalDate, val due: Boolean)
 
+/** A Today plan and the day it was made for. */
+data class DatedPlan(val day: LocalDate, val plan: TodayPlan)
+
 /**
  * Today's reminders (dates and stay in touch), the stay-in-touch setting and snoozes. "Last with" is
  * the newest stored `local_date` of an entry that has the person in `entry_contacts`; a mention
@@ -40,10 +43,17 @@ class ReminderRepository(
     private val journalDao = db.journalDao()
 
     /** Re-plans whenever dates, gifts, stay-in-touch rows, contacts, details or snoozes change. */
-    fun today(): Flow<TodayPlan> = combine(dao.dateRows(), dao.ideas(), dao.touchRows(), dao.snoozes()) { dates, ideas, touches, snoozes ->
+    fun today(): Flow<TodayPlan> = datedToday().map { it.plan }
+
+    /**
+     * [today], with the day each plan was made for: a re-plan the data triggers reads the clock
+     * again, so a screen formatting dates against it stays in step even past midnight.
+     */
+    fun datedToday(): Flow<DatedPlan> = combine(dao.dateRows(), dao.ideas(), dao.touchRows(), dao.snoozes()) { dates, ideas, touches, snoozes ->
         val ideasByPerson = ideas.groupBy({ it.personId }, { it.text })
-        planToday(
-            today = clock.today(),
+        val day = clock.today()
+        DatedPlan(day, planToday(
+            today = day,
             dates = dates.map {
                 DateInput(
                     it.dateId, it.personId, it.name, it.label, it.month, it.day, it.year, it.repeatsYearly,
@@ -52,7 +62,7 @@ class ReminderRepository(
             },
             touches = touches.map { it.toInput(clock.timeZone()) },
             snoozes = snoozes.associate { it.itemKey to LocalDate.parse(it.until) },
-        )
+        ))
     }
 
     suspend fun planNow(): DataResult<TodayPlan> = dataCall { today().first() }
