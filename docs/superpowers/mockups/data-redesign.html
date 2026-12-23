@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice data and Daylio import mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #ece6df; font-family: system-ui, sans-serif; color: #221a10; }
+  @media (prefers-color-scheme: dark) { body { background: #0c0a08; color: #efe0d0; } }
+  #mock {
+    color-scheme: light dark;
+    /* Lattice's own palette (core/ui ColorLattice.kt) */
+    --app-bg: light-dark(#fff8f4, #19120a);
+    --surface: light-dark(#ffffff, #221a11);
+    --card: light-dark(#fdf1e6, #221a12);
+    --raised: light-dark(#f7e6d4, #31281e);
+    --ink: light-dark(#221a10, #efe0d0);
+    --muted: light-dark(#534434, #d8c3ad);
+    --line: light-dark(#d8c3ad, #534434);
+    --accent: light-dark(#855300, #ffc174);
+    --accent-ink: light-dark(#ffffff, #472a00);
+    --selected: light-dark(#ffddb8, #4a3415);
+    /* status colours (placeholders, as in the settings design) */
+    --good: light-dark(#1f7a45, #7fd8a0);
+    --working: light-dark(#2c5fa8, #9fc4ff);
+    --attention: light-dark(#8a5a00, #f2c26b);
+    --problem: light-dark(#ba1a1a, #ffb4ab);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 900px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .controls .label { align-self: center; color: var(--muted); font-size: 12px; }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 4px; padding: 12px 12px 6px 6px; }
+  .appbar .title { flex: 1; font-size: 20px; font-weight: 650; }
+  .icon { border: 0; background: transparent; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .icon:disabled { opacity: .35; cursor: default; }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 14px 24px; display: grid; gap: 12px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 12px 16px 14px; display: grid; gap: 8px; }
+  .card h4 { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  .card h4 .grow { flex: 1; }
+  .card.attn { border-color: var(--attention); }
+  .p { color: var(--muted); font-size: 13px; margin: 0; }
+  .st { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; font-size: 13px; }
+  .st.good { color: var(--good); } .st.working { color: var(--working); } .st.attention { color: var(--attention); } .st.problem { color: var(--problem); }
+  .st .x { margin-left: auto; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; }
+  .spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .9s linear infinite; margin-top: 3px; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 40%; background: var(--working); animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+  .btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; padding: 10px 18px; cursor: pointer; }
+  .btn.outline { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 999px; cursor: pointer; }
+  .steps { display: flex; justify-content: center; gap: 14px; font-size: 13px; color: var(--muted); padding: 2px 0 4px; }
+  .steps .on { color: var(--accent); font-weight: 700; }
+  .act { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .act:first-of-type { border-top: 0; }
+  .act .n { font-weight: 600; } .act .u { color: var(--muted); font-size: 12px; }
+  .act .warn { grid-column: 1 / -1; }
+  .menu { position: relative; }
+  .menu > button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 6px 10px; font: inherit; cursor: pointer; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu .list { position: absolute; right: 0; top: 100%; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,.2); min-width: 170px; padding: 4px 0; }
+  .menu .list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 8px 12px; cursor: pointer; }
+  .menu .list button:hover { background: var(--raised); }
+  .pinned { border-top: 1px solid var(--line); background: var(--app-bg); padding: 10px 14px 16px; }
+  .pinned .btn { width: 100%; padding: 14px; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 18px; }
+  .dialog { width: 100%; background: var(--surface); border-radius: 24px; padding: 20px; display: grid; gap: 10px; }
+  .dialog h2 { margin: 0; font-size: 18px; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 18px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="controls" id="tabs"></div>
+  <div class="controls" id="states"></div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const s = { screen: "data", backup: "ok", recovery: false, busy: null, result: null, confirm: null, restart: false, step: "pick", mapError: false, openMenu: null, toast: "" };
+  const st = (kind, text, dismiss) => `<div class="st ${kind}">${kind === "working" ? `<span class="spin" aria-hidden="true"></span>` : `<span aria-hidden="true">${kind === "good" ? "✓" : "⚠"}</span>`}<span>${text}</span>${dismiss ? `<button class="x" aria-label="Dismiss" data-act="${dismiss}">✕</button>` : ""}</div>`;
+  const groups = [
+    { id: 1, name: "Health", rows: [{ id: 11, n: "Running", u: 12, c: "🏃 Run" }, { id: 12, n: "Sleep 7h", u: 40, c: "😴 Sleep 7 h" }, { id: 13, n: "Reading", u: 3, c: "New tracker", clash: "Reading" }] },
+    { id: 2, name: "Social", rows: [{ id: 21, n: "Friends", u: 31, c: "New tracker" }, { id: 22, n: "Family", u: 18, c: "New tracker", archived: true }] },
+    { id: 3, name: "Places", rows: [{ id: 31, n: "Home", u: 120, c: "Place" }, { id: 32, n: "Office", u: 64, c: "Place" }] },
+  ];
+  const options = ["🏃 Run", "📖 Reading", "😴 Sleep 7 h", "New tracker", "Place", "Context", "Skip"];
+
+  function data() {
+    const backup = {
+      ok: st("good", "Last backup Dec 21"), first: `<p class="p">Automatic backups on · first one soon</p>`, failed: st("attention", "Last backup Dec 21 · the last try failed on Dec 22"),
+      photos: st("attention", "Last backup Dec 21 · 3 photos couldn't be included"), stopped: st("problem", "Automatic backups have stopped. Last backup: Dec 17."),
+      lost: st("problem", "Backup folder no longer available — choose it again"), off: `<p class="p">Off</p>`,
+    }[s.backup];
+    const hasFolder = !["off", "lost"].includes(s.backup);
+    const disabled = s.busy ? "disabled" : "";
+    const result = card => s.result && s.result.card === card ? st(s.result.kind, s.result.text, "dismiss") : "";
+    const bar = card => s.busy === card ? `<div class="bar" aria-label="Working"><i></i></div>` : "";
+    return `<div class="appbar"><button class="icon" aria-label="Back" ${s.restart || s.busy === "import" ? "disabled" : ""}>←</button><div class="title">Backup &amp; restore</div></div><div class="scroll">
+      ${s.recovery ? `<div class="card attn">${st("attention", "Some photos are still being restored. Restart Lattice to try again.")}</div>` : ""}
+      <div class="card"><h4>Automatic backup</h4>${backup}${hasFolder ? `<p class="p">Folder: Download/Lattice</p>` : ""}
+        <p class="p">Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 lattice-backup files there. It never touches other files.</p>
+        ${st("attention", "Backups are not encrypted.")}
+        <div class="btns"><button class="btn outline" data-act="folder">${hasFolder ? "Change backup folder" : "Choose backup folder"}</button>${hasFolder ? `<button class="textbtn" data-act="off">Turn off automatic backup</button>` : ""}</div></div>
+      <div class="card"><h4>Export</h4><p class="p">Saves all your entries, check-ins, people, trackers and photos to one zip file.</p>
+        ${st("attention", "The file is not encrypted. Anyone who opens it can read your journal, so keep it somewhere private.")}
+        ${bar("export")}<div class="btns"><button class="btn" data-act="export" ${disabled}>Export to file</button></div>${result("export")}</div>
+      <div class="card"><h4>Restore a Lattice backup</h4><p class="p">Replaces everything in Lattice with the contents of a Lattice export file (a .zip). You'll be asked to confirm first.</p>
+        ${bar("import")}<div class="btns"><button class="btn outline" data-act="import" ${disabled}>Import from file</button></div>${result("import")}</div>
+      <div class="card"><h4>From Daylio</h4><p class="p">Adds the history from a Daylio backup (.daylio) to your journal. Nothing here is replaced.</p>
+        <div class="btns"><button class="btn outline" data-act="daylio" ${disabled}>Import from Daylio</button></div></div>
+    </div>${s.confirm === "replace" ? replaceDialog() : ""}${s.restart ? restartDialog("Lattice will restart to load the imported data.") : ""}`;
+  }
+  function replaceDialog() {
+    return `<div class="scrim"><div class="dialog" role="alertdialog"><h2>Replace everything?</h2><p class="p">Replace everything with: 1,204 entries, 9 people, 14 trackers?</p>
+      <p class="p">Everything in Lattice now is deleted and cannot be recovered. Export first if you want to keep it.</p>
+      <div class="actions"><button class="textbtn" data-act="cancel-replace">Cancel</button><button class="textbtn" data-act="do-replace" style="color:var(--problem)">Replace everything</button></div></div></div>`;
+  }
+  function restartDialog(text) {
+    return `<div class="scrim"><div class="dialog" role="alertdialog"><h2>Import complete</h2><p class="p">${text}</p><div class="actions"><button class="textbtn" data-act="restart">Restart</button></div></div></div>`;
+  }
+  function daylio() {
+    const steps = `<div class="steps" aria-label="Step ${{ pick: 1, map: 2, importing: 3, attachments: 3 }[s.step]} of 3">${["File", "Match", "Import"].map((t, i) => `<span class="${i === { pick: 0, map: 1, importing: 2, attachments: 2 }[s.step] ? "on" : ""}">${"①②③"[i]} ${t}</span>`).join("")}</div>`;
+    const holding = s.step === "importing" || s.step === "attachments" || s.restart;
+    let body = "", pinned = "";
+    if (s.step === "pick") {
+      body = `<div class="card"><h4>Import from Daylio</h4><p class="p">Adds the entries, activities and photos from a Daylio backup (.daylio) to your journal. Nothing in Lattice is replaced. Next you choose what each Daylio activity becomes.</p>
+        ${s.mapError ? st("problem", "This Daylio backup is already in your journal.") : ""}
+        <div class="btns"><button class="btn" data-act="pick">${s.mapError ? "Choose another file" : "Choose Daylio backup"}</button></div></div>`;
+    } else if (s.step === "map") {
+      body = `<div class="card"><h4>412 entries · 38 photos · 1 other attachment</h4><p class="p">Choose what each activity becomes. Places and contexts are added to the entry's note.</p></div>
+        ${groups.map(g => `<div class="card"><h4><span class="grow">${g.name}</span>${menu("g" + g.id, "Set all to…")}</h4>
+          ${g.rows.map(r => `<div class="act"><div><div class="n">${r.n}</div><div class="u">${r.u} entries${r.archived ? " · archived in Daylio" : ""}</div></div>${menu("r" + r.id, r.c)}
+          ${r.clash && r.c === "New tracker" ? `<div class="warn">${st("attention", `Same name as your ${r.clash} tracker`)}</div>` : ""}</div>`).join("")}</div>`).join("")}`;
+      pinned = `<div class="pinned"><button class="btn" data-act="confirm-daylio">Import 412 entries</button></div>`;
+    } else if (s.step === "importing") {
+      body = `<div class="card"><h4>Importing</h4>${st("working", "Adding photos: 12 of 38")}<div class="bar"><i></i></div><p class="p">Keep Lattice open until it finishes.</p></div>`;
+    } else if (s.step === "attachments") {
+      body = `<div class="card"><h4>Importing</h4>${st("good", "Imported.")}</div>`;
+    }
+    return `<div class="appbar"><button class="icon" aria-label="Back" data-act="daylio-back" ${holding ? "disabled" : ""}>←</button><div class="title">Import from Daylio</div></div>${steps}
+      <div class="scroll">${body}</div>${pinned}${s.confirm === "daylio" ? daylioConfirm() : ""}${s.step === "attachments" && !s.restart ? attachmentsDialog() : ""}${s.restart ? restartDialog("Lattice will restart to load the imported entries.") : ""}`;
+  }
+  function menu(key, label) {
+    return `<div class="menu"><button data-menu="${key}" aria-haspopup="menu">${esc(label)} ▾</button>${s.openMenu === key ? `<div class="list" role="menu">${options.map(o => `<button data-pickopt="${key}" data-opt="${esc(o)}">${esc(o)}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  function attachmentsDialog() {
+    return `<div class="scrim"><div class="dialog" role="alertdialog"><h2>Other attachments</h2><p class="p">The backup also holds 1 other attachment (a video or audio clip, for example). Lattice can save it to a folder you choose, unencrypted. Nothing is saved unless you pick a folder.</p>
+      <div class="actions"><button class="textbtn" data-act="skip-att">Skip</button><button class="textbtn" data-act="save-att">Save 1 other attachment…</button></div></div></div>`;
+  }
+  function daylioConfirm() {
+    return `<div class="scrim"><div class="dialog" role="alertdialog"><h2>Import from Daylio?</h2><p class="p">Add 412 entries and 38 photos from Daylio? 1 other attachment can be saved to a folder afterwards.</p>
+      <div class="actions"><button class="textbtn" data-act="cancel-daylio">Cancel</button><button class="textbtn" data-act="go-daylio">Import</button></div></div></div>`;
+  }
+
+  const notes = {
+    data: ["<b>Four cards</b>, automatic backup first (it has an ongoing state; same seven states as the Settings home: try the buttons).", "<b>Status colours</b> instead of all-red text: photo recovery and \"not encrypted\" are amber, real failures red, \"Export saved.\" green.", "A <b>result</b> shows in the card it came from, with ✕; the <b>progress bar</b> sits in the working card.", "<b>Replace everything?</b> and the <b>restart</b> dialog are unchanged; Back stays held from the confirmed import to the restart."],
+    daylio: ["A <b>step indicator</b>: ① File ② Match ③ Import.", "Each Daylio group is a <b>card</b> with \"Set all to…\" in its header; each activity has its menu.", "<b>Same name</b> warnings are amber status lines.", "<b>Import N entries</b> is pinned at the bottom.", "From the import on, Back is held until the restart, as today."],
+  };
+  function draw() {
+    device.innerHTML = (s.screen === "data" ? data() : daylio()) + (s.toast ? `<div class="toast">${esc(s.toast)}</div>` : "");
+    document.getElementById("notes").innerHTML = `<h3>${s.screen === "data" ? "Backup & restore" : "Import from Daylio"}</h3><ul>${notes[s.screen].map(n => `<li>${n}</li>`).join("")}</ul>`;
+    const tab = (id, t) => `<button data-tab="${id}" aria-pressed="${s.screen === id}">${t}</button>`;
+    document.getElementById("tabs").innerHTML = tab("data", "Backup & restore") + tab("daylio", "Daylio import");
+    const sb = (v, t) => `<button data-backup="${v}" aria-pressed="${s.backup === v}">${t}</button>`;
+    document.getElementById("states").innerHTML = s.screen === "data"
+      ? `<span class="label">Backup:</span>${sb("ok", "OK")}${sb("first", "First pending")}${sb("failed", "Last try failed")}${sb("photos", "Photos left out")}${sb("stopped", "Stopped")}${sb("lost", "Folder lost")}${sb("off", "Off")}<button data-rec aria-pressed="${s.recovery}">Photos restoring</button>`
+      : `<span class="label">Daylio:</span><button data-err aria-pressed="${s.mapError}">File refused</button><button data-reset>Start over</button>`;
+    wire();
+  }
+  function wire() {
+    document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { s.screen = b.dataset.tab; s.restart = false; s.confirm = null; draw(); });
+    document.querySelectorAll("[data-backup]").forEach(b => b.onclick = () => { s.backup = b.dataset.backup; draw(); });
+    document.querySelectorAll("[data-rec]").forEach(b => b.onclick = () => { s.recovery = !s.recovery; draw(); });
+    document.querySelectorAll("[data-err]").forEach(b => b.onclick = () => { s.mapError = !s.mapError; s.step = "pick"; draw(); });
+    document.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { Object.assign(s, { step: "pick", mapError: false, restart: false, confirm: null }); draw(); });
+    const on = (act, fn) => device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", fn));
+    on("dismiss", () => { s.result = null; draw(); });
+    on("export", () => { s.busy = "export"; s.result = null; draw(); setTimeout(() => { s.busy = null; s.result = { card: "export", kind: "good", text: "Export saved." }; draw(); }, 1200); });
+    on("import", () => { s.confirm = "replace"; draw(); });
+    on("cancel-replace", () => { s.confirm = null; draw(); });
+    on("do-replace", () => { s.confirm = null; s.busy = "import"; draw(); setTimeout(() => { s.busy = null; s.restart = true; draw(); }, 1200); });
+    on("restart", () => { s.restart = false; flash("Lattice restarts"); });
+    on("folder", () => { s.backup = "first"; flash("Opens the folder picker"); });
+    on("off", () => { s.backup = "off"; draw(); });
+    on("daylio", () => { s.screen = "daylio"; draw(); });
+    on("daylio-back", () => { s.screen = "data"; draw(); });
+    on("pick", () => { s.mapError = false; s.step = "map"; draw(); });
+    on("confirm-daylio", () => { s.confirm = "daylio"; draw(); });
+    on("cancel-daylio", () => { s.confirm = null; draw(); });
+    on("go-daylio", () => { s.confirm = null; s.step = "importing"; draw(); setTimeout(() => { s.step = "attachments"; draw(); }, 1600); });
+    on("save-att", () => { s.restart = true; flash("Opens the folder picker, saves, then:"); });
+    on("skip-att", () => { s.restart = true; draw(); });
+    device.querySelectorAll("[data-menu]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); s.openMenu = s.openMenu === b.dataset.menu ? null : b.dataset.menu; draw(); }));
+    device.querySelectorAll("[data-pickopt]").forEach(b => b.addEventListener("click", e => {
+      e.stopPropagation(); const key = b.dataset.pickopt, opt = b.dataset.opt;
+      groups.forEach(g => g.rows.forEach(r => { if (key === "r" + r.id || key === "g" + g.id) r.c = opt; }));
+      s.openMenu = null; draw();
+    }));
+  }
+  function flash(msg) { s.toast = msg; draw(); setTimeout(() => { s.toast = ""; draw(); }, 1600); }
+  draw();
+})();
+</script>
+</body>
+</html>
