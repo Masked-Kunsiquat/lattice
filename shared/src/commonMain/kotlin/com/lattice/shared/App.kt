@@ -191,6 +191,7 @@ fun App(
                     peopleGraph(
                         onOpenEntry = { navController.navigate(EntryDestination(it)) },
                         onSearch = { navController.openSearch(it, from = PersonDestination::class) },
+                        onCheckIn = { navController.navigateToCheckIn(withPerson = it) },
                         navController = navController,
                     )
                     insightsScreen(onSearch = { navController.openSearch(it, from = InsightsDestination::class) })
