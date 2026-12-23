@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice settings mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #e9e7ef; font-family: system-ui, sans-serif; color: #24232b; }
+  @media (prefers-color-scheme: dark) { body { background: #08090c; color: #f0eef7; } }
+  #mock {
+    color-scheme: light dark;
+    --app-bg: light-dark(#f4f3f7, #101116);
+    --surface: light-dark(#ffffff, #1b1c23);
+    --raised: light-dark(#efedf5, #272832);
+    --ink: light-dark(#24232b, #f0eef7);
+    --muted: light-dark(#666372, #b0adbb);
+    --line: light-dark(#d8d5e0, #3b3946);
+    --accent: light-dark(#855300, #ffc174);
+    --accent-ink: light-dark(#ffffff, #472a00);
+    --selected: light-dark(#ffe2c0, #4a3415);
+    --warn: light-dark(#a33438, #ffb4ab);
+    --good: light-dark(#1f7a45, #7fd8a0);
+    --attention: light-dark(#8a5a00, #f2c26b);
+    --working: light-dark(#2c5fa8, #9fc4ff);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 900px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .controls .label { align-self: center; color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 4px; padding: 12px 12px 6px 6px; min-height: 58px; }
+  .appbar .title { flex: 1; font-size: 20px; font-weight: 650; }
+  .appbar.home { padding-left: 18px; } .appbar.home .title { font-size: 24px; }
+  .icon { border: 0; background: transparent; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .icon:hover { background: var(--raised); }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 14px 30px; display: grid; gap: 12px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); padding: 6px 0; }
+  .card > h4 { margin: 8px 16px 2px; font-size: 13px; color: var(--accent); font-weight: 650; }
+  .cardhead { display: flex; align-items: center; gap: 10px; padding: 8px 16px; cursor: pointer; }
+  .cardhead .t { flex: 1; font-size: 16px; font-weight: 620; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px 16px; cursor: pointer; }
+  .row:hover, .cardhead:hover { background: var(--raised); }
+  .row .text { flex: 1; min-width: 0; }
+  .row .t { font-size: 15px; font-weight: 560; }
+  .row .s { color: var(--muted); font-size: 13px; }
+  .row .s.warn { color: var(--warn); font-weight: 600; }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .st.good { color: var(--good); } .st.working { color: var(--working); } .st.attention { color: var(--attention); } .st.problem { color: var(--warn); }
+  .spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .chev { color: var(--muted); font-size: 18px; }
+  .line { display: flex; align-items: center; gap: 8px; padding: 6px 16px 10px; flex-wrap: wrap; }
+  .line .k { flex: 1; color: var(--muted); }
+  .para { padding: 2px 16px 10px; color: var(--muted); font-size: 13px; }
+  .status { padding: 2px 16px 12px; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 999px; cursor: pointer; }
+  .textbtn:hover { background: var(--selected); }
+  .chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .chip:hover { background: var(--raised); }
+  .switch { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: left .15s; }
+  .switch.on { background: var(--accent); } .switch.on::after { left: 22px; background: var(--accent-ink); }
+  .banner { display: flex; align-items: center; gap: 8px; border: 1px solid var(--attention); border-radius: 16px; padding: 10px 8px 10px 14px; background: var(--surface); }
+  .banner .t { flex: 1; }
+  .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 6px 0 4px; }
+  .lib { padding: 10px 16px; cursor: pointer; border-radius: 14px; }
+  .lib:hover { background: var(--raised); }
+  .lib .t { font-weight: 600; } .lib .s { color: var(--muted); font-size: 13px; } .lib .id { color: var(--muted); font-size: 12px; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 18px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 18px; }
+  .dialog { width: 100%; background: var(--surface); border-radius: 24px; padding: 20px; }
+  .dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  .dialog .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="controls" id="tabs"></div>
+  <div class="controls" id="states"></div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const s = { screen: "home", notifOff: false, backup: "ok", digest: true, digestMin: 1140, paused: null, checkin: false, checkinMin: 1260, sugg: true, nano: "ready", toast: "", picking: null };
+  const fmt = m => { const h = Math.floor(m / 60), mm = m % 60, h12 = h % 12 === 0 ? 12 : h % 12; return `${h12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  const notes = {
+    home: ["<b>Three cards:</b> your journal, reminders and suggestions, data.", "<b>Status colours:</b> ✓ last backup in green; ⚠ a failed try or photos left out in amber; ⚠ stopped or folder lost in red.", "<b>Live subtitles:</b> what each page is set to now. Try the state buttons: backups stopped, a paused digest, suggestions off.", "<b>Footer:</b> the app version and that everything stays on this phone."],
+    reminders: ["Each reminder is a card with its <b>switch in the header</b>; the time shows only while it's on.", "The digest shows <b>Pause: 1 day · 1 week</b>, or while paused <b>Paused until … · Resume</b>.", "The <b>notifications-off</b> banner appears only when they're off (state button)."],
+    suggestions: ["A short title, a sentence on what it does and that <b>nothing leaves the phone</b>.", "The <b>status</b> line is colour-coded with an icon: ✓ Ready (good), a spinner while working, ⚠ a failure with Try again. Colour is never the only signal."],
+    licences: ["The same rows, spaced, no dividers. A tap opens the licence page, unchanged."],
+  };
+
+  function sw(on, act, label) { return `<div class="switch ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${label}" data-act="${act}"></div>`; }
+  function home() {
+    const remSub = !s.digest && !s.checkin ? "Off" :
+      [s.digest ? (s.paused ? `Digest paused until ${s.paused}` : `Digest ${fmt(s.digestMin)}`) : "Digest off", s.checkin ? `Check-in ${fmt(s.checkinMin)}` : "Check-in off"].join(" · ");
+    const dataSub = { ok: `<div class="s"><span class="st good">✓ Last backup Dec 21</span></div>`, off: `<div class="s">Automatic backups off</div>`, stopped: `<div class="s"><span class="st problem">⚠ Backups stopped</span></div>`,
+      lost: `<div class="s"><span class="st problem">⚠ Backup folder lost</span></div>`, failed: `<div class="s"><span class="st attention">⚠ Last backup Dec 21 · the last try failed</span></div>`,
+      photos: `<div class="s"><span class="st attention">⚠ Last backup Dec 21 · 3 photos left out</span></div>`, first: `<div class="s">Automatic backups on · first one soon</div>` }[s.backup];
+    const row = (t, sub, go) => `<div class="row" data-go="${go}"><div class="text"><div class="t">${t}</div>${sub}</div><span class="chev" aria-hidden="true">›</span></div>`;
+    return `<div class="appbar home"><div class="title">Settings</div></div><div class="scroll">
+      <div class="card"><h4>Your journal</h4>${row("Tracker board", `<div class="s">12 trackers</div>`, "toast:Opens the tracker board (its own design)")}${row("Detail categories", `<div class="s">On a person's page</div>`, "toast:Opens categories (its own design)")}${row("Relationship labels", `<div class="s">Family, friend, work…</div>`, "toast:Opens labels (its own design)")}</div>
+      <div class="card"><h4>Reminders &amp; suggestions</h4>${row("Reminders", `<div class="s">${remSub}</div>`, "reminders")}${row("Suggestions", `<div class="s">${s.sugg ? "On" : "Off"}</div>`, "suggestions")}</div>
+      <div class="card"><h4>Data</h4>${row("Backup &amp; restore", dataSub, "toast:Opens Data (its own design)")}${row("Open-source licences", `<div class="s">The libraries Lattice is built with</div>`, "licences")}</div>
+      <div class="footer">Lattice 0.4.0<br>Everything stays on this phone.</div></div>`;
+  }
+  function back(title) { return `<div class="appbar"><button class="icon" aria-label="Back" data-go="home">←</button><div class="title">${title}</div></div>`; }
+  function reminders() {
+    const banner = s.notifOff ? `<div class="banner"><span class="t st attention">⚠ Notifications are off for Lattice</span><button class="textbtn" data-act="open-settings">Open settings</button></div>` : "";
+    const digestBody = !s.digest ? `<div class="para">Once a day: the dates and people to stay in touch with that are due.</div>` :
+      `<div class="line"><span class="k">Time</span><button class="textbtn" data-pick="digestMin" aria-label="Digest time, ${fmt(s.digestMin)}">${fmt(s.digestMin)}</button></div>
+       <div class="line">${s.paused ? `<span class="k">Paused until ${s.paused}</span><button class="textbtn" data-act="resume">Resume</button>` :
+        `<span class="k">Pause</span><button class="chip" data-pause="Dec 23">1 day</button><button class="chip" data-pause="Dec 29">1 week</button>`}</div>`;
+    const checkBody = !s.checkin ? `<div class="para">A nudge if you haven't checked in by then.</div>` :
+      `<div class="para">A nudge if you haven't checked in by then.</div><div class="line"><span class="k">Time</span><button class="textbtn" data-pick="checkinMin" aria-label="Check-in reminder time, ${fmt(s.checkinMin)}">${fmt(s.checkinMin)}</button></div>`;
+    return `${back("Reminders")}<div class="scroll">${banner}
+      <div class="card"><div class="cardhead" data-act="digest"><span class="t">Daily digest</span>${sw(s.digest, "digest", "Daily digest")}</div>${digestBody}</div>
+      <div class="card"><div class="cardhead" data-act="checkin"><span class="t">Check-in reminder</span>${sw(s.checkin, "checkin", "Check-in reminder")}</div>${checkBody}</div></div>`;
+  }
+  function suggestions() {
+    const status = !s.sugg ? "" : { ready: `<div class="status"><span class="st good">✓ Ready</span></div>`, checking: `<div class="status"><span class="st working"><span class="spin" aria-hidden="true"></span> Checking…</span></div>`, downloading: `<div class="status"><span class="st working"><span class="spin" aria-hidden="true"></span> Downloading 40%</span></div>`,
+      failed: `<div class="status"><span class="st problem">⚠ Couldn't set up suggestions: the model download failed. Try again later</span> <button class="textbtn" data-act="retry">Try again</button></div>` }[s.nano];
+    return `${back("Suggestions")}<div class="scroll"><div class="card"><div class="cardhead" data-act="sugg"><span class="t">Suggest details</span>${sw(s.sugg, "sugg", "Suggest details")}</div>
+      <div class="para">Finds likes, dates and other details in an entry, to save to a person's page. It runs on this phone with Gemini Nano; nothing leaves it.</div>${status}</div></div>`;
+  }
+  function licences() {
+    const libs = [["Compose Multiplatform", "1.9.0", "Apache License 2.0", "org.jetbrains.compose.runtime:runtime"], ["Room", "2.8.0", "Apache License 2.0", "androidx.room:room-runtime"], ["SQLCipher", "4.10.0", "SQLCipher licence", "net.zetetic:sqlcipher-android"], ["Koin", "4.1.0", "Apache License 2.0", "io.insert-koin:koin-core"], ["Kermit", "2.0.6", "Apache License 2.0", "co.touchlab:kermit"], ["Coil", "3.3.0", "Apache License 2.0", "io.coil-kt.coil3:coil"], ["Material Symbols", "", "Apache License 2.0", "material-symbols"]];
+    return `${back("Open-source licences")}<div class="scroll" style="gap:2px">${libs.map(l => `<div class="lib" data-go="toast:Opens the ${l[0]} licence page (unchanged)"><div class="t">${l[0]} ${l[1]}</div><div class="s">${l[2]}</div><div class="id">${l[3]}</div></div>`).join("")}</div>`;
+  }
+  function picker() {
+    const opts = [420, 480, 540, 1080, 1140, 1260];
+    return `<div class="scrim"><div class="dialog"><h2>${s.picking === "digestMin" ? "Digest time" : "Check-in reminder time"}</h2><div class="times">${opts.map(m => `<button class="chip" data-time="${m}">${fmt(m)}</button>`).join("")}</div><div class="actions"><button class="textbtn" data-act="cancel-pick">Cancel</button></div></div></div>`;
+  }
+
+  function draw() {
+    const screens = { home, reminders, suggestions, licences };
+    device.innerHTML = screens[s.screen]() + (s.picking ? picker() : "") + (s.toast ? `<div class="toast">${s.toast}</div>` : "");
+    document.getElementById("notes").innerHTML = `<h3>${{ home: "Settings home", reminders: "Reminders", suggestions: "Suggestions", licences: "Licences" }[s.screen]}</h3><ul>${notes[s.screen].map(n => `<li>${n}</li>`).join("")}</ul>`;
+    drawControls(); wire();
+  }
+  function drawControls() {
+    const tab = (id, t) => `<button data-tab="${id}" aria-pressed="${s.screen === id}">${t}</button>`;
+    document.getElementById("tabs").innerHTML = tab("home", "Home") + tab("reminders", "Reminders") + tab("suggestions", "Suggestions") + tab("licences", "Licences");
+    const st = (k, v, t) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(s[k]) === String(v)}">${t}</button>`;
+    document.getElementById("states").innerHTML = `<span class="label">Backups:</span>${st("backup", "ok", "OK")}${st("backup", "first", "First pending")}${st("backup", "failed", "Last try failed")}${st("backup", "photos", "Photos left out")}${st("backup", "stopped", "Stopped")}${st("backup", "lost", "Folder lost")}${st("backup", "off", "Off")}
+      <span class="label">Notifications:</span>${st("notifOff", false, "On")}${st("notifOff", true, "Off")}
+      <span class="label">Nano:</span>${st("nano", "ready", "Ready")}${st("nano", "downloading", "Downloading")}${st("nano", "failed", "Failed")}`;
+    document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { s.screen = b.dataset.tab; draw(); });
+    document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { const v = b.dataset.v; s[b.dataset.k] = v === "true" ? true : v === "false" ? false : v; draw(); });
+  }
+  function wire() {
+    device.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => {
+      const g = el.dataset.go; if (g.startsWith("toast:")) flash(g.slice(6)); else { s.screen = g; draw(); }
+    }));
+    const on = (act, fn) => device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", e => { e.stopPropagation(); fn(); }));
+    on("digest", () => { s.digest = !s.digest; draw(); });
+    on("checkin", () => { s.checkin = !s.checkin; draw(); });
+    on("sugg", () => { s.sugg = !s.sugg; if (s.sugg) s.nano = "ready"; draw(); });
+    on("resume", () => { s.paused = null; draw(); });
+    on("retry", () => { s.nano = "checking"; draw(); setTimeout(() => { s.nano = "ready"; draw(); }, 900); });
+    on("open-settings", () => flash("Opens Android's notification settings for Lattice"));
+    on("cancel-pick", () => { s.picking = null; draw(); });
+    device.querySelectorAll("[data-pause]").forEach(b => b.addEventListener("click", () => { s.paused = b.dataset.pause; draw(); }));
+    device.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { s.picking = b.dataset.pick; draw(); }));
+    device.querySelectorAll("[data-time]").forEach(b => b.addEventListener("click", () => { s[s.picking] = +b.dataset.time; s.picking = null; draw(); }));
+  }
+  function flash(msg) { s.toast = msg; draw(); setTimeout(() => { s.toast = ""; draw(); }, 1700); }
+  draw();
+})();
+</script>
+</body>
+</html>
