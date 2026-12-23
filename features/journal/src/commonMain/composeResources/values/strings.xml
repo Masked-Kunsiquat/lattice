@@ -156,6 +156,8 @@
     <string name="editor_token_hint">@person  #tracker(value)  +context  ~place</string>
     <string name="editor_tracked">Tracked</string>
     <string name="editor_with">With %1$s</string>
+    <string name="more_options">More options</string>
+    <string name="editor_shows_as">Shows as:</string>
     <string name="editor_mood_optional">Mood (optional)</string>
     <string name="delete_entry_title">Delete this entry?</string>
     <string name="cant_be_undone">This can't be undone.</string>
