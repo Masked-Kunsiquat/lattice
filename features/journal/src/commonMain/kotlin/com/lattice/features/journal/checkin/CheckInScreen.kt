@@ -60,8 +60,10 @@ import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.components.FormHeader
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.PersonSuggestionRows
+import com.lattice.core.ui.components.PinnedSaveBar
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.TrackerTile
 import com.lattice.core.ui.platform.NotificationAccess
@@ -216,14 +218,11 @@ internal fun CheckInContent(
     Column(
         modifier = modifier.fillMaxSize().imePadding(),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.tight),
-            verticalAlignment = Alignment.CenterVertically,
+        FormHeader(
+            closeText = stringResource(Res.string.checkin_close),
+            onClose = ::requestClose,
+            closeModifier = Modifier.testTag("checkin-close"),
         ) {
-            TextButton(onClick = ::requestClose, modifier = Modifier.testTag("checkin-close")) {
-                Text(stringResource(Res.string.checkin_close))
-            }
-            Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 Text(loggedWhen(now, today), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
                 Text(stringResource(Res.string.checkin_time, formatTime(now.hour, now.minute)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -277,21 +276,14 @@ internal fun CheckInContent(
         }
 
         // Above Save on both steps: a restored save that can't be checked has no face, so no page.
-        state.error?.let { error ->
-            Text(
-                error.text(),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).testTag("checkin-error"),
-            )
-        }
-        Surface(color = MaterialTheme.colorScheme.background, tonalElevation = 2.dp) {
-            Button(
-                onClick = onSave,
-                enabled = state.canSave,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.item)
-                    .heightIn(min = 56.dp).testTag("checkin-save"),
-            ) { Text(stringResource(Res.string.save)) }
-        }
+        PinnedSaveBar(
+            saveText = stringResource(Res.string.save),
+            enabled = state.canSave,
+            onSave = onSave,
+            error = state.error?.text(),
+            errorModifier = Modifier.testTag("checkin-error"),
+            saveModifier = Modifier.testTag("checkin-save"),
+        )
     }
 
     if (showDiscard) {
