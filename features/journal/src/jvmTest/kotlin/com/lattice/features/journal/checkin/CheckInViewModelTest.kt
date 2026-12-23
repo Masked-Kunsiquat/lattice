@@ -248,14 +248,14 @@ class CheckInViewModelTest {
 
     @Test fun saveErrorShowsMessageAndAllowsRetry() {
         vm.selectFace(Face.GOOD)
-        vm.toggleWith(9_999L) // no such person: the contact foreign key fails
+        vm.setTrackerValue(9_999L, 1.0) // no such tracker: the event's foreign key fails
         vm.save()
         val failed = savedState()
         assertFalse(failed.saved)
         assertTrue(failed.error != null)
         assertTrue(await { journal.timeline().first() }.isEmpty())
-        // Retry after removing the bad person.
-        vm.toggleWith(9_999L)
+        // Retry after removing the bad tap.
+        vm.resetTracker(9_999L)
         until { it.canSave && it.error != null }
         vm.save()
         assertTrue(until { it.saved }.saved)

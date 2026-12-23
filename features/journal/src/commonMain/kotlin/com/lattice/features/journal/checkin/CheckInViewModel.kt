@@ -32,7 +32,9 @@ import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -128,7 +130,7 @@ private fun readSavedForm(saved: String?): Form? {
 class CheckInViewModel(
     private val journal: JournalRepository,
     trackers: TrackerRepository,
-    people: PeopleRepository,
+    private val people: PeopleRepository,
     private val photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
     private val clock: AppClock,
@@ -177,8 +179,6 @@ class CheckInViewModel(
         }
     }
     private val boardKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
-    /** The people a check-in can be "with" now (not deleted or archived); null until the list first loads. */
-    private val livePeople = MutableStateFlow<Set<Long>?>(null)
 
     /** Bumped when the screen resumes, so the day is read again (and the midnight wait restarts). */
     private val dayCheck = MutableStateFlow(0)
@@ -214,7 +214,6 @@ class CheckInViewModel(
     ) { f, board, everyone, today ->
         boardKinds.value = board.associate { it.id to it.kind }
         val available = everyone.filter { !it.archived }
-        livePeople.value = available.mapTo(HashSet()) { it.id }
         val all = available.map {
             PersonChip(it.id, it.displayName, it.id in f.with, f.with[it.id])
         }
@@ -396,22 +395,24 @@ class CheckInViewModel(
         }
         val face = f.face ?: return
         form.update { it.copy(saving = true, error = null) }
-        val draft = CheckInDraft(
-            mood = Mood(face.valence, f.energy?.energy),
-            taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
-            // Someone deleted or archived since they were marked (People opens above the check-in) has no
-            // chip left to unmark: they're left out, or the contact row would break its foreign key.
-            with = f.with.filterKeys { id -> livePeople.value?.contains(id) ?: true }
-                .map { (id, mode) -> WithPerson(id, mode) },
-            note = f.note.trim(),
-            photos = f.photos,
-        )
+        val note = f.note.trim()
         // Kept until the form closes: if Android keeps the saved state meanwhile and the process
         // dies, the restored form can find what this save wrote (see settleInterruptedSave).
         val startedAt = clock.now()
         savedState[CHECKIN_SAVING_KEY] =
-            SaveMarker(startedAt.toEpochMilliseconds(), draft.note.hashCode(), face.valence, null).encode()
+            SaveMarker(startedAt.toEpochMilliseconds(), note.hashCode(), face.valence, null).encode()
         viewModelScope.launch {
+            // Someone deleted or archived since they were marked (People opens above the check-in) has no
+            // chip left to unmark: they're left out, or the contact row would break its foreign key. The
+            // list is read now, not taken from the screen's state, which may be stale after a stop.
+            val live = livePeopleIds()
+            val draft = CheckInDraft(
+                mood = Mood(face.valence, f.energy?.energy),
+                taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
+                with = f.with.filterKeys { id -> live?.contains(id) ?: true }.map { (id, mode) -> WithPerson(id, mode) },
+                note = note,
+                photos = f.photos,
+            )
             val result = journal.saveCheckIn(draft)
             if (result !is DataResult.Success) savedState.remove<String>(CHECKIN_SAVING_KEY)
             // The moment is read after the save is confirmed; its read never blocks the close.
@@ -423,6 +424,15 @@ class CheckInViewModel(
                 }
             }
         }
+    }
+
+    /** The people who can be "with" right now (not deleted or archived); null if the list can't be read (the save then decides). */
+    private suspend fun livePeopleIds(): Set<Long>? = try {
+        people.people().first().filter { !it.archived }.mapTo(HashSet()) { it.id }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** The day the save moment names its entry against. */
