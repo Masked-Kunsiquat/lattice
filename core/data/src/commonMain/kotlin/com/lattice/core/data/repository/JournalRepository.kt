@@ -2,6 +2,7 @@ package com.lattice.core.data.repository
 
 import com.lattice.core.data.db.dao.TappedTrackerRow
 import com.lattice.core.data.model.TrackerDay
+import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
@@ -252,6 +253,10 @@ class JournalRepository(
 
     /** Each handle, lowercase as stored, to its person's name: aliases and archived people too (#129). */
     fun handleNames(): Flow<Map<String, String>> = dao.handleNames().map { rows -> rows.associate { it.handle to it.name } }
+
+    /** Person id to the mode written with that contact (null when none was given); only people "with" the entry are keys. */
+    fun contactModes(entryId: Long): Flow<Map<Long, ContactMode?>> =
+        dao.contactModes(entryId).map { rows -> rows.associate { it.personId to it.mode } }
 
     /** Every entry, newest first. */
     fun timeline(): Flow<List<TimelineItem>> = dao.timeline().map { rows -> rows.map(::toTimelineItem) }
