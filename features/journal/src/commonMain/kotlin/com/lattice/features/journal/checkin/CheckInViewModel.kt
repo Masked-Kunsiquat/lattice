@@ -77,6 +77,8 @@ private data class Form(
     val moment: MomentUi? = null,
     /** True from restoring a save marker until its lookup succeeds: the form can't be edited meanwhile. */
     val settling: Boolean = false,
+    /** The person this check-in was opened with already marked (not part of [SavedForm]: the seed is kept on its own). */
+    val seededWith: Long? = null,
     val error: UiText? = null,
 ) {
     /** A failed restore check can always be retried; otherwise a new check-in needs a face. */
@@ -90,6 +92,9 @@ private const val CHECKIN_SAVING_KEY = "checkin_saving"
 
 /** The `SavedStateHandle` key of the check-in's unsaved form. */
 private const val CHECKIN_DRAFT_KEY = "checkin_draft"
+
+/** The `SavedStateHandle` key of the person a check-in was seeded with: the seed is taken once, even if unmarked. */
+private const val CHECKIN_SEEDED_WITH_KEY = "checkin_seeded_with"
 
 /** [Form]'s fields the owner entered, as kept in the saved state across a background kill. Enums by name. */
 @Serializable
@@ -146,6 +151,7 @@ class CheckInViewModel(
         // A form kept from before a background kill comes back first, then is mirrored on every change.
         val kept = readSavedForm(savedState[CHECKIN_DRAFT_KEY])
         if (kept != null) form.value = kept
+        savedState.get<Long>(CHECKIN_SEEDED_WITH_KEY)?.let { seeded -> form.update { it.copy(seededWith = seeded) } }
         settleInterruptedSave()
         viewModelScope.launch {
             // Only the saved fields: photo, error and saving flags don't re-encode the draft.
@@ -246,6 +252,7 @@ class CheckInViewModel(
                 EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
             },
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected },
+            seededWith = f.seededWith,
             searchablePeople = available,
             note = f.note,
             photos = f.photos,
@@ -326,6 +333,20 @@ class CheckInViewModel(
     fun setTrackerValue(id: Long, value: Double?) = edit { f ->
         val kept = value?.takeIf { it.isFinite() }
         f.copy(taps = if (kept == null) f.taps - id else f.taps + (id to kept))
+    }
+
+    /**
+     * Marks [personId] "with" on a form that is still empty, once (a restored draft wins, and a seed
+     * already taken is not taken again after the owner unmarked it and the process was killed). It
+     * only marks a chip: nothing is written until the owner saves.
+     */
+    fun seedWith(personId: Long) {
+        if (savedState.contains(CHECKIN_SEEDED_WITH_KEY)) return
+        savedState[CHECKIN_SEEDED_WITH_KEY] = personId
+        form.update { f ->
+            val seeded = f.copy(seededWith = personId)
+            if (f.isEmpty() && !f.settling && !f.saving) seeded.copy(with = mapOf(personId to null)) else seeded
+        }
     }
 
     fun toggleWith(personId: Long) = edit { f ->

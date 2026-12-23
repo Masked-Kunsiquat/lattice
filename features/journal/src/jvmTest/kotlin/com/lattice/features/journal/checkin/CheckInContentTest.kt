@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.text.UiText
@@ -153,5 +154,36 @@ class CheckInContentTest {
         onNodeWithTag("checkin-close").performClick()
         onNodeWithTag("confirm-delete").performClick()
         assertEquals(1, closed)
+    }
+
+    private val seeded = PersonChip(4, "Dana Lee", selected = true, mode = null)
+
+    @Test fun closeWithOnlyTheSeededPersonLeavesAtOnce() = runComposeUiTest {
+        var closed = 0
+        show({ CheckInUiState(people = listOf(seeded), seededWith = 4) }, onClose = { closed++ })
+        onNodeWithTag("checkin-close").performClick()
+        assertEquals(1, closed)
+        onNodeWithText("Discard this check-in?").assertDoesNotExist()
+    }
+
+    @Test fun closeWithOnlyTheSeededPersonAndAFaceLeavesAtOnce() = runComposeUiTest {
+        var closed = 0
+        show({ CheckInUiState(face = Face.GOOD, people = listOf(seeded), seededWith = 4) }, onClose = { closed++ })
+        onNodeWithTag("checkin-close").performClick()
+        assertEquals(1, closed)
+        onNodeWithText("Discard this check-in?").assertDoesNotExist()
+    }
+
+    @Test fun closeWithTheSeedChangedAsksFirst() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GOOD, people = listOf(seeded.copy(mode = ContactMode.IN_PERSON)), seededWith = 4) })
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithText("Discard this check-in?").assertExists()
+    }
+
+    @Test fun closeWithTheSeedAndASecondPersonAsksFirst() = runComposeUiTest {
+        val second = PersonChip(5, "Eli Roe", selected = true, mode = null)
+        show({ CheckInUiState(face = Face.GOOD, people = listOf(seeded, second), seededWith = 4) })
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithText("Discard this check-in?").assertExists()
     }
 }

@@ -506,4 +506,60 @@ class CheckInViewModelTest {
         assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 1), m.line)
         assertTrue(m.offer)
     }
+
+    @Test fun aSeededPersonIsMarkedOnAFreshForm() {
+        val id = await { ok(people.create("Dana Lee", "dana")) }
+        val c = checkIn(SavedStateHandle())
+        c.seedWith(id)
+        val st = await { c.state.first { s -> s.people.any { it.id == id && it.selected } } }
+        assertEquals(null, st.people.single { it.id == id }.mode)
+        assertEquals(id, st.seededWith)
+    }
+
+    @Test fun aRestoredDraftWinsOverTheSeed() {
+        val a = await { ok(people.create("Ana", "ana")) }
+        val b = await { ok(people.create("Bo", "bo")) }
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.searchablePeople.size == 2 } }
+        first.setNote("kept")
+        first.toggleWith(a)
+        awaitSaved(handle, "checkin_draft") { it?.contains("kept") == true }
+
+        val second = checkIn(handle)
+        second.seedWith(b)
+        val st = await { second.state.first { s -> s.searchablePeople.size == 2 && s.people.any { it.id == a && it.selected } } }
+        assertEquals("kept", st.note)
+        assertTrue(st.people.none { it.id == b && it.selected })
+    }
+
+    @Test fun theSeedIsTakenOnce() {
+        val a = await { ok(people.create("Ana", "ana")) }
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        first.seedWith(a)
+        await { first.state.first { s -> s.people.any { it.id == a && it.selected } } }
+        first.toggleWith(a)
+        await { first.state.first { s -> s.people.none { it.selected } } }
+        awaitSaved(handle, "checkin_draft") { it == null }
+
+        // The process was killed: the restored check-in asks for the seed again, and does not get it.
+        val second = checkIn(handle)
+        second.seedWith(a)
+        val st = await { second.state.first { it.searchablePeople.isNotEmpty() } }
+        assertTrue(st.people.none { it.selected })
+    }
+
+    @Test fun aSeededPersonArchivedBeforeSaveIsLeftOut() {
+        val a = await { ok(people.create("Ana", "ana")) }
+        val c = checkIn(SavedStateHandle())
+        c.seedWith(a)
+        c.selectFace(Face.GOOD)
+        await { c.state.first { s -> s.people.any { it.id == a && it.selected } } }
+        await { people.setArchived(a, true) }
+        await { c.state.first { it.searchablePeople.isEmpty() } }
+        c.save()
+        assertTrue(await { c.state.first { it.saved || it.error != null } }.saved)
+        assertTrue(onlyItem().withPeople.isEmpty())
+    }
 }
