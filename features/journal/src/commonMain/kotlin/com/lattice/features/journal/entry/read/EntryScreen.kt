@@ -211,7 +211,7 @@ internal fun EntryContent(
                 BottomAppBar(windowInsets = WindowInsets(0)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { selected = null }) { Text(stringResource(Res.string.cancel)) }
-                        TextButton(onClick = { sheet++; saving = renderTokens(state.sentences[index], state.names).text }) { Text(stringResource(Res.string.save_to)) }
+                        TextButton(onClick = { sheet++; saving = state.sentences[index] }) { Text(stringResource(Res.string.save_to)) }
                     }
                 }
             }
@@ -282,6 +282,8 @@ internal fun EntryContent(
         key(sheet) {
             SaveToSheet(
                 sentence = sentence,
+                // The sheet starts from the sentence as shown ("Zoe", not "@zoe"); the raw one stays its key.
+                initialText = renderTokens(sentence, state.names).text,
                 people = state.people,
                 categories = state.categories,
                 isSaving = { person -> SaveRequest.Sentence(person, sentence) in state.savesInFlight },

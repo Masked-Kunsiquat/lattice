@@ -75,6 +75,7 @@ class EntryContentTest {
         val edits = mutableListOf<Unit>()
         val people = mutableListOf<Long>()
         val saves = mutableListOf<Triple<Long, SaveTarget, String>>()
+        val sentences = mutableListOf<String>()
     }
 
     private var saveSucceeds = true
@@ -88,7 +89,7 @@ class EntryContentTest {
                     onBack = {},
                     onEdit = { r.edits += Unit },
                     onOpenPerson = { r.people += it },
-                    onSaveTo = { _, person, target, text, done -> r.saves += Triple(person, target, text); done(saveSucceeds) },
+                    onSaveTo = { sentence, person, target, text, done -> r.sentences += sentence; r.saves += Triple(person, target, text); done(saveSucceeds) },
                     onFindDetails = {},
                     onMessageShown = {},
                 )
@@ -267,6 +268,18 @@ class EntryContentTest {
         onNodeWithTag("save-to-confirm").performClick()
         waitForIdle()
         assertEquals(listOf(Triple(8L, SaveTarget.Category(1, "Notes") as SaveTarget, "She starts a new job Monday!")), r.saves)
+    }
+
+    @Test fun aSaveIsKeyedByTheRawSentenceAndSavesTheRenderedText() = runComposeUiTest {
+        // "Met @zoe." and "Met Zoe." show alike; their saves must not share one in-flight key.
+        val r = show()
+        openSaveTo(0)
+        onNodeWithTag("save-person-8").performClick()
+        onNodeWithTag("save-category-1").performClick()
+        onNodeWithTag("save-to-confirm").performClick()
+        waitForIdle()
+        assertEquals(listOf("Lunch with @zoe."), r.sentences)
+        assertEquals("Lunch with Zoe.", r.saves.single().third)
     }
 
     @Test fun editedTextIsSaved() = runComposeUiTest {
