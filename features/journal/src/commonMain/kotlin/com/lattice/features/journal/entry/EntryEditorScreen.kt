@@ -13,6 +13,30 @@ import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.moment.MomentOverlay
 import kotlinx.coroutines.flow.drop
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
+import com.lattice.core.data.tokens.renderTokens
+import com.lattice.core.ui.components.FormHeader
+import com.lattice.core.ui.components.PersonSuggestionRows
+import com.lattice.core.ui.components.PinnedSaveBar
+import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.atWord
+import com.lattice.core.ui.components.peopleMatching
+import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.tokenText
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.resources.checkin_close
+import com.lattice.features.journal.resources.composer_placeholder
+import com.lattice.features.journal.resources.editor_shows_as
+import com.lattice.features.journal.resources.more_options
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -431,33 +455,50 @@ private fun LongEntryEditor(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SubPageScaffold(
-        modifier = modifier,
-        title = if (state.isNew) stringResource(Res.string.editor_new_entry) else stringResource(Res.string.editor_edit_entry),
-        onBack = onBack,
-        backTag = "editor-close",
-        actions = {
-            if (!state.isNew) TextButton(onClick = onDelete) { Text(stringResource(Res.string.delete)) }
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+    Column(modifier = modifier.fillMaxSize().imePadding()) {
+        FormHeader(
+            closeText = stringResource(Res.string.checkin_close),
+            onClose = onBack,
+            closeModifier = Modifier.testTag("editor-close"),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onPickDate, enabled = !timeLocked, modifier = Modifier.testTag("entry-date")) { Text(formatDate(local.date)) }
-                OutlinedButton(onClick = onPickTime, enabled = !timeLocked, modifier = Modifier.testTag("entry-time")) { Text(formatTime(local.time.hour, local.time.minute)) }
+            AssistChip(
+                onClick = onPickDate,
+                enabled = !timeLocked,
+                label = { Text(formatEntryDate(local.date, state.today)) },
+                modifier = Modifier.testTag("entry-date"),
+            )
+            Spacer(Modifier.width(Spacing.item))
+            AssistChip(
+                onClick = onPickTime,
+                enabled = !timeLocked,
+                label = { Text(formatTime(local.time.hour, local.time.minute)) },
+                modifier = Modifier.testTag("entry-time"),
+            )
+            if (!state.isNew) {
+                var menuOpen by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("editor-more")) {
+                        Icon(LatticeIcons.More, contentDescription = stringResource(Res.string.more_options))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.delete)) },
+                            onClick = { menuOpen = false; onDelete() },
+                            modifier = Modifier.testTag("editor-delete"),
+                        )
+                    }
+                }
             }
+        }
 
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.screen),
+        ) {
             OutlinedTextField(
                 state = field,
                 inputTransformation = textCap,
-                label = { Text(stringResource(Res.string.timeline_write)) },
+                placeholder = { Text(stringResource(Res.string.composer_placeholder)) },
                 supportingText = { Text(stringResource(Res.string.editor_token_hint)) },
                 outputTransformation = highlighting,
                 // The view model ignores edits while a save runs or is being checked.
@@ -466,26 +507,79 @@ private fun LongEntryEditor(
                 modifier = Modifier.fillMaxWidth().testTag("entry-text"),
             )
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(Res.string.editor_mood_optional), style = MaterialTheme.typography.labelLarge)
-                TextButton(onClick = onClearMood, enabled = state.mood != null) { Text(stringResource(Res.string.clear)) }
+            val at = if (state.saving || state.settling) null else atWord(field)
+            val suggestions = at?.let { peopleMatching(state.people, it.prefix) }.orEmpty()
+            if (suggestions.isNotEmpty()) {
+                PersonSuggestionRows(suggestions, onPick = { person ->
+                    // Bounds from now, not from the last composition: a keystroke may have come in between.
+                    val word = atWord(field) ?: return@PersonSuggestionRows
+                    val text = field.text
+                    // A space after the handle only when none follows; the end of the text needs one.
+                    val spaced = word.end >= text.length || !text[word.end].isWhitespace()
+                    val insert = if (spaced) "@${person.handle} " else "@${person.handle}"
+                    // edit {} skips the input transformation, so the budget is checked here: no room, no insert.
+                    val proposed = StringBuilder(text.length + insert.length).append(text, 0, word.start).append(insert).append(text, word.end, text.length)
+                    val cap = maxOf(DRAFT_TEXT_CAP, editorDraftEncodedLength(text, state.mood, state.occurredAt))
+                    if (editorDraftEncodedLength(proposed, state.mood, state.occurredAt) <= cap) {
+                        field.edit {
+                            replace(word.start, word.end, insert)
+                            selection = TextRange(word.start + insert.length)
+                        }
+                    }
+                })
             }
-            MoodGrid(mood = state.mood, onChange = onMood)
 
-            PhotoRow(
-                photos = state.photos,
-                adding = state.addingPhotos || state.restoringPhotos,
-                enabled = state.photosEditable,
-                onAdd = onAddPhotos,
-                onRemove = onRemovePhoto,
-            )
-
-            state.error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-
-            Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(Res.string.save))
+            val shown = remember(state.text, state.names) { renderTokens(state.text, state.names) }
+            if (shown.tokens.isNotEmpty()) {
+                Text(
+                    buildAnnotatedString {
+                        append(stringResource(Res.string.editor_shows_as))
+                        append(' ')
+                        append(tokenText(shown))
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("editor-shows-as"),
+                )
             }
+
+            SectionCard(title = null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(Res.string.editor_mood_optional),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onClearMood, enabled = state.mood != null, modifier = Modifier.testTag("editor-clear-mood")) {
+                        Text(stringResource(Res.string.clear))
+                    }
+                }
+                MoodGrid(mood = state.mood, onChange = onMood)
+            }
+
+            // The row names itself "Photos" and hides when there is nothing to show or add: no card then.
+            if (onAddPhotos != null || state.photos.isNotEmpty()) {
+                SectionCard(title = null) {
+                    PhotoRow(
+                        photos = state.photos,
+                        adding = state.addingPhotos || state.restoringPhotos,
+                        enabled = state.photosEditable,
+                        onAdd = onAddPhotos,
+                        onRemove = onRemovePhoto,
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.item))
         }
+
+        PinnedSaveBar(
+            saveText = stringResource(Res.string.save),
+            enabled = state.canSave,
+            onSave = onSave,
+            error = state.error?.text(),
+            errorModifier = Modifier.testTag("editor-error"),
+            saveModifier = Modifier.testTag("editor-save"),
+        )
     }
 }
 
