@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice tracker board mockup</title>
+<style>
+  body { margin: 0; padding: 16px; background: #ece6df; font-family: system-ui, sans-serif; color: #221a10; }
+  @media (prefers-color-scheme: dark) { body { background: #0c0a08; color: #efe0d0; } }
+  #mock {
+    color-scheme: light dark;
+    /* Lattice's own palette (core/ui ColorLattice.kt): amber primary, warm surfaces */
+    --app-bg: light-dark(#fff8f4, #19120a);
+    --surface: light-dark(#ffffff, #221a11);
+    --card: light-dark(#fdf1e6, #261e15);
+    --raised: light-dark(#f7e6d4, #31281e);
+    --ink: light-dark(#221a10, #efe0d0);
+    --muted: light-dark(#534434, #d8c3ad);
+    --line: light-dark(#d8c3ad, #534434);
+    --accent: light-dark(#855300, #ffc174);
+    --accent-ink: light-dark(#ffffff, #472a00);
+    --selected: light-dark(#ffddb8, #4a3415);
+    --error: light-dark(#ba1a1a, #ffb4ab);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 860px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 4px; padding: 12px 12px 6px 6px; }
+  .appbar .title { flex: 1; font-size: 20px; font-weight: 650; }
+  .icon { border: 0; background: transparent; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .icon:hover { background: var(--raised); }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 14px 96px; display: grid; gap: 12px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 6px 0 8px; }
+  .card h4 { margin: 8px 16px 2px; font-size: 13px; color: var(--accent); font-weight: 650; }
+  .card .hint { margin: 0 16px 6px; color: var(--muted); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; cursor: pointer; user-select: none; background: var(--card); }
+  .row:hover { background: var(--raised); }
+  .row.dragging { background: var(--selected); box-shadow: 0 6px 18px rgba(0,0,0,.2); position: relative; z-index: 2; }
+  .emoji { width: 40px; height: 40px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; font-size: 21px; flex: none; }
+  .row .text { flex: 1; min-width: 0; }
+  .row .t { font-size: 15px; font-weight: 600; }
+  .row .s { color: var(--muted); font-size: 12px; }
+  .handle { width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); font-size: 20px; cursor: grab; touch-action: none; border-radius: 10px; }
+  .handle:hover { background: var(--selected); }
+  .mini { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--accent); font-size: 21px; cursor: pointer; display: grid; place-items: center; flex: none; }
+  .mini:hover { background: var(--selected); }
+  .more { display: flex; align-items: center; gap: 8px; margin: 4px 16px; color: var(--muted); font-size: 12px; }
+  .more::before, .more::after { content: ""; flex: 1; border-top: 1px dashed var(--line); }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+  .textbtn:hover { background: var(--selected); }
+  .tonal { border: 0; background: var(--selected); color: var(--ink); font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+  .fold { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; padding: 10px 6px; text-align: left; cursor: pointer; border-radius: 10px; }
+  .fold:hover { background: var(--raised); }
+  .fab { position: absolute; right: 16px; bottom: 18px; border: 0; border-radius: 16px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; padding: 15px 18px; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; }
+  .sheet { width: 100%; max-height: 92%; overflow-y: auto; background: var(--surface); border-radius: 26px 26px 0 0; padding: 10px 18px 18px; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .sheet h2 { margin: 0 0 12px; font-size: 18px; }
+  .namerow { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .emojibox { width: 56px; height: 56px; border-radius: 16px; border: 1px solid var(--line); background: var(--app-bg); font-size: 28px; text-align: center; color: var(--ink); }
+  .field { display: grid; gap: 4px; margin-bottom: 12px; flex: 1; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .field input { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--app-bg); color: var(--ink); font: inherit; }
+  .field input:disabled { opacity: .65; }
+  .field .why { font-size: 12px; color: var(--muted); }
+  .field .err { font-size: 12px; color: var(--error); }
+  .prefix { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; background: var(--app-bg); padding-left: 12px; }
+  .prefix input { border: 0; padding-left: 2px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 4px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 9px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--selected); font-weight: 650; }
+  .kindwhy { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 12px; cursor: pointer; }
+  .switch { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); transition: left .15s; }
+  .switch.on { background: var(--accent); } .switch.on::after { left: 22px; background: var(--accent-ink); }
+  .preview { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .preview .k { color: var(--muted); font-size: 12px; }
+  .tile { width: 150px; border: 1px solid var(--accent); background: var(--selected); border-radius: 16px; padding: 10px 12px; }
+  .tile .te { font-size: 20px; } .tile .tl { font-weight: 650; } .tile .tc { font-size: 12px; color: var(--muted); }
+  .sheetactions { display: flex; justify-content: space-between; align-items: center; }
+  .save { border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; padding: 11px 22px; cursor: pointer; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 84px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes">
+      <h3>Tracker board</h3>
+      <ul>
+        <li><b>On the check-in:</b> drag ≡ to reorder. The dashed line shows where the check-in's "N more" starts (after 7).</li>
+        <li><b>⊖</b> takes a tracker off the check-in (down into the second card); <b>⊕</b> puts one back, at the end of the board. The editor's switch does the same.</li>
+        <li><b>Not on the check-in:</b> trackers kept off the board (a Daylio import, say).</li>
+        <li><b>A tap on a row</b> opens the editor sheet: emoji, name, the tag (fixed once made), the kind with what it means, unit, on the check-in, a live <b>Shows as</b> tile, and Archive.</li>
+        <li><b>Archived (N)</b> folds away; Restore brings one back to where it was (archiving leaves its board place alone, as today).</li>
+        <li>TalkBack: each board row offers "Move up" and "Move down" actions instead of the drag.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const device = document.getElementById("device");
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const SHOWN = 7;
+  let nextId = 100;
+  let trackers = [
+    ["☕", "Coffee", "coffee", "count", "cups", true], ["🚶", "Walk", "walk", "toggle", "", true], ["😴", "Sleep", "sleep", "value", "hours", true],
+    ["💧", "Water", "water", "count", "glasses", true], ["🏋️", "Gym", "gym", "toggle", "", true], ["📖", "Reading", "reading", "toggle", "", true],
+    ["🍷", "Alcohol", "alcohol", "count", "drinks", true], ["🧘", "Meditate", "meditate", "toggle", "", true], ["🌳", "Outside", "outside", "toggle", "", true],
+    ["🎨", "Painting", "painting", "toggle", "", false], ["🎮", "Games (Daylio)", "games", "toggle", "", false],
+    ["🚬", "Smoking", "smoking", "count", "", null], ["🍫", "Sugar", "sugar", "toggle", "", null], ["🎸", "Guitar", "guitar", "toggle", "", null],
+  ].map(([emoji, label, tag, kind, unit, board], i) => ({ id: i + 1, emoji, label, tag, kind, unit, onBoard: board === true, archived: board === null }));
+  const ui = { archivedOpen: false, sheet: null, toast: "" };
+  const kindWhy = { toggle: "Did it or not, once a day.", count: "How many times: each tap adds one.", value: "A number you type, like hours of sleep." };
+  const sub = t => `#${t.tag} · ${t.kind}${t.unit ? ` (${t.unit})` : ""}`;
+
+  function row(t, kind) {
+    const right = kind === "board" ? `<button class="mini" data-off="${t.id}" aria-label="Take ${esc(t.label)} off the check-in" title="Take off the check-in">⊖</button><span class="handle" data-handle="${t.id}" aria-label="Drag to reorder ${esc(t.label)}">≡</span>` :
+      kind === "off" ? `<button class="mini" data-add="${t.id}" aria-label="Put ${esc(t.label)} on the check-in" title="Put on the check-in">⊕</button>` : `<button class="textbtn" data-restore="${t.id}">Restore</button>`;
+    return `<div class="row" data-id="${t.id}"><span class="emoji" aria-hidden="true">${t.emoji}</span><div class="text"><div class="t">${esc(t.label)}</div><div class="s">${esc(sub(t))}</div></div>${right}</div>`;
+  }
+  function draw() {
+    const board = trackers.filter(t => t.onBoard && !t.archived), off = trackers.filter(t => !t.onBoard && !t.archived), arch = trackers.filter(t => t.archived);
+    let boardRows = "";
+    board.forEach((t, i) => { if (i === SHOWN) boardRows += `<div class="more">under "${board.length - SHOWN} more"</div>`; boardRows += row(t, "board"); });
+    let body = `<div class="card"><h4>On the check-in</h4><div class="hint">Drag to reorder. The first ${SHOWN} show at once; the rest under "N more".</div><div id="boardlist">${boardRows || `<div class="hint">Nothing yet: add trackers below.</div>`}</div></div>`;
+    if (off.length) body += `<div class="card"><h4>Not on the check-in</h4>${off.map(t => row(t, "off")).join("")}</div>`;
+    if (arch.length) {
+      body += `<button class="fold" data-act="fold" aria-expanded="${ui.archivedOpen}">${ui.archivedOpen ? "▾" : "▸"} Archived (${arch.length})</button>`;
+      if (ui.archivedOpen) body += `<div class="card">${arch.map(t => row(t, "arch")).join("")}</div>`;
+    }
+    device.innerHTML = `<div class="appbar"><button class="icon" aria-label="Back">←</button><div class="title">Tracker board</div></div>
+      <div class="scroll" id="scroll">${body}</div><button class="fab" data-act="new">＋ Add tracker</button>${ui.sheet ? sheet() : ""}${ui.toast ? `<div class="toast">${esc(ui.toast)}</div>` : ""}`;
+    wire();
+  }
+  function sheet() {
+    const d = ui.sheet, isNew = d.id == null;
+    const count = d.kind === "toggle" ? "Done today" : d.kind === "count" ? `2 today` : `7.5${d.unit ? " " + esc(d.unit) : ""}`;
+    return `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-label="${isNew ? "Add tracker" : "Edit tracker"}"><div class="grab"></div><h2>${isNew ? "Add tracker" : "Edit tracker"}</h2>
+      <div class="namerow"><input class="emojibox" id="emoji" value="${esc(d.emoji)}" aria-label="Emoji" maxlength="16"><div class="field" style="margin:0"><label for="label">Name</label><input id="label" value="${esc(d.label)}" placeholder="Name"></div></div>
+      ${d.err === "label" ? `<div class="field"><span class="err">Enter a name.</span></div>` : ""}
+      <div class="field"><label for="tag">Tag</label><div class="prefix">#<input id="tag" value="${esc(d.tag)}" ${isNew ? "" : "disabled"} placeholder="coffee"></div>
+        ${isNew ? `<span class="why">What you type in an entry: #${esc(d.tag || "tag")}. It can't change later.</span>` : `<span class="why">Can't change: your entries use #${esc(d.tag)}.</span>`}
+        ${d.err === "tag" ? `<span class="err">That tag is taken.</span>` : ""}</div>
+      <div class="field" style="margin-bottom:4px"><label>Kind</label></div>
+      <div class="seg">${["toggle", "count", "value"].map(k => `<button data-kind="${k}" aria-pressed="${d.kind === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}</div>
+      <div class="kindwhy">${kindWhy[d.kind]}</div>
+      ${d.kind === "toggle" ? "" : `<div class="field"><label for="unit">Unit (optional)</label><input id="unit" value="${esc(d.unit)}" placeholder="${d.kind === "value" ? "hours" : "cups"}"></div>`}
+      <div class="switchrow" data-act="board" role="switch" aria-checked="${d.onBoard}"><span>On the check-in</span><span class="switch ${d.onBoard ? "on" : ""}"></span></div>
+      <div class="preview"><span class="k">Shows as:</span><div class="tile"><div class="te">${esc(d.emoji)}</div><div class="tl">${esc(d.label || "Name")}</div><div class="tc">${count}</div></div></div>
+      <div class="sheetactions">${isNew ? `<button class="textbtn" data-act="cancel">Cancel</button>` : `<button class="textbtn" data-act="archive">Archive</button>`}<button class="save" data-act="save">Save</button></div></div></div>`;
+  }
+  function wire() {
+    const on = (act, fn) => device.querySelectorAll(`[data-act="${act}"]`).forEach(el => el.addEventListener("click", e => { if (e.target === el || act !== "scrim") fn(e); }));
+    on("fold", () => { ui.archivedOpen = !ui.archivedOpen; draw(); });
+    on("new", () => { ui.sheet = { id: null, emoji: "⭐", label: "", tag: "", kind: "toggle", unit: "", onBoard: true }; draw(); });
+    device.querySelectorAll(".row").forEach(r => r.addEventListener("click", e => {
+      if (e.target.closest("button,.handle")) return;
+      const t = trackers.find(x => x.id == r.dataset.id); ui.sheet = { ...t }; draw();
+    }));
+    device.querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => {
+      const t = trackers.find(x => x.id == b.dataset.add); t.onBoard = true; trackers = trackers.filter(x => x !== t).concat(t); flash(`${t.label} added to the end of the board`);
+    }));
+    device.querySelectorAll("[data-off]").forEach(b => b.addEventListener("click", () => {
+      const t = trackers.find(x => x.id == b.dataset.off); t.onBoard = false; flash(`${t.label} taken off the check-in`);
+    }));
+    device.querySelectorAll("[data-restore]").forEach(b => b.addEventListener("click", () => {
+      const t = trackers.find(x => x.id == b.dataset.restore); t.archived = false; flash(`${t.label} restored to where it was`);
+    }));
+    if (ui.sheet) {
+      const d = ui.sheet;
+      const bind = (id, key) => { const el = device.querySelector("#" + id); if (el) el.addEventListener("input", () => { d[key] = id === "tag" ? el.value.toLowerCase().replace(/[^a-z0-9_]/g, "") : el.value; d.err = null; const pos = el.selectionStart; draw(); const n = device.querySelector("#" + id); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }); };
+      bind("emoji", "emoji"); bind("label", "label"); bind("tag", "tag"); bind("unit", "unit");
+      device.querySelectorAll("[data-kind]").forEach(b => b.addEventListener("click", () => { d.kind = b.dataset.kind; if (d.kind === "toggle") d.unit = ""; draw(); }));
+      on("board", () => { d.onBoard = !d.onBoard; draw(); });
+      on("cancel", () => { ui.sheet = null; draw(); });
+      on("scrim", () => { ui.sheet = null; draw(); });
+      on("archive", () => { const t = trackers.find(x => x.id === d.id); t.archived = true; ui.sheet = null; flash(`${t.label} archived: its history stays`); });
+      on("save", () => {
+        if (!d.label.trim()) { d.err = "label"; draw(); return; }
+        if (d.id == null) {
+          if (!d.tag || trackers.some(t => t.tag === d.tag)) { d.err = "tag"; draw(); return; }
+          trackers.push({ ...d, id: nextId++, archived: false });
+        } else Object.assign(trackers.find(t => t.id === d.id), d);
+        ui.sheet = null; flash("Saved");
+      });
+    }
+    // Drag to reorder by the handle (pointer events: mouse and touch).
+    device.querySelectorAll("[data-handle]").forEach(h => h.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const list = device.querySelector("#boardlist"), rowEl = h.closest(".row");
+      rowEl.classList.add("dragging"); h.setPointerCapture(e.pointerId);
+      const id = +h.dataset.handle;
+      const move = ev => {
+        const rows = [...list.querySelectorAll(".row")];
+        const over = rows.find(r => { const b = r.getBoundingClientRect(); return ev.clientY > b.top && ev.clientY < b.bottom; });
+        if (!over || over === rowEl) return;
+        const board = trackers.filter(t => t.onBoard && !t.archived);
+        const from = board.findIndex(t => t.id === id), to = board.findIndex(t => t.id == over.dataset.id);
+        const [m] = board.splice(from, 1); board.splice(to, 0, m);
+        const rest = trackers.filter(t => !(t.onBoard && !t.archived));
+        trackers = board.concat(rest); draw();
+        const nh = device.querySelector(`[data-handle="${id}"]`); nh.closest(".row").classList.add("dragging"); nh.setPointerCapture(ev.pointerId);
+        nh.addEventListener("pointermove", move); nh.addEventListener("pointerup", up, { once: true });
+      };
+      const up = () => { draw(); };
+      h.addEventListener("pointermove", move); h.addEventListener("pointerup", up, { once: true });
+    }));
+  }
+  function flash(msg) { ui.toast = msg; draw(); setTimeout(() => { ui.toast = ""; draw(); }, 1700); }
+  draw();
+})();
+</script>
+</body>
+</html>
