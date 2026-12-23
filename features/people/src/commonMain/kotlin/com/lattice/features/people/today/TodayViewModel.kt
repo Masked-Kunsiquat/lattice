@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
+/** A Today plan and the day it was made for (from the same clock read, so they never disagree). */
+data class TodayView(val plan: TodayPlan, val today: LocalDate)
+
 /** What the Today screen can do. [TodayViewModel] implements it; tests pass a fake. */
 interface TodayActions {
     fun snooze(key: String, days: Int)
@@ -36,16 +39,12 @@ class TodayViewModel(
     // a new value, only when either has changed, re-plans.
     private val day = MutableStateFlow(clock.today() to clock.timeZone())
 
-    /** Null until the first plan arrives. */
+    /** Null until the first plan arrives. Each plan carries the day it was made for, which its dates are shown against. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<TodayPlan?> = day
-        .flatMapLatest { reminders.today() }
+    val state: StateFlow<TodayView?> = day
+        .flatMapLatest { reminders.datedToday() }
+        .map { TodayView(it.plan, it.day) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** The day the plan is for; [refreshDay] moves it. */
-    val today: StateFlow<LocalDate> = day
-        .map { it.first }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, day.value.first)
 
     private val _message = MutableStateFlow<UiText?>(null)
     val message: StateFlow<UiText?> = _message.asStateFlow()

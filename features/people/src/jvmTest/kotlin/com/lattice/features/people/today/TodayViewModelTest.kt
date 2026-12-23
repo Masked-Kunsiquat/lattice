@@ -71,9 +71,9 @@ class TodayViewModelTest {
 
     @Test fun snoozeMovesRowToSnoozedSection() {
         val key = dateKey(birthdayToday(person("Sam", "sam")))
-        await { vm.state.first { it?.items?.map { i -> i.key } == listOf(key) } }
+        await { vm.state.first { it?.plan?.items?.map { i -> i.key } == listOf(key) } }
         vm.snooze(key, 7)
-        val plan = await { vm.state.first { it != null && it.items.isEmpty() } }!!
+        val plan = await { vm.state.first { it != null && it.plan.items.isEmpty() } }!!.plan
         assertEquals(listOf(key), plan.snoozed.map { it.first.key })
         assertEquals(LocalDate(2026, 12, 11), plan.snoozed.single().second)
     }
@@ -81,15 +81,15 @@ class TodayViewModelTest {
     @Test fun unsnoozeRestores() {
         val key = dateKey(birthdayToday(person("Sam", "sam")))
         vm.snooze(key, 1)
-        await { vm.state.first { it != null && it.items.isEmpty() && it.snoozed.size == 1 } }
+        await { vm.state.first { it != null && it.plan.items.isEmpty() && it.plan.snoozed.size == 1 } }
         vm.unsnooze(key)
-        val plan = await { vm.state.first { it != null && it.snoozed.isEmpty() } }!!
+        val plan = await { vm.state.first { it != null && it.plan.snoozed.isEmpty() } }!!.plan
         assertEquals(listOf(key), plan.items.map { it.key })
     }
 
     @Test fun aFailedSnoozeSaysSoAndKeepsTheRow() {
         val key = dateKey(birthdayToday(person("Sam", "sam")))
-        await { vm.state.first { it?.items?.map { i -> i.key } == listOf(key) } }
+        await { vm.state.first { it?.plan?.items?.map { i -> i.key } == listOf(key) } }
         // Insert and update both fail (an upsert may fall back from one to the other).
         await {
             db.useWriterConnection { c ->
@@ -99,7 +99,7 @@ class TodayViewModelTest {
         }
         vm.snooze(key, 1)
         assertEquals("Could not snooze.", await { vm.message.first { it != null } }.english())
-        val plan = vm.state.value!!
+        val plan = vm.state.value!!.plan
         assertEquals(listOf(key), plan.items.map { it.key })
         assertEquals(emptyList(), plan.snoozed)
     }
@@ -110,22 +110,37 @@ class TodayViewModelTest {
         await { memory.addDate(sam, "Birthday", 12, 6, 1990, true, 7) }
         val moving = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
         moving.state.onEach { }.launchIn(scope)
-        val first = await { moving.state.first { it != null && it.items.isNotEmpty() } }!!
+        val first = await { moving.state.first { it != null && it.plan.items.isNotEmpty() } }!!.plan
         assertEquals(2, (first.items.single() as DateItem).daysUntil)
         // The repository flow does not tick at midnight: resuming on the next day re-plans.
         clock.now = Instant.parse("2026-12-05T08:00:00Z")
         moving.refreshDay()
-        val next = await { moving.state.first { (it?.items?.singleOrNull() as? DateItem)?.daysUntil == 1 } }
-        assertEquals(1, (next!!.items.single() as DateItem).daysUntil)
+        val next = await { moving.state.first { (it?.plan?.items?.singleOrNull() as? DateItem)?.daysUntil == 1 } }
+        assertEquals(1, (next!!.plan.items.single() as DateItem).daysUntil)
     }
 
     @Test fun todayIsTheClocksDay() {
-        assertEquals(LocalDate(2026, 12, 4), vm.today.value)
+        assertEquals(LocalDate(2026, 12, 4), await { vm.state.first { it != null } }!!.today)
         val clock = MovableClock(Instant.parse("2026-12-04T12:00:00Z"))
         val moving = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
+        moving.state.onEach { }.launchIn(scope)
         clock.now = Instant.parse("2026-12-05T08:00:00Z")
         moving.refreshDay()
-        assertEquals(LocalDate(2026, 12, 5), moving.today.value)
+        await { moving.state.first { it?.today == LocalDate(2026, 12, 5) } }
+    }
+
+    /** A re-plan the data triggers after midnight (no resume) carries its own day, so dates format against it. */
+    @Test fun aReplanAfterMidnightCarriesItsOwnDay() {
+        val clock = MovableClock(Instant.parse("2026-12-04T12:00:00Z"))
+        val sam = person("Sam", "sam")
+        val moving = viewModels.track(TodayViewModel(ReminderRepository(db, clock), clock))
+        moving.state.onEach { }.launchIn(scope)
+        await { moving.state.first { it?.today == LocalDate(2026, 12, 4) } }
+        clock.now = Instant.parse("2026-12-05T08:00:00Z")
+        await { memory.addDate(sam, "Birthday", 12, 6, 1990, true, 7) }
+        val view = await { moving.state.first { it?.plan?.items?.isNotEmpty() == true } }!!
+        assertEquals(LocalDate(2026, 12, 5), view.today)
+        assertEquals(1, (view.plan.items.single() as DateItem).daysUntil)
     }
 
     @Test fun resumingInANewZoneReplansTheSameDay() {
@@ -138,11 +153,11 @@ class TodayViewModelTest {
         val moving = viewModels.track(TodayViewModel(repo, clock))
         moving.state.onEach { }.launchIn(scope)
         // In UTC it started Nov 20, so two weeks later it is due today (Dec 4).
-        await { moving.state.first { it != null && it.items.any { item -> item is TouchItem } } }
+        await { moving.state.first { it != null && it.plan.items.any { item -> item is TouchItem } } }
         // Same date in Paris, but it started Nov 21 there, so it is not due until tomorrow.
         clock.zone = TimeZone.of("Europe/Paris")
         moving.refreshDay()
-        await { moving.state.first { it != null && it.items.none { item -> item is TouchItem } } }
+        await { moving.state.first { it != null && it.plan.items.none { item -> item is TouchItem } } }
     }
 
     private class MovableClock(var now: Instant, var zone: TimeZone = TimeZone.UTC) : AppClock {
@@ -156,9 +171,9 @@ class TodayViewModelTest {
         val samKey = dateKey(birthdayToday(sam))
         birthdayToday(alex)
         vm.snooze(samKey, 1)
-        await { vm.state.first { it != null && it.items.size == 1 && it.snoozed.size == 1 } }
+        await { vm.state.first { it != null && it.plan.items.size == 1 && it.plan.snoozed.size == 1 } }
         await { people.delete(sam) }
-        val plan = await { vm.state.first { it != null && it.snoozed.isEmpty() } }!!
+        val plan = await { vm.state.first { it != null && it.plan.snoozed.isEmpty() } }!!.plan
         assertEquals(listOf(alex), plan.items.map { it.personId })
     }
 }

@@ -68,7 +68,7 @@ fun PeopleListScreen(
         todayViewModel.refreshDay()
         onPauseOrDispose { }
     }
-    val todayCount = todayViewModel.state.collectAsStateWithLifecycle().value?.items?.size ?: 0
+    val todayCount = todayViewModel.state.collectAsStateWithLifecycle().value?.plan?.items?.size ?: 0
     val state by viewModel.state.collectAsStateWithLifecycle()
     val editError by viewModel.editError.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }

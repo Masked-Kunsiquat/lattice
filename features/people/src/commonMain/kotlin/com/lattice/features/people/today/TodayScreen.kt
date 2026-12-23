@@ -91,10 +91,13 @@ fun TodayScreen(
         viewModel.refreshDay()
         onPauseOrDispose { }
     }
-    val plan by viewModel.state.collectAsStateWithLifecycle()
-    val today by viewModel.today.collectAsStateWithLifecycle()
+    val view by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    TodayContent(plan, today, viewModel, message, viewModel::clearMessage, onOpenPerson, onCheckIn, onBack, modifier)
+    // While loading nothing is shown, so the placeholder day is never read.
+    TodayContent(
+        view?.plan, view?.today ?: LocalDate.fromEpochDays(0), viewModel, message, viewModel::clearMessage,
+        onOpenPerson, onCheckIn, onBack, modifier,
+    )
 }
 
 /** [plan] is null while loading; [today] is the day it is for. */
