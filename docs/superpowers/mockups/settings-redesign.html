@@ -111,7 +111,7 @@
       photos: `<div class="s"><span class="st attention">⚠ Last backup Dec 21 · 3 photos left out</span></div>`, first: `<div class="s">Automatic backups on · first one soon</div>` }[s.backup];
     const row = (t, sub, go) => `<div class="row" data-go="${go}"><div class="text"><div class="t">${t}</div>${sub}</div><span class="chev" aria-hidden="true">›</span></div>`;
     return `<div class="appbar home"><div class="title">Settings</div></div><div class="scroll">
-      <div class="card"><h4>Your journal</h4>${row("Tracker board", `<div class="s">12 trackers</div>`, "toast:Opens the tracker board (its own design)")}${row("Detail categories", `<div class="s">On a person's page</div>`, "toast:Opens categories (its own design)")}${row("Relationship labels", `<div class="s">Family, friend, work…</div>`, "toast:Opens labels (its own design)")}</div>
+      <div class="card"><h4>Your journal</h4>${row("Tracker board", `<div class="s">12 on the board</div>`, "toast:Opens the tracker board (its own design)")}${row("Labels &amp; categories", `<div class="s">Family, Friend, Work… · 4 categories</div>`, "toast:Opens labels and categories (its own design)")}</div>
       <div class="card"><h4>Reminders &amp; suggestions</h4>${row("Reminders", `<div class="s">${remSub}</div>`, "reminders")}${row("Suggestions", `<div class="s">${s.sugg ? "On" : "Off"}</div>`, "suggestions")}</div>
       <div class="card"><h4>Data</h4>${row("Backup &amp; restore", dataSub, "toast:Opens Data (its own design)")}${row("Open-source licences", `<div class="s">The libraries Lattice is built with</div>`, "licences")}</div>
       <div class="footer">Lattice 0.4.0<br>Everything stays on this phone.</div></div>`;

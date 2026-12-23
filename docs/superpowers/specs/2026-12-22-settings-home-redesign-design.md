@@ -32,7 +32,7 @@ The mockup has four tabs (Home, Reminders, Suggestions, Licences) and state butt
 ### 2. Settings home
 
 - The title "Settings" (`headlineSmall`, as today), then three `SectionCard`s with titles, each holding rows. A row is the title, a muted subtitle, and a trailing ›, and the whole row is one tap target (no dividers):
-  - **Your journal:** Tracker board ("N on the board", from `TrackerRepository.board()`: a Daylio import can add many unarchived trackers that aren't on the board, and the row is about the board) *(my call)*, Detail categories ("On a person's page"), Relationship labels ("Family, friend, work…": the first three label names, then "…" when there are more).
+  - **Your journal:** Tracker board ("N on the board", from `TrackerRepository.board()`: a Daylio import can add many unarchived trackers that aren't on the board, and the row is about the board) *(my call)*, and **Labels & categories** ("Family, Friend, Work · N categories": the first three label names as stored, "…" when there are more, and the count of shown categories). *(Updated 2026-12-22: the labels and categories design joins the two screens into one tabbed screen, so the home has one row for both; see `2026-12-22-labels-and-categories-redesign-design.md`.)*
   - **Reminders & suggestions:**
     - Reminders: "Digest 7:00 PM · Check-in off", "Digest paused until Dec 29 · Check-in 9:00 PM", "Off" when both are off.
     - Suggestions: "On" or "Off". The home never starts a Nano status check, because that can start a model download *(my call)*.
@@ -49,7 +49,7 @@ The mockup has four tabs (Home, Reminders, Suggestions, Licences) and state butt
     - Open-source licences, only where a `LicenceSource` is bound (as today).
 - **Footer:** "Lattice {version}" and "Everything stays on this phone.", small and muted, centred.
   - The version comes from a new optional `AppInfo` (an interface in features/settings with `versionName`), bound by the app module from the package's version name, like `LicenceSource`. Where it's unbound, the version line is hidden *(my call)*.
-- **`SettingsHomeViewModel`** (new) reads the subtitles' flows: `ReminderSettings`, `SuggestionSettings`, `TrackerRepository` (unarchived count), `RelationshipRepository` (label names), and `AutoBackupSettings` if bound (`getOrNull`, as the route does today) with `AppClock` for the stopped rule. It moves the backup-stopped logic out of the route into the view model, keeping the resume re-check. Until a flow first emits, its row shows its static subtitle (today's strings), never a wrong value.
+- **`SettingsHomeViewModel`** (new) reads the subtitles' flows: `ReminderSettings`, `SuggestionSettings`, `TrackerRepository` (board count), `RelationshipRepository` (label names), `PersonMemoryRepository` (shown categories count), and `AutoBackupSettings` if bound (`getOrNull`, as the route does today) with `AppClock` for the stopped rule. It moves the backup-stopped logic out of the route into the view model, keeping the resume re-check. Until a flow first emits, its row shows its static subtitle (today's strings), never a wrong value.
 
 ### 3. Reminders
 
