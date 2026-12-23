@@ -112,8 +112,11 @@ fun App(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                // Sub-pages hide the bar.
-                if (onJournalTab || onPeopleTab || onInsightsTab || onSettingsTab) {
+                // Sub-pages hide the bar. So does a tab opened above a sub-page (People from a
+                // check-in): a tab switch there pops to the timeline and would drop the draft below.
+                val atTabRoot = onJournalTab ||
+                    navController.previousBackStackEntry?.destination?.hasRoute(TimelineDestination::class) == true
+                if ((onJournalTab || onPeopleTab || onInsightsTab || onSettingsTab) && atTabRoot) {
                     NavigationBar {
                         NavigationBarItem(
                             selected = onJournalTab,
@@ -180,7 +183,11 @@ fun App(
                         onDeleted = { navController.onEditorDeleted(it) },
                         notifications = notifications,
                     )
-                    checkInScreen(onDone = { navController.popBackStack() }, notifications = notifications)
+                    checkInScreen(
+                        onDone = { navController.popBackStack() },
+                        onOpenPeople = { navController.navigate(PeopleDestination) },
+                        notifications = notifications,
+                    )
                     peopleGraph(
                         onOpenEntry = { navController.navigate(EntryDestination(it)) },
                         onSearch = { navController.openSearch(it, from = PersonDestination::class) },

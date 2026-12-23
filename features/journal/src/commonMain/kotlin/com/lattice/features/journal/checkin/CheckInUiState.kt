@@ -5,6 +5,7 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 
@@ -50,7 +51,7 @@ data class CheckInUiState(
     val board: List<BoardTracker> = emptyList(),
     /** What earlier entries today logged on the board's trackers, in board order. Display only. */
     val earlierToday: List<EarlierTracker> = emptyList(),
-    /** The 8 most recent non-archived people, plus any selected person beyond them. */
+    /** The 3 most recent non-archived people, plus any selected person beyond them. */
     val people: List<PersonChip> = emptyList(),
     val note: String = "",
     val photos: List<PhotoRef> = emptyList(),
@@ -62,8 +63,8 @@ data class CheckInUiState(
     val saved: Boolean = false,
     /** The save moment to show before the screen closes (#125); null after a restored save. */
     val moment: MomentUi? = null,
-    /** Every non-archived person, for the "more" list. */
-    val allPeople: List<PersonChip> = emptyList(),
+    /** Non-archived people available to the check-in's shared name/handle search. */
+    val searchablePeople: List<PersonSummary> = emptyList(),
     /** A user-facing message when the last save failed; null otherwise. */
     val error: UiText? = null,
 )

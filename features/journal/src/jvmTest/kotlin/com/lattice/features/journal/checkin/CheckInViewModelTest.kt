@@ -102,6 +102,18 @@ class CheckInViewModelTest {
         assertTrue(until { it.canSave }.canSave)
     }
 
+    @Test fun showsThreePeopleInRepositoryOrderAndKeepsSelectedPeopleBeyondThem() {
+        val ids = listOf("Ari", "Bea", "Cora", "Dana").map { name ->
+            (await { people.create(name, name.lowercase()) } as DataResult.Success).data
+        }
+        val initial = until { it.searchablePeople.size == 4 }
+        assertEquals(listOf("Ari", "Bea", "Cora"), initial.people.map { it.name })
+
+        vm.toggleWith(ids.last())
+        val selected = until { it.people.any { person -> person.id == ids.last() && person.selected } }
+        assertEquals(listOf("Ari", "Bea", "Cora", "Dana"), selected.people.map { it.name })
+    }
+
     @Test fun saveWritesMoodOnly() {
         vm.selectFace(Face.GOOD)
         vm.save()
@@ -157,6 +169,21 @@ class CheckInViewModelTest {
         assertEquals(6.5, onlyItem().trackers.single().value)
     }
 
+    @Test fun someoneDeletedAfterBeingMarkedIsLeftOutAndTheCheckInStillSaves() {
+        val sam = await { ok(people.create("Sam", "sam")) }
+        val ada = await { ok(people.create("Ada", "ada")) }
+        await { vm.state.first { st -> st.people.any { it.id == sam } } }
+        vm.toggleWith(sam)
+        vm.toggleWith(ada)
+        // People opens above the check-in; Sam is deleted there.
+        await { ok(people.delete(sam)) }
+        until { st -> st.people.none { it.id == sam } }
+        vm.selectFace(Face.GOOD)
+        vm.save()
+        assertTrue(savedState().saved)
+        assertEquals(listOf(ada), onlyItem().withPeople.map { it.id })
+    }
+
     @Test fun withModeStored() {
         val sam = await { ok(people.create("Sam", "sam")) }
         vm.state.value // ensure subscribed
@@ -187,12 +214,13 @@ class CheckInViewModelTest {
         assertNull(until { st -> st.people.single { it.id == sam }.selected }.people.single { it.id == sam }.mode)
     }
 
-    @Test fun archivedPeopleAreHiddenAndRowCapsAtEight() {
+    @Test fun archivedPeopleAreHiddenAndRowCapsAtThree() {
         val ids = await { (1..10).map { ok(people.create("P$it", "p$it")) } }
         await { people.setArchived(ids[0], true) }
-        val st = await { vm.state.first { it.allPeople.size == 9 } }
-        assertEquals(8, st.people.size)
-        assertTrue(st.allPeople.none { it.id == ids[0] })
+        val st = await { vm.state.first { it.searchablePeople.size == 9 } }
+        assertEquals(3, st.people.size)
+        assertTrue(st.searchablePeople.none { it.id == ids[0] })
+        assertTrue(st.people.none { it.id == ids[0] })
     }
 
     @Test fun energyStepMapsToFixedPoint() {
@@ -220,14 +248,14 @@ class CheckInViewModelTest {
 
     @Test fun saveErrorShowsMessageAndAllowsRetry() {
         vm.selectFace(Face.GOOD)
-        vm.toggleWith(9_999L) // no such person: the contact foreign key fails
+        vm.setTrackerValue(9_999L, 1.0) // no such tracker: the event's foreign key fails
         vm.save()
         val failed = savedState()
         assertFalse(failed.saved)
         assertTrue(failed.error != null)
         assertTrue(await { journal.timeline().first() }.isEmpty())
-        // Retry after removing the bad person.
-        vm.toggleWith(9_999L)
+        // Retry after removing the bad tap.
+        vm.resetTracker(9_999L)
         until { it.canSave && it.error != null }
         vm.save()
         assertTrue(until { it.saved }.saved)

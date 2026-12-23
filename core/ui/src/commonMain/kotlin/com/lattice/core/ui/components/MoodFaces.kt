@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +57,7 @@ fun Face.label(): String = when (this) {
  * [label] names the row for TalkBack when a screen has more than one ("From mood: Good").
  * [colored] rings each face in its mood colour (the timeline's, so its row bars can be learned).
  * [enabled] false turns every face off (the composer, while it saves).
+ * [dimOthers] fades the faces that aren't [selected] once one is (the check-in); they stay tappable.
  */
 @Composable
 fun MoodFaces(
@@ -65,6 +67,7 @@ fun MoodFaces(
     label: String? = null,
     colored: Boolean = false,
     enabled: Boolean = true,
+    dimOthers: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -77,6 +80,7 @@ fun MoodFaces(
             val description = label?.let { "$it: $spoken" } ?: spoken
             Surface(
                 modifier = Modifier
+                    .alpha(if (dimOthers && selected != null && !isSelected) DIMMED_ALPHA else 1f)
                     .widthIn(min = 56.dp)
                     .heightIn(min = 56.dp)
                     .semantics { contentDescription = description }
@@ -96,3 +100,5 @@ fun MoodFaces(
         }
     }
 }
+
+private const val DIMMED_ALPHA = 0.5f

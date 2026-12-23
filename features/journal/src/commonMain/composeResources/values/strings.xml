@@ -151,11 +151,34 @@
     <string name="add_as_person">Add as person</string>
     <string name="not_now">Not now</string>
     <!-- Check-in -->
-    <string name="checkin_energy">Energy</string>
     <string name="checkin_today_so_far">Today so far: %1$s</string>
-    <string name="checkin_more_people">More</string>
-    <string name="checkin_add_note">Add a note</string>
     <string name="checkin_who_with">Who were you with?</string>
+    <string name="checkin_close">Close</string>
+    <string name="checkin_time">Today · %1$s</string>
+    <string name="checkin_energy_optional">Energy · optional</string>
+    <string name="checkin_form_pane">Check-in details</string>
+    <string name="checkin_trackers_title">What did today hold?</string>
+    <string name="checkin_extras_title">Anything else?</string>
+    <string name="checkin_someone_else">Someone else</string>
+    <string name="checkin_people_search">Search people</string>
+    <string name="checkin_search_hint">Name or @handle</string>
+    <string name="checkin_search_prompt">Type a name or handle to search.</string>
+    <string name="checkin_no_people_match">No one matches.</string>
+    <string name="checkin_open_people">Open People</string>
+    <string name="checkin_discard_title">Discard this check-in?</string>
+    <string name="checkin_discard_text">Your unsaved changes will be lost.</string>
+    <string name="checkin_discard">Discard</string>
+    <string name="checkin_keep_editing">Keep editing</string>
+    <plurals name="checkin_trackers_more">
+        <item quantity="one">%1$d more tracker</item>
+        <item quantity="other">%1$d more trackers</item>
+    </plurals>
+    <plurals name="tracker_count_today">
+        <item quantity="one">%1$d today</item>
+        <item quantity="other">%1$d today</item>
+    </plurals>
+    <string name="tracker_added">Added today</string>
+    <string name="tracker_value_today">Today</string>
     <string name="energy_low">Low</string>
     <string name="energy_ok">OK</string>
     <string name="energy_high">High</string>

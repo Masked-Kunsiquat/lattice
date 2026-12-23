@@ -32,7 +32,9 @@ import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -42,6 +44,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
@@ -79,7 +83,7 @@ private data class Form(
     val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !addingPhotos && !restoringPhotos))
 }
 
-private const val RECENT_PEOPLE = 8
+private const val RECENT_PEOPLE = 3
 
 /** The check-in's [SaveMarker], from a save's start until the form closes or the save fails. */
 private const val CHECKIN_SAVING_KEY = "checkin_saving"
@@ -126,7 +130,7 @@ private fun readSavedForm(saved: String?): Form? {
 class CheckInViewModel(
     private val journal: JournalRepository,
     trackers: TrackerRepository,
-    people: PeopleRepository,
+    private val people: PeopleRepository,
     private val photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
     private val clock: AppClock,
@@ -209,7 +213,8 @@ class CheckInViewModel(
         today,
     ) { f, board, everyone, today ->
         boardKinds.value = board.associate { it.id to it.kind }
-        val all = everyone.filter { !it.archived }.map {
+        val available = everyone.filter { !it.archived }
+        val all = available.map {
             PersonChip(it.id, it.displayName, it.id in f.with, f.with[it.id])
         }
         val recent = all.take(RECENT_PEOPLE)
@@ -241,7 +246,7 @@ class CheckInViewModel(
                 EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
             },
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected },
-            allPeople = all,
+            searchablePeople = available,
             note = f.note,
             photos = f.photos,
             addingPhotos = f.addingPhotos || f.restoringPhotos,
@@ -255,6 +260,9 @@ class CheckInViewModel(
 
     /** Reads today's date again (the screen calls it on resume): the day may have changed. */
     fun refreshDay() = dayCheck.update { it + 1 }
+
+    /** The display-only time shown in the check-in header, in the app's current time zone. */
+    fun localNow(): LocalDateTime = clock.now().toLocalDateTime(clock.timeZone())
 
     /**
      * A check-in restored with a save marker was saved, or was being saved, when Android kept the
@@ -387,19 +395,24 @@ class CheckInViewModel(
         }
         val face = f.face ?: return
         form.update { it.copy(saving = true, error = null) }
-        val draft = CheckInDraft(
-            mood = Mood(face.valence, f.energy?.energy),
-            taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
-            with = f.with.map { (id, mode) -> WithPerson(id, mode) },
-            note = f.note.trim(),
-            photos = f.photos,
-        )
+        val note = f.note.trim()
         // Kept until the form closes: if Android keeps the saved state meanwhile and the process
         // dies, the restored form can find what this save wrote (see settleInterruptedSave).
         val startedAt = clock.now()
         savedState[CHECKIN_SAVING_KEY] =
-            SaveMarker(startedAt.toEpochMilliseconds(), draft.note.hashCode(), face.valence, null).encode()
+            SaveMarker(startedAt.toEpochMilliseconds(), note.hashCode(), face.valence, null).encode()
         viewModelScope.launch {
+            // Someone deleted or archived since they were marked (People opens above the check-in) has no
+            // chip left to unmark: they're left out, or the contact row would break its foreign key. The
+            // list is read now, not taken from the screen's state, which may be stale after a stop.
+            val live = livePeopleIds()
+            val draft = CheckInDraft(
+                mood = Mood(face.valence, f.energy?.energy),
+                taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
+                with = f.with.filterKeys { id -> live?.contains(id) ?: true }.map { (id, mode) -> WithPerson(id, mode) },
+                note = note,
+                photos = f.photos,
+            )
             val result = journal.saveCheckIn(draft)
             if (result !is DataResult.Success) savedState.remove<String>(CHECKIN_SAVING_KEY)
             // The moment is read after the save is confirmed; its read never blocks the close.
@@ -411,6 +424,15 @@ class CheckInViewModel(
                 }
             }
         }
+    }
+
+    /** The people who can be "with" right now (not deleted or archived); null if the list can't be read (the save then decides). */
+    private suspend fun livePeopleIds(): Set<Long>? = try {
+        people.people().first().filter { !it.archived }.mapTo(HashSet()) { it.id }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     /** The day the save moment names its entry against. */
