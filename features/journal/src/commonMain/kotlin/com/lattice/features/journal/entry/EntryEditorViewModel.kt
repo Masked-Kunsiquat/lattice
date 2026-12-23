@@ -147,12 +147,12 @@ class EntryEditorViewModel(
         // Suggestions and the preview are a courtesy: an unreadable list only leaves them empty.
         viewModelScope.launch {
             people.people()
-                .catch { e -> if (e is CancellationException) throw e else log.e(e) { "people list unreadable: no suggestions" } }
+                .catch { e -> if (e is CancellationException) throw e else log.w { "people list unreadable (no suggestions): ${e::class.simpleName}" } }
                 .collect { list -> _state.update { it.copy(people = list) } }
         }
         viewModelScope.launch {
             journal.handleNames()
-                .catch { e -> if (e is CancellationException) throw e else log.e(e) { "handle names unreadable: no preview" } }
+                .catch { e -> if (e is CancellationException) throw e else log.w { "handle names unreadable (no preview): ${e::class.simpleName}" } }
                 .collect { map -> _state.update { it.copy(names = map) } }
         }
         refreshToday()
