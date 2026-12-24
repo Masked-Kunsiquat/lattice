@@ -1,9 +1,19 @@
 package com.lattice.features.people
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,7 +21,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
@@ -21,10 +34,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+// The stored order puts a hidden category between shown ones.
 private val NOTES = DetailCategory(1, "Notes", "notes", 0, false)
-private val LIKES = DetailCategory(2, "Likes", "likes", 1, false)
-private val HOBBIES = DetailCategory(4, "Hobbies", null, 2, false)
-private val PETS = DetailCategory(5, "Pets", null, 3, true)
+private val PETS = DetailCategory(5, "Pets", null, 1, true)
+private val LIKES = DetailCategory(2, "Likes", "likes", 2, false)
+private val HOBBIES = DetailCategory(4, "Hobbies", null, 3, false)
+private val ALL = listOf(NOTES, PETS, LIKES, HOBBIES)
 
 private class RecordingCategories(
     private val counts: Map<Long, Int> = emptyMap(),
@@ -44,54 +59,160 @@ private class RecordingCategories(
         if (id in failingCounts) DataResult.Error(IllegalStateException("boom")) else DataResult.Success(counts[id] ?: 0)
 }
 
+/** The categories tab (#170): two cards, ⊖/⊕, drag with one save, TalkBack moves, Delete in the dialog. */
 @OptIn(ExperimentalTestApi::class)
 class CategoriesContentTest {
     private fun ComposeUiTest.show(
         actions: CategoriesActions,
-        categories: List<DetailCategory> = listOf(NOTES, LIKES, HOBBIES, PETS),
-        message: UiText? = null,
+        categories: List<DetailCategory> = ALL,
+        message: () -> UiText? = { null },
     ) {
-        setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, categories = categories, categoryActions = actions, categoryMessage = message) }
+        setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, categories = categories, categoryActions = actions, categoryMessage = message()) }
     }
+
+    private fun ComposeUiTest.top(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top
+
+    /** Drags [id]'s handle by [rows] of its own row's height, past the touch slop, in small steps, and lets go. */
+    private fun ComposeUiTest.dragHandle(id: Long, rows: Float) {
+        val height = onNodeWithTag("category-$id").fetchSemanticsNode().boundsInRoot.height
+        onNodeWithTag("category-handle-$id", useUnmergedTree = true).performTouchInput {
+            val total = rows * height + viewConfiguration.touchSlop * (if (rows < 0) -1 else 1)
+            down(center)
+            repeat(20) { moveBy(Offset(0f, total / 20)) }
+            up()
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.talkBackMoves(id: Long): List<String> =
+        onNodeWithTag("category-$id").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
 
     /** #119 minor: a refusal reaches the open dialog as its sentence. */
     @Test fun aMessageShowsInTheAddDialog() = runComposeUiTest {
-        show(RecordingCategories(), message = InputProblem.CATEGORY_TAKEN.text())
+        show(RecordingCategories(), message = { InputProblem.CATEGORY_TAKEN.text() })
         onNodeWithText("Add category").performClick()
         waitForIdle()
         onNodeWithText("There is already a category with that name.").assertExists()
     }
 
-    /** The reorder buttons are arrow icons read as "Move up" and "Move down" (#123), not "↑ Up" text. */
-    @Test fun theMoveButtonsAreLabelledIcons() = runComposeUiTest {
+    @Test fun theTwoCardsHoldShownAndHidden() = runComposeUiTest {
+        show(RecordingCategories())
+        onNodeWithText("On person pages").assertExists()
+        onNodeWithText("Drag to reorder.").assertExists()
+        onNodeWithText("Hidden").assertExists()
+        onNodeWithText("Hidden categories keep their details but don't show on person pages.").assertExists()
+        onNodeWithTag("category-hide-5").assertContentDescriptionEquals("Show Pets on person pages")
+        onNodeWithTag("category-hide-4").assertContentDescriptionEquals("Hide Hobbies")
+        assertTrue(top("category-5") > top("category-4"), "Pets is not in the card below")
+        onNodeWithTag("category-handle-5", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(2, onAllNodesWithText("Built-in", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun noHiddenCardWhenNoneAreHidden() = runComposeUiTest {
+        show(RecordingCategories(), categories = listOf(NOTES, LIKES, HOBBIES))
+        onNodeWithText("Hidden").assertDoesNotExist()
+        onNodeWithText("None shown.").assertDoesNotExist()
+    }
+
+    @Test fun noneShownWhenAllAreHidden() = runComposeUiTest {
+        show(RecordingCategories(), categories = ALL.map { it.copy(hidden = true) })
+        onNodeWithText("None shown.").assertExists()
+        onNodeWithText("Hidden").assertExists()
+    }
+
+    @Test fun hideAndShowCallSetHidden() = runComposeUiTest {
         val actions = RecordingCategories()
         show(actions)
-        onNodeWithTag("category-down-${NOTES.id}").assertContentDescriptionEquals("Move down").performClick()
-        onNodeWithTag("category-up-${LIKES.id}").assertContentDescriptionEquals("Move up")
-        assertEquals(0, onAllNodesWithText("\u2191", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(0, onAllNodesWithText("\u2193", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size)
+        onNodeWithTag("category-hide-5").performClick()
+        onNodeWithTag("category-hide-4").performClick()
+        waitForIdle()
+        assertEquals(listOf("setHidden(5,false)", "setHidden(4,true)"), actions.calls)
+    }
+
+    /** Review Focus 1: Pets (hidden) sits between Notes and Likes; Hobbies up past Likes lands right before Likes. */
+    @Test fun dragAcrossAHiddenCategorySavesTheFullIndex() = runComposeUiTest {
+        val actions = RecordingCategories()
+        show(actions)
+        dragHandle(4, -1.5f)
+        assertEquals(listOf("move(4,2)"), actions.calls)
+        // The dropped order shows while the save runs.
+        assertTrue(top("category-4") < top("category-2"), "Hobbies did not stay above Likes")
+    }
+
+    @Test fun moveUpAndDownForTalkBack() = runComposeUiTest {
+        val actions = RecordingCategories()
+        show(actions)
+        assertEquals(listOf("Move down"), talkBackMoves(1))
+        assertEquals(listOf("Move up", "Move down"), talkBackMoves(2))
+        assertEquals(listOf("Move up"), talkBackMoves(4))
+        assertEquals(emptyList(), talkBackMoves(5))
+        runOnIdle {
+            onNodeWithTag("category-4").fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Move up" }.action()
+        }
+        waitForIdle()
+        assertEquals(listOf("move(4,2)"), actions.calls)
+    }
+
+    /** Review Focus 4: when the move's save fails, the stored order shows again. */
+    @Test fun aFailedMoveShowsTheStoredOrderAgain() = runComposeUiTest {
+        var message by mutableStateOf<UiText?>(null)
+        show(RecordingCategories(), message = { message })
+        dragHandle(4, -1.5f)
+        assertTrue(top("category-4") < top("category-2"))
+        message = UiText.Raw("Could not save.")
+        waitForIdle()
+        assertTrue(top("category-4") > top("category-2"), "the unsaved order stayed")
+    }
+
+    /** Review Focus 5: large text on a narrow phone keeps ⊖ and ≡ on the row. */
+    @Test fun rowsKeepTheirControlsWithLargeText() = runComposeUiTest {
+        val long = DetailCategory(7, "Things they always bring up", "notes", 0, false)
+        setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                Box(Modifier.width(360.dp)) {
+                    OrganizeHost(PeopleOrganizeTab.CATEGORIES, categories = listOf(long, HOBBIES))
+                }
+            }
+        }
+        val row = onNodeWithTag("category-7").fetchSemanticsNode().boundsInRoot
+        for (tag in listOf("category-hide-7", "category-handle-7")) {
+            val b = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue(b.width > 0f && b.left >= row.left && b.right <= row.right, "$tag is squeezed: $b in $row")
+        }
     }
 
     @Test fun categoriesBuiltInHasNoDelete() = runComposeUiTest {
         show(RecordingCategories())
-        onNodeWithTag("category-delete-1").assertDoesNotExist()
-        onNodeWithTag("category-delete-2").assertDoesNotExist()
-        onNodeWithTag("category-delete-4").assertExists()
-        onNodeWithTag("category-delete-5").assertExists()
-        // Built-ins can still be hidden and renamed.
-        onNodeWithTag("category-hide-1").assertExists()
-        onNodeWithTag("category-rename-1").assertExists()
+        for (id in listOf(1L, 2L)) {
+            onNodeWithTag("category-$id").performClick()
+            onNodeWithText("Built-in: it can be renamed or hidden, not deleted.").assertExists()
+            onNodeWithTag("category-delete-$id").assertDoesNotExist()
+            onNodeWithText("Cancel").performClick()
+            waitForIdle()
+        }
+        for (id in listOf(4L, 5L)) {
+            onNodeWithTag("category-$id").performClick()
+            onNodeWithTag("category-delete-$id").assertExists()
+            onNodeWithText("Built-in: it can be renamed or hidden, not deleted.").assertDoesNotExist()
+            onNodeWithText("Cancel").performClick()
+            waitForIdle()
+        }
     }
 
     @Test fun deletingCategoryWithDetailsConfirmsWithCount() = runComposeUiTest {
         val actions = RecordingCategories(counts = mapOf(4L to 2))
         show(actions)
+        onNodeWithTag("category-4").performClick()
         onNodeWithTag("category-delete-4").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Delete \"Hobbies\" and its 2 details?")).fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("name-field").assertDoesNotExist()
         onNodeWithTag("confirm-cancel").performClick()
         waitForIdle()
+        onNodeWithTag("name-field").assertDoesNotExist()
         assertTrue(actions.calls.isEmpty(), "calls ${actions.calls}")
 
+        onNodeWithTag("category-4").performClick()
         onNodeWithTag("category-delete-4").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Delete \"Hobbies\" and its 2 details?")).fetchSemanticsNodes().size == 1 }
         onNodeWithTag("confirm-delete").performClick()
@@ -102,8 +223,10 @@ class CategoriesContentTest {
     @Test fun deletingEmptyCategoryStillAsks() = runComposeUiTest {
         val actions = RecordingCategories()
         show(actions)
+        onNodeWithTag("category-5").performClick()
         onNodeWithTag("category-delete-5").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Delete \"Pets\"?")).fetchSemanticsNodes().size == 1 }
+        onNodeWithText("No one has details in it.").assertExists()
         onNodeWithTag("confirm-delete").performClick()
         waitForIdle()
         assertEquals(listOf("delete(5)"), actions.calls)
@@ -112,10 +235,12 @@ class CategoriesContentTest {
     @Test fun failedCountDoesNotOpenDeleteConfirmation() = runComposeUiTest {
         val actions = RecordingCategories(counts = mapOf(4L to 2), failingCounts = setOf(4L))
         show(actions)
+        onNodeWithTag("category-4").performClick()
         onNodeWithTag("category-delete-4").performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nothing was deleted", substring = true)).fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("name-field").assertDoesNotExist()
         onNodeWithTag("confirm-delete").assertDoesNotExist()
-        onAllNodes(hasText("No one has details in it.")).assertCountEquals(0)
+        assertEquals(0, onAllNodes(hasText("No one has details in it.")).fetchSemanticsNodes().size)
         assertTrue(actions.calls.isEmpty(), "calls ${actions.calls}")
     }
 
@@ -129,7 +254,7 @@ class CategoriesContentTest {
         assertEquals(1, actions.parked.size)
         // Cancel while the save is running, then open Rename and type a draft.
         onNodeWithText("Cancel").performClick()
-        onNodeWithTag("category-rename-4").performClick()
+        onNodeWithTag("category-4").performClick()
         onNodeWithTag("name-field").performTextReplacement("Interests")
         // The first save finishes now: Rename must stay open with its draft.
         actions.parked.single()()
@@ -137,27 +262,16 @@ class CategoriesContentTest {
         onNodeWithTag("name-field").assertTextContains("Interests")
     }
 
-    @Test fun hideMoveRenameAdd() = runComposeUiTest {
+    @Test fun renameAndAdd() = runComposeUiTest {
         val actions = RecordingCategories()
         show(actions)
-        onNodeWithText("Pets (hidden)").assertExists()
-        onNodeWithTag("category-hide-5").assertTextContains("Show").performClick()
-        onNodeWithTag("category-hide-4").assertTextContains("Hide").performClick()
-        // The first cannot go up and the last cannot go down.
-        onNodeWithTag("category-up-1").assertDoesNotExist()
-        onNodeWithTag("category-down-5").assertDoesNotExist()
-        onNodeWithTag("category-up-4").performClick()
-        onNodeWithTag("category-down-4").performClick()
-        onNodeWithTag("category-rename-4").performClick()
+        onNodeWithTag("category-4").performClick()
         onNodeWithTag("name-field").assertTextContains("Hobbies").performTextReplacement("Interests")
         onNodeWithTag("name-save").performClick()
         onNodeWithTag("categories-add").performClick()
         onNodeWithTag("name-field").performTextReplacement("Food")
         onNodeWithTag("name-save").performClick()
         waitForIdle()
-        assertEquals(
-            listOf("setHidden(5,false)", "setHidden(4,true)", "move(4,1)", "move(4,3)", "rename(4,Interests)", "add(Food)"),
-            actions.calls,
-        )
+        assertEquals(listOf("rename(4,Interests)", "add(Food)"), actions.calls)
     }
 }

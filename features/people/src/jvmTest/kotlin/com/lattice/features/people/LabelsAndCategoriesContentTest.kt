@@ -80,6 +80,6 @@ class LabelsAndCategoriesContentTest {
 
     private companion object {
         /** What opens Hobbies' rename dialog. */
-        const val RENAME_HOBBIES = "category-rename-4"
+        const val RENAME_HOBBIES = "category-4"
     }
 }

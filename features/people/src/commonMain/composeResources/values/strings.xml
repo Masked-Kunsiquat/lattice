@@ -75,6 +75,13 @@
     <!-- Categories -->
     <string name="organize_title">Labels &amp; categories</string>
     <string name="categories_title">Categories</string>
+    <string name="categories_shown_title">On person pages</string>
+    <string name="categories_drag_hint">Drag to reorder.</string>
+    <string name="categories_none_shown">None shown.</string>
+    <string name="categories_hidden_title">Hidden</string>
+    <string name="categories_hide_action">Hide %1$s</string>
+    <string name="categories_show_action">Show %1$s on person pages</string>
+    <string name="categories_builtin_note">Built-in: it can be renamed or hidden, not deleted.</string>
     <string name="categories_hidden_hint">Hidden categories keep their details but don't show on person pages.</string>
     <string name="categories_count_failed">Could not check what is in "%1$s". Nothing was deleted.</string>
     <string name="categories_add_button">Add category</string>
@@ -87,9 +94,6 @@
         <item quantity="one">Delete "%1$s" and its %2$d detail?</item>
         <item quantity="other">Delete "%1$s" and its %2$d details?</item>
     </plurals>
-    <string name="categories_hidden">(hidden)</string>
-    <string name="categories_show">Show</string>
-    <string name="categories_hide">Hide</string>
     <!-- Labels -->
     <string name="labels_title">Labels</string>
     <string name="rename">Rename</string>

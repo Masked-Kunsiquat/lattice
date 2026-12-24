@@ -1,79 +1,89 @@
 package com.lattice.features.people
 
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import com.lattice.core.ui.components.AddButton
-import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.text
-import com.lattice.features.people.resources.people_could_not_save
-import com.lattice.features.people.resources.people_could_not_delete
-import com.lattice.core.ui.text.uiText
-import org.jetbrains.compose.resources.getString
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.AddButton
+import com.lattice.core.ui.components.CardBottom
+import com.lattice.core.ui.components.CardEdge
+import com.lattice.core.ui.components.CardTop
 import com.lattice.core.ui.components.ConfirmDialog
-import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.components.ReorderMove
+import com.lattice.core.ui.components.cardPart
+import com.lattice.core.ui.components.rememberReorderState
+import com.lattice.core.ui.components.reorderHandle
+import com.lattice.core.ui.components.reorderItem
+import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
+import com.lattice.core.ui.text.uiText
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.categories_add
+import com.lattice.features.people.resources.categories_add_button
+import com.lattice.features.people.resources.categories_builtin_note
+import com.lattice.features.people.resources.categories_count_failed
+import com.lattice.features.people.resources.categories_delete_empty
+import com.lattice.features.people.resources.categories_delete_text
+import com.lattice.features.people.resources.categories_delete_title
+import com.lattice.features.people.resources.categories_delete_title_empty
+import com.lattice.features.people.resources.categories_drag_hint
+import com.lattice.features.people.resources.categories_hidden_hint
+import com.lattice.features.people.resources.categories_hidden_title
+import com.lattice.features.people.resources.categories_hide_action
+import com.lattice.features.people.resources.categories_none_shown
+import com.lattice.features.people.resources.categories_rename
+import com.lattice.features.people.resources.categories_show_action
+import com.lattice.features.people.resources.categories_shown_title
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.move_down
+import com.lattice.features.people.resources.move_up
+import com.lattice.features.people.resources.people_could_not_delete
+import com.lattice.features.people.resources.people_could_not_save
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.koin.compose.viewmodel.koinViewModel
-import com.lattice.features.people.resources.Res
-import com.lattice.features.people.resources.categories_add
-import com.lattice.features.people.resources.categories_add_button
-import com.lattice.features.people.resources.categories_count_failed
-import com.lattice.features.people.resources.categories_delete_empty
-import com.lattice.features.people.resources.categories_delete_text
-import com.lattice.features.people.resources.categories_delete_title
-import com.lattice.features.people.resources.categories_delete_title_empty
-import com.lattice.features.people.resources.categories_hidden
-import com.lattice.features.people.resources.categories_hidden_hint
-import com.lattice.features.people.resources.categories_hide
-import com.lattice.features.people.resources.categories_rename
-import com.lattice.features.people.resources.categories_show
-import com.lattice.features.people.resources.categories_title
-import com.lattice.features.people.resources.delete
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.move_down
-import com.lattice.features.people.resources.move_up
-import com.lattice.features.people.resources.rename
 
-/** What the categories screen can do. [CategoriesViewModel] implements it; tests pass a fake. */
+/** What the categories tab can do. [CategoriesViewModel] implements it; tests pass a fake. */
 interface CategoriesActions {
     fun add(name: String, onDone: () -> Unit = {})
     fun rename(id: Long, name: String, onDone: () -> Unit = {})
@@ -148,11 +158,12 @@ private fun categoryDialogSaver(categories: List<DetailCategory>): Saver<Categor
 )
 
 /**
- * The detail categories, in order: move up and down, hide or show, rename, and delete (custom
- * ones only; built-ins can be hidden instead). Deleting asks first, with the count of details
- * that go with it.
+ * The categories tab (#170): "On person pages" (the shown categories in order: drag ≡ to reorder,
+ * ⊖ hides; TalkBack has Move up and Move down) and, when some are hidden, "Hidden" (⊕ shows).
+ * A hidden category keeps its place in the order. A tap opens the rename dialog, which explains a
+ * built-in or offers Delete for your own: it closes first, checks how many details go with the
+ * category, then asks. [snackbar] is the screen's, for messages while no dialog is open.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoriesContent(
     categories: List<DetailCategory>,
@@ -201,42 +212,99 @@ fun CategoriesContent(
     }
     CloseOnSave(dialogSaves, dialogToken) { close() }
 
-    LazyColumn(modifier = modifier.fillMaxSize()) {
-            item(key = "intro") {
+    /** Asks how many details go with [category], then confirms; an unknown count must not read as "no details". */
+    fun requestDelete(category: DetailCategory) {
+        scope.launch {
+            when (val count = actions.detailCount(category.id)) {
+                is DataResult.Success -> open(CategoryDialog.Delete(category, count.data))
+                else -> snackbar.showSnackbar(getString(Res.string.categories_count_failed, category.name))
+            }
+        }
+    }
+
+    val byId = categories.associateBy { it.id }
+    val storedShown = categories.filter { !it.hidden }.map { it.id }
+    val hidden = categories.filter { it.hidden }
+    // A dropped order shows until the list changes (the move saved) or a message arrives (it failed).
+    var pendingOrder by remember { mutableStateOf<List<Long>?>(null) }
+    LaunchedEffect(categories) { pendingOrder = null }
+    LaunchedEffect(message) { if (message != null) pendingOrder = null }
+    val baseline = pendingOrder?.takeIf { it.toSet() == storedShown.toSet() } ?: storedShown
+
+    val listState = rememberLazyListState()
+    val reorder = rememberReorderState<Long>(listState)
+    val shownIds = reorder.order ?: baseline
+
+    fun saveOrder(newOrder: List<Long>, id: Long) {
+        val toIndex = fullIndexForShownMove(categories, newOrder, id) ?: return
+        pendingOrder = newOrder
+        actions.move(id, toIndex)
+    }
+
+    fun onDrop(move: ReorderMove<Long>) = saveOrder(baseline.moved(move.from, move.to), move.key)
+
+    val moveUp = stringResource(Res.string.move_up)
+    val moveDown = stringResource(Res.string.move_down)
+
+    LazyColumn(modifier = modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(Spacing.screen)) {
+        item(key = "shown-top") { CardTop(stringResource(Res.string.categories_shown_title), stringResource(Res.string.categories_drag_hint)) }
+        if (shownIds.isEmpty()) {
+            item(key = "shown-none") {
                 Text(
-                    stringResource(Res.string.categories_hidden_hint),
+                    stringResource(Res.string.categories_none_shown),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-            itemsIndexed(categories, key = { _, c -> c.id }) { index, category ->
-                CategoryRow(
-                    category = category,
-                    canMoveUp = index > 0,
-                    canMoveDown = index < categories.lastIndex,
-                    onMove = { delta -> actions.move(category.id, index + delta) },
-                    onToggleHidden = { actions.setHidden(category.id, !category.hidden) },
-                    onRename = { open(CategoryDialog.Rename(category)) },
-                    onDelete = {
-                        scope.launch {
-                            when (val count = actions.detailCount(category.id)) {
-                                // An unknown count must not read as "no details": say so and stop.
-                                is DataResult.Success -> open(CategoryDialog.Delete(category, count.data))
-                                else -> snackbar.showSnackbar(getString(Res.string.categories_count_failed, category.name))
-                            }
-                        }
-                    },
-                )
-            }
-            item(key = "add") {
-                AddButton(
-                    stringResource(Res.string.categories_add_button),
-                    onClick = { open(CategoryDialog.Add) },
-                    modifier = Modifier.testTag("categories-add").padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().cardPart(CardEdge.Middle).padding(horizontal = Spacing.screen, vertical = Spacing.item),
                 )
             }
         }
+        items(shownIds.mapNotNull { byId[it] }, key = { it.id }) { category ->
+            val id = category.id
+            val index = shownIds.indexOf(id)
+            val talkBackMoves = listOfNotNull(
+                if (index > 0) CustomAccessibilityAction(moveUp) { saveOrder(baseline.moved(index, index - 1), id); true } else null,
+                if (index < shownIds.lastIndex) CustomAccessibilityAction(moveDown) { saveOrder(baseline.moved(index, index + 1), id); true } else null,
+            )
+            OrganizeRow(
+                category.name,
+                builtIn = category.builtinKey != null,
+                tag = "category-$id",
+                onEdit = { open(CategoryDialog.Rename(category)) },
+                modifier = reorderItem(reorder, id),
+                actions = talkBackMoves,
+            ) {
+                IconButton(onClick = { actions.setHidden(id, true) }, modifier = Modifier.testTag("category-hide-$id")) {
+                    Icon(LatticeIcons.CircleMinus, contentDescription = stringResource(Res.string.categories_hide_action, category.name), tint = MaterialTheme.colorScheme.primary)
+                }
+                Box(
+                    Modifier.size(HandleSize).testTag("category-handle-$id").reorderHandle(reorder, id, baseline, ::onDrop),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(LatticeIcons.DragHandle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item(key = "shown-bottom") { CardBottom() }
+        if (hidden.isNotEmpty()) {
+            item(key = "hidden-gap") { Spacer(Modifier.height(Spacing.screen)) }
+            item(key = "hidden-top") { CardTop(stringResource(Res.string.categories_hidden_title), stringResource(Res.string.categories_hidden_hint)) }
+            items(hidden, key = { it.id }) { category ->
+                OrganizeRow(category.name, builtIn = category.builtinKey != null, tag = "category-${category.id}", onEdit = { open(CategoryDialog.Rename(category)) }) {
+                    IconButton(onClick = { actions.setHidden(category.id, false) }, modifier = Modifier.testTag("category-hide-${category.id}")) {
+                        Icon(LatticeIcons.CirclePlus, contentDescription = stringResource(Res.string.categories_show_action, category.name), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+            item(key = "hidden-bottom") { CardBottom() }
+        }
+        item(key = "add") {
+            AddButton(
+                stringResource(Res.string.categories_add_button),
+                onClick = { open(CategoryDialog.Add) },
+                modifier = Modifier.testTag("categories-add").padding(top = Spacing.item),
+            )
+        }
+    }
 
     when (val d = dialog) {
         null -> Unit
@@ -247,13 +315,19 @@ fun CategoriesContent(
             onSave = { name -> actions.add(name, closer()) },
             onDismiss = ::close,
         )
-        is CategoryDialog.Rename -> NameDialog(
-            title = stringResource(Res.string.categories_rename),
-            initial = d.category.name,
-            error = messageText,
-            onSave = { name -> actions.rename(d.category.id, name, closer()) },
-            onDismiss = ::close,
-        )
+        is CategoryDialog.Rename -> {
+            val own = d.category.builtinKey == null
+            NameDialog(
+                title = stringResource(Res.string.categories_rename),
+                initial = d.category.name,
+                error = messageText,
+                onSave = { name -> actions.rename(d.category.id, name, closer()) },
+                onDismiss = ::close,
+                builtInNote = if (own) null else stringResource(Res.string.categories_builtin_note),
+                onDelete = if (own) ({ close(); requestDelete(d.category) }) else null,
+                deleteTag = "category-delete-${d.category.id}",
+            )
+        }
         is CategoryDialog.Delete -> ConfirmDialog(
             title = deleteCategoryTitle(d.category.name, d.details),
             text = if (d.details > 0) {
@@ -268,6 +342,9 @@ fun CategoriesContent(
     }
 }
 
+/** A touch target for the ≡ handle. */
+private val HandleSize = 48.dp
+
 /** `Delete "Hobbies" and its 2 details?`, or `Delete "Pets"?` when it is empty. */
 @Composable
 internal fun deleteCategoryTitle(name: String, details: Int): String =
@@ -276,36 +353,3 @@ internal fun deleteCategoryTitle(name: String, details: Int): String =
     } else {
         pluralStringResource(Res.plurals.categories_delete_title, details, name, details)
     }
-
-@Composable
-private fun CategoryRow(
-    category: DetailCategory,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMove: (Int) -> Unit,
-    onToggleHidden: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val id = category.id
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(
-            category.name + if (category.hidden) " " + stringResource(Res.string.categories_hidden) else "",
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (category.hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testTag("category-$id"),
-        )
-        Row {
-            if (canMoveUp) IconButton(onClick = { onMove(-1) }, modifier = Modifier.testTag("category-up-$id")) { Icon(LatticeIcons.MoveUp, contentDescription = stringResource(Res.string.move_up)) }
-            if (canMoveDown) IconButton(onClick = { onMove(1) }, modifier = Modifier.testTag("category-down-$id")) { Icon(LatticeIcons.MoveDown, contentDescription = stringResource(Res.string.move_down)) }
-            TextButton(onClick = onToggleHidden, modifier = Modifier.testTag("category-hide-$id")) {
-                Text(if (category.hidden) stringResource(Res.string.categories_show) else stringResource(Res.string.categories_hide))
-            }
-            TextButton(onClick = onRename, modifier = Modifier.testTag("category-rename-$id")) { Text(stringResource(Res.string.rename)) }
-            if (category.builtinKey == null) {
-                TextButton(onClick = onDelete, modifier = Modifier.testTag("category-delete-$id")) { Text(stringResource(Res.string.delete)) }
-            }
-        }
-        HorizontalDivider()
-    }
-}
