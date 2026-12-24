@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -33,13 +34,7 @@ enum class StatusKind { Good, Working, Attention, Problem }
  */
 @Composable
 fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
-    val tones = LocalStatusColors.current
-    val colour = when (kind) {
-        StatusKind.Good -> tones.good
-        StatusKind.Working -> tones.working
-        StatusKind.Attention -> tones.attention
-        StatusKind.Problem -> MaterialTheme.colorScheme.error
-    }
+    val colour = kind.colour()
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
@@ -68,6 +63,18 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
             )
         }
         Text(text, color = colour, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** This kind's colour: the fixed `StatusColors` tone, or the scheme's `error` for a problem. */
+@Composable
+fun StatusKind.colour(): Color {
+    val tones = LocalStatusColors.current
+    return when (this) {
+        StatusKind.Good -> tones.good
+        StatusKind.Working -> tones.working
+        StatusKind.Attention -> tones.attention
+        StatusKind.Problem -> MaterialTheme.colorScheme.error
     }
 }
 
