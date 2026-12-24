@@ -14,10 +14,8 @@
     <string name="settings_reminders">Reminders</string>
     <string name="settings_reminders_summary">Daily digest and check-in reminder</string>
     <string name="settings_suggestions_summary">Detail suggestions from entries, on this phone</string>
-    <string name="settings_categories">Categories</string>
-    <string name="settings_categories_summary">Detail categories on a person's page</string>
-    <string name="settings_labels">Labels</string>
-    <string name="settings_labels_summary">Relationship labels</string>
+    <string name="settings_labels_categories">Labels &amp; categories</string>
+    <string name="settings_labels_categories_summary">Relationship labels and detail categories</string>
     <string name="settings_data">Data</string>
     <string name="settings_backups_stopped">Backups stopped</string>
     <string name="settings_data_summary">Export or import everything</string>

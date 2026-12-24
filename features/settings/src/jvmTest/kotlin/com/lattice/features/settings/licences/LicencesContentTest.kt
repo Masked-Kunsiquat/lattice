@@ -67,7 +67,7 @@ class LicencesContentTest {
         var opened = 0
         setContent {
             LatticeTheme {
-                SettingsContent(SettingsHomeUiState(LocalDate(2026, 12, 24)), {}, {}, {}, {}, {}, {}, onLicences = if (withList) ({ opened++ }) else null)
+                SettingsContent(SettingsHomeUiState(LocalDate(2026, 12, 24)), {}, {}, {}, {}, {}, onLicences = if (withList) ({ opened++ }) else null)
             }
         }
         onNodeWithText("Open-source licences").performClick()

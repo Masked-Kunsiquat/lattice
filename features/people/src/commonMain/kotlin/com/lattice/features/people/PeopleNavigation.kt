@@ -16,13 +16,16 @@ object PeopleDestination
 @Serializable
 data class PersonDestination(val id: Long)
 
-/** Manage the detail categories (add, rename, hide, reorder, delete). */
+/**
+ * "Labels & categories" (#170): manage the relationship labels and the detail categories, opening
+ * on [tab]. The tab travels by name: navigation has no enum type off Android.
+ */
 @Serializable
-object CategoriesDestination
+data class LabelsAndCategoriesDestination(val tabName: String = PeopleOrganizeTab.LABELS.name) {
+    constructor(tab: PeopleOrganizeTab) : this(tab.name)
 
-/** Manage the relationship labels (add, rename, delete). */
-@Serializable
-object LabelsDestination
+    val tab: PeopleOrganizeTab get() = PeopleOrganizeTab.entries.firstOrNull { it.name == tabName } ?: PeopleOrganizeTab.LABELS
+}
 
 /** Today's reminders (dates and stay in touch) with snoozes. */
 @Serializable
@@ -50,8 +53,8 @@ fun NavGraphBuilder.peopleGraph(
             onOpenEntry = onOpenEntry,
             onOpenPerson = { navController.navigate(PersonDestination(it)) },
             onBack = { navController.popBackStack() },
-            onManageLabels = { navController.navigate(LabelsDestination) },
-            onManageCategories = { navController.navigate(CategoriesDestination) },
+            onManageLabels = { navController.navigate(LabelsAndCategoriesDestination(PeopleOrganizeTab.LABELS)) },
+            onManageCategories = { navController.navigate(LabelsAndCategoriesDestination(PeopleOrganizeTab.CATEGORIES)) },
             onSearch = onSearch,
         )
     }
@@ -62,6 +65,7 @@ fun NavGraphBuilder.peopleGraph(
             onBack = { navController.popBackStack() },
         )
     }
-    composable<CategoriesDestination> { CategoriesScreen(onBack = { navController.popBackStack() }) }
-    composable<LabelsDestination> { LabelsScreen(onBack = { navController.popBackStack() }) }
+    composable<LabelsAndCategoriesDestination> { entry ->
+        LabelsAndCategoriesScreen(initialTab = entry.toRoute<LabelsAndCategoriesDestination>().tab, onBack = { navController.popBackStack() })
+    }
 }
