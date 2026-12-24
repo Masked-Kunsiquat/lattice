@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -162,7 +163,8 @@ internal fun PeopleListContent(
         },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
+            // The app's outer Scaffold takes no IME inset: without this the last rows stay under the search keyboard.
+            modifier = Modifier.padding(padding).fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.screen, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.item),
         ) {
