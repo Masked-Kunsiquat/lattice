@@ -1,5 +1,6 @@
 package com.lattice.features.settings.daylio
 
+import com.lattice.features.settings.announced
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -147,8 +148,9 @@ fun DaylioImportScreen(
         state = state,
         available = documents != null,
         actions = DaylioActions(
-            // After a refusal, back to the start first (reset does nothing in any other state).
-            onPick = { viewModel.reset(); documents?.openDocument { read -> viewModel.onFilePicked(read) } },
+            // No reset first: a cancelled picker keeps the refusal and its attachments offer, and a
+            // file picked replaces them (onFilePicked does that, and refuses while they save).
+            onPick = { documents?.openDocument { read -> viewModel.onFilePicked(read) } },
             onChoice = viewModel::setChoice,
             onGroup = viewModel::setGroup,
             onStartImport = viewModel::startImport,
@@ -315,7 +317,7 @@ private fun FileStep(state: DaylioImportState, available: Boolean, actions: Dayl
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 is DaylioImportState.Failed -> {
-                    StatusLine(StatusKind.Problem, state.message.text(), Modifier.testTag("daylio-refusal"))
+                    StatusLine(StatusKind.Problem, state.message.text(), Modifier.testTag("daylio-refusal").announced())
                     Button(onClick = actions.onPick, enabled = available && !state.savingOthers) {
                         Text(stringResource(Res.string.daylio_choose_another))
                     }
@@ -332,7 +334,7 @@ private fun FileStep(state: DaylioImportState, available: Boolean, actions: Dayl
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 failed.othersResult?.let { result ->
-                    StatusLine(if (result.saved) StatusKind.Good else StatusKind.Problem, result.text.text())
+                    StatusLine(if (result.saved) StatusKind.Good else StatusKind.Problem, result.text.text(), Modifier.announced())
                 }
                 // Saved once is enough; a failed save can be tried again.
                 if (failed.othersResult?.saved != true) {

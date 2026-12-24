@@ -1,5 +1,9 @@
 package com.lattice.features.settings
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -108,6 +112,8 @@ class DataContentTest {
             val here = "data-result-${card.name.lowercase()}"
             val other = "data-result-${if (card == DataCard.Export) "import" else "export"}"
             inside(here, "Result ${card.name} ${kind.name}").assertExists()
+            // Read out when it appears (feature review on #184).
+            onNodeWithTag(here).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
             iconInside(here, kind.name.lowercase()).assertExists()
             onNodeWithTag(other).assertDoesNotExist()
         }

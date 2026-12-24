@@ -138,7 +138,10 @@ fun doneMessage(r: DaylioImportReport): UiText {
 internal fun importFailed(mapping: DaylioImportState.Mapping, error: Throwable): DaylioImportState {
     val problem = error.daylioProblem()
     val message = error.userMessage(uiText(Res.string.daylio_import_failed))
-    return if (problem?.aboutTheFile == true) DaylioImportState.Failed(message) else mapping.copy(error = message)
+    // A duplicate the importer only caught now (the journal changed since the check) still offers
+    // the backup's other attachments, as one refused at pick time does (feature review on #184).
+    val others = if (problem == DaylioProblem.ALREADY_IMPORTED) mapping.summary.others else 0
+    return if (problem?.aboutTheFile == true) DaylioImportState.Failed(message, others) else mapping.copy(error = message)
 }
 
 /**

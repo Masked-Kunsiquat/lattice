@@ -1,5 +1,9 @@
 package com.lattice.features.settings.daylio
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -169,6 +173,7 @@ class DaylioImportContentTest {
         show(refused)
         onNodeWithText("This Daylio backup is already in your journal.").assertExists()
         iconInside("daylio-refusal", "problem").assertExists()
+        onNodeWithTag("daylio-refusal").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         onNodeWithTag("daylio-refused-others").assertDoesNotExist()
         onNodeWithText("Choose another file").performClick()
         assertEquals(listOf("pick"), calls)

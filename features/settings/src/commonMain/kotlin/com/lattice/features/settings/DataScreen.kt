@@ -264,7 +264,7 @@ private fun AutoBackupCard(auto: AutoBackupUiState, available: Boolean, actions:
 private fun ResultLine(message: DataMessage?, card: DataCard, onDismiss: () -> Unit) {
     if (message == null || message.card != card) return
     Row(
-        Modifier.fillMaxWidth().testTag("data-result-${card.name.lowercase()}"),
+        Modifier.fillMaxWidth().testTag("data-result-${card.name.lowercase()}").announced(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
     ) {
