@@ -19,6 +19,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.theme.LatticeTheme
@@ -55,6 +56,7 @@ import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
 import com.lattice.features.settings.PhotoRecoveryNoticeDialog
 import com.lattice.features.settings.SettingsDestination
+import com.lattice.features.settings.faces.rememberMoodFaceStyle
 import com.lattice.features.settings.settingsGraph
 import androidx.navigation.NavOptions
 import androidx.navigation.navOptions
@@ -75,6 +77,7 @@ import org.jetbrains.compose.resources.stringResource
  * import (null disables them), and [onImportCompleted] runs after an import replaced the
  * database; the platform must restart the app there so no stale database handle survives.
  * [photoPicker] is the platform photo picker for the editor and check-in (null hides "Add photos").
+ * [initialMoodFaces] is the stored mood face style, read before the first draw so the app never flicks from one style to another.
  */
 @Composable
 fun App(
@@ -86,8 +89,9 @@ fun App(
     onImportCompleted: () -> Unit = {},
     notifications: NotificationAccess? = null,
     photoPicker: PhotoPicker? = null,
+    initialMoodFaces: MoodFaceStyle = MoodFaceStyle.DEFAULT,
 ) {
-    LatticeTheme {
+    LatticeTheme(moodFaces = rememberMoodFaceStyle(initialMoodFaces)) {
         val request by pendingShortcut.collectAsStateWithLifecycle()
         LaunchedEffect(request) {
             val r = request ?: return@LaunchedEffect

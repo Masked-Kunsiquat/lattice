@@ -26,6 +26,7 @@ import com.lattice.core.ui.components.StatusLine
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.settings.faces.label
 import com.lattice.features.settings.home.LabelsSummary
 import com.lattice.features.settings.home.RemindersSummary
 import com.lattice.features.settings.home.SettingsHomeUiState
@@ -56,6 +57,8 @@ import com.lattice.features.settings.resources.settings_labels_categories
 import com.lattice.features.settings.resources.settings_labels_categories_summary
 import com.lattice.features.settings.resources.settings_labels_more
 import com.lattice.features.settings.resources.settings_licences_summary
+import com.lattice.features.settings.resources.settings_mood_faces
+import com.lattice.features.settings.resources.settings_mood_faces_summary
 import com.lattice.features.settings.resources.settings_off
 import com.lattice.features.settings.resources.settings_on
 import com.lattice.features.settings.resources.settings_reminders
@@ -84,9 +87,11 @@ fun SettingsScreen(
     /** Opens the open-source licences (#134); null where the build carries no list, which hides the row. */
     onLicences: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Opens the mood faces page (#132); null where the choice is not stored, which hides the row. */
+    onMoodFaces: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsState()
-    SettingsContent(state, onTrackerBoard, onLabelsAndCategories, onReminders, onSuggestions, onData, onLicences, modifier)
+    SettingsContent(state, onTrackerBoard, onLabelsAndCategories, onReminders, onSuggestions, onData, onLicences, modifier, onMoodFaces)
 }
 
 /**
@@ -103,6 +108,7 @@ internal fun SettingsContent(
     onData: () -> Unit,
     onLicences: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onMoodFaces: (() -> Unit)? = null,
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
@@ -115,6 +121,11 @@ internal fun SettingsContent(
             }
             SettingsRow(stringResource(Res.string.settings_labels_categories), "labels", onLabelsAndCategories) {
                 Muted(labelsAndCategoriesText(state.labels, state.categoryCount))
+            }
+            onMoodFaces?.let {
+                SettingsRow(stringResource(Res.string.settings_mood_faces), "faces", it) {
+                    Muted(state.moodFaces?.label() ?: stringResource(Res.string.settings_mood_faces_summary))
+                }
             }
         }
         SectionCard(stringResource(Res.string.settings_card_reminders)) {

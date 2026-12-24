@@ -7,6 +7,8 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.lattice.core.data.settings.AppearanceSettings
+import com.lattice.features.settings.faces.MoodFacesScreen
 import com.lattice.features.settings.licences.LicenceScreen
 import com.lattice.features.settings.licences.LicenceSource
 import com.lattice.features.settings.licences.LicencesScreen
@@ -29,6 +31,10 @@ object TrackerBoardDestination
 /** Reminders (digest and check-in). */
 @Serializable
 object RemindersDestination
+
+/** The mood face style (#132). */
+@Serializable
+object MoodFacesDestination
 
 /** Gemini Nano suggestions. */
 @Serializable
@@ -65,10 +71,13 @@ fun NavGraphBuilder.settingsGraph(
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.refresh() }
         // The licence list is generated into the Android build; elsewhere the row is hidden.
         val licences = getKoin().getOrNull<LicenceSource>() != null
+        // The mood face choice is stored by the Android app; elsewhere the row is hidden.
+        val faces = getKoin().getOrNull<AppearanceSettings>() != null
         SettingsScreen(
             viewModel = home,
             onTrackerBoard = { navController.navigate(TrackerBoardDestination) },
             onLabelsAndCategories = onLabelsAndCategories,
+            onMoodFaces = if (faces) ({ navController.navigate(MoodFacesDestination) }) else null,
             onReminders = { navController.navigate(RemindersDestination) },
             onSuggestions = { navController.navigate(SuggestionsDestination) },
             onData = { navController.navigate(DataDestination) },
@@ -77,6 +86,9 @@ fun NavGraphBuilder.settingsGraph(
     }
     composable<RemindersDestination> {
         RemindersScreen(notifications = notifications, onBack = { navController.popBackStack() })
+    }
+    composable<MoodFacesDestination> {
+        MoodFacesScreen(onBack = { navController.popBackStack() })
     }
     composable<SuggestionsDestination> {
         SuggestionsScreen(onBack = { navController.popBackStack() })

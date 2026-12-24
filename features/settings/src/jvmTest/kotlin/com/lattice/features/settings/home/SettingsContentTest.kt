@@ -20,6 +20,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.settings.BackupSummary
 import com.lattice.features.settings.SettingsContent
@@ -154,6 +155,31 @@ class SettingsContentTest {
         version = null
         onNodeWithTag("settings-version").assertDoesNotExist()
         onNodeWithText("Everything stays on this phone.").assertExists()
+    }
+
+    /** The mood faces row (#132): third under "Your journal", named after the style, hidden where the choice isn't stored. */
+    @Test fun theFacesRowNamesTheStyle() = runComposeUiTest {
+        var style by mutableStateOf<MoodFaceStyle?>(MoodFaceStyle.LINE)
+        setContent {
+            LatticeTheme { SettingsContent(SettingsHomeUiState(today, moodFaces = style), {}, {}, {}, {}, {}, onLicences = null, onMoodFaces = {}) }
+        }
+        onNodeWithTag("settings-row-faces").assert(hasText("Mood faces")).assert(hasText("Line"))
+        style = null
+        onNodeWithTag("settings-row-faces").assert(hasText("How the five mood faces look"))
+    }
+
+    @Test fun theFacesRowHidesWhereUnbound() = runComposeUiTest {
+        var bound by mutableStateOf(true)
+        var opened = 0
+        setContent {
+            LatticeTheme {
+                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicences = null, onMoodFaces = if (bound) ({ opened++ }) else null)
+            }
+        }
+        onNodeWithTag("settings-row-faces").performClick()
+        assertEquals(1, opened)
+        bound = false
+        onNodeWithTag("settings-row-faces").assertDoesNotExist()
     }
 
     @Test fun licencesRowOnlyWhenBound() = runComposeUiTest {
