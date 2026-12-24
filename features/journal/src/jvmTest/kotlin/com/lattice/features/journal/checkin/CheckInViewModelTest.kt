@@ -609,7 +609,8 @@ class CheckInViewModelTest {
         first.selectFace(Face.GOOD)
         first.pickPerson(dana)
         first.toggleWith(dana)
-        awaitSaved(handle, "checkin_draft") { it?.contains("picked") == true }
+        // Picked, and no longer marked: an empty "with" list is left out of the JSON.
+        awaitSaved(handle, "checkin_draft") { it?.contains("picked") == true && !it.contains("\"with\"") }
 
         val second = checkIn(handle)
         val st = await { second.state.first { s -> s.searchablePeople.size == 4 } }
