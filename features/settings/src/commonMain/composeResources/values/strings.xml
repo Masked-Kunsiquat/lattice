@@ -197,6 +197,7 @@
     <string name="data_backup_stopped">Automatic backups have stopped. Last backup: %1$s.</string>
     <string name="data_backup_none_yet">No automatic backup yet.</string>
     <string name="data_backup_last_try">%1$s The last try failed on %2$s.</string>
+    <string name="data_backup_failed_since">Last backup: %1$s. The last try failed on %2$s.</string>
     <string name="data_photo_recovery_pending">Some photos are still being restored. Restart Lattice to try again.</string>
     <string name="data_import_complete">Import complete</string>
     <string name="data_import_photos_pending">Some photos are still being restored; Lattice will try again when it restarts.</string>

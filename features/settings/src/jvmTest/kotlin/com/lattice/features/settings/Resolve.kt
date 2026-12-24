@@ -23,3 +23,6 @@ fun UiText?.english(): String? = this?.let { text ->
         }
     }
 }
+
+/** A Data screen result's English text (#171: the message now carries its card and kind). */
+fun DataMessage?.english(): String? = this?.text.english()

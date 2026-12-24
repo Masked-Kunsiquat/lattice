@@ -11,11 +11,16 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.findCause
+import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_backup_last_try
+import com.lattice.features.settings.resources.data_backup_failed_since
+import com.lattice.features.settings.resources.data_last_backup
+import com.lattice.features.settings.resources.data_last_backup_none
+import com.lattice.features.settings.resources.settings_two_parts
 import com.lattice.features.settings.resources.data_database_error
 import com.lattice.features.settings.resources.data_unknown_error
 import com.lattice.features.settings.resources.data_backup_none_yet
@@ -91,17 +96,29 @@ data class ImportPreview(
         }
 }
 
+private fun exported(text: UiText, kind: StatusKind) = DataMessage(text, DataCard.Export, kind)
+
+/** Every import outcome that reaches a message is a problem: a success restarts instead. */
+private fun importProblem(text: UiText) = DataMessage(text, DataCard.Import, StatusKind.Problem)
+
 /** "N photos couldn't be included". */
 internal fun photosLeftOutText(count: Int): UiText = uiPlural(Res.plurals.data_photos_left_out, count, count)
 
+/** The Data screen's cards whose action can run and report (#171). */
+enum class DataCard { Export, Import }
+
+/** An outcome to show: its [text], the [card] it came from (it shows there), and its [kind]. */
+data class DataMessage(val text: UiText, val card: DataCard, val kind: StatusKind)
+
 /**
  * [message] is the last outcome to show (export done or failed, a refused file, a failed import).
+ * [working] is the card whose action is running (export, or reading or writing an import).
  * [pendingImport] is set while a decoded file waits for confirmation. [imported] turns true once
  * the database has been replaced; the app must then restart (see DataScreen).
  */
 data class DataUiState(
-    val busy: Boolean = false,
-    val message: UiText? = null,
+    val working: DataCard? = null,
+    val message: DataMessage? = null,
     val pendingImport: ImportPreview? = null,
     val imported: Boolean = false,
     /** Once [imported] is set: the rows are replaced but the photos still wait for start-up recovery. */
@@ -116,6 +133,9 @@ data class DataUiState(
      * import with its rows maybe replaced and no restart, so stale state could save over them.
      */
     val holdsBack: Boolean get() = committing || imported
+
+    /** An export or an import is running: the file actions are disabled. */
+    val busy: Boolean get() = working != null
 }
 
 /** The "Automatic backup folder" section: the folder, the last success, and what went wrong. */
@@ -132,12 +152,43 @@ data class AutoBackupUiState(
     val loadError: Boolean = false,
     /** Set while automatic backup is on but nothing has succeeded for over [STALE_BACKUP_AFTER]. */
     val stoppedMessage: UiText? = null,
+    /**
+     * The last try that gave up, when it came after [lastBackup] (or none has succeeded) and backups
+     * haven't stopped: [stoppedMessage] already names it then (#171).
+     */
+    val recentFailure: Instant? = null,
+    /** [recentFailure]'s day, as the stopped message writes it (`yyyy-MM-dd`, the clock's zone). */
+    val recentFailureText: String? = null,
 ) {
     val leftOutMessage: UiText? get() = if (photosLeftOut > 0) photosLeftOutText(photosLeftOut) else null
 
     /** Set only while the folder is off because it was lost, not because the user cleared it. */
     val lostMessage: UiText? get() = if (folderLost && folderUri == null) uiText(Res.string.data_folder_lost) else null
+
+    /**
+     * The section's state line (#171), the first that applies, in the Settings home's order: a lost
+     * folder, stopped, a recent failure, photos left out, the last backup, none yet. Null with no
+     * folder or while the settings can't be read.
+     */
+    val status: AutoBackupStatus?
+        get() {
+            if (loadError) return null
+            lostMessage?.let { return AutoBackupStatus(StatusKind.Problem, it) }
+            stoppedMessage?.let { return AutoBackupStatus(StatusKind.Problem, it) }
+            if (folderUri == null) return null
+            val last = lastBackupText?.let(UiText::Raw) ?: uiText(Res.string.data_last_backup_none)
+            if (recentFailureText != null) {
+                return AutoBackupStatus(StatusKind.Attention, uiText(Res.string.data_backup_failed_since, last, recentFailureText))
+            }
+            val lastLine = uiText(Res.string.data_last_backup, last)
+            if (lastBackupText == null) return AutoBackupStatus(null, lastLine)
+            leftOutMessage?.let { return AutoBackupStatus(StatusKind.Attention, uiText(Res.string.settings_two_parts, lastLine, it)) }
+            return AutoBackupStatus(StatusKind.Good, lastLine)
+        }
 }
+
+/** The automatic backup's state line: [kind] null is a plain, muted line. */
+data class AutoBackupStatus(val kind: StatusKind?, val text: UiText)
 
 /** Export and import of the whole journal, and the automatic backup folder. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -195,7 +246,10 @@ class DataViewModel(
                 stored.leftOut,
                 error,
                 stoppedMessage = stoppedMessage(stored),
-            )
+            ).let { state ->
+                val recent = recentFailure(stored)
+                state.copy(recentFailure = recent, recentFailureText = recent?.let(::formatDay))
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
 
@@ -216,8 +270,16 @@ class DataViewModel(
             ?: uiText(Res.string.data_backup_none_yet)
         val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last }
             ?: return head
-        return uiText(Res.string.data_backup_last_try, head, failure.toLocalDateTime(clock.timeZone()).date.toString())
+        return uiText(Res.string.data_backup_last_try, head, formatDay(failure))
     }
+
+    /** The last failed try when it came after the last success and backups haven't stopped; else null. */
+    private fun recentFailure(stored: StoredBackup): Instant? {
+        val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last } ?: return null
+        return if (backupStopped(stored.folder, stored.last, stored.setAt, clock.now())) null else failure
+    }
+
+    private fun formatDay(instant: Instant): String = instant.toLocalDateTime(clock.timeZone()).date.toString()
 
     private fun formatInstant(instant: Instant): String {
         val t = instant.toLocalDateTime(clock.timeZone())
@@ -288,7 +350,7 @@ class DataViewModel(
      */
     fun export(write: suspend (suspend (BackupSink) -> Unit) -> Unit) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, message = null) }
+        _state.update { it.copy(working = DataCard.Export, message = null) }
         viewModelScope.launch {
             val message = try {
                 var leftOut = 0
@@ -299,13 +361,17 @@ class DataViewModel(
                         DataResult.Loading -> Unit
                     }
                 }
-                if (leftOut > 0) uiText(Res.string.data_export_saved_left_out, photosLeftOutText(leftOut)) else uiText(Res.string.data_export_saved)
+                if (leftOut > 0) {
+                    exported(uiText(Res.string.data_export_saved_left_out, photosLeftOutText(leftOut)), StatusKind.Attention)
+                } else {
+                    exported(uiText(Res.string.data_export_saved), StatusKind.Good)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                uiText(Res.string.data_export_failed, e.reasonText(uiText(Res.string.data_unknown_error)))
+                exported(uiText(Res.string.data_export_failed, e.reasonText(uiText(Res.string.data_unknown_error))), StatusKind.Problem)
             }
-            _state.update { it.copy(busy = false, message = message) }
+            _state.update { it.copy(working = null, message = message) }
         }
     }
 
@@ -316,7 +382,7 @@ class DataViewModel(
      */
     fun importFrom(read: suspend (suspend (BackupSource) -> Unit) -> Unit) {
         if (_state.value.busy) return
-        _state.update { it.copy(busy = true, message = null) }
+        _state.update { it.copy(working = DataCard.Import, message = null) }
         viewModelScope.launch {
             val previous = pending
             pending = null
@@ -330,7 +396,7 @@ class DataViewModel(
             } catch (e: Exception) {
                 // The file was staged but closing or reading it failed afterwards: nothing may keep it.
                 discardStaged(result)
-                _state.update { it.copy(busy = false, message = uiText(Res.string.data_read_failed_reason, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))) }
+                _state.update { it.copy(working = null, message = importProblem(uiText(Res.string.data_read_failed_reason, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error))))) }
                 return@launch
             }
             when (val r = result) {
@@ -355,7 +421,7 @@ class DataViewModel(
                     val doc = prepared.document
                     _state.update {
                         it.copy(
-                            busy = false,
+                            working = null,
                             pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed, unknown),
                         )
                     }
@@ -369,9 +435,9 @@ class DataViewModel(
                     } else {
                         uiText(Res.string.data_read_failed_reason, e.reasonText(uiText(Res.string.data_database_error)))
                     }
-                    _state.update { it.copy(busy = false, pendingImport = null, message = message) }
+                    _state.update { it.copy(working = null, pendingImport = null, message = importProblem(message)) }
                 }
-                else -> _state.update { it.copy(busy = false, message = uiText(Res.string.data_read_failed)) }
+                else -> _state.update { it.copy(working = null, message = importProblem(uiText(Res.string.data_read_failed))) }
             }
         }
     }
@@ -403,7 +469,7 @@ class DataViewModel(
     fun confirmImport() {
         val prepared = pending ?: return
         pending = null
-        _state.update { it.copy(busy = true, committing = true, pendingImport = null, message = null) }
+        _state.update { it.copy(working = DataCard.Import, committing = true, pendingImport = null, message = null) }
         viewModelScope.launch {
             // From here the transfer owns the staging: a failed commit cleans up after itself.
             when (val result = transfer.commitImport(prepared)) {
@@ -416,13 +482,13 @@ class DataViewModel(
                     } catch (e: Exception) {
                         false
                     }
-                    _state.update { it.copy(busy = false, committing = false, imported = true, importPhotosPending = photosPending) }
+                    _state.update { it.copy(working = null, committing = false, imported = true, importPhotosPending = photosPending) }
                 }
                 is DataResult.Error -> _state.update {
                     it.copy(
-                        busy = false,
+                        working = null,
                         committing = false,
-                        message = uiText(Res.string.data_import_failed, result.throwable.reasonText(uiText(Res.string.data_database_error))),
+                        message = importProblem(uiText(Res.string.data_import_failed, result.throwable.reasonText(uiText(Res.string.data_database_error)))),
                     )
                 }
                 DataResult.Loading -> Unit

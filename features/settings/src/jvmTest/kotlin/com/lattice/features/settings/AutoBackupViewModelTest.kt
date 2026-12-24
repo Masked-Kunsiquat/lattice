@@ -7,6 +7,7 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.time.FixedAppClock
 import kotlinx.coroutines.Dispatchers
+import com.lattice.core.ui.components.StatusKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -149,5 +150,72 @@ class AutoBackupViewModelTest {
         model.recheckBackupHealth()
         assertEquals("No automatic backup yet.", model.autoBackup.value.stoppedMessage.english())
         model.viewModelScope.cancel()
+    }
+    private fun statusFor(setup: FakeAutoBackupSettings.() -> Unit): Pair<StatusKind?, String?>? {
+        val stored = FakeAutoBackupSettings().apply(setup)
+        val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, stored, PhotoRecoveryStatus { false })
+        return model.autoBackup.value.status?.let { it.kind to it.text.english() }.also { model.viewModelScope.cancel() }
+    }
+
+    @Test fun recentFailureAfterTheLastBackup() {
+        settings.simulateFolder("content://tree/backups", Instant.parse("2026-11-01T00:00:00Z"))
+        settings.simulateBackup(Instant.parse("2026-12-04T03:30:00Z"))
+        settings.simulateFailure(Instant.parse("2026-12-04T12:00:00Z"))
+        assertEquals(Instant.parse("2026-12-04T12:00:00Z"), vm.autoBackup.value.recentFailure)
+    }
+
+    @Test fun noRecentFailureBeforeTheLastBackup() {
+        settings.simulateFolder("content://tree/backups", Instant.parse("2026-11-01T00:00:00Z"))
+        settings.simulateFailure(Instant.parse("2026-12-03T12:00:00Z"))
+        settings.simulateBackup(Instant.parse("2026-12-04T03:30:00Z"))
+        assertNull(vm.autoBackup.value.recentFailure)
+    }
+
+    /** The stopped message already names the last failed try: the failure is not said twice. */
+    @Test fun recentFailureIsNullWhenStopped() {
+        settings.simulateFolder("content://tree/backups", Instant.parse("2026-11-01T00:00:00Z"))
+        settings.simulateBackup(Instant.parse("2026-11-30T03:30:00Z"))
+        settings.simulateFailure(Instant.parse("2026-12-04T12:00:00Z"))
+        assertNull(vm.autoBackup.value.recentFailure)
+        assertEquals(StatusKind.Problem, vm.autoBackup.value.status?.kind)
+    }
+
+    @Test fun aFailureWithNoBackupYetIsRecent() {
+        settings.simulateFolder("content://tree/backups", Instant.parse("2026-12-04T00:00:00Z"))
+        settings.simulateFailure(Instant.parse("2026-12-04T12:00:00Z"))
+        assertEquals(Instant.parse("2026-12-04T12:00:00Z"), vm.autoBackup.value.recentFailure)
+        assertEquals(
+            StatusKind.Attention to "Last backup: none yet. The last try failed on 2026-12-04.",
+            vm.autoBackup.value.status?.let { it.kind to it.text.english() },
+        )
+    }
+
+    /** #171: the seven states, the first that applies, as on the Settings home. */
+    @Test fun theStatusPerState() {
+        val longAgo = Instant.parse("2026-11-01T00:00:00Z")
+        assertNull(statusFor { failReads = true })
+        assertNull(statusFor { })
+        assertEquals(StatusKind.Problem to "Backup folder no longer available \u2014 choose it again", statusFor { simulateLost() })
+        assertEquals(
+            StatusKind.Problem to "Automatic backups have stopped. Last backup: 2026-11-29 21:30.",
+            statusFor { simulateFolder("content://tree/b", longAgo); simulateBackup(Instant.parse("2026-11-30T03:30:00Z")) },
+        )
+        assertEquals(
+            StatusKind.Attention to "Last backup: 2026-12-03 21:30. The last try failed on 2026-12-04.",
+            statusFor {
+                simulateFolder("content://tree/b", longAgo)
+                simulateBackup(Instant.parse("2026-12-04T03:30:00Z"))
+                simulateFailure(Instant.parse("2026-12-04T12:00:00Z"))
+            },
+        )
+        assertEquals(
+            StatusKind.Attention to "Last backup: 2026-12-03 21:30 \u00b7 3 photos couldn't be included",
+            statusFor { simulateFolder("content://tree/b", longAgo); simulateBackup(Instant.parse("2026-12-04T03:30:00Z")); simulateLeftOut(3) },
+        )
+        assertEquals(
+            StatusKind.Good to "Last backup: 2026-12-03 21:30",
+            statusFor { simulateFolder("content://tree/b", longAgo); simulateBackup(Instant.parse("2026-12-04T03:30:00Z")) },
+        )
+        assertEquals(null to "Last backup: none yet", statusFor { simulateFolder("content://tree/b", Instant.parse("2026-12-04T00:00:00Z")) })
     }
 }

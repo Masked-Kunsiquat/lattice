@@ -195,7 +195,7 @@ fun DataScreen(
             state.message?.let { message ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(message.text(), style = MaterialTheme.typography.bodyMedium)
+                        Text(message.text.text(), style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = viewModel::clearMessage) { Text(stringResource(Res.string.ok)) }
                     }
                 }
