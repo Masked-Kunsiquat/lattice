@@ -42,6 +42,7 @@ import com.lattice.features.journal.leavePhotoViewer
 import com.lattice.features.journal.openPhotoViewer
 import com.lattice.features.journal.onEditorDeleted
 import com.lattice.features.journal.onEditorSaved
+import com.lattice.features.journal.openEditor
 import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.PhotoPicker
 import com.lattice.features.journal.timelineScreen
@@ -169,7 +170,7 @@ fun App(
                         onBack = { navController.leaveMoreFilters() },
                     )
                     entryScreen(
-                        onEdit = { navController.navigate(EntryEditorDestination(it)) },
+                        onEdit = { id, kind -> navController.openEditor(id, kind) },
                         onOpenPerson = { navController.navigate(PersonDestination(it)) },
                         onOpenPhoto = { id, index -> navController.openPhotoViewer(id, index) },
                         onBack = { navController.popBackStack() },
@@ -183,9 +184,12 @@ fun App(
                         onDeleted = { navController.onEditorDeleted(it) },
                         notifications = notifications,
                     )
+                    // An edit's save returns to its read view (asking it to suggest once); its delete leaves that too.
                     checkInScreen(
                         onDone = { navController.popBackStack() },
                         onOpenPeople = { navController.navigate(PeopleDestination) },
+                        onEdited = { navController.onEditorSaved(it, wasNew = false) },
+                        onDeleted = { navController.onEditorDeleted(it) },
                         notifications = notifications,
                     )
                     peopleGraph(

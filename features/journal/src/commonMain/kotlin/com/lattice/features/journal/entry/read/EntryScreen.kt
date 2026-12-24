@@ -105,7 +105,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The read view of entry [id]. [suggest] comes from the route; [suggestAgain] is set by the editor
  * after an edit is saved and cleared through [onSuggestAgainHandled]. Leaves via [onBack] when the
- * entry is gone (deleted in the editor). [onOpenPhoto] opens the viewer at a photo's index.
+ * entry is gone (deleted in the editor). [onEdit] gets the entry's kind: a check-in is edited in the check-in screen. [onOpenPhoto] opens the viewer at a photo's index.
  */
 @Composable
 fun EntryScreen(
@@ -113,7 +113,7 @@ fun EntryScreen(
     suggest: Boolean,
     suggestAgain: Boolean,
     onSuggestAgainHandled: () -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (EntryKind) -> Unit,
     onOpenPerson: (Long) -> Unit,
     onOpenPhoto: (index: Int) -> Unit,
     onBack: () -> Unit,
@@ -146,7 +146,8 @@ fun EntryScreen(
     EntryContent(
         state = state,
         onBack = onBack,
-        onEdit = onEdit,
+        // ✎ is enabled only once the entry is shown, so its kind is known.
+        onEdit = { state.entry?.kind?.let(onEdit) },
         onOpenPerson = onOpenPerson,
         onOpenPhoto = onOpenPhoto,
         onSaveTo = viewModel::saveTo,

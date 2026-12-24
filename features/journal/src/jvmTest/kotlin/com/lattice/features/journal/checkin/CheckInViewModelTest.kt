@@ -386,6 +386,19 @@ class CheckInViewModelTest {
         assertEquals(listOf(2.0, 1.0), counts)
     }
 
+    /** CodeRabbit on #181: before the first emission the chips are live, so the state starts in the clock's zone. */
+    @Test fun theStateStartsInTheClocksZone() {
+        val berlin = TimeZone.of("Europe/Berlin")
+        val zoned = object : AppClock {
+            override fun now() = Instant.parse("2026-12-03T10:00:00Z")
+            override fun timeZone() = berlin
+        }
+        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), zoned, SaveMoments(journal, InMemoryReminderSettings(), zoned))
+            .also { vms.track(it) }
+        // Nothing collects it yet: this is the initial value the screen's first frame shows.
+        assertEquals(berlin, c.state.value.zone)
+    }
+
     @Test fun todaySoFarTurnsOverAtMidnightWhileOpen() {
         val late = object : AppClock {
             var at = Instant.parse("2026-12-03T23:59:59.800Z")
@@ -648,5 +661,48 @@ class CheckInViewModelTest {
         await { people.setArchived(dana, true) }
         val st = until { s -> s.people.none { it.id == dana } }
         assertEquals(listOf("Ari", "Bea", "Cora"), st.people.map { it.name })
+    }
+
+    /** A new check-in moved to yesterday evening lands there (#162); a restored marker carries its time and finds it. */
+    @Test fun aNewCheckInMovedToYesterdayLandsThere() {
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.board.isNotEmpty() } }
+        val at = Instant.parse("2026-12-03T19:30:00Z")
+        first.selectFace(Face.GOOD)
+        first.setNote("late")
+        first.setOccurredAt(at)
+        assertTrue(await { first.state.first { it.occurredAt == at } }.hasExtras(), "a moved time asks before discarding")
+        first.save()
+        val saved = await { first.state.first { it.saved } }
+        assertEquals(LocalDateTime(2026, 12, 3, 19, 30), saved.moment?.at)
+        val item = onlyItem()
+        assertEquals(at, item.occurredAt)
+        assertEquals(kotlinx.datetime.LocalDate(2026, 12, 3), item.localDate)
+        assertEquals(at.toEpochMilliseconds(), SaveMarker.decode(handle.get<String>("checkin_saving"))?.occurredAtMs)
+
+        val second = checkIn(SavedStateHandle(mapOf("checkin_saving" to handle.get<String>("checkin_saving")!!)))
+        assertTrue(await { second.state.first { it.saved } }.saved)
+        assertEquals(1, await { journal.timeline().first() }.size)
+    }
+
+    @Test fun aNewCheckInLeftOnTheClockSavesAtSaveTime() {
+        vm.selectFace(Face.GOOD)
+        assertNull(until { it.canSave }.occurredAt)
+        vm.save()
+        until { it.saved }
+        assertEquals(clock.now(), onlyItem().occurredAt)
+    }
+
+    @Test fun todaySoFarIsHiddenForAnotherDay() {
+        loaded()
+        val coffee = trackerId("coffee")
+        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
+        until { it.earlierToday.isNotEmpty() }
+        vm.setOccurredAt(clock.now() - kotlin.time.Duration.parse("1d"))
+        until { it.occurredAt != null && it.earlierToday.isEmpty() }
+        // Still today, three hours earlier: the line comes back.
+        vm.setOccurredAt(clock.now() - kotlin.time.Duration.parse("3h"))
+        until { it.earlierToday.isNotEmpty() }
     }
 }

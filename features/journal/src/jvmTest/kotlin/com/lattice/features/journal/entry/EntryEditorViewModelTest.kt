@@ -14,8 +14,6 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.model.CheckInDraft
-import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
@@ -267,33 +265,6 @@ class EntryEditorViewModelTest {
         assertEquals(0, await { people.people().first().size })
     }
 
-    @Test fun editingCheckInKeepsTaps() {
-        val walk = await { trackers.all().first().single { it.tag == "walk" }.id }
-        val id = (await {
-            journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(walk, null)), emptyList(), "first"))
-        } as DataResult.Success).data
-        vm.load(id)
-        val loaded = until { it.loaded }
-        assertTrue(loaded.isCheckIn)
-        assertEquals("first", loaded.text)
-        assertEquals(listOf("walk"), loaded.trackers.map { it.tag })
-        vm.setText("second")
-        vm.save()
-        until { it.saved }
-        val item = await { journal.item(id).first() }!!
-        assertEquals("second", item.text)
-        assertEquals(listOf("walk"), item.trackers.map { it.tag })
-        assertEquals(Mood(0.5, null), item.mood)
-    }
-
-    @Test fun checkInMoodCannotBeCleared() {
-        val id = (await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "")) } as DataResult.Success).data
-        vm.load(id)
-        until { it.loaded }
-        vm.clearMood()
-        assertNotNull(vm.state.value.mood)
-    }
-
     @Test fun backDatingMovesTheEntryToThatDay() {
         vm.load(null)
         until { it.loaded }
@@ -336,8 +307,8 @@ class EntryEditorViewModelTest {
         assertTrue(vm.state.value.isDirty)
     }
 
-    @Test fun editingCheckInNoteMakesDirtyAndRevertingClears() {
-        val id = (await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "original")) } as DataResult.Success).data
+    @Test fun editingTheTextMakesDirtyAndRevertingClears() {
+        val id = (await { journal.saveEntry(null, EntryDraft("original", Mood(0.5, null), now)) } as DataResult.Success).data
         vm.load(id)
         until { it.loaded }
         assertFalse(vm.state.value.isDirty)

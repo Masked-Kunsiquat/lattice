@@ -148,18 +148,16 @@
     <string name="discard_text">Your changes to this entry haven't been saved.</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
-    <string name="editor_edit_check_in">Edit check-in</string>
     <string name="editor_new_entry">New entry</string>
     <string name="editor_edit_entry">Edit entry</string>
     <string name="delete">Delete</string>
     <string name="note">Note</string>
     <string name="editor_token_hint">@person  #tracker(value)  +context  ~place</string>
-    <string name="editor_tracked">Tracked</string>
-    <string name="editor_with">With %1$s</string>
     <string name="more_options">More options</string>
     <string name="editor_shows_as">Shows as:</string>
     <string name="editor_mood_optional">Mood (optional)</string>
     <string name="delete_entry_title">Delete this entry?</string>
+    <string name="delete_check_in_title">Delete this check-in?</string>
     <string name="cant_be_undone">This can't be undone.</string>
     <string name="add_people_title">Add people?</string>
     <string name="add_people_text">These names aren't in your people yet.</string>
@@ -169,7 +167,6 @@
     <string name="checkin_today_so_far">Today so far: %1$s</string>
     <string name="checkin_who_with">Who were you with?</string>
     <string name="checkin_close">Close</string>
-    <string name="checkin_time">Today · %1$s</string>
     <string name="checkin_energy_optional">Energy · optional</string>
     <string name="checkin_form_pane">Check-in details</string>
     <string name="checkin_trackers_title">What did today hold?</string>

@@ -46,7 +46,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -60,7 +59,6 @@ import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.ConfirmDialog
-import com.lattice.core.ui.components.FormHeader
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.PinnedSaveBar
@@ -68,7 +66,6 @@ import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.TrackerTile
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.platform.reducedMotion
-import com.lattice.core.ui.text.loggedWhen
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.core.ui.components.peopleMatching
@@ -76,10 +73,19 @@ import com.lattice.features.journal.moment.MomentOverlay
 import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.PhotoRow
 import com.lattice.features.journal.photos.ReceivePickedPhotos
-import com.lattice.features.journal.entry.formatTime
 import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.checkin_close
+import com.lattice.features.journal.resources.cant_be_undone
+import com.lattice.features.journal.resources.delete
+import com.lattice.features.journal.resources.delete_check_in_title
+import com.lattice.features.journal.resources.discard
+import com.lattice.features.journal.resources.discard_text
+import com.lattice.features.journal.resources.discard_title
+import com.lattice.features.journal.resources.keep_editing
+import com.lattice.features.journal.entry.EntryFormHeader
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 import com.lattice.features.journal.resources.checkin_discard
 import com.lattice.features.journal.resources.checkin_discard_text
 import com.lattice.features.journal.resources.checkin_discard_title
@@ -93,7 +99,6 @@ import com.lattice.features.journal.resources.checkin_people_search
 import com.lattice.features.journal.resources.checkin_search_hint
 import com.lattice.features.journal.resources.checkin_search_prompt
 import com.lattice.features.journal.resources.checkin_someone_else
-import com.lattice.features.journal.resources.checkin_time
 import com.lattice.features.journal.resources.checkin_today_so_far
 import com.lattice.features.journal.resources.checkin_trackers_more
 import com.lattice.features.journal.resources.checkin_trackers_title
@@ -119,6 +124,9 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The check-in screen. A face from the timeline or shortcut opens the full form immediately; a
  * restored draft also keeps its face. [onDone] runs after a save moment or a confirmed close.
+ * With [entryId] it edits that check-in (#162; the view model reads the same id from the route):
+ * [onEdited] runs after its save (no save moment), [onDeleted] after its delete, [onDone] on a close
+ * or when it no longer exists.
  */
 @Composable
 fun CheckInScreen(
@@ -127,6 +135,9 @@ fun CheckInScreen(
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
     withPerson: Long? = null,
+    entryId: Long? = null,
+    onEdited: (Long) -> Unit = { onDone() },
+    onDeleted: (Long) -> Unit = { onDone() },
     notifications: NotificationAccess? = null,
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
@@ -148,9 +159,14 @@ fun CheckInScreen(
             viewModel.selectFace(face)
         }
     }
-    // A save this form made plays its moment first (#125); a restored one closes at once.
-    LaunchedEffect(state.saved, state.moment) {
-        if (state.saved && state.moment == null) onDone()
+    // A save this form made plays its moment first (#125); a restored one, or an edit's, closes at once.
+    LaunchedEffect(state.saved, state.moment, state.deleted, state.notFound) {
+        when {
+            state.deleted && entryId != null -> onDeleted(entryId)
+            state.notFound -> onDone()
+            state.saved && state.editing && entryId != null -> onEdited(entryId)
+            state.saved && state.moment == null -> onDone()
+        }
     }
 
     CheckInContent(
@@ -171,6 +187,8 @@ fun CheckInScreen(
         onSave = viewModel::save,
         onClose = onDone,
         onOpenPeople = onOpenPeople,
+        onOccurredAt = viewModel::setOccurredAt,
+        onDelete = viewModel::delete,
         // Under the moment, the form is out of TalkBack's reach.
         modifier = if (state.moment != null) modifier.clearAndSetSemantics { } else modifier,
     )
@@ -179,9 +197,13 @@ fun CheckInScreen(
     }
 }
 
-/** Anything beyond the face: leaving then asks first (Close and system Back). */
+/** Leaving asks first: an edit when it differs from what was read, a new check-in when it holds anything beyond the face. */
+internal fun CheckInUiState.guardsLeaving(): Boolean =
+    !saved && !deleted && moment == null && (if (editing) changed else hasExtras())
+
+/** Anything beyond the face (a moved time included): leaving a new check-in then asks first (Close and system Back). */
 internal fun CheckInUiState.hasExtras(): Boolean =
-    energy != null || addingPhotos || board.any { it.active || it.count > 0 || it.value != null } ||
+    occurredAt != null || energy != null || addingPhotos || board.any { it.active || it.count > 0 || it.value != null } ||
         people.any { it.selected && !(it.id == seededWith && it.mode == null) } || note.isNotBlank() || photos.isNotEmpty()
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -205,40 +227,46 @@ internal fun CheckInContent(
     onClose: () -> Unit,
     onOpenPeople: () -> Unit,
     modifier: Modifier = Modifier,
+    onOccurredAt: (Instant) -> Unit = {},
+    onDelete: () -> Unit = {},
 ) {
     var showDiscard by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showPeopleSearch by rememberSaveable { mutableStateOf(false) }
     var searchText by rememberSaveable { mutableStateOf("") }
     var trackersExpanded by rememberSaveable { mutableStateOf(false) }
     var valueTrackerOpen by rememberSaveable { mutableStateOf<Long?>(null) }
 
     fun requestClose() {
-        if (state.hasExtras()) showDiscard = true else onClose()
+        if (state.guardsLeaving()) showDiscard = true else onClose()
     }
 
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = state.hasExtras() && state.moment == null && !state.saved,
+        isBackEnabled = state.guardsLeaving(),
         onBackCompleted = { showDiscard = true },
     )
 
     Column(
         modifier = modifier.fillMaxSize().imePadding(),
     ) {
-        FormHeader(
+        // The chips show the chosen time, or now while a new check-in follows the clock.
+        EntryFormHeader(
             closeText = stringResource(Res.string.checkin_close),
             onClose = ::requestClose,
-            closeModifier = Modifier.testTag("checkin-close"),
-        ) {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(loggedWhen(now, today), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
-                Text(stringResource(Res.string.checkin_time, formatTime(now.hour, now.minute)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+            local = state.occurredAt?.toLocalDateTime(state.zone) ?: now,
+            zone = state.zone,
+            today = today,
+            timeEnabled = state.timeEditable,
+            onOccurredAt = onOccurredAt,
+            onDelete = if (state.editing) ({ confirmDelete = true }) else null,
+            tagPrefix = "checkin",
+        )
 
         val reduced = reducedMotion()
         AnimatedContent(
-            targetState = state.face != null,
+            // An edit always shows the whole page (its face comes with the read).
+            targetState = state.face != null || state.editing,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             transitionSpec = {
                 if (reduced) EnterTransition.None togetherWith ExitTransition.None
@@ -293,14 +321,36 @@ internal fun CheckInContent(
         )
     }
 
-    if (showDiscard) {
+    // A prompt opened while a save ran has nothing left to discard once the save lands (or the check-in is gone).
+    if (showDiscard && !state.saved && !state.deleted) {
+        if (state.editing) {
+            ConfirmDialog(
+                title = stringResource(Res.string.discard_title),
+                text = stringResource(Res.string.discard_text),
+                confirmText = stringResource(Res.string.discard),
+                dismissText = stringResource(Res.string.keep_editing),
+                onConfirm = { showDiscard = false; onClose() },
+                onDismiss = { showDiscard = false },
+            )
+        } else {
+            ConfirmDialog(
+                title = stringResource(Res.string.checkin_discard_title),
+                text = stringResource(Res.string.checkin_discard_text),
+                confirmText = stringResource(Res.string.checkin_discard),
+                dismissText = stringResource(Res.string.checkin_keep_editing),
+                onConfirm = { showDiscard = false; onClose() },
+                onDismiss = { showDiscard = false },
+            )
+        }
+    }
+
+    if (confirmDelete) {
         ConfirmDialog(
-            title = stringResource(Res.string.checkin_discard_title),
-            text = stringResource(Res.string.checkin_discard_text),
-            confirmText = stringResource(Res.string.checkin_discard),
-            dismissText = stringResource(Res.string.checkin_keep_editing),
-            onConfirm = { showDiscard = false; onClose() },
-            onDismiss = { showDiscard = false },
+            title = stringResource(Res.string.delete_check_in_title),
+            text = stringResource(Res.string.cant_be_undone),
+            confirmText = stringResource(Res.string.delete),
+            onConfirm = { confirmDelete = false; onDelete() },
+            onDismiss = { confirmDelete = false },
         )
     }
 
@@ -366,9 +416,11 @@ private fun CheckInForm(
         }
         if (state.board.isNotEmpty()) {
             item(key = "trackers") {
-                // A tracker past the first 7 that already holds a tap (a restored draft) opens the rest.
-                val showAll = trackersExpanded || state.board.size <= TRACKERS_SHOWN ||
-                    state.board.drop(TRACKERS_SHOWN).any { it.active || it.count > 0 || it.value != null }
+                // A tracker past the first 7 that already holds a tap (a restored draft, an edit's off-board
+                // tile) opens the rest, and they stay open when that tap is undone.
+                val hiddenHoldsTap = state.board.drop(TRACKERS_SHOWN).any { it.active || it.count > 0 || it.value != null }
+                LaunchedEffect(hiddenHoldsTap) { if (hiddenHoldsTap && !trackersExpanded) onToggleTrackersExpanded() }
+                val showAll = trackersExpanded || state.board.size <= TRACKERS_SHOWN || hiddenHoldsTap
                 val visible = if (showAll) state.board else state.board.take(TRACKERS_SHOWN)
                 SectionCard(title = stringResource(Res.string.checkin_trackers_title)) {
                     if (state.earlierToday.isNotEmpty()) {

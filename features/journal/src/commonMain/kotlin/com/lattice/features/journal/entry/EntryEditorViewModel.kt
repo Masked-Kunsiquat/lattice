@@ -10,11 +10,9 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.EntryDraft
-import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoStore
-import com.lattice.core.data.model.TrackerUse
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.AppClock
@@ -52,15 +50,11 @@ data class EntryEditorUiState(
     val loaded: Boolean = false,
     val notFound: Boolean = false,
     val isNew: Boolean = true,
-    /** A check-in keeps its mood (it can change but not be cleared) and shows taps and "with" read-only. */
-    val isCheckIn: Boolean = false,
     val text: String = "",
     val mood: Mood? = null,
     val occurredAt: Instant = Instant.fromEpochMilliseconds(0),
     /** The clock's zone, for showing and editing [occurredAt]. */
     val zone: TimeZone = TimeZone.UTC,
-    val trackers: List<TrackerUse> = emptyList(),
-    val withPeople: List<PersonRef> = emptyList(),
     /** The draft's photos in order. */
     val photos: List<PhotoRef> = emptyList(),
     /** True while picked photos are being read and stored. */
@@ -209,13 +203,10 @@ class EntryEditorViewModel(
                     it.copy(
                         loaded = true,
                         isNew = false,
-                        isCheckIn = item.kind == EntryKind.CHECKIN,
                         text = draft?.text ?: item.text,
                         mood = if (draft != null) draft.mood else item.mood,
                         occurredAt = draft?.occurredAt ?: item.occurredAt,
                         zone = clock.timeZone(),
-                        trackers = item.trackers,
-                        withPeople = item.withPeople,
                         photos = staged ?: item.photos,
                         baseline = EditorBaseline(item.text, item.mood, item.occurredAt, item.photos),
                     )
@@ -230,8 +221,7 @@ class EntryEditorViewModel(
 
     fun setMood(mood: Mood) = edit { it.copy(mood = mood) }
 
-    /** No-op for a check-in: it always has a mood. */
-    fun clearMood() = edit { if (it.isCheckIn) it else it.copy(mood = null) }
+    fun clearMood() = edit { it.copy(mood = null) }
 
     fun setOccurredAt(at: Instant) = edit { it.copy(occurredAt = at) }
 

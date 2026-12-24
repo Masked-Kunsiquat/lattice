@@ -10,6 +10,7 @@ import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.navOptions
 import androidx.navigation.toRoute
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.features.journal.checkin.CheckInScreen
@@ -32,7 +33,8 @@ object TimelineDestination
 private const val TEXT_MARK = "~"
 
 /**
- * The entry editor; [id] null writes a new entry, otherwise it edits (entry or check-in). A new entry can start
+ * The entry editor; [id] null writes a new entry, otherwise it edits one (a check-in is edited in the
+ * check-in screen, #162: see [openEditor]). A new entry can start
  * from [text] and [face] (the timeline composer's open button); both are ignored for an existing entry.
  */
 @Serializable
@@ -79,8 +81,8 @@ fun NavController.onEditorSaved(id: Long, wasNew: Boolean) {
 }
 
 /**
- * Leaves the editor after entry [id] was deleted. If that entry's read view is right under it,
- * both go in one step, so the read view of a deleted entry never shows.
+ * Leaves the editor, or a check-in's edit, after entry [id] was deleted. If that entry's read view is
+ * right under it, both go in one step, so the read view of a deleted entry never shows.
  */
 fun NavController.onEditorDeleted(id: Long) {
     val under = previousBackStackEntry
@@ -88,17 +90,35 @@ fun NavController.onEditorDeleted(id: Long) {
     if (readViewOfIt) popBackStack<EntryDestination>(inclusive = true) else popBackStack()
 }
 
-/** The check-in screen; [face] preselects a mood and [withPerson] opens it with that person marked "with" (from Today). */
+/**
+ * The check-in screen; [face] preselects a mood and [withPerson] opens it with that person marked "with"
+ * (from Today). With [entryId] it edits that saved check-in (#162); its view model reads the id as `entryId`.
+ */
 @Serializable
-data class CheckInDestination(val face: Face? = null, val withPerson: Long? = null)
+data class CheckInDestination(val face: Face? = null, val withPerson: Long? = null, val entryId: Long? = null)
 
-/** A check-in already on top wins: a second request (shortcut, face tap) is ignored, so the form in progress is kept. */
-fun shouldNavigateToCheckIn(checkInOnTop: Boolean): Boolean = !checkInOnTop
+/**
+ * A new check-in already on top wins: a second request (shortcut, face tap) is ignored, so the form in
+ * progress is kept. An edit on top does not: the new check-in opens over it (never onto an old check-in's form).
+ */
+fun shouldNavigateToCheckIn(newCheckInOnTop: Boolean): Boolean = !newCheckInOnTop
 
-/** Opens the check-in, unless one is already on top (then it does nothing). */
+/**
+ * Opens a new check-in, unless one is already on top (then it does nothing). Over a check-in's edit it
+ * opens on top without [navOptions]' single-top, which would reuse the edit's back-stack entry and form;
+ * the edit stays underneath and comes back when the new one closes.
+ */
 fun NavController.navigateToCheckIn(face: Face? = null, withPerson: Long? = null, navOptions: NavOptions = checkInNavOptions()) {
-    val onTop = currentBackStackEntry?.destination?.hasRoute<CheckInDestination>() == true
-    if (shouldNavigateToCheckIn(onTop)) navigate(CheckInDestination(face, withPerson), navOptions)
+    val top = currentBackStackEntry
+    val checkInOnTop = top?.destination?.hasRoute<CheckInDestination>() == true
+    val newCheckInOnTop = checkInOnTop && top.toRoute<CheckInDestination>().entryId == null
+    if (!shouldNavigateToCheckIn(newCheckInOnTop)) return
+    navigate(CheckInDestination(face, withPerson), if (checkInOnTop) navOptions { } else navOptions)
+}
+
+/** ✎ on a read view: a check-in opens in the check-in screen (#162), any other entry in the editor. */
+fun NavController.openEditor(id: Long, kind: EntryKind) {
+    if (kind == EntryKind.CHECKIN) navigate(CheckInDestination(entryId = id)) else navigate(EntryEditorDestination(id))
 }
 
 /** The default options for opening a check-in: single-top. */
@@ -201,11 +221,11 @@ fun NavGraphBuilder.entryEditorScreen(
 }
 
 /**
- * The read view; [onEdit] opens the editor for the entry, [onOpenPerson] a person's page,
- * [onOpenPhoto] the photo viewer at one of the entry's photos.
+ * The read view; [onEdit] gets the entry's id and kind (see [openEditor]), [onOpenPerson] opens a
+ * person's page, [onOpenPhoto] the photo viewer at one of the entry's photos.
  */
 fun NavGraphBuilder.entryScreen(
-    onEdit: (Long) -> Unit,
+    onEdit: (id: Long, kind: EntryKind) -> Unit,
     onOpenPerson: (Long) -> Unit,
     onOpenPhoto: (entryId: Long, index: Int) -> Unit,
     onBack: () -> Unit,
@@ -219,7 +239,7 @@ fun NavGraphBuilder.entryScreen(
             suggest = route.suggest,
             suggestAgain = suggestAgain,
             onSuggestAgainHandled = { entry.savedStateHandle[SUGGEST_KEY] = false },
-            onEdit = { onEdit(route.id) },
+            onEdit = { kind -> onEdit(route.id, kind) },
             onOpenPerson = onOpenPerson,
             // A double tap on a photo must not open a second viewer: the first tap's navigation
             // takes the read view out of RESUMED at once, so the second is dropped.
@@ -255,10 +275,15 @@ fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
     }
 }
 
-/** [notifications] is what the save moment's reminder offer asks for access with (#125). */
+/**
+ * [notifications] is what the save moment's reminder offer asks for access with (#125). An edit's save
+ * calls [onEdited] and its delete [onDeleted], each with the check-in's id (#162).
+ */
 fun NavGraphBuilder.checkInScreen(
     onDone: () -> Unit,
     onOpenPeople: () -> Unit,
+    onEdited: (id: Long) -> Unit = { onDone() },
+    onDeleted: (id: Long) -> Unit = { onDone() },
     notifications: NotificationAccess? = null,
 ) {
     composable<CheckInDestination> { entry ->
@@ -266,6 +291,9 @@ fun NavGraphBuilder.checkInScreen(
         CheckInScreen(
             face = route.face,
             withPerson = route.withPerson,
+            entryId = route.entryId,
+            onEdited = onEdited,
+            onDeleted = onDeleted,
             onDone = onDone,
             onOpenPeople = onOpenPeople,
             notifications = notifications,

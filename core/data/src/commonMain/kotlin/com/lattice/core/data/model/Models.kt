@@ -10,12 +10,21 @@ import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /**
- * A new check-in: the mood, the board taps, the explicit "with" people and an optional note.
- * [photos] null means none (a new check-in has no current photos to keep).
+ * A check-in as its form holds it: the mood, the taps, the explicit "with" people and an optional note.
+ * [photos] null means none for a new check-in and keeps the current photos in an update; a list
+ * (empty included) replaces them. [occurredAt] null is now for a new check-in and keeps the stored
+ * time in an update.
  */
-data class CheckInDraft(val mood: Mood, val taps: List<TrackerTap>, val with: List<WithPerson>, val note: String, val photos: List<PhotoRef>? = null)
+data class CheckInDraft(
+    val mood: Mood,
+    val taps: List<TrackerTap>,
+    val with: List<WithPerson>,
+    val note: String,
+    val photos: List<PhotoRef>? = null,
+    val occurredAt: Instant? = null,
+)
 
-/** One tap on a board tracker; [value] is null for toggles. */
+/** One tap on a tracker; [value] is null for toggles. */
 data class TrackerTap(val trackerId: Long, val value: Double?)
 
 /** An explicit "with" tap: the only thing that writes contact. */
