@@ -32,6 +32,36 @@
    "No, there is no time for another person's plan"
   ],
   [
+   "split_travel",
+   "Is another person going on a trip or moving away soon?",
+   "Yes, someone else is about to travel or move",
+   "No, nobody else is about to travel or move"
+  ],
+  [
+   "split_test",
+   "Does another person have an exam, interview or competition coming up?",
+   "Yes, someone else will be tested soon",
+   "No, nobody else will be tested soon"
+  ],
+  [
+   "split_start",
+   "Is another person about to start a new job, school or stage of life?",
+   "Yes, something new starts soon for someone else",
+   "No, nothing new starts soon for anyone else"
+  ],
+  [
+   "split_health",
+   "Does another person have an operation or medical appointment coming up?",
+   "Yes, someone else has one ahead",
+   "No, nobody else has one ahead"
+  ],
+  [
+   "split_party",
+   "Is there an upcoming celebration, show or gathering for another person?",
+   "Yes, someone else has one coming up",
+   "No, there is none coming up for anyone else"
+  ],
+  [
    "gift_idea",
    "Could the writer get a present idea for someone from this?",
    "Yes, it points to a present someone would like",
