@@ -51,7 +51,7 @@ data class CheckInUiState(
     val board: List<BoardTracker> = emptyList(),
     /** What earlier entries today logged on the board's trackers, in board order. Display only. */
     val earlierToday: List<EarlierTracker> = emptyList(),
-    /** The 3 most recent non-archived people, plus any selected person beyond them. */
+    /** The 3 most recent non-archived people, plus anyone selected or picked beyond them, in repository order. */
     val people: List<PersonChip> = emptyList(),
     /** The person the check-in was opened with already marked "with" (from Today); that mark alone is not an extra. */
     val seededWith: Long? = null,

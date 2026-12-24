@@ -565,4 +565,87 @@ class CheckInViewModelTest {
         assertTrue(await { c.state.first { it.saved || it.error != null } }.saved)
         assertTrue(onlyItem().withPeople.isEmpty())
     }
+
+    /** Ari, Bea, Cora (the recent three) and Dana (beyond them), in repository order. */
+    private fun fourPeople(): List<Long> {
+        val ids = listOf("Ari", "Bea", "Cora", "Dana").map { name -> await { ok(people.create(name, name.lowercase())) } }
+        until { it.searchablePeople.size == 4 }
+        return ids
+    }
+
+    @Test fun aPersonPickedThroughSearchStaysOnTheChipsWhenUnmarked() {
+        val dana = fourPeople().last()
+        vm.pickPerson(dana)
+        until { s -> s.people.any { it.id == dana && it.selected } }
+        vm.toggleWith(dana)
+        val st = until { s -> s.people.any { it.id == dana && !it.selected } }
+        assertEquals(listOf("Ari", "Bea", "Cora", "Dana"), st.people.map { it.name })
+    }
+
+    @Test fun pickingSomeoneMarkedKeepsTheirMode() {
+        val dana = fourPeople().last()
+        vm.toggleWith(dana)
+        vm.setMode(dana, ContactMode.IN_PERSON)
+        until { s -> s.people.any { it.id == dana && it.mode == ContactMode.IN_PERSON } }
+        vm.pickPerson(dana)
+        val chip = until { s -> s.people.any { it.id == dana } }.people.single { it.id == dana }
+        assertTrue(chip.selected)
+        assertEquals(ContactMode.IN_PERSON, chip.mode)
+    }
+
+    @Test fun aPickedRecentPersonShowsOnce() {
+        val ari = fourPeople().first()
+        vm.pickPerson(ari)
+        vm.toggleWith(ari)
+        val st = until { s -> s.people.any { it.id == ari && !it.selected } }
+        assertEquals(listOf("Ari", "Bea", "Cora"), st.people.map { it.name })
+    }
+
+    @Test fun thePickedPeopleComeBackWithARestoredDraft() {
+        val dana = await { listOf("Ari", "Bea", "Cora", "Dana").map { ok(people.create(it, it.lowercase())) } }.last()
+        val handle = SavedStateHandle()
+        val first = checkIn(handle)
+        await { first.state.first { it.searchablePeople.size == 4 } }
+        first.selectFace(Face.GOOD)
+        first.pickPerson(dana)
+        first.toggleWith(dana)
+        awaitSaved(handle, "checkin_draft") { it?.contains("picked") == true }
+
+        val second = checkIn(handle)
+        val st = await { second.state.first { s -> s.searchablePeople.size == 4 } }
+        val chip = st.people.single { it.id == dana }
+        assertFalse(chip.selected)
+    }
+
+    @Test fun aDraftWithoutPickedRestores() {
+        val dana = await { listOf("Ari", "Bea", "Cora", "Dana").map { ok(people.create(it, it.lowercase())) } }.last()
+        // A draft as written before #160.
+        val handle = SavedStateHandle(mapOf("checkin_draft" to """{"face":"GOOD","with":[{"personId":$dana,"mode":null}],"note":"kept"}"""))
+        val c = checkIn(handle)
+        val st = await { c.state.first { s -> s.searchablePeople.size == 4 } }
+        assertEquals(Face.GOOD, st.face)
+        assertEquals("kept", st.note)
+        assertTrue(st.people.single { it.id == dana }.selected)
+    }
+
+    @Test fun anUnmarkedSeedStaysOnTheChips() {
+        val dana = await { listOf("Ari", "Bea", "Cora", "Dana").map { ok(people.create(it, it.lowercase())) } }.last()
+        val c = checkIn(SavedStateHandle())
+        c.seedWith(dana)
+        await { c.state.first { s -> s.people.any { it.id == dana && it.selected } } }
+        c.toggleWith(dana)
+        val st = await { c.state.first { s -> s.people.any { it.id == dana && !it.selected } } }
+        assertEquals(listOf("Ari", "Bea", "Cora", "Dana"), st.people.map { it.name })
+    }
+
+    @Test fun aPickedPersonArchivedLaterLeavesTheChips() {
+        val dana = fourPeople().last()
+        vm.selectFace(Face.GOOD)
+        vm.pickPerson(dana)
+        vm.toggleWith(dana)
+        until { s -> s.people.any { it.id == dana && !it.selected } }
+        await { people.setArchived(dana, true) }
+        val st = until { s -> s.people.none { it.id == dana } }
+        assertEquals(listOf("Ari", "Bea", "Cora"), st.people.map { it.name })
+    }
 }
