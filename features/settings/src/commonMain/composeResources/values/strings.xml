@@ -3,7 +3,8 @@
     <!-- Suggestions -->
     <string name="suggestions_title">Suggestions</string>
     <string name="suggestions_load_error">Couldn't read the suggestions setting.</string>
-    <string name="suggestions_switch">Suggest details from entries (Gemini Nano, on this phone)</string>
+    <string name="suggestions_switch">Suggest details</string>
+    <string name="suggestions_about">Finds likes, dates and other details in an entry, to save to a person's page. It runs on this phone with Gemini Nano; nothing leaves it.</string>
     <!-- Shared -->
     <string name="retry">Retry</string>
     <string name="try_again">Try again</string>

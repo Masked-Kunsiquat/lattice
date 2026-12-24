@@ -28,7 +28,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.StatusKind
+import com.lattice.core.ui.components.StatusLine
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.settings.resources.suggestions_about
 import com.lattice.core.ui.text.resolve
 import com.lattice.core.ui.text.text
 import com.lattice.features.settings.resources.Res
@@ -90,36 +95,46 @@ fun SuggestionsContent(
             return@SubPageScaffold
         }
         Column(
-            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
         ) {
-            // One toggleable row: the label and the switch are a single accessibility node.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(value = state.enabled, role = Role.Switch, onValueChange = actions::setEnabled)
-                    .testTag("suggestions-switch"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            SectionCard(title = null) {
+                // One toggleable row: the label and the switch are a single accessibility node.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = state.enabled, role = Role.Switch, onValueChange = actions::setEnabled)
+                        .testTag("suggestions-switch"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+                ) {
+                    Text(
+                        stringResource(Res.string.suggestions_switch),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = state.enabled, onCheckedChange = null)
+                }
                 Text(
-                    stringResource(Res.string.suggestions_switch),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(checked = state.enabled, onCheckedChange = null)
-            }
-            state.status?.let {
-                Text(
-                    it.text.text(),
+                    stringResource(Res.string.suggestions_about),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("nano-status"),
                 )
-                if (it is NanoStatus.Failed) {
-                    OutlinedButton(onClick = actions::retrySetup, modifier = Modifier.testTag("nano-retry")) { Text(stringResource(Res.string.try_again)) }
+                state.status?.let {
+                    StatusLine(it.kind, it.text.text(), Modifier.testTag("nano-status"))
+                    if (it is NanoStatus.Failed) {
+                        OutlinedButton(onClick = actions::retrySetup, modifier = Modifier.testTag("nano-retry")) { Text(stringResource(Res.string.try_again)) }
+                    }
                 }
             }
         }
     }
 }
+
+/** How a status line shows each Nano state: setting up is working, a phone without it needs attention. */
+private val NanoStatus.kind: StatusKind
+    get() = when (this) {
+        NanoStatus.Checking, is NanoStatus.Downloading -> StatusKind.Working
+        NanoStatus.Ready -> StatusKind.Good
+        NanoStatus.NotSupported -> StatusKind.Attention
+        is NanoStatus.Failed -> StatusKind.Problem
+    }
