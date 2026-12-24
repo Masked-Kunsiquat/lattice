@@ -1,13 +1,8 @@
 package com.lattice.features.settings
 
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.assertEquals
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -37,35 +32,44 @@ class BackupHealthTest {
     @Test fun unknownStartIsNotReported() =
         assertFalse(backupStopped(folder, null, null, now))
 
-    @Test fun aRecheckSeesTimePass() = runBlocking {
-        val settings = FakeAutoBackupSettings()
-        settings.simulateFolder(folder, now - 2.days)
-        val clock = MovableClock(now)
-        val recheck = MutableStateFlow(0)
-        val seen = mutableListOf<Boolean>()
-        val job = launch(Dispatchers.Unconfined) { backupStoppedFlow(settings, clock, recheck).collect { seen += it } }
-        clock.instant = now + 2.days
-        recheck.value++
-        job.cancel()
-        assertEquals(listOf(false, true), seen)
-    }
+    private val zone = TimeZone.of("America/New_York")
+    private fun summary(
+        folder: String? = this.folder,
+        lost: Boolean = false,
+        last: Instant? = null,
+        setAt: Instant? = now - 30.days,
+        failure: Instant? = null,
+        leftOut: Int = 0,
+    ) = backupSummary(folder, lost, last, setAt, failure, leftOut, now, zone)
 
-    @Test fun aFailedReadIsRetriedOnTheNextRecheck() = runBlocking {
-        val stored = FakeAutoBackupSettings()
-        stored.simulateFolder(folder, now - 4.days)
-        var reads = 0
-        // The first read fails, as a DataStore read can; later reads work.
-        val settings = object : AutoBackupSettings by stored {
-            override val folderUri: Flow<String?> = flow {
-                if (reads++ == 0) throw IllegalStateException("read failed")
-                emitAll(stored.folderUri)
-            }
-        }
-        val recheck = MutableStateFlow(0)
-        val seen = mutableListOf<Boolean>()
-        val job = launch(Dispatchers.Unconfined) { backupStoppedFlow(settings, MovableClock(now), recheck).collect { seen += it } }
-        recheck.value++
-        job.cancel()
-        assertEquals(listOf(false, true), seen)
-    }
+    @Test fun lostBeatsEverything() =
+        assertEquals(BackupSummary.FolderLost, summary(folder = null, lost = true, last = now - 10.days, failure = now - 1.days, leftOut = 2))
+
+    @Test fun noFolderIsOffEvenWithAnOldBackup() =
+        assertEquals(BackupSummary.Off, summary(folder = null, last = now - 1.days, failure = now - 1.minutes))
+
+    @Test fun staleIsStopped() =
+        assertEquals(BackupSummary.Stopped, summary(last = now - 4.days, failure = now - 1.days, leftOut = 3))
+
+    @Test fun aFailureAfterTheLastBackup() =
+        assertEquals(BackupSummary.LastTryFailed(LocalDate(2026, 12, 11)), summary(last = now - 2.days, failure = now - 1.days, leftOut = 3))
+
+    @Test fun aFailureBeforeTheLastBackupIsOver() =
+        assertEquals(BackupSummary.Ok(LocalDate(2026, 12, 12)), summary(last = now - 1.days, failure = now - 2.days))
+
+    @Test fun aFailureWithNoBackupEver() =
+        assertEquals(BackupSummary.LastTryFailed(null), summary(setAt = now - 1.days, failure = now - 1.minutes))
+
+    @Test fun photosLeftOut() =
+        assertEquals(BackupSummary.PhotosLeftOut(LocalDate(2026, 12, 12), 3), summary(last = now - 1.days, leftOut = 3))
+
+    @Test fun aRecentSuccessIsOk() =
+        assertEquals(BackupSummary.Ok(LocalDate(2026, 12, 12)), summary(last = now - 1.days))
+
+    /** The date is the backup's day where the phone is: 02:00 UTC on Dec 13 is still Dec 12 in New York. */
+    @Test fun theDateIsTheLocalDay() =
+        assertEquals(BackupSummary.Ok(LocalDate(2026, 12, 12)), summary(last = Instant.parse("2026-12-13T02:00:00Z")))
+
+    @Test fun aFolderWithNothingYetIsFirstSoon() =
+        assertEquals(BackupSummary.FirstSoon, summary(setAt = now - 1.days))
 }

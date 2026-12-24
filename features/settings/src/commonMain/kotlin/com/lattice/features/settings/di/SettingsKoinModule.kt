@@ -1,6 +1,9 @@
 package com.lattice.features.settings.di
 
+import com.lattice.features.settings.AppInfo
+import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.DataViewModel
+import com.lattice.features.settings.home.SettingsHomeViewModel
 import com.lattice.features.settings.licences.LicencesViewModel
 import com.lattice.features.settings.NoPhotoRecoveryPending
 import com.lattice.features.settings.PhotoRecoveryNotice
@@ -19,6 +22,9 @@ val settingsModule = module {
     viewModelOf(::DataViewModel)
     viewModelOf(::SuggestionsViewModel)
     viewModelOf(::RemindersViewModel)
+    // AutoBackupSettings and AppInfo are bound on Android only; elsewhere those rows keep their
+    // static subtitle and the footer has no version line.
+    viewModel { SettingsHomeViewModel(get(), get(), get(), get(), get(), getOrNull<AutoBackupSettings>(), getOrNull<AppInfo>(), get()) }
     // LicenceSource is bound on Android only; the licence pages are reachable only there.
     viewModelOf(::LicencesViewModel)
     // ZipWalker is bound on Android only; elsewhere the Daylio import is hidden.
