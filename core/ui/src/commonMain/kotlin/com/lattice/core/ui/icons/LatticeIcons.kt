@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.add
+import com.lattice.core.ui.resources.add_circle
 import com.lattice.core.ui.resources.arrow_back
 import com.lattice.core.ui.resources.arrow_downward
 import com.lattice.core.ui.resources.arrow_upward
@@ -15,6 +16,8 @@ import com.lattice.core.ui.resources.check_circle
 import com.lattice.core.ui.resources.chevron_left
 import com.lattice.core.ui.resources.chevron_right
 import com.lattice.core.ui.resources.close
+import com.lattice.core.ui.resources.do_not_disturb_on
+import com.lattice.core.ui.resources.drag_indicator
 import com.lattice.core.ui.resources.edit
 import com.lattice.core.ui.resources.error
 import com.lattice.core.ui.resources.expand_more
@@ -68,4 +71,10 @@ object LatticeIcons {
     val Warning: Painter @Composable get() = painterResource(Res.drawable.warning)
     /** A status line's "problem" (#168). */
     val Error: Painter @Composable get() = painterResource(Res.drawable.error)
+    /** Takes something out of a list it is shown in (a category off person pages, a tracker off the check-in). */
+    val CircleMinus: Painter @Composable get() = painterResource(Res.drawable.do_not_disturb_on)
+    /** Puts something back into the list [CircleMinus] took it out of. */
+    val CirclePlus: Painter @Composable get() = painterResource(Res.drawable.add_circle)
+    /** A drag-to-reorder handle (`reorderHandle`). */
+    val DragHandle: Painter @Composable get() = painterResource(Res.drawable.drag_indicator)
 }
