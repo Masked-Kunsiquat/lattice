@@ -163,6 +163,7 @@ fun CheckInScreen(
         onResetTracker = viewModel::resetTracker,
         onTrackerValue = viewModel::setTrackerValue,
         onToggleWith = viewModel::toggleWith,
+        onPickPerson = viewModel::pickPerson,
         onMode = viewModel::setMode,
         onNote = viewModel::setNote,
         onAddPhotos = picker?.let { p -> { p.pick() } },
@@ -195,6 +196,7 @@ internal fun CheckInContent(
     onResetTracker: (Long) -> Unit,
     onTrackerValue: (Long, Double?) -> Unit,
     onToggleWith: (Long) -> Unit,
+    onPickPerson: (Long) -> Unit,
     onMode: (Long, ContactMode?) -> Unit,
     onNote: (String) -> Unit,
     onAddPhotos: (() -> Unit)?,
@@ -308,8 +310,8 @@ internal fun CheckInContent(
             query = searchText,
             onQueryChange = { searchText = it },
             onPick = { person ->
-                // Picking someone already marked "with" keeps them marked (toggling would unmark them).
-                if (state.people.none { it.id == person.id && it.selected }) onToggleWith(person.id)
+                // The view model marks them (keeping an existing mark) and keeps them on the chips.
+                onPickPerson(person.id)
                 showPeopleSearch = false
             },
             onOpenPeople = { showPeopleSearch = false; onOpenPeople() },
