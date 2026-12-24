@@ -386,6 +386,19 @@ class CheckInViewModelTest {
         assertEquals(listOf(2.0, 1.0), counts)
     }
 
+    /** CodeRabbit on #181: before the first emission the chips are live, so the state starts in the clock's zone. */
+    @Test fun theStateStartsInTheClocksZone() {
+        val berlin = TimeZone.of("Europe/Berlin")
+        val zoned = object : AppClock {
+            override fun now() = Instant.parse("2026-12-03T10:00:00Z")
+            override fun timeZone() = berlin
+        }
+        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), zoned, SaveMoments(journal, InMemoryReminderSettings(), zoned))
+            .also { vms.track(it) }
+        // Nothing collects it yet: this is the initial value the screen's first frame shows.
+        assertEquals(berlin, c.state.value.zone)
+    }
+
     @Test fun todaySoFarTurnsOverAtMidnightWhileOpen() {
         val late = object : AppClock {
             var at = Instant.parse("2026-12-03T23:59:59.800Z")

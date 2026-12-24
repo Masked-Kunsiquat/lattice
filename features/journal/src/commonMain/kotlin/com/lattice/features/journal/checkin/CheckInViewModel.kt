@@ -419,7 +419,9 @@ class CheckInViewModel(
             deleted = f.deleted,
             notFound = f.notFound,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState())
+    // The clock's zone from the start: the date and time chips are live before the first emission,
+    // and a time picked then must be read in the device's zone, not the state's default (CodeRabbit, #181).
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState(zone = clock.timeZone()))
 
     /** Reads today's date again (the screen calls it on resume): the day may have changed. */
     fun refreshDay() = dayCheck.update { it + 1 }
