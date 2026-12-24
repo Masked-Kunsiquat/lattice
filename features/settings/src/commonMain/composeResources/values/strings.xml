@@ -76,8 +76,13 @@
     <string name="cancel">Cancel</string>
     <string name="reminders_paused_until">Paused until %1$s</string>
     <string name="tracker_board_title">On the check-in</string>
-    <string name="tracker_board_hint">Drag to reorder. The first %1$d show at once; the rest under "N more".</string>
+    <plurals name="tracker_board_hint">
+        <item quantity="one">Drag to reorder. The first %1$d shows at once; the rest under "N more".</item>
+        <item quantity="other">Drag to reorder. The first %1$d show at once; the rest under "N more".</item>
+    </plurals>
     <string name="tracker_board_empty">Nothing yet: put trackers on from below.</string>
+    <string name="tracker_board_empty_none">Nothing yet: add a tracker to put it on the check-in.</string>
+    <string name="tracker_edit_action">Edit</string>
     <plurals name="tracker_more_divider">
         <item quantity="one">under "%1$d more"</item>
         <item quantity="other">under "%1$d more"</item>

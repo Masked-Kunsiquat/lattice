@@ -41,7 +41,9 @@ internal class RecordingBoardActions : TrackerBoardActions {
     override fun clearError() { calls += "clear" }
     override fun add(draft: TrackerDraft, onDone: () -> Unit) { calls += "add" }
     override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) { calls += "edit $id" }
-    override fun reorder(ids: List<Long>) { reorders += ids }
+    /** Each reorder's failure callback, for a test to fail it. */
+    val reorderFailures = mutableListOf<() -> Unit>()
+    override fun reorder(ids: List<Long>, onFailed: () -> Unit) { reorders += ids; reorderFailures += onFailed }
     override fun moveUp(id: Long) { calls += "up $id" }
     override fun moveDown(id: Long) { calls += "down $id" }
     override fun setOnBoard(id: Long, onBoard: Boolean) { calls += "onBoard $id $onBoard" }
@@ -98,6 +100,12 @@ class TrackerBoardContentTest {
     @Test fun theOffCardHidesWhenEmptyAndTheBoardSaysSo() = runComposeUiTest {
         board(state(board = 0))
         onNodeWithText("Not on the check-in").assertDoesNotExist()
+        // Nothing below to put on from (feature review on #183).
+        onNodeWithText("Nothing yet: add a tracker to put it on the check-in.").assertExists()
+    }
+
+    @Test fun anEmptyBoardWithTrackersBelowPointsThere() = runComposeUiTest {
+        board(state(board = 0, off = 2))
         onNodeWithText("Nothing yet: put trackers on from below.").assertExists()
     }
 
@@ -154,6 +162,44 @@ class TrackerBoardContentTest {
         val divider = onNodeWithTag("tracker-more-divider").getBoundsInRoot()
         assertTrue(row(8).getBoundsInRoot().bottom <= divider.top, "the new 7th row is above the divider")
         assertTrue(divider.bottom <= row(7).getBoundsInRoot().top, "the new 8th row is below it")
+    }
+
+    /** Feature review on #183: a save that fails shows the stored order again. */
+    @Test fun aFailedReorderShowsTheStoredOrderAgain() = runComposeUiTest {
+        val actions = RecordingBoardActions()
+        board(state(board = 3), actions)
+        dragHandle(1, middleOf(2) - middleOf(1) + 4f)
+        release(1)
+        waitForIdle()
+        assertTrue(middleOf(2) < middleOf(1), "the dropped order shows while it saves")
+        actions.reorderFailures.single()()
+        waitForIdle()
+        assertTrue(middleOf(1) < middleOf(2), "the unsaved order stayed")
+    }
+
+    /** Feature review on #183 (as #182): the board changing mid-drag drops the drag instead of saving or crashing. */
+    @Test fun aBoardChangeDuringADragDropsTheDrag() = runComposeUiTest {
+        val actions = RecordingBoardActions()
+        var s by mutableStateOf(state(board = 4))
+        setContent { LatticeTheme { TrackerBoardContent(s, null, actions, onBack = {}) } }
+        val step = middleOf(4) - middleOf(3)
+        // Up past the slop and one row, so 4 and 3 have really swapped before the board changes.
+        onNodeWithTag("tracker-handle-4", useUnmergedTree = true).performTouchInput {
+            down(center)
+            val total = -(step * 1.2f + viewConfiguration.touchSlop)
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, total / DRAG_STEPS)) }
+        }
+        waitForIdle()
+        assertTrue(middleOf(4) < middleOf(3), "the drag did not swap 4 and 3")
+        // ⊖ on the first tracker lands mid-drag.
+        s = s.copy(board = s.board.drop(1), offBoard = listOf(s.board.first().copy(onBoard = false)))
+        waitForIdle()
+        onNodeWithTag("tracker-handle-4", useUnmergedTree = true).performTouchInput {
+            repeat(DRAG_STEPS) { moveBy(Offset(0f, -step / DRAG_STEPS)) }
+            up()
+        }
+        waitForIdle()
+        assertEquals(emptyList(), actions.reorders)
     }
 
     @Test fun aDragThatEndsWhereItStartedSavesNothing() = runComposeUiTest {
@@ -218,6 +264,20 @@ class TrackerBoardContentTest {
         onNodeWithText("Edit tracker").assertDoesNotExist()
         onNodeWithText("Walk archived").assertExists()
         assertEquals(listOf("clear", "archive 2 true"), actions.calls)
+    }
+
+    /** Feature review on #183: a second archive's message replaces the first's at once. */
+    @Test fun aSecondArchiveReplacesTheFirstsMessage() = runComposeUiTest {
+        val actions = RecordingBoardActions()
+        board(state(board = 3), actions)
+        for (id in listOf(2L, 3L)) {
+            row(id).performClick()
+            waitForIdle()
+            onNodeWithText("Archive").performScrollTo().performClick()
+            waitForIdle()
+        }
+        onNodeWithText("Sleep archived").assertExists()
+        onNodeWithText("Walk archived").assertDoesNotExist()
     }
 
     /** Undo restores it; archiving left on-board alone, so it returns to its own card. */

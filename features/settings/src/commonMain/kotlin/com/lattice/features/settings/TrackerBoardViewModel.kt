@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What the add/edit form holds. [tag] is used only when adding; an edit never renames a tag. */
 data class TrackerDraft(
@@ -54,7 +56,8 @@ interface TrackerBoardActions {
     fun add(draft: TrackerDraft, onDone: () -> Unit = {})
     /** Saves the sheet's [draft] over tracker [id] (its tag is ignored). */
     fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit = {})
-    fun reorder(ids: List<Long>)
+    /** Saves [ids] as the board's order; [onFailed] runs if it could not be saved. */
+    fun reorder(ids: List<Long>, onFailed: () -> Unit = {})
     fun moveUp(id: Long)
     fun moveDown(id: Long)
     fun setOnBoard(id: Long, onBoard: Boolean)
@@ -71,6 +74,14 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackerBoardUiState())
 
+    /**
+     * One write at a time, in the order asked (feature review on #183): two quick ⊕ taps
+     * or moves would otherwise each read the order before the other's write landed.
+     */
+    private val writes = Mutex()
+
+    private fun write(block: suspend () -> Unit) = viewModelScope.launch { writes.withLock { block() } }
+
     private val _error = MutableStateFlow<TrackerError?>(null)
     val error: StateFlow<TrackerError?> = _error.asStateFlow()
 
@@ -86,7 +97,7 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
             else -> null
         }
         if (_error.value != null) return
-        viewModelScope.launch {
+        write {
             val last = trackers.all().first().maxOfOrNull { it.boardOrder } ?: -1
             val result = trackers.upsert(
                 TrackerEntity(
@@ -125,13 +136,14 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
             return
         }
         _error.value = null
-        viewModelScope.launch {
+        write {
             val before = trackers.all().first().firstOrNull { it.id == id }
             if (before == null) {
                 _error.value = TrackerError.Other
-                return@launch
+                return@write
             }
-            if (onBoard && !before.onBoard) guarded { trackers.reorder(endOfBoard(id)) }
+            // A failed move stops the edit: saving it anyway would put it on the board at its old slot.
+            if (onBoard && !before.onBoard && !guarded { trackers.reorder(endOfBoard(id)) }) return@write
             // Read again: the row is written whole, and a reorder changed its board_order.
             val current = trackers.all().first().firstOrNull { it.id == id } ?: before
             val result = trackers.upsert(
@@ -152,12 +164,13 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
      * Saves [ids] as the new order (the drag result). Trackers not in [ids] keep their relative
      * order after them, so a partial list never leaves two trackers on one position.
      */
-    override fun reorder(ids: List<Long>) {
-        viewModelScope.launch {
-            guarded {
+    override fun reorder(ids: List<Long>, onFailed: () -> Unit) {
+        write {
+            val saved = guarded {
                 val rest = trackers.all().first().map { it.id }.filter { it !in ids }
                 trackers.reorder(ids.distinct() + rest)
             }
+            if (!saved) onFailed()
         }
     }
 
@@ -166,7 +179,7 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
      * off it) or puts it on at the end of the board (⊖ and ⊕; each undoes the other).
      */
     override fun setOnBoard(id: Long, onBoard: Boolean) {
-        viewModelScope.launch {
+        write {
             guarded {
                 val before = trackers.all().first().firstOrNull { it.id == id } ?: return@guarded
                 if (before.onBoard == onBoard) return@guarded
@@ -193,28 +206,39 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
     /** Moves a board tracker one place down. */
     override fun moveDown(id: Long) = move(id, +1)
 
+    /** Reads the stored board inside the write lock, so a second quick move builds on the first. */
     private fun move(id: Long, by: Int) {
-        val ids = state.value.board.map { it.id }.toMutableList()
-        val from = ids.indexOf(id)
-        val to = from + by
-        if (from < 0 || to !in ids.indices) return
-        ids[from] = ids[to].also { ids[to] = ids[from] }
-        reorder(ids)
+        write {
+            guarded {
+                val all = trackers.all().first()
+                val ids = all.filter { it.onBoard && !it.archived }.map { it.id }.toMutableList()
+                val from = ids.indexOf(id)
+                val to = from + by
+                if (from < 0 || to !in ids.indices) return@guarded
+                ids[from] = ids[to].also { ids[to] = ids[from] }
+                trackers.reorder(ids + all.map { it.id }.filter { it !in ids })
+            }
+        }
     }
 
     /** Archives (or restores) a tracker. Its history keeps resolving; it leaves the board. */
     override fun archive(id: Long, archived: Boolean) {
-        viewModelScope.launch { guarded { trackers.setArchived(id, archived) } }
+        write { guarded { trackers.setArchived(id, archived) } }
     }
 
-    private suspend fun guarded(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _error.value = TrackerError.Other
-        }
+    /**
+     * Runs [block]; false (and the board's error line) if it threw. The line from an earlier failure
+     * is cleared first, so a write that goes through takes it away (one that fails sets it again).
+     */
+    private suspend fun guarded(block: suspend () -> Unit): Boolean = try {
+        if (_error.value == TrackerError.Other) _error.value = null
+        block()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        _error.value = TrackerError.Other
+        false
     }
 }
 

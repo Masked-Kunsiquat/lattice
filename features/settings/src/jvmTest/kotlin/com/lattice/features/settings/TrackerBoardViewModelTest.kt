@@ -135,6 +135,27 @@ class TrackerBoardViewModelTest {
         assertEquals(before - before[1], s.board.map { it.id })
     }
 
+    /** Feature review on #183: two quick ⊕ taps land in the order tapped (one write at a time). */
+    @Test fun twoQuickPutOnsLandInTapOrder() {
+        val before = board()
+        vm.setOnBoard(before[0], false)
+        vm.setOnBoard(before[1], false)
+        await { vm.state.first { st -> st.offBoard.map { it.id }.containsAll(before.take(2)) } }
+        vm.setOnBoard(before[1], true)
+        vm.setOnBoard(before[0], true)
+        val expected = before.drop(2) + before[1] + before[0]
+        assertEquals(expected, await { vm.state.first { st -> st.offBoard.isEmpty() } }.board.map { it.id })
+    }
+
+    /** Feature review on #183: two quick TalkBack moves both apply (each builds on the stored order). */
+    @Test fun twoQuickMovesBothApply() {
+        val before = board()
+        vm.moveUp(before[2])
+        vm.moveUp(before[2])
+        val expected = listOf(before[2], before[0], before[1]) + before.drop(3)
+        assertEquals(expected, await { vm.state.first { st -> st.board.map { it.id } == expected } }.board.map { it.id })
+    }
+
     /** ⊕ puts a tracker at the end of the board, never back in the slot it had before it came off. */
     @Test fun putOnLandsAtTheEndEvenFromAnEarlierSlot() {
         val before = board()

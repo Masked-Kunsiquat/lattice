@@ -68,6 +68,8 @@ import com.lattice.features.settings.resources.tracker_add
 import com.lattice.features.settings.resources.tracker_archived_count
 import com.lattice.features.settings.resources.tracker_archived_message
 import com.lattice.features.settings.resources.tracker_board_empty
+import com.lattice.features.settings.resources.tracker_board_empty_none
+import com.lattice.features.settings.resources.tracker_edit_action
 import com.lattice.features.settings.resources.tracker_board_hint
 import com.lattice.features.settings.resources.tracker_board_title
 import com.lattice.features.settings.resources.tracker_kind_count
@@ -128,7 +130,11 @@ internal fun TrackerBoardContent(
     val byId = state.board.associateBy { it.id }
     val storedIds = dropped?.let { order -> order.filter { it in byId } + state.board.map { it.id }.filter { it !in order } }
         ?: state.board.map { it.id }
-    val board = (reorder.order ?: storedIds).mapNotNull { byId[it] }
+    // A drag's indices are into the order it started from: when that order changes mid-drag (a ⊖,
+    // a save landing or failing), the drag is dropped, and until the effect runs its live order is
+    // used only while it holds the same rows (feature review on #183, as #182's categories).
+    LaunchedEffect(storedIds) { reorder.cancel() }
+    val board = (reorder.order?.takeIf { it.toSet() == storedIds.toSet() } ?: storedIds).mapNotNull { byId[it] }
 
     SubPageScaffold(
         modifier = modifier,
@@ -163,13 +169,14 @@ internal fun TrackerBoardContent(
             item(key = "board-top") {
                 CardTop(
                     title = stringResource(Res.string.tracker_board_title),
-                    hint = stringResource(Res.string.tracker_board_hint, TRACKERS_SHOWN),
+                    hint = pluralStringResource(Res.plurals.tracker_board_hint, TRACKERS_SHOWN, TRACKERS_SHOWN),
                 )
             }
             if (board.isEmpty()) {
                 item(key = "board-empty") {
                     Text(
-                        stringResource(Res.string.tracker_board_empty),
+                        // "From below" only when there is a card below to put one on from.
+                        stringResource(if (state.offBoard.isEmpty()) Res.string.tracker_board_empty_none else Res.string.tracker_board_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().cardPart(CardEdge.Middle).padding(horizontal = Spacing.screen, vertical = Spacing.item),
@@ -203,10 +210,14 @@ internal fun TrackerBoardContent(
                         Box(
                             Modifier.size(HANDLE)
                                 .reorderHandle(reorder, t.id, storedIds) { move ->
-                                    // One save per drag, on release, with the board's ids in their new order.
-                                    val ids = storedIds.toMutableList().apply { add(move.to, removeAt(move.from)) }
-                                    dropped = ids
-                                    actions.reorder(ids)
+                                    // One save per drag, on release, with the board's ids in their new order;
+                                    // only if the move still fits the order shown.
+                                    if (storedIds.getOrNull(move.from) == move.key && move.to in storedIds.indices) {
+                                        val ids = storedIds.toMutableList().apply { add(move.to, removeAt(move.from)) }
+                                        dropped = ids
+                                        // A failed save shows the stored order again.
+                                        actions.reorder(ids, onFailed = { dropped = null })
+                                    }
                                 }
                                 .testTag("tracker-handle-${t.id}"),
                             contentAlignment = Alignment.Center,
@@ -261,6 +272,8 @@ internal fun TrackerBoardContent(
                 editingId = null
                 // It vanishes into a closed fold, so say where it went and offer the way back.
                 scope.launch {
+                    // A newer archive replaces the last one's message instead of waiting behind it.
+                    snackbar.currentSnackbarData?.dismiss()
                     val result = snackbar.showSnackbar(
                         message = getString(Res.string.tracker_archived_message, editing.label),
                         actionLabel = getString(Res.string.tracker_undo),
@@ -320,7 +333,7 @@ private fun TrackerRow(
         modifier = modifier
             .fillMaxWidth()
             .cardPart(CardEdge.Middle)
-            .clickable(onClick = onClick)
+            .clickable(onClickLabel = stringResource(Res.string.tracker_edit_action), onClick = onClick)
             .semantics { if (moves.isNotEmpty()) customActions = moves }
             .padding(start = Spacing.screen, end = Spacing.tight, top = Spacing.tight, bottom = Spacing.tight)
             .testTag("tracker-row-${tracker.id}"),
