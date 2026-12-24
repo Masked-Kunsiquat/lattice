@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.lattice.core.data.mood.MoodFaceStyle
 
 /**
  * Root Material 3 theme. Dark-first: the dark scheme is the reference design. Where the platform
@@ -14,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 fun LatticeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    moodFaces: MoodFaceStyle = MoodFaceStyle.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = (if (dynamicColor) platformDynamicColorScheme(darkTheme) else null)
@@ -23,6 +25,8 @@ fun LatticeTheme(
 
     CompositionLocalProvider(
         LocalMoodColors provides if (darkTheme) darkMoodColors else lightMoodColors,
+        LocalMoodFaceColors provides if (darkTheme) darkMoodFaceColors else lightMoodFaceColors,
+        LocalMoodFaceStyle provides moodFaces,
         LocalStatusColors provides if (darkTheme) darkStatusColors else lightStatusColors,
     ) {
         MaterialTheme(
