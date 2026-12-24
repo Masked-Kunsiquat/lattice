@@ -44,13 +44,16 @@ class LatticeIconsTest {
         "SettingsFilled" to { LatticeIcons.SettingsFilled },
         "Send" to { LatticeIcons.Send },
         "OpenInFull" to { LatticeIcons.OpenInFull },
+        "CheckCircle" to { LatticeIcons.CheckCircle },
+        "Warning" to { LatticeIcons.Warning },
+        "Error" to { LatticeIcons.Error },
     )
 
     /** A colour, drawable or attr reference builds, then crashes on Android at first draw (#123). */
     @Test fun iconFilesArePlain() {
         val folder = File("src/commonMain/composeResources/drawable")
         val files = folder.listFiles().orEmpty().filter { it.extension == "xml" }
-        assertEquals(23, files.size)
+        assertEquals(26, files.size)
         for (file in files) {
             val xml = file.readText()
             assertTrue("android:fillColor=\"#000000\"" in xml, file.name)

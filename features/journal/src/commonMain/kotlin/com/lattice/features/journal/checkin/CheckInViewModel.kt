@@ -2,9 +2,9 @@ package com.lattice.features.journal.checkin
 
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.features.journal.moment.SaveMoments
-import com.lattice.features.journal.timeline.untilDayCheck
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.time.untilDayCheck
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

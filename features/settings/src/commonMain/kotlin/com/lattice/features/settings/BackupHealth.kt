@@ -1,13 +1,8 @@
 package com.lattice.features.settings
 
-import com.lattice.core.data.time.AppClock
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -27,18 +22,52 @@ fun backupStopped(folder: String?, lastBackup: Instant?, folderSetAt: Instant?, 
     return now - since > STALE_BACKUP_AFTER
 }
 
+/** What the Settings home says about automatic backup (#168), the first state that applies. */
+sealed interface BackupSummary {
+    /** The folder could not be used any more and was cleared. */
+    data object FolderLost : BackupSummary
+
+    /** On, and nothing has succeeded for over [STALE_BACKUP_AFTER] ([backupStopped]). */
+    data object Stopped : BackupSummary
+
+    /** The last try gave up after the last success; [lastBackup] is null if none has succeeded. */
+    data class LastTryFailed(val lastBackup: LocalDate?) : BackupSummary
+
+    /** The last backup succeeded but had to leave [count] photos out. */
+    data class PhotosLeftOut(val lastBackup: LocalDate, val count: Int) : BackupSummary
+
+    data class Ok(val lastBackup: LocalDate) : BackupSummary
+
+    /** A folder is set and no backup has run yet. */
+    data object FirstSoon : BackupSummary
+
+    /** No folder: automatic backup is off (an old backup date stored from before does not count). */
+    data object Off : BackupSummary
+}
+
 /**
- * [backupStopped] for the stored settings, read through [clock] each time they change and each
- * time [recheck] emits (the screen resuming: time passes without a settings change); false if
- * they can't be read. Each recheck reads them afresh, so a failed read is tried again on the next.
+ * The [BackupSummary] for the stored settings at [now]: the first that applies of a [lost] folder,
+ * no [folder], [backupStopped], a [failure] after the [last] success (or with none), [photosLeftOut]
+ * by the last run, a success, or a folder with nothing yet. Dates are [last]'s day in [zone].
  */
-@OptIn(ExperimentalCoroutinesApi::class)
-fun backupStoppedFlow(settings: AutoBackupSettings, clock: AppClock, recheck: Flow<Any>): Flow<Boolean> =
-    recheck.flatMapLatest {
-        combine(settings.folderUri, settings.lastBackup, settings.folderSetAt) { folder, last, setAt ->
-            backupStopped(folder, last, setAt, clock.now())
-        }.catch { e ->
-            if (e is CancellationException) throw e
-            emit(false)
-        }
-    }.distinctUntilChanged()
+fun backupSummary(
+    folder: String?,
+    lost: Boolean,
+    last: Instant?,
+    setAt: Instant?,
+    failure: Instant?,
+    photosLeftOut: Int,
+    now: Instant,
+    zone: TimeZone,
+): BackupSummary {
+    val lastDay = last?.toLocalDateTime(zone)?.date
+    return when {
+        lost -> BackupSummary.FolderLost
+        folder == null -> BackupSummary.Off
+        backupStopped(folder, last, setAt, now) -> BackupSummary.Stopped
+        failure != null && (last == null || failure > last) -> BackupSummary.LastTryFailed(lastDay)
+        photosLeftOut > 0 && lastDay != null -> BackupSummary.PhotosLeftOut(lastDay, photosLeftOut)
+        lastDay != null -> BackupSummary.Ok(lastDay)
+        else -> BackupSummary.FirstSoon
+    }
+}

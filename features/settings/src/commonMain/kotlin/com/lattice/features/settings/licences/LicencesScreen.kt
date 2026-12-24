@@ -1,6 +1,7 @@
 package com.lattice.features.settings.licences
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +59,8 @@ internal fun LicencesContent(state: LicencesUiState, onOpen: (String) -> Unit, o
         when (state) {
             LicencesUiState.Loading -> Column(inner.padding(Spacing.screen)) { CircularProgressIndicator() }
             LicencesUiState.Failed -> Column(inner.padding(Spacing.screen)) { EmptyState(stringResource(Res.string.licences_failed)) }
-            is LicencesUiState.Loaded -> LazyColumn(inner) {
+            // Spaced rows, no dividers (#168), as the rest of Settings.
+            is LicencesUiState.Loaded -> LazyColumn(inner, verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 items(state.libraries, key = { it.id }) { lib ->
                     Column(Modifier.fillMaxWidth().clickable { onOpen(lib.id) }.padding(horizontal = Spacing.screen, vertical = Spacing.item)) {
                         Text(listOfNotNull(lib.name, lib.version).joinToString(" "), style = MaterialTheme.typography.titleMedium)
@@ -71,7 +72,6 @@ internal fun LicencesContent(state: LicencesUiState, onOpen: (String) -> Unit, o
                         // Tells apart libraries that share a name (a JetBrains Compose artifact and Google's original).
                         Text(lib.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = Spacing.screen))
                 }
             }
         }

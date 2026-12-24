@@ -9,6 +9,8 @@ import com.lattice.features.settings.di.settingsModule
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupWorker
+import com.lattice.BuildConfig
+import com.lattice.features.settings.AppInfo
 import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.data.DocumentCallbacks
@@ -64,6 +66,8 @@ val appModule = module {
     single { DocumentCallbacks() }
     // The open-source licences page (#134) reads the list the build generated.
     single<LicenceSource> { RawLicenceSource(androidContext()) }
+    // The Settings home's footer (#168) shows the package's version.
+    single<AppInfo> { object : AppInfo { override val versionName: String = BuildConfig.VERSION_NAME } }
     // Gemini Nano via ML Kit (AICore). The client is created on first use, not here.
     single<NanoInitializer> { MlKitNanoInitializer() }
     single<DetailSuggester> { MlKitDetailSuggester() }

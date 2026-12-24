@@ -1,6 +1,20 @@
 package com.lattice.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedCard
+import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.StatusKind
+import com.lattice.core.ui.components.StatusLine
+import com.lattice.core.ui.text.formatShortDate
+import com.lattice.core.ui.theme.LocalStatusColors
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.settings.resources.reminders_checkin_note
+import com.lattice.features.settings.resources.reminders_digest_note
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
@@ -65,10 +78,6 @@ import com.lattice.features.settings.resources.reminders_time
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_reminders
 import org.jetbrains.compose.resources.stringResource
-
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-internal fun formatPauseDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}, ${date.year}"
 
 /** 1140 -> "7:00 PM". */
 internal fun formatMinute(minute: Int): String {
@@ -147,44 +156,83 @@ fun RemindersContent(
             return@SubPageScaffold
         }
         Column(
-            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.screen),
         ) {
-            if (state.notificationsOff) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().testTag("notifications-off"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(Res.string.reminders_notifications_off), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.reminders_open_settings)) }
+            if (state.notificationsOff) NotificationsOffBanner(onOpenSettings)
+
+            SectionCard(title = null) {
+                SwitchRow(stringResource(Res.string.reminders_digest), "digest-switch", state.digestEnabled, actions::setDigestEnabled)
+                if (state.digestEnabled) {
+                    TimeRow("digest-time", stringResource(Res.string.reminders_digest_time), state.digestMinute, actions::setDigestMinute)
+                    PauseLine(state.pausedUntil, state.today, actions)
+                } else {
+                    Note(stringResource(Res.string.reminders_digest_note))
                 }
-                HorizontalDivider()
             }
 
-            SwitchRow(stringResource(Res.string.reminders_digest), "digest-switch", state.digestEnabled, actions::setDigestEnabled)
-            TimeRow("digest-time", stringResource(Res.string.reminders_digest_time), state.digestMinute, actions::setDigestMinute)
-
-            Text(stringResource(Res.string.reminders_pause), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { actions.pauseDays(1) }) { Text(stringResource(Res.string.reminders_pause_day)) }
-                OutlinedButton(onClick = { actions.pauseDays(7) }) { Text(stringResource(Res.string.reminders_pause_week)) }
-                OutlinedButton(onClick = actions::resume) { Text(stringResource(Res.string.reminders_resume)) }
+            SectionCard(title = null) {
+                SwitchRow(stringResource(Res.string.reminders_checkin), "checkin-switch", state.checkInEnabled, actions::setCheckInEnabled)
+                Note(stringResource(Res.string.reminders_checkin_note))
+                if (state.checkInEnabled) {
+                    TimeRow("checkin-time", stringResource(Res.string.reminders_checkin_time), state.checkInMinute, actions::setCheckInMinute)
+                }
             }
-            state.pausedUntil?.let {
-                Text(
-                    stringResource(Res.string.reminders_paused_until, formatPauseDate(it)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("paused-until"),
-                )
-            }
-            HorizontalDivider()
-
-            SwitchRow(stringResource(Res.string.reminders_checkin), "checkin-switch", state.checkInEnabled, actions::setCheckInEnabled)
-            TimeRow("checkin-time", stringResource(Res.string.reminders_checkin_time), state.checkInMinute, actions::setCheckInMinute)
         }
     }
+}
+
+/** Shown only while a reminder is on and the system blocks Lattice's notifications. */
+@Composable
+private fun NotificationsOffBanner(onOpenSettings: () -> Unit) {
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth().testTag("notifications-off"),
+        border = BorderStroke(1.dp, LocalStatusColors.current.attention),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.tight, top = Spacing.tight, bottom = Spacing.tight),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+        ) {
+            StatusLine(StatusKind.Attention, stringResource(Res.string.reminders_notifications_off), Modifier.weight(1f))
+            TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.reminders_open_settings)) }
+        }
+    }
+}
+
+/**
+ * The digest's pause: "Pause" with 1 day and 1 week, or, while [pausedUntil] is set, "Paused until"
+ * and Resume; never both. The chips wrap under "Pause" when the line has no room for them.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PauseLine(pausedUntil: LocalDate?, today: LocalDate?, actions: RemindersActions) {
+    if (pausedUntil != null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
+            Text(
+                stringResource(Res.string.reminders_paused_until, formatShortDate(pausedUntil, today ?: pausedUntil)),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).testTag("paused-until"),
+            )
+            TextButton(onClick = actions::resume) { Text(stringResource(Res.string.reminders_resume)) }
+        }
+    } else {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(Res.string.reminders_pause), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            AssistChip(onClick = { actions.pauseDays(1) }, label = { Text(stringResource(Res.string.reminders_pause_day)) })
+            AssistChip(onClick = { actions.pauseDays(7) }, label = { Text(stringResource(Res.string.reminders_pause_week)) })
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** One toggleable row: the label and the switch are a single accessibility node, named by [label]. */

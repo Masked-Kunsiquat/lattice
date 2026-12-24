@@ -1,6 +1,13 @@
 package com.lattice.features.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsOn
@@ -25,10 +32,38 @@ class SuggestionsContentTest {
     @Test fun switchAndStatusText() = runComposeUiTest {
         val actions = Recorder()
         setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Downloading(40), loaded = true), actions, {}) } }
-        onNodeWithText("Suggest details from entries (Gemini Nano, on this phone)").assertExists()
+        onNodeWithText("Suggest details").assertExists()
         onNodeWithText("Downloading 40%").assertExists()
         onNodeWithTag("suggestions-switch").assertIsOn().performClick()
         assertEquals(listOf(false), actions.calls)
+    }
+
+    @Test fun eachStatusHasItsKind() = runComposeUiTest {
+        var status by mutableStateOf<NanoStatus>(NanoStatus.Checking)
+        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = status, loaded = true), Recorder(), {}) } }
+        val cases = listOf(
+            Triple(NanoStatus.Checking, "Checking\u2026", "working"),
+            Triple(NanoStatus.Downloading(40), "Downloading 40%", "working"),
+            Triple(NanoStatus.Ready, "Ready", "good"),
+            Triple(NanoStatus.NotSupported, "Not available on this phone", "attention"),
+            Triple(NanoStatus.Failed(UiText.Raw("no space")), "Couldn't set up suggestions: no space", "problem"),
+        )
+        for ((nano, text, kind) in cases) {
+            status = nano
+            waitForIdle()
+            onNode(hasText(text) and hasAnyAncestor(hasTestTag("nano-status"))).assertExists()
+            for (k in listOf("good", "working", "attention", "problem")) {
+                val icons = onAllNodes(hasTestTag("status-icon-$k") and hasAnyAncestor(hasTestTag("nano-status")), useUnmergedTree = true)
+                assertEquals(if (k == kind) 1 else 0, icons.fetchSemanticsNodes().size, "$nano: $k")
+            }
+            if (nano is NanoStatus.Failed) onNodeWithTag("nano-retry").assertExists() else onNodeWithTag("nano-retry").assertDoesNotExist()
+        }
+    }
+
+    @Test fun theSentenceShows() = runComposeUiTest {
+        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(loaded = true), Recorder(), {}) } }
+        onNodeWithText("Finds likes, dates and other details in an entry, to save to a person's page. It runs on this phone with Gemini Nano; nothing leaves it.").assertExists()
+        onNodeWithTag("suggestions-switch").assertIsOff()
     }
 
     @Test fun aFailedSetupOffersTryAgain() = runComposeUiTest {

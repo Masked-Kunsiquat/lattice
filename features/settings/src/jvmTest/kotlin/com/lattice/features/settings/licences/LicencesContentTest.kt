@@ -11,7 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ui.theme.LatticeTheme
-import com.lattice.features.settings.SettingsScreen
+import com.lattice.features.settings.SettingsContent
+import com.lattice.features.settings.home.SettingsHomeUiState
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -65,7 +67,7 @@ class LicencesContentTest {
         var opened = 0
         setContent {
             LatticeTheme {
-                SettingsScreen({}, {}, {}, {}, {}, {}, onLicences = if (withList) ({ opened++ }) else null)
+                SettingsContent(SettingsHomeUiState(LocalDate(2026, 12, 24)), {}, {}, {}, {}, {}, {}, onLicences = if (withList) ({ opened++ }) else null)
             }
         }
         onNodeWithText("Open-source licences").performClick()
