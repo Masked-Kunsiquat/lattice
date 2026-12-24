@@ -56,12 +56,13 @@ interface TrackerBoardActions {
     fun add(draft: TrackerDraft, onDone: () -> Unit = {})
     /** Saves the sheet's [draft] over tracker [id] (its tag is ignored). */
     fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit = {})
-    /** Saves [ids] as the board's order; [onFailed] runs if it could not be saved. */
-    fun reorder(ids: List<Long>, onFailed: () -> Unit = {})
+    /** Saves [ids] as the board's order; [onSettled] says whether it was saved, before any later write starts. */
+    fun reorder(ids: List<Long>, onSettled: (saved: Boolean) -> Unit = {})
     fun moveUp(id: Long)
     fun moveDown(id: Long)
     fun setOnBoard(id: Long, onBoard: Boolean)
-    fun archive(id: Long, archived: Boolean = true)
+    /** Archives or restores tracker [id]; [onDone] runs only once it is saved. */
+    fun archive(id: Long, archived: Boolean = true, onDone: () -> Unit = {})
 }
 
 /** The tracker board editor: add, edit, reorder and archive. */
@@ -164,13 +165,13 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
      * Saves [ids] as the new order (the drag result). Trackers not in [ids] keep their relative
      * order after them, so a partial list never leaves two trackers on one position.
      */
-    override fun reorder(ids: List<Long>, onFailed: () -> Unit) {
+    override fun reorder(ids: List<Long>, onSettled: (saved: Boolean) -> Unit) {
         write {
             val saved = guarded {
                 val rest = trackers.all().first().map { it.id }.filter { it !in ids }
                 trackers.reorder(ids.distinct() + rest)
             }
-            if (!saved) onFailed()
+            onSettled(saved)
         }
     }
 
@@ -222,8 +223,8 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
     }
 
     /** Archives (or restores) a tracker. Its history keeps resolving; it leaves the board. */
-    override fun archive(id: Long, archived: Boolean) {
-        write { guarded { trackers.setArchived(id, archived) } }
+    override fun archive(id: Long, archived: Boolean, onDone: () -> Unit) {
+        write { if (guarded { trackers.setArchived(id, archived) }) onDone() }
     }
 
     /**

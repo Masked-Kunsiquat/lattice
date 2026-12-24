@@ -41,13 +41,15 @@ internal class RecordingBoardActions : TrackerBoardActions {
     override fun clearError() { calls += "clear" }
     override fun add(draft: TrackerDraft, onDone: () -> Unit) { calls += "add" }
     override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) { calls += "edit $id" }
-    /** Each reorder's failure callback, for a test to fail it. */
-    val reorderFailures = mutableListOf<() -> Unit>()
-    override fun reorder(ids: List<Long>, onFailed: () -> Unit) { reorders += ids; reorderFailures += onFailed }
+    /** Each reorder's callback, for a test to say whether it was saved. */
+    val reorderSettled = mutableListOf<(Boolean) -> Unit>()
+    override fun reorder(ids: List<Long>, onSettled: (saved: Boolean) -> Unit) { reorders += ids; reorderSettled += onSettled }
+    /** False makes every archive and restore fail: its callback never runs. */
+    var archiveSaves = true
     override fun moveUp(id: Long) { calls += "up $id" }
     override fun moveDown(id: Long) { calls += "down $id" }
     override fun setOnBoard(id: Long, onBoard: Boolean) { calls += "onBoard $id $onBoard" }
-    override fun archive(id: Long, archived: Boolean) { calls += "archive $id $archived" }
+    override fun archive(id: Long, archived: Boolean, onDone: () -> Unit) { calls += "archive $id $archived"; if (archiveSaves) onDone() }
 }
 
 private const val DRAG_STEPS = 10
@@ -172,9 +174,50 @@ class TrackerBoardContentTest {
         release(1)
         waitForIdle()
         assertTrue(middleOf(2) < middleOf(1), "the dropped order shows while it saves")
-        actions.reorderFailures.single()()
+        actions.reorderSettled.single()(false)
         waitForIdle()
         assertTrue(middleOf(1) < middleOf(2), "the unsaved order stayed")
+    }
+
+    /** CodeRabbit on #183: the first of two drags landing keeps the second's order on screen until its own save lands. */
+    @Test fun anEarlierSaveKeepsALaterDragsOrder() = runComposeUiTest {
+        val actions = RecordingBoardActions()
+        var s by mutableStateOf(state(board = 3))
+        setContent { LatticeTheme { TrackerBoardContent(s, null, actions, onBack = {}) } }
+        fun stored(ids: List<Long>) = s.copy(board = ids.map { id -> s.board.single { it.id == id } })
+        dragHandle(1, middleOf(2) - middleOf(1) + 4f)
+        release(1)
+        waitForIdle()
+        dragHandle(1, middleOf(3) - middleOf(1) + 4f)
+        release(1)
+        waitForIdle()
+        assertEquals(listOf(listOf(2L, 1L, 3L), listOf(2L, 3L, 1L)), actions.reorders)
+
+        actions.reorderSettled[0](true)
+        s = stored(listOf(2L, 1L, 3L))
+        waitForIdle()
+        assertTrue(middleOf(3) < middleOf(1), "the first save put the second drag back")
+
+        actions.reorderSettled[1](true)
+        s = stored(listOf(2L, 3L, 1L))
+        waitForIdle()
+        // Settled: the screen follows the stored board again.
+        s = stored(listOf(1L, 2L, 3L))
+        waitForIdle()
+        assertTrue(middleOf(1) < middleOf(2) && middleOf(2) < middleOf(3), "a settled drag still held its order")
+    }
+
+    /** CodeRabbit on #183: an archive that fails keeps the sheet, and never says it worked. */
+    @Test fun aFailedArchiveSaysNothingAndKeepsTheSheet() = runComposeUiTest {
+        val actions = RecordingBoardActions().apply { archiveSaves = false }
+        board(state(board = 2), actions)
+        row(2).performClick()
+        waitForIdle()
+        onNodeWithText("Archive").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals("archive 2 true", actions.calls.last())
+        onNodeWithText("Edit tracker").assertExists()
+        onNodeWithText("Walk archived").assertDoesNotExist()
     }
 
     /** Feature review on #183 (as #182): the board changing mid-drag drops the drag instead of saving or crashing. */

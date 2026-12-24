@@ -124,9 +124,13 @@ internal fun TrackerBoardContent(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val reorder = rememberReorderState<Long>(listState)
-    // A dropped order shows until the stored board catches up, so the rows never jump back meanwhile.
+    // A dropped order shows until its own save shows in the stored board, so the rows never jump
+    // back meanwhile. An earlier drag's save landing first must not clear a later drag's order.
     var dropped by remember { mutableStateOf<List<Long>?>(null) }
-    LaunchedEffect(state.board) { dropped = null }
+    var droppedSaved by remember { mutableStateOf(false) }
+    LaunchedEffect(state.board) {
+        if (droppedSaved || dropped == state.board.map { it.id }) dropped = null
+    }
     val byId = state.board.associateBy { it.id }
     val storedIds = dropped?.let { order -> order.filter { it in byId } + state.board.map { it.id }.filter { it !in order } }
         ?: state.board.map { it.id }
@@ -215,8 +219,14 @@ internal fun TrackerBoardContent(
                                     if (storedIds.getOrNull(move.from) == move.key && move.to in storedIds.indices) {
                                         val ids = storedIds.toMutableList().apply { add(move.to, removeAt(move.from)) }
                                         dropped = ids
+                                        droppedSaved = false
                                         // A failed save shows the stored order again.
-                                        actions.reorder(ids, onFailed = { dropped = null })
+                                        actions.reorder(ids) { saved ->
+                                            // Compared by identity: only this drag's own save settles it.
+                                            if (dropped === ids) {
+                                                if (saved) droppedSaved = true else dropped = null
+                                            }
+                                        }
                                     }
                                 }
                                 .testTag("tracker-handle-${t.id}"),
@@ -268,21 +278,23 @@ internal fun TrackerBoardContent(
             onChange = actions::clearError,
             onSave = { draft -> actions.edit(editing.id, draft) { editingId = null } },
             onArchive = {
-                actions.archive(editing.id, true)
-                editingId = null
-                // It vanishes into a closed fold, so say where it went and offer the way back.
-                scope.launch {
-                    // A newer archive replaces the last one's message instead of waiting behind it.
-                    snackbar.currentSnackbarData?.dismiss()
-                    val result = snackbar.showSnackbar(
-                        message = getString(Res.string.tracker_archived_message, editing.label),
-                        actionLabel = getString(Res.string.tracker_undo),
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) actions.archive(editing.id, false)
+                // Only once it is saved: a failed archive keeps the sheet open with its error.
+                actions.archive(editing.id, true) {
+                    if (editingId == editing.id) editingId = null
+                    // It vanishes into a closed fold, so say where it went and offer the way back.
+                    scope.launch {
+                        // A newer archive replaces the last one's message instead of waiting behind it.
+                        snackbar.currentSnackbarData?.dismiss()
+                        val result = snackbar.showSnackbar(
+                            message = getString(Res.string.tracker_archived_message, editing.label),
+                            actionLabel = getString(Res.string.tracker_undo),
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) actions.archive(editing.id, false)
+                    }
                 }
             },
-            onRestore = { actions.archive(editing.id, false); editingId = null },
+            onRestore = { actions.archive(editing.id, false) { if (editingId == editing.id) editingId = null } },
             onDismiss = { editingId = null },
         )
     }
