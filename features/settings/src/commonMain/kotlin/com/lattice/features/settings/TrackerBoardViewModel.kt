@@ -37,9 +37,13 @@ sealed interface TrackerError {
     data object Other : TrackerError
 }
 
-/** [active] is every non-archived tracker (on the board or not) in board order. */
+/**
+ * The board's two cards and the fold, each in board order: [board] is what the check-in shows
+ * (on the board, not archived), [offBoard] the unarchived trackers kept off it.
+ */
 data class TrackerBoardUiState(
-    val active: List<TrackerEntity> = emptyList(),
+    val board: List<TrackerEntity> = emptyList(),
+    val offBoard: List<TrackerEntity> = emptyList(),
     val archived: List<TrackerEntity> = emptyList(),
     val loaded: Boolean = false,
 )
@@ -49,7 +53,8 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
     val state: StateFlow<TrackerBoardUiState> = trackers.all()
         .map { all ->
             val (archived, active) = all.partition { it.archived }
-            TrackerBoardUiState(active, archived, loaded = true)
+            val (board, offBoard) = active.partition { it.onBoard }
+            TrackerBoardUiState(board, offBoard, archived, loaded = true)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackerBoardUiState())
 
@@ -86,7 +91,10 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
         }
     }
 
-    /** Changes label, emoji, kind, unit and on-board; the tag stays, so text tokens keep matching. */
+    /**
+     * Changes label, emoji, kind, unit and on-board; the tag stays, so text tokens keep matching.
+     * A tracker going onto the board lands at its end, as [setOnBoard] puts it.
+     */
     fun edit(
         id: Long,
         label: String,
@@ -102,11 +110,14 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
         }
         _error.value = null
         viewModelScope.launch {
-            val current = trackers.all().first().firstOrNull { it.id == id }
-            if (current == null) {
+            val before = trackers.all().first().firstOrNull { it.id == id }
+            if (before == null) {
                 _error.value = TrackerError.Other
                 return@launch
             }
+            if (onBoard && !before.onBoard) guarded { trackers.reorder(endOfBoard(id)) }
+            // Read again: the row is written whole, and a reorder changed its board_order.
+            val current = trackers.all().first().firstOrNull { it.id == id } ?: before
             val result = trackers.upsert(
                 current.copy(
                     label = label.trim(),
@@ -134,14 +145,40 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
         }
     }
 
-    /** Moves an active tracker one place up. */
+    /**
+     * Takes a tracker off the board (it keeps its order, so it sits where it was among the others
+     * off it) or puts it on at the end of the board (⊖ and ⊕; each undoes the other).
+     */
+    fun setOnBoard(id: Long, onBoard: Boolean) {
+        viewModelScope.launch {
+            guarded {
+                val before = trackers.all().first().firstOrNull { it.id == id } ?: return@guarded
+                if (before.onBoard == onBoard) return@guarded
+                // Moved to the end first, so the tracker never shows at its old board slot.
+                if (onBoard) trackers.reorder(endOfBoard(id))
+                // Read again: the row is written whole, and the reorder changed its board_order.
+                val current = trackers.all().first().firstOrNull { it.id == id } ?: return@guarded
+                val result = trackers.upsert(current.copy(onBoard = onBoard))
+                if (result is DataResult.Error) _error.value = result.trackerErrorOrNull()
+            }
+        }
+    }
+
+    /** Every tracker's id in order with [id] moved just after the board's last tracker. */
+    private suspend fun endOfBoard(id: Long): List<Long> {
+        val all = trackers.all().first()
+        val boardIds = all.filter { it.onBoard && !it.archived && it.id != id }.map { it.id }
+        return boardIds + id + all.map { it.id }.filter { it != id && it !in boardIds }
+    }
+
+    /** Moves a board tracker one place up. */
     fun moveUp(id: Long) = move(id, -1)
 
-    /** Moves an active tracker one place down. */
+    /** Moves a board tracker one place down. */
     fun moveDown(id: Long) = move(id, +1)
 
     private fun move(id: Long, by: Int) {
-        val ids = state.value.active.map { it.id }.toMutableList()
+        val ids = state.value.board.map { it.id }.toMutableList()
         val from = ids.indexOf(id)
         val to = from + by
         if (from < 0 || to !in ids.indices) return

@@ -117,11 +117,11 @@ fun TrackerBoardEditor(
                     Text(stringResource(Res.string.tracker_save_failed), color = MaterialTheme.colorScheme.error)
                 }
             }
-            itemsIndexed(state.active, key = { _, t -> t.id }) { index, t ->
+            itemsIndexed((state.board + state.offBoard), key = { _, t -> t.id }) { index, t ->
                 TrackerRow(
                     tracker = t,
                     canMoveUp = index > 0,
-                    canMoveDown = index < state.active.lastIndex,
+                    canMoveDown = index < (state.board + state.offBoard).lastIndex,
                     onUp = { viewModel.moveUp(t.id) },
                     onDown = { viewModel.moveDown(t.id) },
                     onEdit = { viewModel.clearError(); editingId = t.id },
@@ -166,7 +166,7 @@ fun TrackerBoardEditor(
             onDismiss = { adding = false },
         )
     }
-    val editing = editingId?.let { id -> (state.active + state.archived).firstOrNull { it.id == id } }
+    val editing = editingId?.let { id -> (state.board + state.offBoard + state.archived).firstOrNull { it.id == id } }
     if (editing != null) {
         TrackerEditDialog(
             title = stringResource(Res.string.tracker_edit_title),
