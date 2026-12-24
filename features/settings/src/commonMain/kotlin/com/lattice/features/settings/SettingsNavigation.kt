@@ -14,8 +14,6 @@ import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.features.settings.daylio.DaylioImportDestination
 import com.lattice.features.settings.daylio.DaylioImportScreen
 import kotlinx.serialization.Serializable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.settings.home.SettingsHomeViewModel
@@ -66,18 +64,17 @@ fun NavGraphBuilder.settingsGraph(
         // Read again on each resume: days can pass with the settings unchanged.
         val home = koinViewModel<SettingsHomeViewModel>()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.refresh() }
-        val state by home.state.collectAsState()
         // The licence list is generated into the Android build; elsewhere the row is hidden.
         val licences = getKoin().getOrNull<LicenceSource>() != null
         SettingsScreen(
-            backupsStopped = state.backup == BackupSummary.Stopped,
-            onLicences = if (licences) ({ navController.navigate(LicencesDestination) }) else null,
+            viewModel = home,
             onTrackerBoard = { navController.navigate(TrackerBoardDestination) },
-            onData = { navController.navigate(DataDestination) },
+            onLabels = onLabels,
+            onCategories = onCategories,
             onReminders = { navController.navigate(RemindersDestination) },
             onSuggestions = { navController.navigate(SuggestionsDestination) },
-            onCategories = onCategories,
-            onLabels = onLabels,
+            onData = { navController.navigate(DataDestination) },
+            onLicences = if (licences) ({ navController.navigate(LicencesDestination) }) else null,
         )
     }
     composable<RemindersDestination> {

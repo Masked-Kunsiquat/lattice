@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.icons.LatticeIcons
@@ -27,8 +26,10 @@ enum class StatusKind { Good, Working, Attention, Problem }
 /**
  * The state of something (a setup, a backup, a permission; #168) as an icon and [text], both in
  * the [kind]'s colour (`StatusColors`, `error` for a problem). Colour is never the only signal:
- * the icon and the words carry the state too. The icon is decorative and the row is merged, so
- * TalkBack reads only [text]. Form errors stay plain `error` text, not a status line.
+ * the icon and the words carry the state too. The icon is decorative (no description, the
+ * spinner's progress cleared), so TalkBack reads only [text]. The row does not merge its own
+ * semantics: inside a clickable row (the Settings home's) a merging child would be a second
+ * TalkBack stop instead of part of the row. Form errors stay plain `error` text, not a status line.
  */
 @Composable
 fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
@@ -40,7 +41,7 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
         StatusKind.Problem -> MaterialTheme.colorScheme.error
     }
     Row(
-        modifier.semantics(mergeDescendants = true) {},
+        modifier,
         horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
         verticalAlignment = Alignment.CenterVertically,
     ) {

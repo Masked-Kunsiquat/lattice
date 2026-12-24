@@ -13,15 +13,49 @@
     <string name="settings_reminders">Reminders</string>
     <string name="settings_reminders_summary">Daily digest and check-in reminder</string>
     <string name="settings_suggestions_summary">Detail suggestions from entries, on this phone</string>
-    <string name="settings_categories">People: Categories</string>
+    <string name="settings_categories">Categories</string>
     <string name="settings_categories_summary">Detail categories on a person's page</string>
-    <string name="settings_labels">People: Labels</string>
+    <string name="settings_labels">Labels</string>
     <string name="settings_labels_summary">Relationship labels</string>
     <string name="settings_data">Data</string>
     <string name="settings_backups_stopped">Backups stopped</string>
     <string name="settings_data_summary">Export or import everything</string>
     <string name="licences_title">Open-source licences</string>
     <string name="settings_licences_summary">The libraries Lattice is built with</string>
+    <!-- Settings home (#168): card titles, live subtitles and the footer -->
+    <string name="settings_card_journal">Your journal</string>
+    <string name="settings_card_reminders">Reminders &amp; suggestions</string>
+    <string name="settings_card_data">Data</string>
+    <string name="settings_backup_restore">Backup &amp; restore</string>
+    <plurals name="settings_board_count">
+        <item quantity="one">%1$d on the board</item>
+        <item quantity="other">%1$d on the board</item>
+    </plurals>
+    <string name="settings_labels_more">%1$s…</string>
+    <plurals name="settings_categories_count">
+        <item quantity="one">%1$d category</item>
+        <item quantity="other">%1$d categories</item>
+    </plurals>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_two_parts">%1$s · %2$s</string>
+    <string name="settings_digest_at">Digest %1$s</string>
+    <string name="settings_digest_paused">Digest paused until %1$s</string>
+    <string name="settings_digest_off">Digest off</string>
+    <string name="settings_checkin_at">Check-in %1$s</string>
+    <string name="settings_checkin_off">Check-in off</string>
+    <string name="settings_backup_folder_lost">Backup folder lost</string>
+    <string name="settings_backup_try_failed">Last backup %1$s · the last try failed</string>
+    <string name="settings_backup_try_failed_never">The last backup try failed</string>
+    <plurals name="settings_backup_left_out">
+        <item quantity="one">Last backup %1$s · %2$d photo left out</item>
+        <item quantity="other">Last backup %1$s · %2$d photos left out</item>
+    </plurals>
+    <string name="settings_backup_ok">Last backup %1$s</string>
+    <string name="settings_backup_first_soon">Automatic backups on · first one soon</string>
+    <string name="settings_backup_off">Automatic backups off</string>
+    <string name="settings_version">Lattice %1$s</string>
+    <string name="settings_stays_local">Everything stays on this phone.</string>
     <string name="licences_failed">The licences couldn't be read.</string>
     <string name="licences_full_terms">Full terms: %1$s</string>
     <string name="photo_recovery_title">Photos not restored yet</string>

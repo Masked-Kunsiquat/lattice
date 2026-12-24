@@ -1,6 +1,9 @@
 package com.lattice.core.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,7 +21,8 @@ class StatusLineTest {
     @Test fun eachKindShowsItsIconAndOnlyTheTextIsRead() {
         for (kind in StatusKind.entries) {
             runComposeUiTest {
-                setContent { LatticeTheme { StatusLine(kind, "Ready") } }
+                // As inside a clickable row: everything the line exposes merges into one item.
+                setContent { LatticeTheme { Box(Modifier.semantics(mergeDescendants = true) {}) { StatusLine(kind, "Ready") } } }
                 onNodeWithTag("status-icon-${kind.name.lowercase()}", useUnmergedTree = true).assertExists()
                 val node = onNodeWithText("Ready")
                     .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
