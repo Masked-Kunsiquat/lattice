@@ -72,4 +72,11 @@
     <string name="day_night">night</string>
     <string name="day_early_morning">early morning</string>
     <string name="day_part">%1$s %2$s</string>
+    <!-- A tracker tile's detail, shared by the check-in and the tracker board's preview (#169) -->
+    <plurals name="tracker_count_today">
+        <item quantity="one">%1$d today</item>
+        <item quantity="other">%1$d today</item>
+    </plurals>
+    <string name="tracker_added">Added today</string>
+    <string name="tracker_value_today">Today</string>
 </resources>

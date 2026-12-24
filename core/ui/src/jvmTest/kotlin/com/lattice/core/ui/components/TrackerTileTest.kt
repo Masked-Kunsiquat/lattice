@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
@@ -34,5 +35,12 @@ class TrackerTileTest {
         setContent { LatticeTheme { TrackerTile(emoji = "😴", label = "7 h", selected = true, onClick = {}, onLongClick = { reset++ }) } }
         onNodeWithText("😴 7 h").performTouchInput { longClick() }
         assertEquals(1, reset)
+    }
+
+    /** The board's preview (#169): a tile with no click is not a button. */
+    @Test fun aTileWithoutClickIsNotAButton() = runComposeUiTest {
+        setContent { LatticeTheme { TrackerTile(emoji = "☕", label = "Coffee", detail = "2 today", selected = true, onClick = null) } }
+        onNodeWithText("☕ Coffee").assertHasNoClickAction()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
     }
 }

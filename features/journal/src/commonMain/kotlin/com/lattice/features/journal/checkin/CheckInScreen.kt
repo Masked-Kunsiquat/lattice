@@ -63,7 +63,11 @@ import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.PinnedSaveBar
 import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.TRACKERS_SHOWN
 import com.lattice.core.ui.components.TrackerTile
+import com.lattice.core.ui.components.formatTrackerValue
+import com.lattice.core.ui.components.trackerTileDetail
+import com.lattice.core.ui.components.trackerTileLabel
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.text.text
@@ -113,9 +117,6 @@ import com.lattice.features.journal.resources.note
 import com.lattice.features.journal.resources.save
 import com.lattice.features.journal.resources.show_done
 import com.lattice.features.journal.resources.timeline_how_are_you
-import com.lattice.features.journal.resources.tracker_added
-import com.lattice.features.journal.resources.tracker_count_today
-import com.lattice.features.journal.resources.tracker_value_today
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
@@ -437,8 +438,8 @@ private fun CheckInForm(
                             row.forEach { tracker ->
                                 TrackerTile(
                                     emoji = tracker.emoji,
-                                    label = tracker.displayLabel(),
-                                    detail = tracker.detailText(),
+                                    label = trackerTileLabel(tracker.label, tracker.kind, tracker.unit, tracker.value),
+                                    detail = trackerTileDetail(tracker.kind, tracker.active, tracker.count, tracker.value),
                                     selected = tracker.active || tracker.count > 0 || tracker.value != null,
                                     onClick = {
                                         if (tracker.kind == TrackerKind.VALUE) {
@@ -560,20 +561,6 @@ private fun PeopleSearchDialog(
     }
 }
 
-private const val TRACKERS_SHOWN = 7
-
-private fun BoardTracker.displayLabel(): String = when {
-    kind == TrackerKind.VALUE && value != null -> listOfNotNull(formatValue(value), unit).joinToString(" ")
-    else -> label
-}
-
-@Composable
-private fun BoardTracker.detailText(): String? = when (kind) {
-    TrackerKind.TOGGLE -> if (active) stringResource(Res.string.tracker_added) else null
-    TrackerKind.COUNT -> if (count > 0) pluralStringResource(Res.plurals.tracker_count_today, count, count) else null
-    TrackerKind.VALUE -> if (value != null) stringResource(Res.string.tracker_value_today) else null
-}
-
 @Composable
 private fun ValueField(tracker: BoardTracker, onValue: (Double?) -> Unit) {
     // Local text so partial input ("1.") isn't rewritten by the parsed value.
@@ -601,7 +588,7 @@ internal fun EarlierTracker.describe(): String = buildString {
     }
 }
 
-internal fun formatValue(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+internal fun formatValue(v: Double): String = formatTrackerValue(v)
 
 @Composable
 internal fun EnergyStep.label() = when (this) {
