@@ -50,15 +50,14 @@ data class LicenceDestination(val id: String)
  * The Settings tab and its pages. [documents] is null where there are no file pickers (export and
  * import are then disabled). [onImportCompleted] runs after the database was replaced; the
  * platform must restart the app there (Android restarts the process). [notifications] is null where
- * there is no permission to ask. [onCategories] and [onLabels] open the people pages (wired by App).
+ * there is no permission to ask. [onLabelsAndCategories] opens the people page "Labels & categories" (wired by App).
  */
 fun NavGraphBuilder.settingsGraph(
     navController: NavController,
     documents: DocumentActions?,
     onImportCompleted: () -> Unit,
     notifications: NotificationAccess? = null,
-    onCategories: () -> Unit = {},
-    onLabels: () -> Unit = {},
+    onLabelsAndCategories: () -> Unit = {},
 ) {
     composable<SettingsDestination> {
         // Read again on each resume: days can pass with the settings unchanged.
@@ -69,8 +68,7 @@ fun NavGraphBuilder.settingsGraph(
         SettingsScreen(
             viewModel = home,
             onTrackerBoard = { navController.navigate(TrackerBoardDestination) },
-            onLabels = onLabels,
-            onCategories = onCategories,
+            onLabelsAndCategories = onLabelsAndCategories,
             onReminders = { navController.navigate(RemindersDestination) },
             onSuggestions = { navController.navigate(SuggestionsDestination) },
             onData = { navController.navigate(DataDestination) },

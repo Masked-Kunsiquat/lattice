@@ -45,18 +45,16 @@ import com.lattice.features.settings.resources.settings_board_count
 import com.lattice.features.settings.resources.settings_card_data
 import com.lattice.features.settings.resources.settings_card_journal
 import com.lattice.features.settings.resources.settings_card_reminders
-import com.lattice.features.settings.resources.settings_categories
 import com.lattice.features.settings.resources.settings_categories_count
-import com.lattice.features.settings.resources.settings_categories_summary
 import com.lattice.features.settings.resources.settings_checkin_at
 import com.lattice.features.settings.resources.settings_checkin_off
 import com.lattice.features.settings.resources.settings_data_summary
 import com.lattice.features.settings.resources.settings_digest_at
 import com.lattice.features.settings.resources.settings_digest_off
 import com.lattice.features.settings.resources.settings_digest_paused
-import com.lattice.features.settings.resources.settings_labels
+import com.lattice.features.settings.resources.settings_labels_categories
+import com.lattice.features.settings.resources.settings_labels_categories_summary
 import com.lattice.features.settings.resources.settings_labels_more
-import com.lattice.features.settings.resources.settings_labels_summary
 import com.lattice.features.settings.resources.settings_licences_summary
 import com.lattice.features.settings.resources.settings_off
 import com.lattice.features.settings.resources.settings_on
@@ -79,8 +77,7 @@ import org.jetbrains.compose.resources.stringResource
 fun SettingsScreen(
     viewModel: SettingsHomeViewModel,
     onTrackerBoard: () -> Unit,
-    onLabels: () -> Unit,
-    onCategories: () -> Unit,
+    onLabelsAndCategories: () -> Unit,
     onReminders: () -> Unit,
     onSuggestions: () -> Unit,
     onData: () -> Unit,
@@ -89,7 +86,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
-    SettingsContent(state, onTrackerBoard, onLabels, onCategories, onReminders, onSuggestions, onData, onLicences, modifier)
+    SettingsContent(state, onTrackerBoard, onLabelsAndCategories, onReminders, onSuggestions, onData, onLicences, modifier)
 }
 
 /**
@@ -100,8 +97,7 @@ fun SettingsScreen(
 internal fun SettingsContent(
     state: SettingsHomeUiState,
     onTrackerBoard: () -> Unit,
-    onLabels: () -> Unit,
-    onCategories: () -> Unit,
+    onLabelsAndCategories: () -> Unit,
     onReminders: () -> Unit,
     onSuggestions: () -> Unit,
     onData: () -> Unit,
@@ -117,11 +113,8 @@ internal fun SettingsContent(
             SettingsRow(stringResource(Res.string.settings_tracker_board), "board", onTrackerBoard) {
                 Muted(state.boardCount?.let { pluralStringResource(Res.plurals.settings_board_count, it, it) } ?: stringResource(Res.string.settings_tracker_board_summary))
             }
-            SettingsRow(stringResource(Res.string.settings_labels), "labels", onLabels) {
-                Muted(state.labels?.let { labelsText(it) } ?: stringResource(Res.string.settings_labels_summary))
-            }
-            SettingsRow(stringResource(Res.string.settings_categories), "categories", onCategories) {
-                Muted(state.categoryCount?.let { pluralStringResource(Res.plurals.settings_categories_count, it, it) } ?: stringResource(Res.string.settings_categories_summary))
+            SettingsRow(stringResource(Res.string.settings_labels_categories), "labels", onLabelsAndCategories) {
+                Muted(labelsAndCategoriesText(state.labels, state.categoryCount))
             }
         }
         SectionCard(stringResource(Res.string.settings_card_reminders)) {
@@ -148,10 +141,18 @@ internal fun SettingsContent(
     }
 }
 
+/** "Family, Friend, Work · 4 categories" (#170): each part once read, both joined; neither read, the static line. */
 @Composable
-private fun labelsText(labels: LabelsSummary): String {
-    val names = labels.firstNames.joinToString(", ")
-    return if (labels.more) stringResource(Res.string.settings_labels_more, names) else names
+private fun labelsAndCategoriesText(labels: LabelsSummary?, categoryCount: Int?): String {
+    val names = labels?.let {
+        val joined = it.firstNames.joinToString(", ")
+        if (it.more) stringResource(Res.string.settings_labels_more, joined) else joined
+    }
+    val count = categoryCount?.let { pluralStringResource(Res.plurals.settings_categories_count, it, it) }
+    return when {
+        names != null && count != null -> stringResource(Res.string.settings_two_parts, names, count)
+        else -> names ?: count ?: stringResource(Res.string.settings_labels_categories_summary)
+    }
 }
 
 @Composable

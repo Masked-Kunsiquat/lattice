@@ -48,7 +48,6 @@ import com.lattice.features.journal.photos.PhotoPicker
 import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
 import com.lattice.features.people.LabelsAndCategoriesDestination
-import com.lattice.features.people.PeopleOrganizeTab
 import com.lattice.features.people.PeopleDestination
 import com.lattice.features.people.PersonDestination
 import com.lattice.features.people.TodayDestination
@@ -204,8 +203,7 @@ fun App(
                         documents = documents,
                         onImportCompleted = onImportCompleted,
                         notifications = notifications,
-                        onCategories = { navController.navigate(LabelsAndCategoriesDestination(PeopleOrganizeTab.CATEGORIES)) },
-                        onLabels = { navController.navigate(LabelsAndCategoriesDestination(PeopleOrganizeTab.LABELS)) },
+                        onLabelsAndCategories = { navController.navigate(LabelsAndCategoriesDestination()) },
                     )
                 }
             }

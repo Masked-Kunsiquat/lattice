@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class SettingsContentTest {
     private val today = LocalDate(2026, 12, 24)
-    private val rowTags = listOf("board", "labels", "categories", "reminders", "suggestions", "data", "licences").map { "settings-row-$it" }
+    private val rowTags = listOf("board", "labels", "reminders", "suggestions", "data", "licences").map { "settings-row-$it" }
     private val kinds = listOf("good", "working", "attention", "problem")
 
     private fun ComposeUiTest.show(
@@ -49,8 +49,7 @@ class SettingsContentTest {
                         SettingsContent(
                             state(),
                             onTrackerBoard = { opened += "board" },
-                            onLabels = { opened += "labels" },
-                            onCategories = { opened += "categories" },
+                            onLabelsAndCategories = { opened += "labels" },
                             onReminders = { opened += "reminders" },
                             onSuggestions = { opened += "suggestions" },
                             onData = { opened += "data" },
@@ -68,8 +67,7 @@ class SettingsContentTest {
         show({ SettingsHomeUiState(today) })
         for (text in listOf(
             "Add, edit, reorder and archive trackers",
-            "Relationship labels",
-            "Detail categories on a person's page",
+            "Relationship labels and detail categories",
             "Daily digest and check-in reminder",
             "Detail suggestions from entries, on this phone",
             "Export or import everything",
@@ -77,7 +75,7 @@ class SettingsContentTest {
         )) {
             onNodeWithText(text).assertExists()
         }
-        for (title in listOf("Your journal", "Reminders & suggestions", "Data", "Tracker board", "Labels", "Categories", "Reminders", "Suggestions", "Backup & restore")) {
+        for (title in listOf("Your journal", "Reminders & suggestions", "Data", "Tracker board", "Labels & categories", "Reminders", "Suggestions", "Backup & restore")) {
             onNodeWithText(title).assertExists()
         }
     }
@@ -93,9 +91,20 @@ class SettingsContentTest {
                 suggestionsOn = true,
             )
         })
-        for (text in listOf("12 on the board", "Family, Friend, Work…", "4 categories", "Digest paused until Dec 29 · Check-in 9:00 PM", "On")) {
+        for (text in listOf("12 on the board", "Family, Friend, Work… · 4 categories", "Digest paused until Dec 29 · Check-in 9:00 PM", "On")) {
             onNodeWithText(text).assertExists()
         }
+    }
+
+    /** The labels row (#170) shows whichever part is read; the static line only while neither is. */
+    @Test fun eitherPartAlone() = runComposeUiTest {
+        var state by mutableStateOf(SettingsHomeUiState(today, categoryCount = 4))
+        show({ state })
+        onNodeWithTag("settings-row-labels").assert(hasText("4 categories"))
+        state = SettingsHomeUiState(today, labels = LabelsSummary(listOf("Family", "Friend", "Work"), more = false))
+        onNodeWithTag("settings-row-labels").assert(hasText("Family, Friend, Work"))
+        state = SettingsHomeUiState(today, labels = LabelsSummary(listOf("Family", "Friend", "Work"), more = false), categoryCount = 4)
+        onNodeWithTag("settings-row-labels").assert(hasText("Family, Friend, Work · 4 categories"))
     }
 
     @Test fun reminderWordings() = runComposeUiTest {
@@ -103,8 +112,7 @@ class SettingsContentTest {
         show({ SettingsHomeUiState(today, reminders = reminders, suggestionsOn = false, categoryCount = 1, labels = LabelsSummary(listOf("Family"), more = false)) })
         onNodeWithTag("settings-row-reminders").assert(hasText("Off"))
         onNodeWithTag("settings-row-suggestions").assert(hasText("Off"))
-        onNodeWithText("1 category").assertExists()
-        onNodeWithText("Family").assertExists()
+        onNodeWithText("Family · 1 category").assertExists()
         reminders = RemindersSummary(1140, null, null)
         onNodeWithText("Digest 7:00 PM · Check-in off").assertExists()
         reminders = RemindersSummary(null, null, 1260)
@@ -152,7 +160,7 @@ class SettingsContentTest {
         var bound by mutableStateOf(true)
         setContent {
             LatticeTheme {
-                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, {}, onLicences = if (bound) ({}) else null)
+                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicences = if (bound) ({}) else null)
             }
         }
         onNodeWithTag("settings-row-licences").assert(hasText("Open-source licences"))
@@ -164,7 +172,7 @@ class SettingsContentTest {
         val opened = mutableListOf<String>()
         show({ SettingsHomeUiState(today) }, opened)
         for (tag in rowTags) onNodeWithTag(tag).performScrollTo().performClick()
-        assertEquals(listOf("board", "labels", "categories", "reminders", "suggestions", "data", "licences"), opened)
+        assertEquals(listOf("board", "labels", "reminders", "suggestions", "data", "licences"), opened)
     }
 
     /** Large text on a narrow phone: a long subtitle wraps; the › keeps its place inside the row. */
