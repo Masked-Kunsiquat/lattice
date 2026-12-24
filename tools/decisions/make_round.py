@@ -49,7 +49,36 @@ def cases():
         }
 
 
+# Round 9: wordings for the two weak routes, judged against the same entries and answers. Round 8
+# showed that a question listing examples finds little beyond those examples.
+ROUND9 = [
+    ["event_plan", "Does another person have a plan or appointment coming up?",
+     "Yes, someone else has something coming up", "No, nobody else has anything coming up"],
+    ["event_soon", "Will something happen soon in another person's life?",
+     "Yes, something is about to happen for someone else", "No, nothing is about to happen for anyone else"],
+    ["event_luck", "Is there an upcoming day when the writer could wish someone else good luck or ask how it went?",
+     "Yes, someone else has a day like that ahead", "No, nobody else has a day like that ahead"],
+    ["event_future", "Does this say what someone else is going to do on a future date?",
+     "Yes, someone else will do something at a later date", "No, nothing about someone else's future"],
+    ["event_date", "Is a future date or time given for something another person is doing?",
+     "Yes, it gives a time for another person's plan", "No, there is no time for another person's plan"],
+    ["gift_idea", "Could the writer get a present idea for someone from this?",
+     "Yes, it points to a present someone would like", "No, it points to no present for anyone"],
+    ["gift_wish", "Does another person wish for something or admire a thing?",
+     "Yes, someone else wishes for or admires something", "No, nobody else wishes for or admires anything"],
+    ["gift_lacks", "Does another person lack something, or own a broken or worn-out thing?",
+     "Yes, someone else needs a new one", "No, nobody else needs a new one"],
+    ["gift_taste", "Does this say what another person enjoys or is interested in?",
+     "Yes, it says what someone else enjoys", "No, nothing about what someone else enjoys"],
+    ["gift_buy", "Would buying something make another person in this entry happy?",
+     "Yes, there is a thing they would like to have", "No, there is no such thing here"],
+]
+
+
 if __name__ == "__main__":
+    HERE9 = HERE / "round9.json"  # pushed to the phone, not built in
+    doc9 = {"round": "round9", "questions": ROUND9, "cases": [{**c, "tag": "all"} for c in cases()]}
+    HERE9.write_text(json.dumps(doc9, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     out = HERE.parents[1] / "app/src/debug/assets/decisions/round8.json"
     doc = {"round": "round8", "questions": QUESTIONS, "cases": list(cases())}
     out.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
