@@ -22,6 +22,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.days
+import com.lattice.core.data.time.AppClock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutoBackupViewModelTest {
@@ -155,6 +158,32 @@ class AutoBackupViewModelTest {
         val stored = FakeAutoBackupSettings().apply(setup)
         val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, stored, PhotoRecoveryStatus { false })
         return model.autoBackup.value.status?.let { it.kind to it.text.english() }.also { model.viewModelScope.cancel() }
+    }
+
+    /**
+     * CodeRabbit on #184: a failed try newer than the last backup always shows as stopped or as a
+     * recent failure, never as neither, even when the cutoff falls between two readings of the clock.
+     * The clock moves a day per reading; each [shift] puts the cutoff after a different reading.
+     */
+    @Test fun aFailureShowsAsStoppedOrRecentWhateverTheClockDoes() {
+        for (shift in 0..8) {
+            val start = Instant.parse("2026-12-05T00:00:00Z")
+            val ticking = object : AppClock {
+                var at = start
+                override fun now() = at.also { at += 1.days }
+                override fun timeZone() = TimeZone.UTC
+            }
+            val last = start - 3.days + (shift + 0.5).days
+            val stored = FakeAutoBackupSettings().apply {
+                simulateFolder("content://tree/b", last - 1.days)
+                simulateBackup(last)
+                simulateFailure(last + 1.hours)
+            }
+            val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, ticking, InMemoryPhotoStore()), ticking, stored, PhotoRecoveryStatus { false })
+            val state = model.autoBackup.value
+            model.viewModelScope.cancel()
+            assertTrue(state.stoppedMessage != null || state.recentFailure != null, "shift $shift: neither stopped nor a recent failure")
+        }
     }
 
     @Test fun recentFailureAfterTheLastBackup() {

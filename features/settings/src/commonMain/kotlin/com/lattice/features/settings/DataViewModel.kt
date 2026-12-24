@@ -238,6 +238,9 @@ class DataViewModel(
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
+            // One reading of the clock for both checks: two could fall either side of the cutoff,
+            // and then neither the stopped message nor the recent failure would show (CodeRabbit, #184).
+            val now = clock.now()
             AutoBackupUiState(
                 stored.folder,
                 stored.last,
@@ -245,9 +248,9 @@ class DataViewModel(
                 stored.lost,
                 stored.leftOut,
                 error,
-                stoppedMessage = stoppedMessage(stored),
+                stoppedMessage = stoppedMessage(stored, now),
             ).let { state ->
-                val recent = recentFailure(stored)
+                val recent = recentFailure(stored, now)
                 state.copy(recentFailure = recent, recentFailureText = recent?.let(::formatDay))
             }
         }
@@ -264,8 +267,8 @@ class DataViewModel(
     }
 
     /** Null unless [backupStopped]; then when the last backup was, and the last failed try if it came after it. */
-    private fun stoppedMessage(stored: StoredBackup): UiText? {
-        if (!backupStopped(stored.folder, stored.last, stored.setAt, clock.now())) return null
+    private fun stoppedMessage(stored: StoredBackup, now: Instant): UiText? {
+        if (!backupStopped(stored.folder, stored.last, stored.setAt, now)) return null
         val head = stored.last?.let { uiText(Res.string.data_backup_stopped, formatInstant(it)) }
             ?: uiText(Res.string.data_backup_none_yet)
         val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last }
@@ -274,9 +277,9 @@ class DataViewModel(
     }
 
     /** The last failed try when it came after the last success and backups haven't stopped; else null. */
-    private fun recentFailure(stored: StoredBackup): Instant? {
+    private fun recentFailure(stored: StoredBackup, now: Instant): Instant? {
         val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last } ?: return null
-        return if (backupStopped(stored.folder, stored.last, stored.setAt, clock.now())) null else failure
+        return if (backupStopped(stored.folder, stored.last, stored.setAt, now)) null else failure
     }
 
     private fun formatDay(instant: Instant): String = instant.toLocalDateTime(clock.timeZone()).date.toString()
