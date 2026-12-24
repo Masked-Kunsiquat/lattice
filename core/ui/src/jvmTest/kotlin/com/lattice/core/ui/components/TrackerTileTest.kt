@@ -40,7 +40,7 @@ class TrackerTileTest {
     /** The board's preview (#169): a tile with no click is not a button. */
     @Test fun aTileWithoutClickIsNotAButton() = runComposeUiTest {
         setContent { LatticeTheme { TrackerTile(emoji = "☕", label = "Coffee", detail = "2 today", selected = true, onClick = null) } }
-        onNodeWithText("☕ Coffee").assertHasNoClickAction()
+        onNodeWithText("☕ Coffee").assertTextContains("2 today").assertHasNoClickAction()
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
     }
 }

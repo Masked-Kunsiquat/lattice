@@ -46,7 +46,8 @@ fun TrackerTile(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .semantics {
+            // One item for TalkBack, with or without a click.
+            .semantics(mergeDescendants = true) {
                 if (onClick != null) role = Role.Button
                 selectedState = selected
             }
