@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +25,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class CheckInContentTest {
@@ -36,6 +38,7 @@ class CheckInContentTest {
         onToggleWith: (Long) -> Unit = {},
         onPickPerson: (Long) -> Unit = {},
         onClose: () -> Unit = {},
+        onDelete: () -> Unit = {},
     ) = setContent {
         LatticeTheme {
             CheckInContent(
@@ -43,6 +46,7 @@ class CheckInContentTest {
                 onFace = onFace, onEnergy = {}, onTapTracker = {}, onResetTracker = {},
                 onTrackerValue = { _, _ -> }, onToggleWith = onToggleWith, onPickPerson = onPickPerson, onMode = { _, _ -> }, onNote = {},
                 onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onClose = onClose, onOpenPeople = {},
+                onDelete = onDelete,
             )
         }
     }
@@ -203,5 +207,65 @@ class CheckInContentTest {
         show({ CheckInUiState(face = Face.GOOD, people = listOf(seeded, second), seededWith = 4) })
         onNodeWithTag("checkin-close").performClick()
         onNodeWithText("Discard this check-in?").assertExists()
+    }
+
+    // --- Date and time, and an edit's Close and Delete (#162) ---
+
+    @Test fun theHeaderShowsDateAndTimeChipsAndNoMenuForANewCheckIn() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GOOD) })
+        onNodeWithTag("entry-date").assertTextContains("Mon 21 Dec")
+        onNodeWithTag("entry-time").assertTextContains("17:30")
+        onNodeWithTag("checkin-more").assertDoesNotExist()
+    }
+
+    @Test fun aChosenTimeShowsInTheChips() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GOOD, occurredAt = Instant.parse("2026-12-20T21:05:00Z")) })
+        onNodeWithTag("entry-date").assertTextContains("Sun 20 Dec")
+        onNodeWithTag("entry-time").assertTextContains("21:05")
+    }
+
+    @Test fun aMovedTimeIsAnExtra() = runComposeUiTest {
+        show({ CheckInUiState(face = Face.GOOD, occurredAt = Instant.parse("2026-12-20T21:05:00Z")) })
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithText("Discard this check-in?").assertExists()
+    }
+
+    @Test fun anEditDeletesBehindAConfirm() = runComposeUiTest {
+        var deleted = 0
+        show({ CheckInUiState(face = Face.GOOD, editing = true) }, onDelete = { deleted++ })
+        onNodeWithTag("checkin-more").performClick()
+        onNodeWithTag("checkin-delete").performClick()
+        onNodeWithText("Delete this check-in?").assertExists()
+        onNodeWithTag("confirm-cancel").performClick()
+        assertEquals(0, deleted)
+        onNodeWithTag("checkin-more").performClick()
+        onNodeWithTag("checkin-delete").performClick()
+        onNodeWithTag("confirm-delete").performClick()
+        assertEquals(1, deleted)
+    }
+
+    @Test fun closingAnUnchangedEditLeavesAtOnce() = runComposeUiTest {
+        var closed = 0
+        // Everything set, as an edit is: only a change asks.
+        show({ CheckInUiState(face = Face.GOOD, energy = EnergyStep.LOW, note = "kept", editing = true, changed = false) }, onClose = { closed++ })
+        onNodeWithTag("checkin-close").performClick()
+        assertEquals(1, closed)
+        onNodeWithText("Discard changes?").assertDoesNotExist()
+    }
+
+    @Test fun closingAChangedEditAsksToDiscardChanges() = runComposeUiTest {
+        var closed = 0
+        show({ CheckInUiState(face = Face.GOOD, editing = true, changed = true) }, onClose = { closed++ })
+        onNodeWithTag("checkin-close").performClick()
+        onNodeWithText("Discard changes?").assertExists()
+        onNodeWithText("Discard this check-in?").assertDoesNotExist()
+        onNodeWithTag("confirm-delete").performClick()
+        assertEquals(1, closed)
+    }
+
+    @Test fun anEditBeingReadShowsThePageNotTheQuestion() = runComposeUiTest {
+        show({ CheckInUiState(editing = true, timeEditable = false) })
+        onNodeWithText("Who were you with?").assertExists()
+        onNodeWithTag("entry-date").assertIsNotEnabled()
     }
 }

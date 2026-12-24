@@ -11,6 +11,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.navigation.NavType
+import androidx.savedstate.SavedState
+import kotlin.reflect.typeOf
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.journal.photos.PhotoViewerDestination
@@ -20,14 +24,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/**
+ * The common Navigation has no NavType for a nullable enum (Android finds one by reflection), so the
+ * test graph names the check-in's face type itself.
+ */
+private object FaceNavType : NavType<Face?>(isNullableAllowed = true) {
+    override fun put(bundle: SavedState, key: String, value: Face?) = NavType.StringType.put(bundle, key, value?.name)
+
+    override fun get(bundle: SavedState, key: String): Face? =
+        NavType.StringType[bundle, key]?.let { n -> Face.entries.firstOrNull { it.name == n } }
+
+    override fun parseValue(value: String): Face? = Face.entries.firstOrNull { it.name == value }
+
+    override fun serializeAsValue(value: Face?): String = value?.name ?: "null"
+}
+
 class NavOptionsTest {
     @Test fun checkInOpensSingleTop() {
         assertTrue(checkInNavOptions().shouldLaunchSingleTop())
     }
 
     @Test fun secondCheckInRequestIsIgnoredWhileOneIsOnTop() {
-        assertFalse(shouldNavigateToCheckIn(checkInOnTop = true))
-        assertTrue(shouldNavigateToCheckIn(checkInOnTop = false))
+        assertFalse(shouldNavigateToCheckIn(newCheckInOnTop = true))
+        assertTrue(shouldNavigateToCheckIn(newCheckInOnTop = false))
     }
 
     /** A bare graph with the journal's routes, driven by the same lambdas App() uses. */
@@ -39,6 +58,7 @@ class NavOptionsTest {
             NavHost(nav, startDestination = TimelineDestination) {
                 composable<TimelineDestination> {}
                 composable<EntryEditorDestination> {}
+                composable<CheckInDestination>(typeMap = mapOf(typeOf<Face?>() to FaceNavType)) {}
                 composable<EntryDestination> {}
                 composable<PhotoViewerDestination> {}
                 composable<SearchDestination> {}
@@ -214,5 +234,59 @@ class NavOptionsTest {
         nav.openMoreFilters(SearchFilter())
         assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryDestination>(), nav.onTop())
     }
-}
 
+    // --- Editing a check-in in the check-in screen (#162) ---
+
+    @Test fun editingACheckInOpensTheCheckInScreen() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openEditor(5, EntryKind.CHECKIN)
+        assertEquals(CheckInDestination(entryId = 5), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+    }
+
+    @Test fun editingAnEntryOpensTheEditor() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openEditor(5, EntryKind.ENTRY)
+        assertEquals(EntryEditorDestination(5), nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>())
+    }
+
+    /** The check-in's view model reads the id from its saved state, where Navigation puts the route's arguments. */
+    @Test fun theEntryIdReachesTheSavedState() = withNav { nav ->
+        nav.openEditor(5, EntryKind.CHECKIN)
+        assertEquals(5L, nav.currentBackStackEntry!!.savedStateHandle.get<Any?>("entryId"))
+    }
+
+    /** Review focus: the shortcut over an edit opens a new check-in on top; closing it finds the edit as it was. */
+    @Test fun theShortcutOverAnEditOpensANewCheckInOnTop() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openEditor(5, EntryKind.CHECKIN)
+        val edit = nav.currentBackStackEntry!!
+        nav.navigateToCheckIn()
+        assertEquals(CheckInDestination(), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+        nav.popBackStack()
+        assertEquals(edit.id, nav.currentBackStackEntry!!.id)
+        assertEquals(CheckInDestination(entryId = 5), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+    }
+
+    @Test fun aNewCheckInOnTopSwallowsTheShortcut() = withNav { nav ->
+        nav.navigateToCheckIn(Face.GOOD)
+        nav.navigateToCheckIn()
+        assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<CheckInDestination>() })
+        assertEquals(CheckInDestination(Face.GOOD), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+    }
+
+    @Test fun anEditSaveReturnsToTheReadViewAndAsksForSuggestions() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openEditor(5, EntryKind.CHECKIN)
+        nav.onEditorSaved(id = 5, wasNew = false)
+        val top = nav.currentBackStackEntry!!
+        assertEquals(EntryDestination(5), top.toRoute<EntryDestination>())
+        assertEquals(true, top.savedStateHandle.get<Boolean>(SUGGEST_KEY))
+    }
+
+    @Test fun deletingFromACheckInEditLeavesTheReadViewToo() = withNav { nav ->
+        nav.navigate(EntryDestination(5))
+        nav.openEditor(5, EntryKind.CHECKIN)
+        nav.onEditorDeleted(5)
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<TimelineDestination>())
+    }
+}

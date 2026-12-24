@@ -7,7 +7,6 @@ import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.TrackerUse
 import com.lattice.features.journal.resources.message_could_not_delete
 import kotlinx.coroutines.flow.filter
-import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.untilDayCheck
