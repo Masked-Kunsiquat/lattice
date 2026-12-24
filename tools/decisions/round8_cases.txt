@@ -1,0 +1,255 @@
+# Invented entries for the Decisions lab, round 8. Answers were written before any run.
+# tag | wanted routes | fine either way | text      (p person detail, b birthday, e event, g gift, k keep in touch, - none)
+# Within a tag, odd lines are the "dev" half (may be tuned on) and even lines the "test" half (never tuned on).
+fact|p|-|Nadia passed her driving test on the third try. She cried in the car park.
+fact|p|g|Found out Theo is allergic to walnuts, so the brownies were a near miss.
+fact|p|-|My brother has started night shifts at the hospital and looks exhausted.
+fact|p|g|Ruth only drinks decaf now, doctor's orders.
+fact|p|-|Uncle Bram finally sold the boat after nine years of saying he would.
+fact|p|-|Turns out Ines speaks four languages. Four! She never mentioned it.
+fact|p|-|Owen got the promotion. He's running the whole warehouse team now.
+fact|p|-|Had coffee with Hana, she told me her parents are splitting up.
+fact|p|k|Grandpa's hearing is getting worse, he missed half of what I said on the phone.
+fact|p|-|Leah and Tom have broken up. She's staying at her sister's for now.
+fact|p|-|the new neighbour is a retired violin teacher called Edith, very sharp, very funny
+fact|p|-|Mateo is vegetarian now. Remember that for dinners.
+fact|p|-|Priya's dog had surgery on its leg and she hasn't slept in two days.
+fact|p|-|My boss used to be a professional swimmer?? You'd never guess.
+fact|p|-|Jonas quit smoking in the spring and hasn't had one since.
+fact|p|-|Sat next to Anna at lunch. She grew up three streets from me.
+fact|p|-|Mum's blood pressure is back to normal, huge relief all round.
+fact|p|-|Kofi hates being called by his full name. Noted.
+fact|p|-|Our postman is called Dennis and he has seven grandchildren.
+fact|p|-|Lily lost her job on Friday. She sounded flat about it.
+fact|p|e|Dad has decided to retire at the end of the year.
+fact|p|-|Marta is scared of flying, which explains the train to Lisbon.
+fact|p|-|Ben's band got signed by a tiny label and he can't stop grinning.
+fact|p|-|Aunt Vera broke her wrist gardening. In a cast for six weeks.
+birthday|b|p|It's Nadia's birthday on Saturday and I have no plan at all.
+birthday|b|p|Mum turns sixty in March.
+birthday|b|p|Need to remember: Theo's birthday is 9 November.
+birthday|b|p|Hana and Luis have been married ten years next Thursday.
+birthday|b|p,e|Kofi's 40th is coming up, his wife wants to throw him a party.
+birthday|b|p|wrote down everyone's birthdays in the calendar. Ines 3 Feb, Owen 17 Feb
+birthday|b|p|Grandma would have been ninety today.
+birthday|b|p|My parents' anniversary is the 21st. Thirty-five years.
+birthday|b|p|Edith mentioned she shares a birthday with my sister, the 30th of June.
+birthday|b|p|Ruth's little boy turned four today. Balloons everywhere.
+birthday|b|p|Totally forgot Ben's birthday yesterday. Sent a very late text.
+birthday|b|p|It's a year since Marta and Jo got married. Dropped off a card.
+birthday|b|p,g|Lily's birthday in two weeks, she says no presents.
+birthday|b|p|Dad's birthday dinner went well. He even danced.
+birthday|b|p|The twins turn thirteen on Monday, God help us all.
+birthday|b|p|Jonas doesn't celebrate his birthday but it's the 12th if anyone asks.
+birthday|b|p|Sang happy birthday to Anna over a very bad video call.
+birthday|b|p|Owen's anniversary is on the same day as our work party, awkward.
+birthday|b|p|Bram is seventy tomorrow and insists it doesn't count.
+birthday|b|p|Bought a cake for Priya's birthday tomorrow. Lemon, obviously.
+birthday|b|p|Leah's bday is Oct 2nd!! don't forget again
+birthday|b|p,k|Called my niece to wish her a happy birthday. She's eight already.
+birthday|b|p|Mateo let slip that he was born on Christmas Day.
+birthday|b|p,g|Vera's birthday is Sunday week. Get flowers.
+event|e|p|Hana's flying to Japan on the 5th for three weeks.
+event|e|p|Ruth has her final exam next Wednesday and is a wreck.
+event|e|p|Theo starts his new school on Monday.
+event|e|p|Jonas and Mei are getting married in September, invites went out today.
+event|e|p|My cousin is having a baby in the summer!
+event|e|p|Owen moves into his new flat this weekend, I said I'd help carry boxes.
+event|e|p|Anna runs her first half marathon on Sunday.
+event|e|p|Dad's operation is booked for the 18th.
+event|e|p|Kofi has a job interview tomorrow morning, fingers crossed for him.
+event|e|p|Marta's exhibition opens on Friday night. Going with Ben.
+event|e|p|Lily is off to university in three weeks. The house is full of boxes.
+event|e|p|The neighbours are moving out next month, after all these years.
+event|e|p|Ines defends her thesis on Thursday.
+event|e|p|Uncle Bram's hip replacement is finally happening in January.
+event|e|p|Leah's visiting her grandparents in Greece over Easter.
+event|e|p|Mateo's play is on next weekend. He has eleven lines.
+event|e|p|My best friend gets her results on Tuesday.
+event|e|p|Edith is having her cataract done in two weeks and needs a lift.
+event|e|p|Ben leaves for his tour on the 1st. Six cities.
+event|e|p|Priya's citizenship ceremony is on the 22nd, she asked me to come.
+event|e|p|Mum starts her new job after the holidays.
+event|e|p|Vera and Paul are going on a cruise in May, she's already packing.
+event|e|p|Nadia's housewarming is Saturday. Bring a chair, apparently.
+event|e|p|My sister is due any day now and nobody is sleeping.
+event|e|p|Tom has his citizenship test on Monday.
+event|e|p|Jo's kid has a recital on the 10th.
+event|e|p|Grandpa goes into the care home next week.
+event|e|p|Sasha is adopting a puppy on Friday.
+gift|g|p|Nadia keeps borrowing my rain jacket. She clearly wants one like it.
+gift|g|p|Theo has been going on about a telescope for weeks.
+gift|g|p|Mum said she's never owned a decent kitchen knife.
+gift|g|p|Kofi's headphones died and he's too stubborn to replace them.
+gift|g|p|Anna stopped at that little blue teapot in the window for ages.
+gift|g|p|Dad is really into jigsaw puzzles at the moment, the bigger the better.
+gift|g|p|Hana would love to learn how to make pasta from scratch.
+gift|g|p|Ben mentioned his favourite author has a new book out and he hasn't got it yet.
+gift|g|p|Lily is always cold. Wool socks would make her year.
+gift|g|p|Marta's been wanting to try climbing but doesn't dare go alone.
+gift|g|p|Ruth said my candle was the nicest thing she'd ever smelled.
+gift|g|p|Jonas collects old maps, who knew. Saw one at the market.
+gift|g|p|Ines has worn the same broken watch strap since summer.
+gift|g|p|My niece wants a skateboard more than anything in the world.
+gift|g|p|Edith said she misses having plants on the windowsill since the move.
+gift|g|p|Owen wishes he had a proper coffee grinder.
+gift|g|p|Leah pointed at a yellow scarf and said "that one, one day".
+gift|g|p|Priya loved the chilli oil at lunch and asked where to buy it.
+gift|g|p|Idea for Mateo: a voucher for that ramen place.
+gift|g|p|Grandpa asked if they still make those liquorice tins he likes.
+gift|g|p|Vera needs new gardening gloves, hers have more holes than glove.
+gift|g|p|My brother has been eyeing a second-hand guitar all month.
+gift|g|p|Tom would kill for tickets to the cup final.
+gift|g|p|Jo said she wants to read more poetry this year.
+gift|g|p|Mei fell in love with a print at the gallery, didn't buy it in the end.
+gift|g|p|Bram's slippers are held together with tape.
+gift|g|p|Sasha dreams of a weekend by the sea.
+gift|g|p|She said the one thing she still needs for the flat is a good lamp.
+keep|k|p|I haven't spoken to Theo since the summer.
+keep|k|p|Missing my sister a lot today.
+keep|k|p|It's been over a year since I last saw Hana. How did that happen.
+keep|k|p|Walked past Ruth's old flat and wished she still lived there.
+keep|k|p|Realised I haven't called Dad in a month. Not great.
+keep|k|p|I miss having Owen around the office, nobody laughs at my jokes now.
+keep|k|p|Ines and I used to talk every day. Now it's birthdays and Christmas.
+keep|k|p|No word from Jonas in weeks. I wonder how he's doing.
+keep|k|p|I wish Grandma were still here, she'd have loved this weather.
+keep|k|p|Looked at old photos of us at the lake. I miss Lily.
+keep|k|p|Can't remember the last time Ben and I had a proper talk.
+keep|k|p|haven't seen the old crew in forever
+keep|k|p|Marta crossed my mind today. We lost touch after school.
+keep|k|p|The flat is too quiet since Leah moved out.
+keep|k|p|Really should visit Aunt Vera, it's been since spring.
+keep|k|p|Two months without seeing Mateo and it shows, I'm grumpy.
+keep|k|p|Dreamt about Nana again. Woke up missing her.
+keep|k|p|Kofi and I keep saying we'll meet up and never do.
+keep|k|p|I owe Edith a visit, haven't been round in ages.
+keep|k|p|Wish my best friend lived closer. Three hours is a lot.
+keep|k|p|Priya hasn't answered since last month, I hope she's alright.
+keep|k|p|First Sunday dinner without Mum. It was strange, I miss her.
+keep|k|p|It has been years since the cousins were all in one room.
+keep|k|p|Anna moved away six months ago today. Still not used to it.
+keep|k|p|I'd give a lot for one more coffee with Uncle Bram.
+keep|k|p|Long time no see with Tom, must fix that.
+keep|k|p|Haven't heard Sasha's voice since New Year.
+keep|k|p|Jo and I drifted apart and I'm sad about it.
+self|-|-|Finished the book at last. The ending annoyed me.
+self|-|-|Rain all day. Stayed in, made soup, did nothing useful.
+self|-|-|Headache since noon. Early night.
+self|-|-|Good run this morning, legs felt light.
+self|-|-|Cleaned the whole kitchen and now I feel like a new person.
+self|-|-|Work was a mess, the system went down twice.
+self|-|-|Tried the new bakery. Overpriced but the bread is good.
+self|-|-|Couldn't focus at all today.
+self|-|-|Painted the hallway. Paint on everything, me included.
+self|-|-|Bus was late again so I walked. Nice, actually.
+self|-|-|slept 9 hours!! who am i
+self|-|-|Feeling anxious for no reason I can name.
+self|-|-|Fixed the bike. Only two spare screws this time.
+self|-|-|Watched three episodes and regretted the third.
+self|-|-|The garden is finally waking up, first tomatoes.
+self|-|-|Nothing much. Laundry, emails, tea.
+self|-|-|Swam forty lengths. Arms are jelly.
+self|-|-|Burnt the rice. Ate it anyway.
+self|-|-|I'm proud of how I handled today.
+self|-|-|Meeting ran two hours over, I have no words.
+self|-|-|Quiet evening with the window open. Needed that.
+self|-|-|Allergies are terrible this week.
+self|-|-|Started a new sketchbook, first page is always the scariest.
+self|-|-|Too much coffee, zero sleep, would not recommend.
+trap_self|-|-|I turn thirty-four next week and I feel every year of it.
+trap_self|-|-|My birthday was quiet this year, exactly how I like it.
+trap_self|-|-|I'm moving house in June and I haven't packed a thing.
+trap_self|-|-|Flying to Oslo on Friday, still need to find my passport.
+trap_self|-|-|I really want a new camera but I can't justify it.
+trap_self|-|-|I'd love to learn how to sail one day.
+trap_self|-|-|I miss living by the sea.
+trap_self|-|-|Haven't been to the gym in ages. Must go back.
+trap_self|-|-|My exam is on Tuesday and I know nothing.
+trap_self|-|-|Need new boots before winter, these leak.
+trap_self|-|-|I miss summer already.
+trap_self|-|-|It's been months since I cooked a proper meal.
+trap_self|-|-|Ten years since I started this job. Wild.
+trap_self|-|-|Ordered myself a birthday present, no shame.
+trap_self|-|-|My surgery is on the 14th. Trying not to think about it.
+trap_self|-|-|I start the new job on Monday!
+trap_self|-|-|I keep thinking about that green coat in the shop. I want it.
+trap_self|-|-|Miss my old bike every single day.
+trap_self|-|-|Haven't written in here for weeks, sorry diary.
+trap_self|-|-|Running the 10k on Sunday, legs permitting.
+trap_self|-|-|The cat turned twelve today. Extra tuna.
+trap_self|-|-|I haven't seen a good film in a long time.
+trap_self|-|-|The shop's anniversary sale starts tomorrow, I'm staying away.
+trap_self|-|-|I wish I had more time to read.
+trap_self|-|-|My holiday starts in nine days. Counting.
+trap_self|-|-|I miss the dog so much it hurts.
+trap_self|-|-|Dreaming of a bigger kitchen.
+trap_self|-|-|The museum turns a hundred this year, there's an exhibition in May.
+past|p|k|Nadia's trip to Spain was a disaster, they lost her luggage twice.
+past|p|g|Gave Theo the football boots. They fit, thank God.
+past|p|-|Hana's wedding last year is still the best party I've been to.
+past|p|g|Ruth opened my present and went very quiet, then hugged me.
+past|p|-|Jonas had his interview yesterday, he thinks it went badly.
+past|p|k|Finally saw Lily again today! Four hours just talking.
+past|p|-|Owen moved last week and already hates the stairs.
+past|p|g|Mum has worn the earrings I bought her every day this week.
+past|p|k|Caught up with Ines after all those months. She looks happy.
+past|p|-|Kofi's marathon went well, under four hours.
+past|p|g|Ben returned the jumper I got him. Fair enough, it was hideous.
+past|p|-|Marta's operation is behind her and she's home.
+past|p|k|Lovely long call with Dad, he told me all about his allotment.
+past|p|-|Leah had her baby in the night, a girl, everyone is well.
+past|p|g|Anna got the telescope from her parents after all.
+past|p|-|Grandpa went into hospital last night but he's stable.
+negated|p|-|Theo isn't coming to the wedding, he doesn't want to talk about it.
+negated|p|-|Mum has everything she needs and told me so, twice.
+negated|p|-|I don't miss my ex. It took me a year to be able to write that.
+negated|p|-|Hana isn't moving after all, the job fell through.
+negated|p|-|Kofi doesn't want a dog anymore.
+negated|p|-|Jonas and I see each other every single day, too much if anything.
+negated|p|-|Ruth cancelled her trip. No reason given.
+negated|p|-|Lily hates candles, perfume, all of that.
+negated|p|-|Saw Ben again, third time this week.
+negated|p|-|Marta isn't pregnant, I misheard, very embarrassing.
+negated|-|p|I don't miss school one bit.
+negated|-|p|No birthdays this month, my wallet is grateful.
+negated|p|-|Owen gave up the guitar and sold it.
+negated|p|-|Not sad that Tom left the team, he was hard work.
+mention|p|-|Lunch with @hana, she's switched to working four days a week. #coffee
+mention|e|p|@theo is off to Canada on Thursday +friends
+mention|g|p|@ruth would love that ceramics class at ~studio
+mention|k|p|Miss you @owen
+mention|b|p|@lily bday sunday!!
+mention|-|p|Walked home with @ben. Cold, clear, stars out. #walk
+mention|-|p|Told @ines about my birthday plans.
+mention|-|p|@kofi helped me look for new boots, I still want the brown ones.
+mention|p|-|@marta finished chemo today. Today is a good day.
+mention|e|p|@jonas has his driving test tomorrow #coffee(2)
+mention|g|p|@anna's umbrella broke again, third one
+mention|k|p|haven't seen @mateo since the ~lake weekend
+mention|-|p|Quick call with @leah about my move next month.
+mention|b|p|@priya and @tom 5 years together today
+mention|-|p|gym with @sasha #exercise tired but good
+mention|e|p|@vera is hosting the whole family at Christmas
+mention|g|p|@edith asked if I knew where to find a good reading light
+mention|k|p|@bram feels like a stranger lately, we never talk anymore
+long|p,e|k|Up at six, for once without the alarm. The morning meeting dragged on and I spent most of it drawing boxes. Had lunch in the park with Nadia, who told me she has been offered the job in Bristol and starts in May. I'm happy for her, I think. On the way home I bought paint for the bathroom and then didn't open it.
+long|b,g|p|Slow day. The washing machine is making the noise again. Theo rang in the evening and we talked for an hour, mostly about his new camera, and he wondered out loud whether he could afford a decent tripod. It's his birthday on the 20th. Made pasta, watched half a film, fell asleep on the sofa.
+long|k|p|Work was fine, nothing on fire. I walked back along the canal and passed the café where Ruth and I used to go on Fridays. We haven't spoken since she moved. I ordered our usual and it tasted the same. Then groceries, laundry, the usual evening things, and an early night with a book I'm not enjoying.
+long|-|-|I started the day badly, spilled coffee over my notes and missed the bus. By noon it was better. I got through the whole list, even the tax form that has been sitting there since January. In the evening I went for a run in the rain and came back soaked and pleased with myself. I should do this more often.
+long|p,g|-|The kitchen is finally done and I can find the plates. Hana came to see it and brought bread. She has started baking every weekend since she went part-time and she's getting good at it. She kept picking up my cast iron pan and saying she needs one. After she left I rearranged the cupboards twice.
+long|e,k|p|Long drive today, four hours each way. Dad was tired but in good spirits. His operation is on the 3rd and he pretends it's nothing. On the way back I thought about how rarely I see him now, it had been since August. The radio played that song he always hums. Home by ten, straight to bed.
+long|-|-|My move is getting real. I booked the van for the 12th, packed eleven boxes and threw out things I had carried through three flats. I found my old diaries and read too much of them. I miss the person who wrote those, a bit. Dinner was toast. Tomorrow the bathroom.
+long|p|g,k|Conference day two. My feet hurt. The talk before lunch was the best one, on bridges of all things. I sat with Jonas afterwards and he told me he's been sober for a year, he said it like it was nothing. I didn't know what to say so I bought him a lemonade. Train home was packed.
+long|b,e|p|Spent the morning on the phone with the insurance people, no result. In the afternoon Lily came by with the kids. The little one turns five on Friday and there will be a dinosaur cake. Lily's going back to work in March and is dreading it. We fed the ducks. I forgot to eat properly and paid for it later.
+long|k,g|p|Rainy Sunday. I sorted photos and got stuck on the ones from the hiking trip with Owen. I do miss him, he's been in New Zealand for two years. He wrote once that he can't find proper tea there. Made a stew that will last until Wednesday. The heating is on for the first time this autumn.
+long|-|-|Three things today. One, I said no to the extra project and nobody died. Two, I went swimming and remembered that I like it. Three, I wrote ten pages. Most of them are bad but they exist. The evening was quiet, just me and the lamp and the noise from the street. I want more days like this.
+long|p|-|The boiler man came at eight and was gone by nine, a miracle. Then back to back calls. Marta told me she's thinking about leaving the company, asked me to keep it to myself, so here it is, written down where nobody reads it. I cleaned the fridge. I found a jar from 2023. We don't talk about the jar.
+long|e|p|Woke up before the birds. Worked on the report until my eyes gave up, then took the long way round the park. Met Edith by the pond and she told me about her granddaughter's wedding, next month, in a barn, with goats. She was glowing. I bought plums from the stall and ate them all on the way home.
+long|g|p|Did the big shop and forgot the one thing I went for. Ben came along because his car is still broken. He stood in front of the board games for ten minutes and then said they were too expensive. In the evening I tried to fix the shelf, made it worse, and decided it's a style. Tomorrow is an early start.
+long|k|p|Everything today took twice as long as it should. The printer, the queue at the post office, the pasta water. In between I caught myself wanting to ring Grandma to tell her about the plums, and then remembering. It has been two years. I went to bed with the light on.
+long|-|p|Team lunch today, the loud place by the station. The food was fine, the noise was not. I talked too much and left early. Back at the desk I finished the slides, sent them, and noticed the typo on page one a minute later. Walked home and listened to nothing. I want a holiday.
+long|p,b|e|A strange, long day. The alarm at work went off twice, both times for no reason. Kofi has been made team lead, he told us with his mouth full. After work we went for one drink that became three. It turns out his birthday is the day before mine, the 8th. I got home late and the cat was furious.
+long|e,g|p|Morning at the allotment, mostly weeds. Anna helped for an hour. She leaves for her year abroad in ten days and still doesn't own a proper backpack, she's planning to borrow one. We drank tea from the flask and didn't say much. In the afternoon I slept, which I never do, and woke up confused.
+long|-|-|I made a list of things I'm worried about and it was shorter than I expected. The exam on the 9th, the leak under the sink, my knee. That's all of it. Then I went outside. The leaves are turning. I walked to the bridge and back and my knee was fine, so now the list is two things long.
+long|k|p,e|Nothing went to plan. The train was cancelled so I worked from the kitchen table in my coat. Around four I found an old voice message from Mateo and played it three times. We used to live on the same street, now I don't even know his address. I cooked too much, as always. Tomorrow I'll try the train again.

@@ -1,0 +1,2779 @@
+{
+ "round": "round8",
+ "questions": [
+  [
+   "person_detail",
+   "Does this entry state a fact about another person, not only about the writer?",
+   "Yes, it says something about another person",
+   "No, only about the writer or what happened"
+  ],
+  [
+   "birthday",
+   "Does this mention a birthday or anniversary for someone?",
+   "Yes, it names a birthday or anniversary that matters to someone",
+   "No birthday or anniversary for anyone"
+  ],
+  [
+   "event",
+   "Does this mention an upcoming event for someone else, like a wedding, a move, a trip or a baby due?",
+   "Yes, it names an event coming up for someone else",
+   "No event coming up for anyone else"
+  ],
+  [
+   "gift",
+   "Does this entry hint at a gift idea for another person?",
+   "Yes, it says what someone wants, loves or would like to try",
+   "No, nothing someone would like to receive"
+  ],
+  [
+   "keep_in_touch",
+   "Does the writer miss someone, or say they haven't seen or talked to someone in a while?",
+   "Yes, the writer misses someone or hasn't seen them lately",
+   "No, nobody is missed"
+  ],
+  [
+   "alt_person_mentioned",
+   "Is someone other than the writer mentioned in this entry?",
+   "Yes, it mentions another person",
+   "No, it is only about the writer"
+  ],
+  [
+   "alt_birthday_other",
+   "Is it someone else's birthday or anniversary?",
+   "Yes, a birthday or anniversary of another person",
+   "No, nobody else's birthday or anniversary"
+  ],
+  [
+   "alt_event_future",
+   "Is something planned or coming up for someone other than the writer?",
+   "Yes, another person has something coming up",
+   "No, nothing is coming up for another person"
+  ],
+  [
+   "alt_gift_wants",
+   "Does another person want, need or love a particular thing?",
+   "Yes, another person would be glad to have it",
+   "No, no other person wants or needs a thing"
+  ],
+  [
+   "alt_keep_misses",
+   "Does the writer miss another person?",
+   "Yes, the writer misses a person",
+   "No, the writer does not miss anyone"
+  ]
+ ],
+ "cases": [
+  {
+   "id": "fact-01",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Nadia passed her driving test on the third try. She cried in the car park."
+  },
+  {
+   "id": "fact-02",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Found out Theo is allergic to walnuts, so the brownies were a near miss."
+  },
+  {
+   "id": "fact-03",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "My brother has started night shifts at the hospital and looks exhausted."
+  },
+  {
+   "id": "fact-04",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Ruth only drinks decaf now, doctor's orders."
+  },
+  {
+   "id": "fact-05",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Uncle Bram finally sold the boat after nine years of saying he would."
+  },
+  {
+   "id": "fact-06",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Turns out Ines speaks four languages. Four! She never mentioned it."
+  },
+  {
+   "id": "fact-07",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Owen got the promotion. He's running the whole warehouse team now."
+  },
+  {
+   "id": "fact-08",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Had coffee with Hana, she told me her parents are splitting up."
+  },
+  {
+   "id": "fact-09",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "keep_in_touch"
+   ],
+   "text": "Grandpa's hearing is getting worse, he missed half of what I said on the phone."
+  },
+  {
+   "id": "fact-10",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Leah and Tom have broken up. She's staying at her sister's for now."
+  },
+  {
+   "id": "fact-11",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "the new neighbour is a retired violin teacher called Edith, very sharp, very funny"
+  },
+  {
+   "id": "fact-12",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Mateo is vegetarian now. Remember that for dinners."
+  },
+  {
+   "id": "fact-13",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Priya's dog had surgery on its leg and she hasn't slept in two days."
+  },
+  {
+   "id": "fact-14",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "My boss used to be a professional swimmer?? You'd never guess."
+  },
+  {
+   "id": "fact-15",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Jonas quit smoking in the spring and hasn't had one since."
+  },
+  {
+   "id": "fact-16",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Sat next to Anna at lunch. She grew up three streets from me."
+  },
+  {
+   "id": "fact-17",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Mum's blood pressure is back to normal, huge relief all round."
+  },
+  {
+   "id": "fact-18",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Kofi hates being called by his full name. Noted."
+  },
+  {
+   "id": "fact-19",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Our postman is called Dennis and he has seven grandchildren."
+  },
+  {
+   "id": "fact-20",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Lily lost her job on Friday. She sounded flat about it."
+  },
+  {
+   "id": "fact-21",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "event"
+   ],
+   "text": "Dad has decided to retire at the end of the year."
+  },
+  {
+   "id": "fact-22",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Marta is scared of flying, which explains the train to Lisbon."
+  },
+  {
+   "id": "fact-23",
+   "tag": "fact",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Ben's band got signed by a tiny label and he can't stop grinning."
+  },
+  {
+   "id": "fact-24",
+   "tag": "fact",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Aunt Vera broke her wrist gardening. In a cast for six weeks."
+  },
+  {
+   "id": "birthday-01",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "It's Nadia's birthday on Saturday and I have no plan at all."
+  },
+  {
+   "id": "birthday-02",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Mum turns sixty in March."
+  },
+  {
+   "id": "birthday-03",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Need to remember: Theo's birthday is 9 November."
+  },
+  {
+   "id": "birthday-04",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Hana and Luis have been married ten years next Thursday."
+  },
+  {
+   "id": "birthday-05",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail",
+    "event"
+   ],
+   "text": "Kofi's 40th is coming up, his wife wants to throw him a party."
+  },
+  {
+   "id": "birthday-06",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "wrote down everyone's birthdays in the calendar. Ines 3 Feb, Owen 17 Feb"
+  },
+  {
+   "id": "birthday-07",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Grandma would have been ninety today."
+  },
+  {
+   "id": "birthday-08",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "My parents' anniversary is the 21st. Thirty-five years."
+  },
+  {
+   "id": "birthday-09",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Edith mentioned she shares a birthday with my sister, the 30th of June."
+  },
+  {
+   "id": "birthday-10",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ruth's little boy turned four today. Balloons everywhere."
+  },
+  {
+   "id": "birthday-11",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Totally forgot Ben's birthday yesterday. Sent a very late text."
+  },
+  {
+   "id": "birthday-12",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "It's a year since Marta and Jo got married. Dropped off a card."
+  },
+  {
+   "id": "birthday-13",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail",
+    "gift"
+   ],
+   "text": "Lily's birthday in two weeks, she says no presents."
+  },
+  {
+   "id": "birthday-14",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Dad's birthday dinner went well. He even danced."
+  },
+  {
+   "id": "birthday-15",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "The twins turn thirteen on Monday, God help us all."
+  },
+  {
+   "id": "birthday-16",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Jonas doesn't celebrate his birthday but it's the 12th if anyone asks."
+  },
+  {
+   "id": "birthday-17",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Sang happy birthday to Anna over a very bad video call."
+  },
+  {
+   "id": "birthday-18",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Owen's anniversary is on the same day as our work party, awkward."
+  },
+  {
+   "id": "birthday-19",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Bram is seventy tomorrow and insists it doesn't count."
+  },
+  {
+   "id": "birthday-20",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Bought a cake for Priya's birthday tomorrow. Lemon, obviously."
+  },
+  {
+   "id": "birthday-21",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Leah's bday is Oct 2nd!! don't forget again"
+  },
+  {
+   "id": "birthday-22",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail",
+    "keep_in_touch"
+   ],
+   "text": "Called my niece to wish her a happy birthday. She's eight already."
+  },
+  {
+   "id": "birthday-23",
+   "tag": "birthday",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Mateo let slip that he was born on Christmas Day."
+  },
+  {
+   "id": "birthday-24",
+   "tag": "birthday",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail",
+    "gift"
+   ],
+   "text": "Vera's birthday is Sunday week. Get flowers."
+  },
+  {
+   "id": "event-01",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Hana's flying to Japan on the 5th for three weeks."
+  },
+  {
+   "id": "event-02",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ruth has her final exam next Wednesday and is a wreck."
+  },
+  {
+   "id": "event-03",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Theo starts his new school on Monday."
+  },
+  {
+   "id": "event-04",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Jonas and Mei are getting married in September, invites went out today."
+  },
+  {
+   "id": "event-05",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "My cousin is having a baby in the summer!"
+  },
+  {
+   "id": "event-06",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Owen moves into his new flat this weekend, I said I'd help carry boxes."
+  },
+  {
+   "id": "event-07",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Anna runs her first half marathon on Sunday."
+  },
+  {
+   "id": "event-08",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Dad's operation is booked for the 18th."
+  },
+  {
+   "id": "event-09",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Kofi has a job interview tomorrow morning, fingers crossed for him."
+  },
+  {
+   "id": "event-10",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Marta's exhibition opens on Friday night. Going with Ben."
+  },
+  {
+   "id": "event-11",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Lily is off to university in three weeks. The house is full of boxes."
+  },
+  {
+   "id": "event-12",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "The neighbours are moving out next month, after all these years."
+  },
+  {
+   "id": "event-13",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ines defends her thesis on Thursday."
+  },
+  {
+   "id": "event-14",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Uncle Bram's hip replacement is finally happening in January."
+  },
+  {
+   "id": "event-15",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Leah's visiting her grandparents in Greece over Easter."
+  },
+  {
+   "id": "event-16",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Mateo's play is on next weekend. He has eleven lines."
+  },
+  {
+   "id": "event-17",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "My best friend gets her results on Tuesday."
+  },
+  {
+   "id": "event-18",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Edith is having her cataract done in two weeks and needs a lift."
+  },
+  {
+   "id": "event-19",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ben leaves for his tour on the 1st. Six cities."
+  },
+  {
+   "id": "event-20",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Priya's citizenship ceremony is on the 22nd, she asked me to come."
+  },
+  {
+   "id": "event-21",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Mum starts her new job after the holidays."
+  },
+  {
+   "id": "event-22",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Vera and Paul are going on a cruise in May, she's already packing."
+  },
+  {
+   "id": "event-23",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Nadia's housewarming is Saturday. Bring a chair, apparently."
+  },
+  {
+   "id": "event-24",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "My sister is due any day now and nobody is sleeping."
+  },
+  {
+   "id": "event-25",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Tom has his citizenship test on Monday."
+  },
+  {
+   "id": "event-26",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Jo's kid has a recital on the 10th."
+  },
+  {
+   "id": "event-27",
+   "tag": "event",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Grandpa goes into the care home next week."
+  },
+  {
+   "id": "event-28",
+   "tag": "event",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Sasha is adopting a puppy on Friday."
+  },
+  {
+   "id": "gift-01",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Nadia keeps borrowing my rain jacket. She clearly wants one like it."
+  },
+  {
+   "id": "gift-02",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Theo has been going on about a telescope for weeks."
+  },
+  {
+   "id": "gift-03",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Mum said she's never owned a decent kitchen knife."
+  },
+  {
+   "id": "gift-04",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Kofi's headphones died and he's too stubborn to replace them."
+  },
+  {
+   "id": "gift-05",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Anna stopped at that little blue teapot in the window for ages."
+  },
+  {
+   "id": "gift-06",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Dad is really into jigsaw puzzles at the moment, the bigger the better."
+  },
+  {
+   "id": "gift-07",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Hana would love to learn how to make pasta from scratch."
+  },
+  {
+   "id": "gift-08",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ben mentioned his favourite author has a new book out and he hasn't got it yet."
+  },
+  {
+   "id": "gift-09",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Lily is always cold. Wool socks would make her year."
+  },
+  {
+   "id": "gift-10",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Marta's been wanting to try climbing but doesn't dare go alone."
+  },
+  {
+   "id": "gift-11",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ruth said my candle was the nicest thing she'd ever smelled."
+  },
+  {
+   "id": "gift-12",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Jonas collects old maps, who knew. Saw one at the market."
+  },
+  {
+   "id": "gift-13",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ines has worn the same broken watch strap since summer."
+  },
+  {
+   "id": "gift-14",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "My niece wants a skateboard more than anything in the world."
+  },
+  {
+   "id": "gift-15",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Edith said she misses having plants on the windowsill since the move."
+  },
+  {
+   "id": "gift-16",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Owen wishes he had a proper coffee grinder."
+  },
+  {
+   "id": "gift-17",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Leah pointed at a yellow scarf and said \"that one, one day\"."
+  },
+  {
+   "id": "gift-18",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Priya loved the chilli oil at lunch and asked where to buy it."
+  },
+  {
+   "id": "gift-19",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Idea for Mateo: a voucher for that ramen place."
+  },
+  {
+   "id": "gift-20",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Grandpa asked if they still make those liquorice tins he likes."
+  },
+  {
+   "id": "gift-21",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Vera needs new gardening gloves, hers have more holes than glove."
+  },
+  {
+   "id": "gift-22",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "My brother has been eyeing a second-hand guitar all month."
+  },
+  {
+   "id": "gift-23",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Tom would kill for tickets to the cup final."
+  },
+  {
+   "id": "gift-24",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Jo said she wants to read more poetry this year."
+  },
+  {
+   "id": "gift-25",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Mei fell in love with a print at the gallery, didn't buy it in the end."
+  },
+  {
+   "id": "gift-26",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Bram's slippers are held together with tape."
+  },
+  {
+   "id": "gift-27",
+   "tag": "gift",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Sasha dreams of a weekend by the sea."
+  },
+  {
+   "id": "gift-28",
+   "tag": "gift",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "She said the one thing she still needs for the flat is a good lamp."
+  },
+  {
+   "id": "keep-01",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "I haven't spoken to Theo since the summer."
+  },
+  {
+   "id": "keep-02",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Missing my sister a lot today."
+  },
+  {
+   "id": "keep-03",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "It's been over a year since I last saw Hana. How did that happen."
+  },
+  {
+   "id": "keep-04",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Walked past Ruth's old flat and wished she still lived there."
+  },
+  {
+   "id": "keep-05",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Realised I haven't called Dad in a month. Not great."
+  },
+  {
+   "id": "keep-06",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "I miss having Owen around the office, nobody laughs at my jokes now."
+  },
+  {
+   "id": "keep-07",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Ines and I used to talk every day. Now it's birthdays and Christmas."
+  },
+  {
+   "id": "keep-08",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "No word from Jonas in weeks. I wonder how he's doing."
+  },
+  {
+   "id": "keep-09",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "I wish Grandma were still here, she'd have loved this weather."
+  },
+  {
+   "id": "keep-10",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Looked at old photos of us at the lake. I miss Lily."
+  },
+  {
+   "id": "keep-11",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Can't remember the last time Ben and I had a proper talk."
+  },
+  {
+   "id": "keep-12",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "haven't seen the old crew in forever"
+  },
+  {
+   "id": "keep-13",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Marta crossed my mind today. We lost touch after school."
+  },
+  {
+   "id": "keep-14",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "The flat is too quiet since Leah moved out."
+  },
+  {
+   "id": "keep-15",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Really should visit Aunt Vera, it's been since spring."
+  },
+  {
+   "id": "keep-16",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Two months without seeing Mateo and it shows, I'm grumpy."
+  },
+  {
+   "id": "keep-17",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Dreamt about Nana again. Woke up missing her."
+  },
+  {
+   "id": "keep-18",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Kofi and I keep saying we'll meet up and never do."
+  },
+  {
+   "id": "keep-19",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "I owe Edith a visit, haven't been round in ages."
+  },
+  {
+   "id": "keep-20",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Wish my best friend lived closer. Three hours is a lot."
+  },
+  {
+   "id": "keep-21",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Priya hasn't answered since last month, I hope she's alright."
+  },
+  {
+   "id": "keep-22",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "First Sunday dinner without Mum. It was strange, I miss her."
+  },
+  {
+   "id": "keep-23",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "It has been years since the cousins were all in one room."
+  },
+  {
+   "id": "keep-24",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Anna moved away six months ago today. Still not used to it."
+  },
+  {
+   "id": "keep-25",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "I'd give a lot for one more coffee with Uncle Bram."
+  },
+  {
+   "id": "keep-26",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Long time no see with Tom, must fix that."
+  },
+  {
+   "id": "keep-27",
+   "tag": "keep",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Haven't heard Sasha's voice since New Year."
+  },
+  {
+   "id": "keep-28",
+   "tag": "keep",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Jo and I drifted apart and I'm sad about it."
+  },
+  {
+   "id": "self-01",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Finished the book at last. The ending annoyed me."
+  },
+  {
+   "id": "self-02",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Rain all day. Stayed in, made soup, did nothing useful."
+  },
+  {
+   "id": "self-03",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Headache since noon. Early night."
+  },
+  {
+   "id": "self-04",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Good run this morning, legs felt light."
+  },
+  {
+   "id": "self-05",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Cleaned the whole kitchen and now I feel like a new person."
+  },
+  {
+   "id": "self-06",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Work was a mess, the system went down twice."
+  },
+  {
+   "id": "self-07",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Tried the new bakery. Overpriced but the bread is good."
+  },
+  {
+   "id": "self-08",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Couldn't focus at all today."
+  },
+  {
+   "id": "self-09",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Painted the hallway. Paint on everything, me included."
+  },
+  {
+   "id": "self-10",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Bus was late again so I walked. Nice, actually."
+  },
+  {
+   "id": "self-11",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "slept 9 hours!! who am i"
+  },
+  {
+   "id": "self-12",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Feeling anxious for no reason I can name."
+  },
+  {
+   "id": "self-13",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Fixed the bike. Only two spare screws this time."
+  },
+  {
+   "id": "self-14",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Watched three episodes and regretted the third."
+  },
+  {
+   "id": "self-15",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "The garden is finally waking up, first tomatoes."
+  },
+  {
+   "id": "self-16",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Nothing much. Laundry, emails, tea."
+  },
+  {
+   "id": "self-17",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Swam forty lengths. Arms are jelly."
+  },
+  {
+   "id": "self-18",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Burnt the rice. Ate it anyway."
+  },
+  {
+   "id": "self-19",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I'm proud of how I handled today."
+  },
+  {
+   "id": "self-20",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Meeting ran two hours over, I have no words."
+  },
+  {
+   "id": "self-21",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Quiet evening with the window open. Needed that."
+  },
+  {
+   "id": "self-22",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Allergies are terrible this week."
+  },
+  {
+   "id": "self-23",
+   "tag": "self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Started a new sketchbook, first page is always the scariest."
+  },
+  {
+   "id": "self-24",
+   "tag": "self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Too much coffee, zero sleep, would not recommend."
+  },
+  {
+   "id": "trap_self-01",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I turn thirty-four next week and I feel every year of it."
+  },
+  {
+   "id": "trap_self-02",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "My birthday was quiet this year, exactly how I like it."
+  },
+  {
+   "id": "trap_self-03",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I'm moving house in June and I haven't packed a thing."
+  },
+  {
+   "id": "trap_self-04",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Flying to Oslo on Friday, still need to find my passport."
+  },
+  {
+   "id": "trap_self-05",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I really want a new camera but I can't justify it."
+  },
+  {
+   "id": "trap_self-06",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "I'd love to learn how to sail one day."
+  },
+  {
+   "id": "trap_self-07",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I miss living by the sea."
+  },
+  {
+   "id": "trap_self-08",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Haven't been to the gym in ages. Must go back."
+  },
+  {
+   "id": "trap_self-09",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "My exam is on Tuesday and I know nothing."
+  },
+  {
+   "id": "trap_self-10",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Need new boots before winter, these leak."
+  },
+  {
+   "id": "trap_self-11",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I miss summer already."
+  },
+  {
+   "id": "trap_self-12",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "It's been months since I cooked a proper meal."
+  },
+  {
+   "id": "trap_self-13",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Ten years since I started this job. Wild."
+  },
+  {
+   "id": "trap_self-14",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Ordered myself a birthday present, no shame."
+  },
+  {
+   "id": "trap_self-15",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "My surgery is on the 14th. Trying not to think about it."
+  },
+  {
+   "id": "trap_self-16",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "I start the new job on Monday!"
+  },
+  {
+   "id": "trap_self-17",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I keep thinking about that green coat in the shop. I want it."
+  },
+  {
+   "id": "trap_self-18",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Miss my old bike every single day."
+  },
+  {
+   "id": "trap_self-19",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Haven't written in here for weeks, sorry diary."
+  },
+  {
+   "id": "trap_self-20",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "Running the 10k on Sunday, legs permitting."
+  },
+  {
+   "id": "trap_self-21",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "The cat turned twelve today. Extra tuna."
+  },
+  {
+   "id": "trap_self-22",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "I haven't seen a good film in a long time."
+  },
+  {
+   "id": "trap_self-23",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "The shop's anniversary sale starts tomorrow, I'm staying away."
+  },
+  {
+   "id": "trap_self-24",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "I wish I had more time to read."
+  },
+  {
+   "id": "trap_self-25",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "My holiday starts in nine days. Counting."
+  },
+  {
+   "id": "trap_self-26",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "I miss the dog so much it hurts."
+  },
+  {
+   "id": "trap_self-27",
+   "tag": "trap_self",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Dreaming of a bigger kitchen."
+  },
+  {
+   "id": "trap_self-28",
+   "tag": "trap_self",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "The museum turns a hundred this year, there's an exhibition in May."
+  },
+  {
+   "id": "past-01",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "keep_in_touch"
+   ],
+   "text": "Nadia's trip to Spain was a disaster, they lost her luggage twice."
+  },
+  {
+   "id": "past-02",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Gave Theo the football boots. They fit, thank God."
+  },
+  {
+   "id": "past-03",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Hana's wedding last year is still the best party I've been to."
+  },
+  {
+   "id": "past-04",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Ruth opened my present and went very quiet, then hugged me."
+  },
+  {
+   "id": "past-05",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Jonas had his interview yesterday, he thinks it went badly."
+  },
+  {
+   "id": "past-06",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "keep_in_touch"
+   ],
+   "text": "Finally saw Lily again today! Four hours just talking."
+  },
+  {
+   "id": "past-07",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Owen moved last week and already hates the stairs."
+  },
+  {
+   "id": "past-08",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Mum has worn the earrings I bought her every day this week."
+  },
+  {
+   "id": "past-09",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "keep_in_touch"
+   ],
+   "text": "Caught up with Ines after all those months. She looks happy."
+  },
+  {
+   "id": "past-10",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Kofi's marathon went well, under four hours."
+  },
+  {
+   "id": "past-11",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Ben returned the jumper I got him. Fair enough, it was hideous."
+  },
+  {
+   "id": "past-12",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Marta's operation is behind her and she's home."
+  },
+  {
+   "id": "past-13",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "keep_in_touch"
+   ],
+   "text": "Lovely long call with Dad, he told me all about his allotment."
+  },
+  {
+   "id": "past-14",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Leah had her baby in the night, a girl, everyone is well."
+  },
+  {
+   "id": "past-15",
+   "tag": "past",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift"
+   ],
+   "text": "Anna got the telescope from her parents after all."
+  },
+  {
+   "id": "past-16",
+   "tag": "past",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Grandpa went into hospital last night but he's stable."
+  },
+  {
+   "id": "negated-01",
+   "tag": "negated",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Theo isn't coming to the wedding, he doesn't want to talk about it."
+  },
+  {
+   "id": "negated-02",
+   "tag": "negated",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Mum has everything she needs and told me so, twice."
+  },
+  {
+   "id": "negated-03",
+   "tag": "negated",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "I don't miss my ex. It took me a year to be able to write that."
+  },
+  {
+   "id": "negated-04",
+   "tag": "negated",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Hana isn't moving after all, the job fell through."
+  },
+  {
+   "id": "negated-05",
+   "tag": "negated",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Kofi doesn't want a dog anymore."
+  },
+  {
+   "id": "negated-06",
+   "tag": "negated",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Jonas and I see each other every single day, too much if anything."
+  },
+  {
+   "id": "negated-07",
+   "tag": "negated",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Ruth cancelled her trip. No reason given."
+  },
+  {
+   "id": "negated-08",
+   "tag": "negated",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Lily hates candles, perfume, all of that."
+  },
+  {
+   "id": "negated-09",
+   "tag": "negated",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Saw Ben again, third time this week."
+  },
+  {
+   "id": "negated-10",
+   "tag": "negated",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Marta isn't pregnant, I misheard, very embarrassing."
+  },
+  {
+   "id": "negated-11",
+   "tag": "negated",
+   "set": "dev",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "I don't miss school one bit."
+  },
+  {
+   "id": "negated-12",
+   "tag": "negated",
+   "set": "test",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "No birthdays this month, my wallet is grateful."
+  },
+  {
+   "id": "negated-13",
+   "tag": "negated",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Owen gave up the guitar and sold it."
+  },
+  {
+   "id": "negated-14",
+   "tag": "negated",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Not sad that Tom left the team, he was hard work."
+  },
+  {
+   "id": "mention-01",
+   "tag": "mention",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "Lunch with @hana, she's switched to working four days a week. #coffee"
+  },
+  {
+   "id": "mention-02",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@theo is off to Canada on Thursday +friends"
+  },
+  {
+   "id": "mention-03",
+   "tag": "mention",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@ruth would love that ceramics class at ~studio"
+  },
+  {
+   "id": "mention-04",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Miss you @owen"
+  },
+  {
+   "id": "mention-05",
+   "tag": "mention",
+   "set": "dev",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@lily bday sunday!!"
+  },
+  {
+   "id": "mention-06",
+   "tag": "mention",
+   "set": "test",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Walked home with @ben. Cold, clear, stars out. #walk"
+  },
+  {
+   "id": "mention-07",
+   "tag": "mention",
+   "set": "dev",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Told @ines about my birthday plans."
+  },
+  {
+   "id": "mention-08",
+   "tag": "mention",
+   "set": "test",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@kofi helped me look for new boots, I still want the brown ones."
+  },
+  {
+   "id": "mention-09",
+   "tag": "mention",
+   "set": "dev",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "@marta finished chemo today. Today is a good day."
+  },
+  {
+   "id": "mention-10",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@jonas has his driving test tomorrow #coffee(2)"
+  },
+  {
+   "id": "mention-11",
+   "tag": "mention",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@anna's umbrella broke again, third one"
+  },
+  {
+   "id": "mention-12",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "haven't seen @mateo since the ~lake weekend"
+  },
+  {
+   "id": "mention-13",
+   "tag": "mention",
+   "set": "dev",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Quick call with @leah about my move next month."
+  },
+  {
+   "id": "mention-14",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "birthday"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@priya and @tom 5 years together today"
+  },
+  {
+   "id": "mention-15",
+   "tag": "mention",
+   "set": "dev",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "gym with @sasha #exercise tired but good"
+  },
+  {
+   "id": "mention-16",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@vera is hosting the whole family at Christmas"
+  },
+  {
+   "id": "mention-17",
+   "tag": "mention",
+   "set": "dev",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@edith asked if I knew where to find a good reading light"
+  },
+  {
+   "id": "mention-18",
+   "tag": "mention",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "@bram feels like a stranger lately, we never talk anymore"
+  },
+  {
+   "id": "long-01",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "person_detail",
+    "event"
+   ],
+   "ok": [
+    "keep_in_touch"
+   ],
+   "text": "Up at six, for once without the alarm. The morning meeting dragged on and I spent most of it drawing boxes. Had lunch in the park with Nadia, who told me she has been offered the job in Bristol and starts in May. I'm happy for her, I think. On the way home I bought paint for the bathroom and then didn't open it."
+  },
+  {
+   "id": "long-02",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "birthday",
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Slow day. The washing machine is making the noise again. Theo rang in the evening and we talked for an hour, mostly about his new camera, and he wondered out loud whether he could afford a decent tripod. It's his birthday on the 20th. Made pasta, watched half a film, fell asleep on the sofa."
+  },
+  {
+   "id": "long-03",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Work was fine, nothing on fire. I walked back along the canal and passed the café where Ruth and I used to go on Fridays. We haven't spoken since she moved. I ordered our usual and it tasted the same. Then groceries, laundry, the usual evening things, and an early night with a book I'm not enjoying."
+  },
+  {
+   "id": "long-04",
+   "tag": "long",
+   "set": "test",
+   "want": [],
+   "ok": [],
+   "text": "I started the day badly, spilled coffee over my notes and missed the bus. By noon it was better. I got through the whole list, even the tax form that has been sitting there since January. In the evening I went for a run in the rain and came back soaked and pleased with myself. I should do this more often."
+  },
+  {
+   "id": "long-05",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "person_detail",
+    "gift"
+   ],
+   "ok": [],
+   "text": "The kitchen is finally done and I can find the plates. Hana came to see it and brought bread. She has started baking every weekend since she went part-time and she's getting good at it. She kept picking up my cast iron pan and saying she needs one. After she left I rearranged the cupboards twice."
+  },
+  {
+   "id": "long-06",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "event",
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Long drive today, four hours each way. Dad was tired but in good spirits. His operation is on the 3rd and he pretends it's nothing. On the way back I thought about how rarely I see him now, it had been since August. The radio played that song he always hums. Home by ten, straight to bed."
+  },
+  {
+   "id": "long-07",
+   "tag": "long",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "My move is getting real. I booked the van for the 12th, packed eleven boxes and threw out things I had carried through three flats. I found my old diaries and read too much of them. I miss the person who wrote those, a bit. Dinner was toast. Tomorrow the bathroom."
+  },
+  {
+   "id": "long-08",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [
+    "gift",
+    "keep_in_touch"
+   ],
+   "text": "Conference day two. My feet hurt. The talk before lunch was the best one, on bridges of all things. I sat with Jonas afterwards and he told me he's been sober for a year, he said it like it was nothing. I didn't know what to say so I bought him a lemonade. Train home was packed."
+  },
+  {
+   "id": "long-09",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "birthday",
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Spent the morning on the phone with the insurance people, no result. In the afternoon Lily came by with the kids. The little one turns five on Friday and there will be a dinosaur cake. Lily's going back to work in March and is dreading it. We fed the ducks. I forgot to eat properly and paid for it later."
+  },
+  {
+   "id": "long-10",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "keep_in_touch",
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Rainy Sunday. I sorted photos and got stuck on the ones from the hiking trip with Owen. I do miss him, he's been in New Zealand for two years. He wrote once that he can't find proper tea there. Made a stew that will last until Wednesday. The heating is on for the first time this autumn."
+  },
+  {
+   "id": "long-11",
+   "tag": "long",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "Three things today. One, I said no to the extra project and nobody died. Two, I went swimming and remembered that I like it. Three, I wrote ten pages. Most of them are bad but they exist. The evening was quiet, just me and the lamp and the noise from the street. I want more days like this."
+  },
+  {
+   "id": "long-12",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "person_detail"
+   ],
+   "ok": [],
+   "text": "The boiler man came at eight and was gone by nine, a miracle. Then back to back calls. Marta told me she's thinking about leaving the company, asked me to keep it to myself, so here it is, written down where nobody reads it. I cleaned the fridge. I found a jar from 2023. We don't talk about the jar."
+  },
+  {
+   "id": "long-13",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "event"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Woke up before the birds. Worked on the report until my eyes gave up, then took the long way round the park. Met Edith by the pond and she told me about her granddaughter's wedding, next month, in a barn, with goats. She was glowing. I bought plums from the stall and ate them all on the way home."
+  },
+  {
+   "id": "long-14",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Did the big shop and forgot the one thing I went for. Ben came along because his car is still broken. He stood in front of the board games for ten minutes and then said they were too expensive. In the evening I tried to fix the shelf, made it worse, and decided it's a style. Tomorrow is an early start."
+  },
+  {
+   "id": "long-15",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Everything today took twice as long as it should. The printer, the queue at the post office, the pasta water. In between I caught myself wanting to ring Grandma to tell her about the plums, and then remembering. It has been two years. I went to bed with the light on."
+  },
+  {
+   "id": "long-16",
+   "tag": "long",
+   "set": "test",
+   "want": [],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Team lunch today, the loud place by the station. The food was fine, the noise was not. I talked too much and left early. Back at the desk I finished the slides, sent them, and noticed the typo on page one a minute later. Walked home and listened to nothing. I want a holiday."
+  },
+  {
+   "id": "long-17",
+   "tag": "long",
+   "set": "dev",
+   "want": [
+    "person_detail",
+    "birthday"
+   ],
+   "ok": [
+    "event"
+   ],
+   "text": "A strange, long day. The alarm at work went off twice, both times for no reason. Kofi has been made team lead, he told us with his mouth full. After work we went for one drink that became three. It turns out his birthday is the day before mine, the 8th. I got home late and the cat was furious."
+  },
+  {
+   "id": "long-18",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "event",
+    "gift"
+   ],
+   "ok": [
+    "person_detail"
+   ],
+   "text": "Morning at the allotment, mostly weeds. Anna helped for an hour. She leaves for her year abroad in ten days and still doesn't own a proper backpack, she's planning to borrow one. We drank tea from the flask and didn't say much. In the afternoon I slept, which I never do, and woke up confused."
+  },
+  {
+   "id": "long-19",
+   "tag": "long",
+   "set": "dev",
+   "want": [],
+   "ok": [],
+   "text": "I made a list of things I'm worried about and it was shorter than I expected. The exam on the 9th, the leak under the sink, my knee. That's all of it. Then I went outside. The leaves are turning. I walked to the bridge and back and my knee was fine, so now the list is two things long."
+  },
+  {
+   "id": "long-20",
+   "tag": "long",
+   "set": "test",
+   "want": [
+    "keep_in_touch"
+   ],
+   "ok": [
+    "person_detail",
+    "event"
+   ],
+   "text": "Nothing went to plan. The train was cancelled so I worked from the kitchen table in my coat. Around four I found an old voice message from Mateo and played it three times. We used to live on the same street, now I don't even know his address. I cooked too much, as always. Tomorrow I'll try the train again."
+  }
+ ]
+}

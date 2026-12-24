@@ -1,6 +1,7 @@
 package com.lattice.debug
 
 import android.os.Bundle
+import android.view.WindowManager
 import android.content.ClipData
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.ClipEntry
@@ -61,10 +62,35 @@ class DecisionLabActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Nano only answers an app on screen, so an unattended round keeps the screen on.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // `--es round round8` runs that round by itself (tools/decisions/run_round.sh).
+        val round = if (savedInstanceState == null) intent.getStringExtra("round") else null
         setContent {
             LatticeTheme {
-                Surface(Modifier.fillMaxSize()) { DecisionLab { client.value } }
+                Surface(Modifier.fillMaxSize()) {
+                    if (round != null) RoundScreen(round) else DecisionLab { client.value }
+                }
             }
+        }
+    }
+
+    @Composable
+    private fun RoundScreen(name: String) {
+        var line by remember { mutableStateOf("Starting…") }
+        LaunchedEffect(name) {
+            line = try {
+                DecisionRound(applicationContext, client.value).run(name) { line = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Failed: ${e.describe()} ${e.message.orEmpty()}"
+            }
+        }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Decisions lab: $name", style = MaterialTheme.typography.headlineSmall)
+            Text(line, style = MaterialTheme.typography.bodyLarge)
+            Text("Keep this screen open until it finishes.", style = MaterialTheme.typography.bodyMedium)
         }
     }
 
