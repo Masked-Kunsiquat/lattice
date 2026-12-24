@@ -19,7 +19,7 @@ internal object NoCategories : CategoriesActions {
     override fun add(name: String, onDone: () -> Unit) = Unit
     override fun rename(id: Long, name: String, onDone: () -> Unit) = Unit
     override fun setHidden(id: Long, hidden: Boolean) = Unit
-    override fun move(id: Long, toIndex: Int) = Unit
+    override fun move(id: Long, toIndex: Int, onFailed: () -> Unit) = Unit
     override fun delete(id: Long) = Unit
     override suspend fun detailCount(id: Long): DataResult<Int> = DataResult.Success(0)
 }

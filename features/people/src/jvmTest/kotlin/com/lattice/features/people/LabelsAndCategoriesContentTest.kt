@@ -1,6 +1,8 @@
 package com.lattice.features.people
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
@@ -27,14 +29,15 @@ class LabelsAndCategoriesContentTest {
             setContent { OrganizeHost(PeopleOrganizeTab.LABELS, LABELS, categories = CATEGORIES) }
             onNodeWithText("Labels & categories").assertExists()
             onNodeWithTag("organize-tab-labels").assertIsSelected()
-            onNodeWithTag("labels-add").assertExists()
-            onNodeWithTag("categories-add").assertDoesNotExist()
+            onNodeWithTag("labels-add").assertIsDisplayed()
+            // Both tabs stay composed (so either can show a message); the other is off screen.
+            onNodeWithTag("categories-add").assertIsNotDisplayed()
         }
         runComposeUiTest {
             setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, LABELS, categories = CATEGORIES) }
             onNodeWithTag("organize-tab-categories").assertIsSelected()
-            onNodeWithTag("categories-add").assertExists()
-            onNodeWithTag("labels-add").assertDoesNotExist()
+            onNodeWithTag("categories-add").assertIsDisplayed()
+            onNodeWithTag("labels-add").assertIsNotDisplayed()
         }
     }
 
@@ -76,6 +79,12 @@ class LabelsAndCategoriesContentTest {
     @Test fun aTabsMessageShowsInTheScreensSnackbar() = runComposeUiTest {
         setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, LABELS, categories = CATEGORIES, categoryMessage = UiText.Raw("Could not save.")) }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Could not save.")).fetchSemanticsNodes().size == 1 }
+    }
+
+    /** CodeRabbit on #182: a message from the tab not on screen still shows at once. */
+    @Test fun theOtherTabsMessageShowsWithoutSwitching() = runComposeUiTest {
+        setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, LABELS, labelMessage = UiText.Raw("Could not delete."), categories = CATEGORIES) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Could not delete.")).fetchSemanticsNodes().size == 1 }
     }
 
     private companion object {

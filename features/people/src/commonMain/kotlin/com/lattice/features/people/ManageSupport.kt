@@ -39,18 +39,21 @@ import com.lattice.features.people.resources.save
 
 /**
  * Runs [step]; a failure becomes [message] (a validation error's own words, else [fallback]).
- * [onDone] runs only on success. Shared by the categories and labels screens.
+ * [onDone] runs only on success, [onFailed] only on a failure: unlike [message], which may already
+ * hold the same words, it fires for every failed step. Shared by the categories and labels screens.
  */
 internal fun ViewModel.performStep(
     message: MutableStateFlow<UiText?>,
     fallback: UiText,
     onDone: () -> Unit,
+    onFailed: () -> Unit = {},
     step: suspend () -> DataResult<*>,
 ) {
     viewModelScope.launch {
         val result = step()
         if (result is DataResult.Error) {
             message.value = result.throwable.refusalText(fallback)
+            onFailed()
         } else {
             onDone()
         }

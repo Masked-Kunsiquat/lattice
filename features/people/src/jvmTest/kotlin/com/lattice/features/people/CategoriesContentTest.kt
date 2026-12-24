@@ -53,7 +53,9 @@ private class RecordingCategories(
     override fun add(name: String, onDone: () -> Unit) { calls += "add($name)"; finish(onDone) }
     override fun rename(id: Long, name: String, onDone: () -> Unit) { calls += "rename($id,$name)"; finish(onDone) }
     override fun setHidden(id: Long, hidden: Boolean) { calls += "setHidden($id,$hidden)" }
-    override fun move(id: Long, toIndex: Int) { calls += "move($id,$toIndex)" }
+    /** Each move's failure callback, for a test to fail it. */
+    val moveFailures = mutableListOf<() -> Unit>()
+    override fun move(id: Long, toIndex: Int, onFailed: () -> Unit) { calls += "move($id,$toIndex)"; moveFailures += onFailed }
     override fun delete(id: Long) { calls += "delete($id)" }
     override suspend fun detailCount(id: Long): DataResult<Int> =
         if (id in failingCounts) DataResult.Error(IllegalStateException("boom")) else DataResult.Success(counts[id] ?: 0)
@@ -155,13 +157,64 @@ class CategoriesContentTest {
 
     /** Review Focus 4: when the move's save fails, the stored order shows again. */
     @Test fun aFailedMoveShowsTheStoredOrderAgain() = runComposeUiTest {
-        var message by mutableStateOf<UiText?>(null)
-        show(RecordingCategories(), message = { message })
+        val actions = RecordingCategories()
+        show(actions)
         dragHandle(4, -1.5f)
         assertTrue(top("category-4") < top("category-2"))
-        message = UiText.Raw("Could not save.")
+        actions.moveFailures.last()()
         waitForIdle()
         assertTrue(top("category-4") > top("category-2"), "the unsaved order stayed")
+    }
+
+    /** CodeRabbit on #182: a second failure, whatever its message, restores the stored order too. */
+    @Test fun aSecondFailedMoveShowsTheStoredOrderAgain() = runComposeUiTest {
+        val actions = RecordingCategories()
+        var message by mutableStateOf<UiText?>(null)
+        show(actions, message = { message })
+        repeat(2) { attempt ->
+            dragHandle(4, -1.5f)
+            assertTrue(top("category-4") < top("category-2"), "attempt $attempt did not move")
+            message = UiText.Raw("Could not save.")
+            actions.moveFailures.last()()
+            waitForIdle()
+            assertTrue(top("category-4") > top("category-2"), "attempt $attempt left the unsaved order")
+        }
+        assertEquals(2, actions.calls.count { it.startsWith("move") })
+    }
+
+    /** CodeRabbit on #182: until a move settles, another is not sent (it would be checked against the old order). */
+    @Test fun aMoveWhileTheLastIsSavingIsNotSent() = runComposeUiTest {
+        val actions = RecordingCategories()
+        show(actions)
+        dragHandle(4, -1.5f)
+        runOnIdle {
+            // To a third order (the top), not back to the stored one, which the old code dropped anyway.
+            onNodeWithTag("category-4").fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == "Move up" }.action()
+        }
+        waitForIdle()
+        assertEquals(1, actions.calls.count { it.startsWith("move") }, actions.calls.toString())
+    }
+
+    /** CodeRabbit on #182: when the list changes mid-drag, the drag is dropped instead of saved against the new list. */
+    @Test fun aListChangeDuringADragDropsTheDrag() = runComposeUiTest {
+        val actions = RecordingCategories()
+        var categories by mutableStateOf(ALL)
+        setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, categories = categories, categoryActions = actions) }
+        val height = onNodeWithTag("category-4").fetchSemanticsNode().boundsInRoot.height
+        val handle = onNodeWithTag("category-handle-4", useUnmergedTree = true)
+        handle.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -(height + viewConfiguration.touchSlop) / 10)) }
+        }
+        waitForIdle()
+        categories = ALL.map { if (it.id == 1L) it.copy(hidden = true) else it }
+        waitForIdle()
+        handle.performTouchInput {
+            repeat(10) { moveBy(Offset(0f, -height / 10)) }
+            up()
+        }
+        waitForIdle()
+        assertEquals(emptyList(), actions.calls.filter { it.startsWith("move") })
     }
 
     /** Review Focus 5: large text on a narrow phone keeps ⊖ and ≡ on the row. */

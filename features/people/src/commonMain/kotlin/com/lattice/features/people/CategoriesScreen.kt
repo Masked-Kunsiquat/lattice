@@ -89,8 +89,8 @@ interface CategoriesActions {
     fun rename(id: Long, name: String, onDone: () -> Unit = {})
     fun setHidden(id: Long, hidden: Boolean)
 
-    /** Moves the category to [toIndex] in the list. */
-    fun move(id: Long, toIndex: Int)
+    /** Moves the category to [toIndex] in the list; [onFailed] runs if the move could not be saved. */
+    fun move(id: Long, toIndex: Int, onFailed: () -> Unit = {})
 
     /** Only for a custom category; its details go with it. */
     fun delete(id: Long)
@@ -122,7 +122,8 @@ class CategoriesViewModel(private val memory: PersonMemoryRepository) : ViewMode
     override fun setHidden(id: Long, hidden: Boolean) =
         performStep(_message, uiText(Res.string.people_could_not_save), {}) { memory.setCategoryHidden(id, hidden) }
 
-    override fun move(id: Long, toIndex: Int) = performStep(_message, uiText(Res.string.people_could_not_save), {}) { memory.moveCategory(id, toIndex) }
+    override fun move(id: Long, toIndex: Int, onFailed: () -> Unit) =
+        performStep(_message, uiText(Res.string.people_could_not_save), {}, onFailed) { memory.moveCategory(id, toIndex) }
 
     override fun delete(id: Long) = performStep(_message, uiText(Res.string.people_could_not_delete), {}) { memory.deleteCategory(id) }
 
@@ -225,20 +226,28 @@ fun CategoriesContent(
     val byId = categories.associateBy { it.id }
     val storedShown = categories.filter { !it.hidden }.map { it.id }
     val hidden = categories.filter { it.hidden }
-    // A dropped order shows until the list changes (the move saved) or a message arrives (it failed).
+    // A dropped order shows until the list changes (the move saved) or the move reports it failed;
+    // every failure clears it, even one whose message repeats the last (CodeRabbit, #182).
     var pendingOrder by remember { mutableStateOf<List<Long>?>(null) }
     LaunchedEffect(categories) { pendingOrder = null }
-    LaunchedEffect(message) { if (message != null) pendingOrder = null }
     val baseline = pendingOrder?.takeIf { it.toSet() == storedShown.toSet() } ?: storedShown
 
     val listState = rememberLazyListState()
     val reorder = rememberReorderState<Long>(listState)
-    val shownIds = reorder.order ?: baseline
+    // A drag's indices are into the order it started from: when that order changes mid-drag (a hide
+    // finished, a save landed or failed), the drag is dropped rather than saved against another list.
+    // The effect runs after this composition, so until then a drag's order is used only while it
+    // holds the same rows: a row hidden mid-drag would otherwise be in both cards, one key twice.
+    LaunchedEffect(baseline) { reorder.cancel() }
+    val shownIds = reorder.order?.takeIf { it.toSet() == baseline.toSet() } ?: baseline
 
     fun saveOrder(newOrder: List<Long>, id: Long) {
+        // One move at a time: a second one before the first settles would be checked against the
+        // stored order the first is still changing.
+        if (pendingOrder != null) return
         val toIndex = fullIndexForShownMove(categories, newOrder, id) ?: return
         pendingOrder = newOrder
-        actions.move(id, toIndex)
+        actions.move(id, toIndex, onFailed = { pendingOrder = null })
     }
 
     fun onDrop(move: ReorderMove<Long>) = saveOrder(baseline.moved(move.from, move.to), move.key)
