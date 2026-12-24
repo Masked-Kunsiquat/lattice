@@ -185,12 +185,6 @@
         <item quantity="one">%1$d more tracker</item>
         <item quantity="other">%1$d more trackers</item>
     </plurals>
-    <plurals name="tracker_count_today">
-        <item quantity="one">%1$d today</item>
-        <item quantity="other">%1$d today</item>
-    </plurals>
-    <string name="tracker_added">Added today</string>
-    <string name="tracker_value_today">Today</string>
     <string name="energy_low">Low</string>
     <string name="energy_ok">OK</string>
     <string name="energy_high">High</string>

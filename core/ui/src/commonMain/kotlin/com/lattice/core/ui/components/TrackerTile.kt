@@ -22,7 +22,9 @@ import com.lattice.core.ui.theme.Spacing
 /**
  * A compact tile for one tracker: "[emoji] [label]" over an optional [detail] ("2 today"). [selected]
  * lights it and is read as selected; [onLongClick] is the reset gesture where a screen offers one.
- * It knows nothing about tracker kinds, so the check-in, the timeline and the board editor can share it.
+ * With [onClick] null it is a picture of a tile (the board editor's preview): no click, not read
+ * as a button. It knows nothing about tracker kinds; `trackerTileLabel` and `trackerTileDetail`
+ * word one the check-in's way.
  */
 @Composable
 fun TrackerTile(
@@ -30,7 +32,7 @@ fun TrackerTile(
     label: String,
     detail: String? = null,
     selected: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -44,11 +46,12 @@ fun TrackerTile(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .semantics {
-                role = Role.Button
+            // One item for TalkBack, with or without a click.
+            .semantics(mergeDescendants = true) {
+                if (onClick != null) role = Role.Button
                 selectedState = selected
             }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier),
     ) {
         Column(Modifier.padding(horizontal = Spacing.item, vertical = Spacing.tight)) {
             Text("$emoji $label", style = MaterialTheme.typography.labelLarge)

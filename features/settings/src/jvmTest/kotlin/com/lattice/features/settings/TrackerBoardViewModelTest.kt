@@ -11,7 +11,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -33,17 +32,19 @@ class TrackerBoardViewModelTest {
     private lateinit var trackers: TrackerRepository
     private lateinit var vm: TrackerBoardViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val viewModels = TestViewModels()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
         trackers = TrackerRepository(db)
-        vm = TrackerBoardViewModel(trackers)
+        vm = viewModels.track(TrackerBoardViewModel(trackers))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        // Waits for the view model's writes to stop before the database closes (#169).
+        viewModels.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }
@@ -53,11 +54,11 @@ class TrackerBoardViewModelTest {
     private fun id(tag: String): Long = await { trackers.all().first().single { it.tag == tag }.id }
 
     @Test fun reorderUpdatesBoard() {
-        val board = await { vm.state.first { it.loaded }.active.map { it.id } }
+        val board = await { vm.state.first { it.loaded }.board.map { it.id } }
         val dragged = listOf(board.last()) + board.dropLast(1) // drag the last tracker to the top
         vm.reorder(dragged)
         assertEquals(dragged, await { trackers.board().first { b -> b.map { it.id } == dragged } }.map { it.id })
-        assertEquals(dragged, await { vm.state.first { s -> s.active.map { it.id } == dragged } }.active.map { it.id })
+        assertEquals(dragged, await { vm.state.first { s -> s.board.map { it.id } == dragged } }.board.map { it.id })
     }
 
     @Test fun cannotAddDuplicateTag() {
@@ -94,22 +95,107 @@ class TrackerBoardViewModelTest {
     }
 
     @Test fun moveUpAndDownSwapNeighbours() {
-        val before = await { vm.state.first { it.loaded }.active.map { it.id } }
+        val before = await { vm.state.first { it.loaded }.board.map { it.id } }
         vm.moveUp(before[1])
         val swapped = listOf(before[1], before[0]) + before.drop(2)
-        assertEquals(swapped, await { vm.state.first { s -> s.active.map { it.id } == swapped } }.active.map { it.id })
+        assertEquals(swapped, await { vm.state.first { s -> s.board.map { it.id } == swapped } }.board.map { it.id })
         vm.moveDown(before[1])
-        assertEquals(before, await { vm.state.first { s -> s.active.map { it.id } == before } }.active.map { it.id })
+        assertEquals(before, await { vm.state.first { s -> s.board.map { it.id } == before } }.board.map { it.id })
     }
 
     @Test fun archiveMovesTrackerOffTheBoard() {
         val meds = id("meds")
         vm.archive(meds)
         val s = await { vm.state.first { st -> st.archived.any { it.id == meds } } }
-        assertFalse(s.active.any { it.id == meds })
+        assertFalse(s.board.any { it.id == meds })
         assertFalse(await { trackers.board().first() }.any { it.id == meds })
         vm.archive(meds, archived = false)
-        assertTrue(await { vm.state.first { st -> st.active.any { it.id == meds } } }.archived.isEmpty())
+        assertTrue(await { vm.state.first { st -> (st.board + st.offBoard).any { it.id == meds } } }.archived.isEmpty())
+    }
+
+    private fun board(): List<Long> = await { vm.state.first { it.loaded } }.board.map { it.id }
+
+    /** The two cards: on the board and not, each in board order; archived trackers in neither (#169). */
+    @Test fun theCardsSplitByOnBoard() {
+        val meds = id("meds")
+        vm.setOnBoard(meds, false)
+        val s = await { vm.state.first { st -> st.offBoard.any { it.id == meds } } }
+        assertTrue(s.board.all { it.onBoard && !it.archived })
+        assertTrue(s.offBoard.all { !it.onBoard && !it.archived })
+        assertFalse(s.board.any { it.id == meds })
+        assertEquals(s.board.map { it.boardOrder }.sorted(), s.board.map { it.boardOrder })
+    }
+
+    @Test fun takeOffKeepsItsOrder() {
+        val before = board()
+        val order = await { trackers.all().first() }.single { it.id == before[1] }.boardOrder
+        vm.setOnBoard(before[1], false)
+        val s = await { vm.state.first { st -> st.offBoard.any { it.id == before[1] } } }
+        assertEquals(order, s.offBoard.single { it.id == before[1] }.boardOrder)
+        assertEquals(before - before[1], s.board.map { it.id })
+    }
+
+    /** Feature review on #183: two quick ⊕ taps land in the order tapped (one write at a time). */
+    @Test fun twoQuickPutOnsLandInTapOrder() {
+        val before = board()
+        vm.setOnBoard(before[0], false)
+        vm.setOnBoard(before[1], false)
+        await { vm.state.first { st -> st.offBoard.map { it.id }.containsAll(before.take(2)) } }
+        vm.setOnBoard(before[1], true)
+        vm.setOnBoard(before[0], true)
+        val expected = before.drop(2) + before[1] + before[0]
+        assertEquals(expected, await { vm.state.first { st -> st.offBoard.isEmpty() } }.board.map { it.id })
+    }
+
+    /** Feature review on #183: two quick TalkBack moves both apply (each builds on the stored order). */
+    @Test fun twoQuickMovesBothApply() {
+        val before = board()
+        vm.moveUp(before[2])
+        vm.moveUp(before[2])
+        val expected = listOf(before[2], before[0], before[1]) + before.drop(3)
+        assertEquals(expected, await { vm.state.first { st -> st.board.map { it.id } == expected } }.board.map { it.id })
+    }
+
+    /** ⊕ puts a tracker at the end of the board, never back in the slot it had before it came off. */
+    @Test fun putOnLandsAtTheEndEvenFromAnEarlierSlot() {
+        val before = board()
+        vm.setOnBoard(before[0], false)
+        await { vm.state.first { st -> st.offBoard.any { it.id == before[0] } } }
+        vm.setOnBoard(before[0], true)
+        val expected = before.drop(1) + before[0]
+        assertEquals(expected, await { vm.state.first { st -> st.board.map { it.id } == expected } }.board.map { it.id })
+    }
+
+    /** The sheet's switch turned on (from off) lands the tracker at the end, as ⊕ does. */
+    @Test fun theSwitchTurnedOnLandsAtTheEnd() {
+        val before = board()
+        vm.setOnBoard(before[0], false)
+        val off = await { vm.state.first { st -> st.offBoard.any { it.id == before[0] } } }.offBoard.single { it.id == before[0] }
+        vm.edit(off.id, off.label, off.emoji, off.kind, off.unit, onBoard = true)
+        val expected = before.drop(1) + before[0]
+        assertEquals(expected, await { vm.state.first { st -> st.board.map { it.id } == expected } }.board.map { it.id })
+        // An edit that leaves it on the board keeps its place.
+        val t = await { vm.state.first { it.loaded } }.board[2]
+        vm.edit(t.id, "Renamed", t.emoji, t.kind, t.unit, onBoard = true)
+        val after = await { vm.state.first { st -> st.board.any { it.label == "Renamed" } } }
+        assertEquals(expected, after.board.map { it.id })
+    }
+
+    /** Restore puts a tracker back in the card it came from, at its old place when nothing was reordered. */
+    @Test fun restoreReturnsToItsCardAndPlace() {
+        val before = board()
+        vm.setOnBoard(before[0], false)
+        vm.setOnBoard(before[1], false)
+        val offBefore = await { vm.state.first { st -> st.offBoard.size == 2 } }.offBoard.map { it.id }
+        vm.archive(offBefore[0])
+        await { vm.state.first { st -> st.archived.any { it.id == offBefore[0] } } }
+        vm.archive(offBefore[0], archived = false)
+        assertEquals(offBefore, await { vm.state.first { st -> st.offBoard.size == 2 } }.offBoard.map { it.id })
+        val onBefore = board()
+        vm.archive(onBefore[2])
+        await { vm.state.first { st -> st.archived.any { it.id == onBefore[2] } } }
+        vm.archive(onBefore[2], archived = false)
+        assertEquals(onBefore, await { vm.state.first { st -> st.board.map { it.id } == onBefore } }.board.map { it.id })
     }
 
     /** Each repository refusal maps to its own tracker error. */
