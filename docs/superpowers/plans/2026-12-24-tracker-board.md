@@ -4,7 +4,7 @@
 
 **Goal:** Rebuild Settings → Tracker board as two grouped cards ("On the check-in" with drag to reorder and the "N more" divider, "Not on the check-in"), ⊖/⊕ to move a tracker between them, an archived fold, and an editor bottom sheet with kind explanations and a live "Shows as" tile.
 
-**Architecture:** core/ui gains the shared tracker tile wording and `TRACKERS_SHOWN` (moved from the check-in), an optional `onClick` on `TrackerTile`, a `CardGroupItem` that gives lazy items a card's look, and an in-house drag-reorder helper for a `LazyColumn` section. features/settings keeps `TrackerBoardViewModel` (plus `setOnBoard`, and `edit` putting a tracker that goes on the board at its end), replaces the row/dialog with `TrackerBoardContent` and `TrackerSheet`.
+**Architecture:** core/ui gains the shared tracker tile wording and `TRACKERS_SHOWN` (moved from the check-in) and an optional `onClick` on `TrackerTile`; the grouped-card parts and the in-house drag-reorder helper come from #170's commits. features/settings keeps `TrackerBoardViewModel` (plus `setOnBoard`, and `edit` putting a tracker that goes on the board at its end), replaces the row/dialog with `TrackerBoardContent` and `TrackerSheet`.
 
 **Tech Stack:** Kotlin Multiplatform, Compose Multiplatform (Material 3, `ModalBottomSheet`, `LazyColumn`), Room KMP (in-memory DB in tests), JVM Compose UI tests (`runComposeUiTest` from `androidx.compose.ui.test.v2`).
 
@@ -37,7 +37,7 @@
 
 1. **A drag that crosses the "N more" divider** (a non-reorderable lazy item between rows 7 and 8) still swaps rows 7 and 8, and the divider stays after the 7th → `aDragAcrossTheDividerSwapsRows` (Task 5).
 2. **⊕ on a tracker whose old board order is in the middle** lands at the end of the board, not back in its old slot → `putOnLandsAtTheEndEvenFromAnEarlierSlot` (Task 3).
-3. **A drag that ends where it started** saves nothing, and one that moves saves once with board ids only → `aDragSavesOnceOnRelease`, `aDragThatEndsWhereItStartedSavesNothing` (Task 2).
+3. **A drag that ends where it started** saves nothing, and one that moves saves once with board ids only → #170's reorder tests, and `aDragSavesTheBoardOrderOnce` (Task 5).
 4. **Large text:** a board row's ⊖ and drag handle keep a nonzero width inside the row at font scale 2 in a 360 dp box → `rowControlsKeepTheirWidthWithLargeText` (Task 5).
 5. **Undo after archiving an off-board tracker** puts it back in "Not on the check-in", not on the board → `undoPutsAnArchivedTrackerBackInItsCard` (Task 5).
 
@@ -66,42 +66,14 @@ fun TrackerTile(emoji, label, detail = null, selected, onClick: (() -> Unit)?, m
 - [ ] **Step 4:** `:core:ui:jvmTest :features:journal:jvmTest --tests "*CheckIn*"` → pass.
 - [ ] **Step 5: Commit** `feat(ui): the tracker tile's wording and TRACKERS_SHOWN move to core/ui (#169)`.
 
-### Task 2: Grouped-card items, the drag-reorder helper and the icons
+### Task 2: Grouped-card items, the drag-reorder helper and the icons: taken from #170's commits
 
-**Files:**
-- Create: `core/ui/.../components/CardGroup.kt`, `core/ui/.../components/Reorder.kt`
-- Add icons `do_not_disturb_on`, `add_circle`, `drag_indicator`; modify `icons/LatticeIcons.kt` (`TakeOff`, `PutOn`, `DragHandle`)
-- Test: `core/ui/src/jvmTest/.../components/ReorderTest.kt`, `CardGroupTest.kt`, `icons/LatticeIconsTest.kt`
+The labels-and-categories lane (#170) builds the same core/ui pieces, so this branch cherry-picks its two commits (`git cherry-pick -x`) instead of carrying a second copy: "feat(ui): grouped card parts and the hide, show and drag icons (#170)" and "feat(ui): drag to reorder a lazy list section (#170)". Their API replaces the one sketched here before:
+- Icons: `LatticeIcons.CircleMinus` (⊖), `CirclePlus` (⊕), `DragHandle`.
+- Grouped card (`components/GroupedCard.kt`): `enum class CardEdge { Top, Middle, Bottom }`, `Modifier.cardPart(edge)`, `CardTop(title, hint)`, `CardBottom()`.
+- Reorder (`components/Reorder.kt`): `rememberReorderState(listState)`, `Modifier.reorderHandle(state, key, keys, onMove: (ReorderMove<K>) -> Unit)` (once on release, `ReorderMove(key, from, to)`; `keys` are one section's keys, so a drag stays in its section), `LazyItemScope.reorderItem(state, key)`.
 
-**Interfaces (Produces):**
-```kotlin
-enum class CardGroupPosition { First, Middle, Last, Single }
-/** One lazy item drawn as part of a card: SectionCard's colour (surfaceContainerLow), border (outlineVariant, 1 dp) and
- *  corner (shapes.medium); only First/Last/Single round their ends, and only their ends carry the top/bottom border. */
-@Composable fun CardGroupItem(position: CardGroupPosition, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit)
-
-@Stable class ReorderState {
-    val draggedKey: Any?
-    /** Translation of the dragged item from its laid-out slot (keeps it under the finger). */
-    val draggedOffset: Float
-    fun start(key: Any); fun dragBy(dy: Float); fun stop()
-}
-@Composable fun rememberReorderState(
-    listState: LazyListState,
-    canMove: (key: Any) -> Boolean,      // which items it may swap with
-    onMove: (from: Any, to: Any) -> Unit, // live swap in the screen's local order
-    onDrop: (moved: Boolean) -> Unit,     // once on stop
-): ReorderState
-fun Modifier.reorderHandle(state: ReorderState, key: Any): Modifier   // detectDragGestures → start/dragBy/stop
-@Composable fun Modifier.reorderItem(state: ReorderState, key: Any): Modifier // translationY, zIndex, lift shadow unless reducedMotion()
-```
-Algorithm: the state keeps the dragged item's viewport top (`visualTop`); `draggedOffset = visualTop - layoutInfo offset of the dragged key`. After each `dragBy` (and each auto-scroll step) the dragged centre is tested against visible items with `canMove(key)`; the one whose span holds it is swapped through `onMove`, and no further swap is tried until the layout shows the dragged key at that item's index. `stop()` calls `onDrop(moved)` once, `moved` = any swap happened.
-
-- [ ] **Step 1: Tests.** `ReorderTest` (a `LazyColumn` of 10 keyed 50 dp rows with a local `mutableStateListOf`, handles tagged): `aDragMovesTheRowLive` (`performTouchInput` on handle 0: down, move by 2.2 rows, the list is `[1,2,0,…]` before `up`); `aDragSavesOnceOnRelease` (onDrop called once with `true` after up, never before); `aDragThatEndsWhereItStartedSavesNothing` (down, move 0.2 rows, up → onDrop(false), order unchanged); `itNeverSwapsWithAnItemItMayNotMoveTo` (`canMove` false for key 3: dragging 2 down past 3 leaves 3 in place); `aHeldDragNearTheBottomScrolls` (20 rows in a 300 dp box, hold a drag in the bottom band for 1 s of frames → first visible index > 0). `CardGroupTest.itDrawsItsContent` (content text shows for each position). `LatticeIconsTest`: three icons, count 29.
-- [ ] **Step 2:** `:core:ui:jvmTest --tests "*Reorder*" --tests "*CardGroup*" --tests "*LatticeIconsTest*"` → compile failure.
-- [ ] **Step 3: Implement** (fetch the icons first).
-- [ ] **Step 4:** `:core:ui:jvmTest` → pass.
-- [ ] **Step 5: Commit** `feat(ui): grouped card items and a drag-reorder helper for lazy lists (#169)`.
+Task 5 builds on these; its drag tests drive them through the handle. Review Focus 3 (a drag saves once, nothing when it ends where it started) is #170's to test in core/ui; Task 5's `aDragSavesTheBoardOrderOnce` covers the board's side.
 
 ### Task 3: View model: `setOnBoard`, on-board edits land at the end
 
