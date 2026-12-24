@@ -34,13 +34,14 @@ class CheckInContentTest {
         state: () -> CheckInUiState,
         onFace: (Face) -> Unit = {},
         onToggleWith: (Long) -> Unit = {},
+        onPickPerson: (Long) -> Unit = {},
         onClose: () -> Unit = {},
     ) = setContent {
         LatticeTheme {
             CheckInContent(
                 state = state(), now = now, today = today,
                 onFace = onFace, onEnergy = {}, onTapTracker = {}, onResetTracker = {},
-                onTrackerValue = { _, _ -> }, onToggleWith = onToggleWith, onMode = { _, _ -> }, onNote = {},
+                onTrackerValue = { _, _ -> }, onToggleWith = onToggleWith, onPickPerson = onPickPerson, onMode = { _, _ -> }, onNote = {},
                 onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onClose = onClose, onOpenPeople = {},
             )
         }
@@ -88,11 +89,13 @@ class CheckInContentTest {
     @Test fun searchPickMarksPersonWithoutCreatingOne() = runComposeUiTest {
         val person = PersonSummary(4, "Dana Lee", "dana", null)
         var picked = 0L
-        show({ CheckInUiState(face = Face.GOOD, searchablePeople = listOf(person)) }, onToggleWith = { picked = it })
+        var toggles = 0
+        show({ CheckInUiState(face = Face.GOOD, searchablePeople = listOf(person)) }, onToggleWith = { toggles++ }, onPickPerson = { picked = it })
         onNodeWithTag("people-open-search").performClick()
         onNodeWithTag("people-search").performTextInput("lee")
         onNodeWithText("Dana Lee  @dana").assertExists().performClick()
         assertEquals(4L, picked)
+        assertEquals(0, toggles)
         onNodeWithTag("people-search").assertDoesNotExist()
     }
 
@@ -104,9 +107,10 @@ class CheckInContentTest {
         onNodeWithTag("people-open-tab").assertExists()
     }
 
-    @Test fun pickingSomeoneAlreadyMarkedKeepsThemMarked() = runComposeUiTest {
+    @Test fun aPickOfSomeoneMarkedStillReachesTheViewModel() = runComposeUiTest {
         val person = PersonSummary(4, "Dana Lee", "dana", null)
         var toggles = 0
+        var picked = 0L
         show(
             {
                 CheckInUiState(
@@ -116,11 +120,25 @@ class CheckInContentTest {
                 )
             },
             onToggleWith = { toggles++ },
+            onPickPerson = { picked = it },
         )
         onNodeWithTag("people-open-search").performClick()
         onNodeWithTag("people-search").performTextInput("dana")
         onNodeWithText("Dana Lee  @dana").performClick()
+        assertEquals(4L, picked)
         assertEquals(0, toggles)
+        onNodeWithTag("people-search").assertDoesNotExist()
+    }
+
+    @Test fun aPickedButUnmarkedChipIsNotAnExtra() = runComposeUiTest {
+        var closed = 0
+        show(
+            { CheckInUiState(face = Face.GOOD, people = listOf(PersonChip(4, "Dana Lee", selected = false, mode = null))) },
+            onClose = { closed++ },
+        )
+        onNodeWithTag("checkin-close").performClick()
+        assertEquals(1, closed)
+        onNodeWithText("Discard this check-in?").assertDoesNotExist()
     }
 
     @Test fun closeWithOnlyAFaceLeavesAtOnce() = runComposeUiTest {

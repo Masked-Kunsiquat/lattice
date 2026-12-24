@@ -66,6 +66,8 @@ private data class Form(
     val taps: Map<Long, Double?> = emptyMap(),
     /** personId to contact mode, insertion-ordered. */
     val with: Map<Long, ContactMode?> = emptyMap(),
+    /** People picked through search or seeded, kept on the chips when unmarked; not content. */
+    val picked: Set<Long> = emptySet(),
     val note: String = "",
     val photos: List<PhotoRef> = emptyList(),
     val addingPhotos: Boolean = false,
@@ -106,6 +108,8 @@ private data class SavedForm(
     val energy: String? = null,
     val taps: List<SavedTap> = emptyList(),
     val with: List<SavedWith> = emptyList(),
+    /** Absent from a draft written before #160, so it decodes as empty. */
+    val picked: List<Long> = emptyList(),
     val note: String = "",
 )
 
@@ -120,6 +124,7 @@ private fun Form.toSavedForm() = SavedForm(
     energy = energy?.name,
     taps = taps.map { (id, v) -> SavedTap(id, v) },
     with = with.map { (id, mode) -> SavedWith(id, mode?.name) },
+    picked = picked.toList(),
     note = note,
 )
 
@@ -131,6 +136,7 @@ private fun readSavedForm(saved: String?): Form? {
         energy = EnergyStep.entries.firstOrNull { it.name == d.energy },
         taps = d.taps.associate { it.trackerId to it.value },
         with = d.with.associate { w -> w.personId to ContactMode.entries.firstOrNull { it.name == w.mode } },
+        picked = d.picked.toSet(),
         note = d.note,
     )
 }
@@ -254,7 +260,7 @@ class CheckInViewModel(
                 }
                 EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
             },
-            people = recent + all.drop(RECENT_PEOPLE).filter { it.selected },
+            people = recent + all.drop(RECENT_PEOPLE).filter { it.selected || it.id in f.picked },
             seededWith = f.seededWith,
             searchablePeople = available,
             note = f.note,
@@ -349,11 +355,19 @@ class CheckInViewModel(
         // A restored form wins: the seed is still taken (never applied later), but no mark is exempt from the discard prompt.
         val applies = f.isEmpty() && !f.settling && !f.saving
         savedState[CHECKIN_SEEDED_WITH_KEY] = if (applies) personId else SEED_NOT_APPLIED
-        if (applies) form.update { it.copy(seededWith = personId, with = mapOf(personId to null)) }
+        if (applies) form.update { it.copy(seededWith = personId, with = mapOf(personId to null), picked = setOf(personId)) }
     }
 
     fun toggleWith(personId: Long) = edit { f ->
         f.copy(with = if (personId in f.with) f.with - personId else f.with + (personId to null))
+    }
+
+    /**
+     * The "Someone else" search's pick: marks [personId] "with" if not yet marked (an existing mark and
+     * its mode stay) and keeps them on the chips for this check-in even if unmarked later.
+     */
+    fun pickPerson(personId: Long) = edit { f ->
+        f.copy(with = if (personId in f.with) f.with else f.with + (personId to null), picked = f.picked + personId)
     }
 
     fun setMode(personId: Long, mode: ContactMode?) = edit { f ->
