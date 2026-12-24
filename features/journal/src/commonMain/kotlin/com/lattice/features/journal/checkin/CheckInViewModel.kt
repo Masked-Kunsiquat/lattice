@@ -3,6 +3,12 @@ package com.lattice.features.journal.checkin
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.model.TrackerUse
+import com.lattice.features.journal.resources.message_could_not_delete
+import kotlinx.coroutines.flow.filter
+import kotlinx.datetime.TimeZone
+import kotlin.time.Instant
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.untilDayCheck
 import androidx.lifecycle.SavedStateHandle
@@ -15,6 +21,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
@@ -69,6 +76,8 @@ private data class Form(
     /** People picked through search or seeded, kept on the chips when unmarked; not content. */
     val picked: Set<Long> = emptySet(),
     val note: String = "",
+    /** When the check-in happened: null follows the clock (a new check-in left alone saves at save time). */
+    val occurredAt: Instant? = null,
     val photos: List<PhotoRef> = emptyList(),
     val addingPhotos: Boolean = false,
     /** True while photos staged before a recreation are being checked and put back. */
@@ -81,16 +90,64 @@ private data class Form(
     val settling: Boolean = false,
     /** The person this check-in was opened with already marked (not part of [SavedForm]: the seed is kept on its own). */
     val seededWith: Long? = null,
+    /** An edit's check-in as it was read (#162); null for a new check-in and until the read is done. */
+    val loaded: Loaded? = null,
+    /** The edited check-in was deleted from this form. */
+    val deleted: Boolean = false,
+    /** The edited check-in no longer exists. */
+    val notFound: Boolean = false,
     val error: UiText? = null,
 ) {
-    /** A failed restore check can always be retried; otherwise a new check-in needs a face. */
-    val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !addingPhotos && !restoringPhotos))
+    /** A failed restore check can always be retried; otherwise a check-in needs a face (an edit gets it from its read). */
+    val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !deleted && !addingPhotos && !restoringPhotos))
+
+    /** An edit whose form differs from what was read (or that is still adding photos): leaving asks first. */
+    val changed: Boolean
+        get() = loaded != null && (
+            addingPhotos || face != loaded.face || energy != loaded.energy || taps != loaded.taps || with != loaded.with ||
+                note != loaded.note || occurredAt != loaded.occurredAt || photos.map { it.fileName } != loaded.photos.map { it.fileName }
+            )
 }
+
+/**
+ * An edited check-in as read from the database, in the form's terms: what [Form.changed] compares
+ * against, and what the form must not lose ([mood] exactly as stored, the off-board trackers it tapped,
+ * the archived people it was with).
+ */
+private data class Loaded(
+    val mood: Mood?,
+    val face: Face?,
+    val energy: EnergyStep?,
+    val taps: Map<Long, Double?>,
+    val with: Map<Long, ContactMode?>,
+    val note: String,
+    val photos: List<PhotoRef>,
+    val occurredAt: Instant,
+)
+
+/**
+ * The entry's own taps (never those from its text) as the form's one tap per tracker: a count adds
+ * them (no value counts 1), a toggle is one tap, a value tracker takes the last value given.
+ */
+private fun formTaps(uses: List<TrackerUse>, kinds: Map<Long, TrackerKind>): Map<Long, Double?> =
+    uses.filter { it.source == EventSource.TAP }.groupBy { it.trackerId }.mapValues { (id, events) ->
+        when (kinds[id]) {
+            TrackerKind.COUNT -> events.sumOf { it.value ?: 1.0 }
+            TrackerKind.TOGGLE -> null
+            TrackerKind.VALUE, null -> events.lastOrNull { it.value != null }?.value
+        }
+    }
 
 private const val RECENT_PEOPLE = 3
 
 /** The check-in's [SaveMarker], from a save's start until the form closes or the save fails. */
 private const val CHECKIN_SAVING_KEY = "checkin_saving"
+
+/**
+ * The route's argument (`CheckInDestination.entryId`), which Navigation puts in the `SavedStateHandle`
+ * under its name: with it the form edits that check-in (#162).
+ */
+internal const val CHECKIN_ENTRY_ARG = "entryId"
 
 /** The `SavedStateHandle` key of the check-in's unsaved form. */
 private const val CHECKIN_DRAFT_KEY = "checkin_draft"
@@ -111,13 +168,15 @@ private data class SavedForm(
     /** Absent from a draft written before #160, so it decodes as empty. */
     val picked: List<Long> = emptyList(),
     val note: String = "",
+    /** The chosen time (epoch ms); absent while it follows the clock, and from a draft written before #162. */
+    val occurredAtMs: Long? = null,
 )
 
 @Serializable private data class SavedTap(val trackerId: Long, val value: Double?)
 
 @Serializable private data class SavedWith(val personId: Long, val mode: String?)
 
-private fun Form.isEmpty() = face == null && energy == null && taps.isEmpty() && with.isEmpty() && note.isEmpty()
+private fun Form.isEmpty() = face == null && energy == null && taps.isEmpty() && with.isEmpty() && note.isEmpty() && occurredAt == null
 
 private fun Form.toSavedForm() = SavedForm(
     face = face?.name,
@@ -126,6 +185,7 @@ private fun Form.toSavedForm() = SavedForm(
     with = with.map { (id, mode) -> SavedWith(id, mode?.name) },
     picked = picked.toList(),
     note = note,
+    occurredAtMs = occurredAt?.toEpochMilliseconds(),
 )
 
 /** Null for a missing or unreadable draft; an unknown enum name restores as null (or drops its person's mode). */
@@ -138,12 +198,13 @@ private fun readSavedForm(saved: String?): Form? {
         with = d.with.associate { w -> w.personId to ContactMode.entries.firstOrNull { it.name == w.mode } },
         picked = d.picked.toSet(),
         note = d.note,
+        occurredAt = d.occurredAtMs?.let(Instant::fromEpochMilliseconds),
     )
 }
 
 class CheckInViewModel(
     private val journal: JournalRepository,
-    trackers: TrackerRepository,
+    private val trackers: TrackerRepository,
     private val people: PeopleRepository,
     private val photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
@@ -156,15 +217,32 @@ class CheckInViewModel(
     /** Picks waiting for the restore or for the batch before them. */
     private val queuedPhotos = mutableListOf<suspend () -> ByteArray>()
 
+    /** The check-in this form edits (#162), from the route; null for a new check-in. */
+    private val entryId: Long? = savedState.get<Any?>(CHECKIN_ENTRY_ARG) as? Long
+
     init {
         // A form kept from before a background kill comes back first, then is mirrored on every change.
         val kept = readSavedForm(savedState[CHECKIN_DRAFT_KEY])
         if (kept != null) form.value = kept
-        savedState.get<Long>(CHECKIN_SEEDED_WITH_KEY)?.takeIf { it != SEED_NOT_APPLIED }?.let { seeded -> form.update { it.copy(seededWith = seeded) } }
-        settleInterruptedSave()
+        if (entryId == null) {
+            savedState.get<Long>(CHECKIN_SEEDED_WITH_KEY)?.takeIf { it != SEED_NOT_APPLIED }?.let { seeded -> form.update { it.copy(seededWith = seeded) } }
+            settleInterruptedSave()
+        } else {
+            // Repeating an update writes the same values: a restored edit needs no lookup and just unlocks.
+            savedState.remove<String>(CHECKIN_SAVING_KEY)
+        }
         viewModelScope.launch {
-            // Only the saved fields: photo, error and saving flags don't re-encode the draft.
-            form.map { f -> if (f.saved || f.isEmpty()) null else f.toSavedForm() }
+            // Only the saved fields: photo, error and saving flags don't re-encode the draft. An edit keeps
+            // a draft only while it differs from what was read, and touches none before the read.
+            form.filter { entryId == null || it.loaded != null || it.saved || it.deleted }
+                .map { f ->
+                    when {
+                        f.saved || f.deleted -> null
+                        entryId != null -> if (f.changed) f.toSavedForm() else null
+                        f.isEmpty() -> null
+                        else -> f.toSavedForm()
+                    }
+                }
                 .distinctUntilChanged()
                 .collect { saved ->
                     if (saved == null) {
@@ -178,7 +256,9 @@ class CheckInViewModel(
         }
         // After a recreation, the photos staged so far come back from the saved state.
         val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY)
-        if (saved != null) {
+        if (entryId != null) {
+            loadEntry(entryId, restoredDraft = kept != null)
+        } else if (saved != null) {
             form.update { it.copy(restoringPhotos = true) }
             viewModelScope.launch {
                 try {
@@ -193,7 +273,58 @@ class CheckInViewModel(
             }
         }
     }
-    private val boardKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
+    /** Every tracker's kind (off-board and archived too: an edit shows the trackers it tapped). */
+    private val trackerKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
+
+    /**
+     * Reads the edited check-in once into the form (a restored draft wins) with its own photos, or the
+     * ones staged before a recreation (the entry's own are kept whatever the store says). The form is
+     * locked until then (photos wait as during a restore).
+     */
+    private fun loadEntry(id: Long, restoredDraft: Boolean) {
+        form.update { it.copy(restoringPhotos = true) }
+        viewModelScope.launch {
+            try {
+                val item = journal.item(id).first()
+                if (item == null) {
+                    form.update { it.copy(notFound = true) }
+                    return@launch
+                }
+                val kinds = trackers.all().first().associate { it.id to it.kind }
+                val modes = journal.contactModes(id).first()
+                val loaded = Loaded(
+                    mood = item.mood,
+                    face = item.mood?.let { Face.nearest(it.valence) },
+                    energy = item.mood?.energy?.let { EnergyStep.nearest(it) },
+                    taps = formTaps(item.trackers, kinds),
+                    with = modes,
+                    note = item.text,
+                    photos = item.photos,
+                    occurredAt = item.occurredAt,
+                )
+                val staged = restoreStaged(
+                    savedState.get<List<String>>(STAGED_PHOTOS_KEY),
+                    photoStore,
+                    kept = item.photos.mapTo(HashSet()) { it.fileName },
+                )
+                form.update { f ->
+                    val base = if (restoredDraft) f else f.copy(
+                        face = loaded.face,
+                        energy = loaded.energy,
+                        taps = loaded.taps,
+                        with = loaded.with,
+                        note = loaded.note,
+                        occurredAt = loaded.occurredAt,
+                    )
+                    base.copy(loaded = loaded, photos = staged ?: loaded.photos)
+                }
+            } finally {
+                form.update { it.copy(restoringPhotos = false) }
+            }
+            // Picks that came in during the read go after the entry's photos.
+            stageQueuedPhotos()
+        }
+    }
 
     /** Bumped when the screen resumes, so the day is read again (and the midnight wait restarts). */
     private val dayCheck = MutableStateFlow(0)
@@ -215,28 +346,38 @@ class CheckInViewModel(
         }
     }
 
-    /** Today's earlier tracker events; the day is also read again on every form change. */
+    /** Today and its earlier tracker events; the day is also read again on every form change. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val today = combine(form, days) { _, _ -> clock.today() }
         .distinctUntilChanged()
-        .flatMapLatest { journal.trackerDay(it) }
+        .flatMapLatest { day -> journal.trackerDay(day).map { day to it } }
 
     val state: StateFlow<CheckInUiState> = combine(
         form,
         trackers.board(),
+        trackers.all(),
         people.people(),
         today,
-    ) { f, board, everyone, today ->
-        boardKinds.value = board.associate { it.id to it.kind }
+    ) { f, board, allTrackers, everyone, (day, today) ->
+        trackerKinds.value = allTrackers.associate { it.id to it.kind }
+        val zone = clock.timeZone()
         val available = everyone.filter { !it.archived }
-        val all = available.map {
-            PersonChip(it.id, it.displayName, it.id in f.with, f.with[it.id])
-        }
+        fun chip(p: PersonSummary) = PersonChip(p.id, p.displayName, p.id in f.with, f.with[p.id])
+        val all = available.map(::chip)
         val recent = all.take(RECENT_PEOPLE)
+        // An edit shows the archived people it was with (marked or not), so none is lost unseen.
+        val archivedWith = everyone.filter { it.archived && f.loaded?.with?.containsKey(it.id) == true }.map(::chip)
+        // ...and the trackers it tapped that aren't on the board (archived included), after the board's.
+        val boardIds = board.mapTo(HashSet()) { it.id }
+        val tapped = f.loaded?.taps?.keys.orEmpty() + f.taps.keys
+        val tiles = board + allTrackers.filter { it.id in tapped && it.id !in boardIds }
+        val loading = entryId != null && f.loaded == null
+        // "Today so far" is for a new check-in on today only.
+        val onToday = entryId == null && (f.occurredAt == null || f.occurredAt.toLocalDateTime(zone).date == day)
         CheckInUiState(
             face = f.face,
             energy = f.energy,
-            board = board.map { t ->
+            board = tiles.map { t ->
                 val tap = f.taps.containsKey(t.id)
                 val v = f.taps[t.id]
                 BoardTracker(
@@ -250,7 +391,7 @@ class CheckInViewModel(
                     value = if (t.kind == TrackerKind.VALUE) v else null,
                 )
             },
-            earlierToday = board.mapNotNull { t ->
+            earlierToday = if (!onToday) emptyList() else board.mapNotNull { t ->
                 val day = today[t.id] ?: return@mapNotNull null
                 val amount = when (t.kind) {
                     // The day so far: earlier events plus this check-in's taps (which are saved on their own).
@@ -260,17 +401,24 @@ class CheckInViewModel(
                 }
                 EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
             },
-            people = recent + all.drop(RECENT_PEOPLE).filter { it.selected || it.id in f.picked },
+            people = recent + all.drop(RECENT_PEOPLE).filter { it.selected || it.id in f.picked } + archivedWith,
             seededWith = f.seededWith,
             searchablePeople = available,
             note = f.note,
             photos = f.photos,
             addingPhotos = f.addingPhotos || f.restoringPhotos,
-            photosEditable = !f.saving && !f.saved && !f.settling,
+            photosEditable = !f.saving && !f.saved && !f.settling && !f.deleted && !loading,
             canSave = f.canSave,
             saved = f.saved,
             moment = f.moment,
             error = f.error,
+            editing = entryId != null,
+            changed = f.changed,
+            occurredAt = f.occurredAt,
+            zone = zone,
+            timeEditable = !f.saving && !f.saved && !f.settling && !f.deleted && !loading,
+            deleted = f.deleted,
+            notFound = f.notFound,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState())
 
@@ -300,7 +448,7 @@ class CheckInViewModel(
         unsettled = null
         form.update { it.copy(saving = true, settling = true, error = null) }
         viewModelScope.launch {
-            val found = journal.findSaved(marker.since, EntryKind.CHECKIN, marker.textHash, marker.valence, null)
+            val found = journal.findSaved(marker.since, EntryKind.CHECKIN, marker.textHash, marker.valence, marker.occurredAt)
             if (found !is DataResult.Success) {
                 unsettled = marker
                 form.update { it.copy(saving = false, error = SETTLE_ERROR) }
@@ -312,8 +460,13 @@ class CheckInViewModel(
         }
     }
 
-    /** Applies a form change, unless a save runs or a restored save is still being checked. */
-    private fun edit(change: (Form) -> Form) = form.update { if (it.settling || it.saving) it else change(it) }
+    /** Applies a form change, unless a save runs, a restored save is still being checked, or an edit is still being read. */
+    private fun edit(change: (Form) -> Form) = form.update {
+        if (it.settling || it.saving || it.deleted || (entryId != null && it.loaded == null)) it else change(it)
+    }
+
+    /** Moves the check-in to [at]; a new check-in then saves at that time instead of the clock's. */
+    fun setOccurredAt(at: Instant) = edit { it.copy(occurredAt = at) }
 
     fun selectFace(face: Face) = edit { it.copy(face = face) }
 
@@ -324,7 +477,7 @@ class CheckInViewModel(
      * Toggle: flips on and off. Count: adds 1. Value: no-op (use [setTrackerValue]).
      */
     fun tapTracker(id: Long) {
-        when (boardKinds.value[id]) {
+        when (trackerKinds.value[id]) {
             TrackerKind.TOGGLE -> edit { f ->
                 f.copy(taps = if (id in f.taps) f.taps - id else f.taps + (id to null))
             }
@@ -350,7 +503,7 @@ class CheckInViewModel(
      * only marks a chip: nothing is written until the owner saves.
      */
     fun seedWith(personId: Long) {
-        if (savedState.contains(CHECKIN_SEEDED_WITH_KEY)) return
+        if (entryId != null || savedState.contains(CHECKIN_SEEDED_WITH_KEY)) return
         val f = form.value
         // A restored form wins: the seed is still taken (never applied later), but no mark is exempt from the discard prompt.
         val applies = f.isEmpty() && !f.settling && !f.saving
@@ -394,7 +547,7 @@ class CheckInViewModel(
 
     private fun stageQueuedPhotos() {
         val f = form.value
-        if (queuedPhotos.isEmpty() || f.saving || f.saved || f.restoringPhotos || f.addingPhotos) return
+        if (queuedPhotos.isEmpty() || f.saving || f.saved || f.deleted || f.restoringPhotos || f.addingPhotos) return
         val sources = queuedPhotos.toList()
         queuedPhotos.clear()
         form.update { it.copy(addingPhotos = true, error = null) }
@@ -419,7 +572,8 @@ class CheckInViewModel(
 
     /** Drops the photo from the draft; its file is left for the start-up sweep. Ignored during a save. */
     fun removePhoto(fileName: String) {
-        if (form.value.saving || form.value.saved) return
+        val f = form.value
+        if (f.saving || f.saved || f.deleted || (entryId != null && f.loaded == null)) return
         form.update { f -> f.copy(photos = f.photos.filterNot { it.fileName == fileName }) }
         savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
     }
@@ -432,29 +586,36 @@ class CheckInViewModel(
             return
         }
         val face = f.face ?: return
+        val id = entryId
+        if (id != null) {
+            saveEdit(id, f, face)
+            return
+        }
         form.update { it.copy(saving = true, error = null) }
         val note = f.note.trim()
         // Kept until the form closes: if Android keeps the saved state meanwhile and the process
-        // dies, the restored form can find what this save wrote (see settleInterruptedSave).
+        // dies, the restored form can find what this save wrote (see settleInterruptedSave). Its time
+        // is null while the chips follow the clock: the check-in is then saved at save time.
         val startedAt = clock.now()
         savedState[CHECKIN_SAVING_KEY] =
-            SaveMarker(startedAt.toEpochMilliseconds(), note.hashCode(), face.valence, null).encode()
+            SaveMarker(startedAt.toEpochMilliseconds(), note.hashCode(), face.valence, f.occurredAt?.toEpochMilliseconds()).encode()
         viewModelScope.launch {
             // Someone deleted or archived since they were marked (People opens above the check-in) has no
             // chip left to unmark: they're left out, or the contact row would break its foreign key. The
             // list is read now, not taken from the screen's state, which may be stale after a stop.
-            val live = livePeopleIds()
+            val live = livePeopleIds(keepArchived = emptySet())
             val draft = CheckInDraft(
                 mood = Mood(face.valence, f.energy?.energy),
                 taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
                 with = f.with.filterKeys { id -> live?.contains(id) ?: true }.map { (id, mode) -> WithPerson(id, mode) },
                 note = note,
                 photos = f.photos,
+                occurredAt = f.occurredAt,
             )
             val result = journal.saveCheckIn(draft)
             if (result !is DataResult.Success) savedState.remove<String>(CHECKIN_SAVING_KEY)
             // The moment is read after the save is confirmed; its read never blocks the close.
-            val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.firstOrNull(), startedAt) }
+            val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.firstOrNull(), f.occurredAt ?: startedAt) }
             form.update {
                 when (result) {
                     is DataResult.Success -> it.copy(saving = false, saved = true, moment = moment)
@@ -464,9 +625,55 @@ class CheckInViewModel(
         }
     }
 
-    /** The people who can be "with" right now (not deleted or archived); null if the list can't be read (the save then decides). */
-    private suspend fun livePeopleIds(): Set<Long>? = try {
-        people.people().first().filter { !it.archived }.mapTo(HashSet()) { it.id }
+    /**
+     * Rewrites the edited check-in from the form (#162): no save marker (repeating it writes the same
+     * values) and no save moment. A face or energy step left as read keeps the stored value exactly.
+     * People archived since are left out unless the check-in was already with them; deleted ones always.
+     */
+    private fun saveEdit(id: Long, f: Form, face: Face) {
+        val loaded = f.loaded ?: return
+        form.update { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            val live = livePeopleIds(keepArchived = loaded.with.keys)
+            val valence = loaded.mood?.valence?.takeIf { face == loaded.face } ?: face.valence
+            val energy = if (f.energy == loaded.energy) loaded.mood?.energy else f.energy?.energy
+            val draft = CheckInDraft(
+                mood = Mood(valence, energy),
+                taps = f.taps.map { (trackerId, v) -> TrackerTap(trackerId, v) },
+                with = f.with.filterKeys { person -> live?.contains(person) ?: true }.map { (person, mode) -> WithPerson(person, mode) },
+                note = f.note.trim(),
+                photos = f.photos,
+                occurredAt = f.occurredAt ?: loaded.occurredAt,
+            )
+            val result = journal.updateCheckIn(id, draft)
+            form.update {
+                if (result is DataResult.Success) it.copy(saving = false, saved = true)
+                else it.copy(saving = false, error = uiText(Res.string.message_could_not_save))
+            }
+        }
+    }
+
+    /** Deletes the edited check-in (the screen asked first); the form then closes. */
+    fun delete() {
+        val id = entryId ?: return
+        val f = form.value
+        if (f.saving || f.saved || f.deleted || f.settling) return
+        form.update { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            val result = journal.delete(id)
+            form.update {
+                if (result is DataResult.Success) it.copy(saving = false, deleted = true)
+                else it.copy(saving = false, error = uiText(Res.string.message_could_not_delete))
+            }
+        }
+    }
+
+    /**
+     * The people who can be "with" right now (not deleted, and not archived unless in [keepArchived]);
+     * null if the list can't be read (the save then decides).
+     */
+    private suspend fun livePeopleIds(keepArchived: Set<Long>): Set<Long>? = try {
+        people.people().first().filter { !it.archived || it.id in keepArchived }.mapTo(HashSet()) { it.id }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
