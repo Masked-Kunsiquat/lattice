@@ -100,6 +100,14 @@ interface JournalDao {
     @Query("DELETE FROM tracker_events WHERE entry_id = :entryId AND source = 'text'")
     suspend fun deleteTextEvents(entryId: Long)
 
+    /** The entry's own taps; events derived from its text are left to the text rebuild. */
+    @Query("DELETE FROM tracker_events WHERE entry_id = :entryId AND source = 'tap'")
+    suspend fun deleteTapEvents(entryId: Long)
+
+    /** The entry's explicit "with" rows; a mention is never here. */
+    @Query("DELETE FROM entry_contacts WHERE entry_id = :entryId")
+    suspend fun deleteContacts(entryId: Long)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertContacts(contacts: List<EntryContactEntity>)
 

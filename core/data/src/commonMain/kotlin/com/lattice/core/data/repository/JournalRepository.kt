@@ -46,8 +46,8 @@ import kotlin.time.Instant
 /**
  * Check-ins and entries. Every save runs in one transaction: write the entry row, delete the
  * text-derived rows (`source = text` tracker events, mentions, contexts), then re-parse the text and
- * insert them again. Tap events and contacts are written only by [saveCheckIn] and are never
- * touched by a re-parse. A mention never writes contact.
+ * insert them again. Tap events and contacts are written only by [saveCheckIn] and [updateCheckIn]
+ * and are never touched by a re-parse. A mention never writes contact.
  *
  * `localDate` is computed once at write time from [AppClock.timeZone] and stored; it is never
  * recomputed on read, and an edit recomputes it only when `occurredAt` changes.
@@ -62,16 +62,19 @@ class JournalRepository(
     private val trackerDao = db.trackerDao()
     private val photoDao = db.photoDao()
 
-    /** Saves a new check-in at [AppClock.now] with its taps, contacts and note. Returns its id. */
+    /**
+     * Saves a new check-in at [CheckInDraft.occurredAt] (null: [AppClock.now]) with its taps, contacts
+     * and note; its `local_date` comes from that time. Returns its id.
+     */
     suspend fun saveCheckIn(draft: CheckInDraft): DataResult<Long> = dataCall {
         val (id, orphans) = journalPhotoLock.withLock { db.writeTransaction {
-            val now = clock.now()
-            val nowMs = now.toEpochMilliseconds()
+            val nowMs = clock.now().toEpochMilliseconds()
+            val at = draft.occurredAt ?: Instant.fromEpochMilliseconds(nowMs)
             val id = dao.insertEntry(
                 EntryEntity(
                     kind = EntryKind.CHECKIN,
-                    occurredAt = nowMs,
-                    localDate = localDateOf(now, clock.timeZone()).toString(),
+                    occurredAt = at.toEpochMilliseconds(),
+                    localDate = localDateOf(at, clock.timeZone()).toString(),
                     valence = draft.mood.valence,
                     energy = draft.mood.energy,
                     text = draft.note,
@@ -80,20 +83,64 @@ class JournalRepository(
                 ),
             )
             rebuildTextRows(id, draft.note)
-            if (draft.taps.isNotEmpty()) {
-                dao.insertEvents(
-                    draft.taps.map { TrackerEventEntity(entryId = id, trackerId = it.trackerId, value = it.value, source = EventSource.TAP) },
-                )
-            }
-            if (draft.with.isNotEmpty()) {
-                dao.insertContacts(
-                    draft.with.distinctBy { it.personId }.map { EntryContactEntity(entryId = id, personId = it.personId, mode = it.mode) },
-                )
-            }
+            insertTapsAndContacts(id, draft)
             id to replacePhotos(id, draft.photos, nowMs)
         } }
         deleteFilesQuietly(orphans)
         id
+    }
+
+    /**
+     * Rewrites entry [id] from a check-in form (#162), in one transaction: its mood, note and time
+     * (`local_date` moves only if the time did; a null time keeps it), its own tap events (`source = tap`;
+     * events from the text are rebuilt from the note, with its mentions, places and contexts) and its
+     * contacts, one per "with" person. Photos follow [CheckInDraft.photos] (null keeps them). The kind
+     * is kept as stored. Returns [id], or [AppError.DatabaseError.NotFound] if it does not exist.
+     */
+    suspend fun updateCheckIn(id: Long, draft: CheckInDraft): DataResult<Long> = dataCall {
+        val orphans = journalPhotoLock.withLock { db.writeTransaction {
+            val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
+            val nowMs = clock.now().toEpochMilliseconds()
+            val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: existing.occurredAt
+            // Review focus: the stored date never shifts unless the time itself was edited.
+            val localDate = if (occurredMs == existing.occurredAt) {
+                existing.localDate
+            } else {
+                localDateOf(Instant.fromEpochMilliseconds(occurredMs), clock.timeZone()).toString()
+            }
+            dao.updateEntry(
+                existing.copy(
+                    occurredAt = occurredMs,
+                    localDate = localDate,
+                    valence = draft.mood.valence,
+                    energy = draft.mood.energy,
+                    text = draft.note,
+                    updatedAt = nowMs,
+                ),
+            )
+            rebuildTextRows(id, draft.note)
+            // Only the form's own rows are replaced: the text's events were just rebuilt above.
+            dao.deleteTapEvents(id)
+            dao.deleteContacts(id)
+            insertTapsAndContacts(id, draft)
+            replacePhotos(id, draft.photos, nowMs)
+        } }
+        deleteFilesQuietly(orphans)
+        id
+    }
+
+    /** Writes [draft]'s taps as `source = tap` events and its "with" people as contacts. Inside a write transaction. */
+    private suspend fun insertTapsAndContacts(entryId: Long, draft: CheckInDraft) {
+        if (draft.taps.isNotEmpty()) {
+            dao.insertEvents(
+                draft.taps.map { TrackerEventEntity(entryId = entryId, trackerId = it.trackerId, value = it.value, source = EventSource.TAP) },
+            )
+        }
+        if (draft.with.isNotEmpty()) {
+            dao.insertContacts(
+                draft.with.distinctBy { it.personId }.map { EntryContactEntity(entryId = entryId, personId = it.personId, mode = it.mode) },
+            )
+        }
     }
 
     /**
