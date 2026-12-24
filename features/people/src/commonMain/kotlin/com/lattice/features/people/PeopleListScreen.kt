@@ -2,10 +2,10 @@ package com.lattice.features.people
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,9 +17,10 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,33 +29,59 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
+import com.lattice.core.data.reminders.DateItem
+import com.lattice.core.data.reminders.DateMath
+import com.lattice.core.data.reminders.TodayItem
+import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.FoldButton
+import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.features.people.today.TodayViewModel
-import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.core.ui.text.formatShortDate
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.people_add
 import com.lattice.features.people.resources.people_all
+import com.lattice.features.people.resources.people_archived_count
+import com.lattice.features.people.resources.people_clear_search
+import com.lattice.features.people.resources.people_no_match
 import com.lattice.features.people.resources.people_none
 import com.lattice.features.people.resources.people_none_with_label
+import com.lattice.features.people.resources.people_row_description
+import com.lattice.features.people.resources.people_search_placeholder
+import com.lattice.features.people.resources.people_today_card
+import com.lattice.features.people.resources.people_today_card_description
+import com.lattice.features.people.resources.people_today_date
+import com.lattice.features.people.resources.people_today_in_days
+import com.lattice.features.people.resources.people_today_on
+import com.lattice.features.people.resources.people_today_touch
+import com.lattice.features.people.resources.people_today_when_today
 import com.lattice.features.people.resources.today_title
-import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.people_last_with
-import com.lattice.features.people.resources.people_no_check_ins
-import com.lattice.features.people.resources.people_archived_count
+import com.lattice.features.people.today.TodayView
+import com.lattice.features.people.today.TodayViewModel
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * The People tab: everyone by last contact, archived people in a collapsed section, and label
- * chips (All plus each label) that narrow the list.
+ * The People tab: a search field, label chips, a Today card when reminders are due, and everyone
+ * by last contact as face rows; archived people sit in a fold (shown plainly while searching).
  */
 @Composable
 fun PeopleListScreen(
@@ -64,64 +91,28 @@ fun PeopleListScreen(
     viewModel: PeopleListViewModel = koinViewModel(),
     todayViewModel: TodayViewModel = koinViewModel(),
 ) {
-    LifecycleResumeEffect(todayViewModel) {
+    LifecycleResumeEffect(viewModel, todayViewModel) {
+        viewModel.refreshDay()
         todayViewModel.refreshDay()
         onPauseOrDispose { }
     }
-    val todayCount = todayViewModel.state.collectAsStateWithLifecycle().value?.plan?.items?.size ?: 0
+    val today = todayViewModel.state.collectAsStateWithLifecycle().value
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
     val editError by viewModel.editError.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
-    var archivedOpen by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
+    PeopleListContent(
+        state = state,
+        search = search,
+        today = today,
+        onSearch = viewModel::setSearch,
+        onLabelFilter = viewModel::setLabelFilter,
+        onOpenPerson = onOpenPerson,
+        onOpenToday = onOpenToday,
+        onAdd = { viewModel.clearEditError(); adding = true },
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0),
-        topBar = { TodayAction(todayCount, onOpenToday) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { viewModel.clearEditError(); adding = true },
-                text = { Text(stringResource(Res.string.people_add)) },
-                icon = { Icon(LatticeIcons.Add, contentDescription = null) },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (state.labels.isNotEmpty()) {
-                item(key = "filters") { LabelFilters(state.labels, state.labelFilter, viewModel::setLabelFilter) }
-            }
-            if (state.loaded && state.active.isEmpty() && state.archived.isEmpty()) {
-                item(key = "empty") {
-                    EmptyState(
-                        if (state.labelFilter != null) {
-                            stringResource(Res.string.people_none_with_label)
-                        } else {
-                            stringResource(Res.string.people_none)
-                        },
-                    )
-                }
-            }
-            items(state.active, key = { it.id }) { PersonRow(it) { onOpenPerson(it.id) } }
-            if (state.archived.isNotEmpty()) {
-                item(key = "archived-header") {
-                    FoldButton(
-                        pluralStringResource(Res.plurals.people_archived_count, state.archived.size, state.archived.size),
-                        open = archivedOpen,
-                        onToggle = { archivedOpen = !archivedOpen },
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                }
-                if (archivedOpen) {
-                    items(state.archived, key = { it.id }) { PersonRow(it) { onOpenPerson(it.id) } }
-                }
-            }
-        }
-    }
+    )
 
     if (adding) {
         PersonEditDialog(
@@ -133,6 +124,110 @@ fun PeopleListScreen(
             onSave = { name, handle -> viewModel.create(name, handle) { adding = false } },
             onDismiss = { adding = false },
         )
+    }
+}
+
+/** The list itself, stateless apart from the archived fold, so tests can drive it. */
+@Composable
+internal fun PeopleListContent(
+    state: PeopleListUiState,
+    search: String,
+    today: TodayView?,
+    onSearch: (String) -> Unit,
+    onLabelFilter: (Long?) -> Unit,
+    onOpenPerson: (Long) -> Unit,
+    onOpenToday: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var archivedOpen by rememberSaveable { mutableStateOf(false) }
+    val items = today?.plan?.items.orEmpty()
+    val nothingShown = state.active.isEmpty() && state.archived.isEmpty()
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        topBar = { TodayAction(items.size, onOpenToday) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                text = { Text(stringResource(Res.string.people_add)) },
+                icon = { Icon(LatticeIcons.Add, contentDescription = null) },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.screen, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.item),
+        ) {
+            if (state.anyone) {
+                item(key = "search") {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = onSearch,
+                        modifier = Modifier.fillMaxWidth().testTag("people-search"),
+                        singleLine = true,
+                        placeholder = { Text(stringResource(Res.string.people_search_placeholder)) },
+                        leadingIcon = { Icon(LatticeIcons.Search, contentDescription = null) },
+                        trailingIcon = if (search.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { onSearch("") }, modifier = Modifier.testTag("people-search-clear")) {
+                                    Icon(LatticeIcons.Close, contentDescription = stringResource(Res.string.people_clear_search))
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
+                if (state.labels.isNotEmpty()) {
+                    item(key = "filters") { LabelFilters(state.labels, state.labelFilter, onLabelFilter) }
+                }
+            }
+            if (items.isNotEmpty() && !state.searching) {
+                item(key = "today-card") { TodayCard(items, today!!.today, onOpenToday) }
+            }
+            if (state.loaded && nothingShown) {
+                item(key = "empty") {
+                    EmptyState(
+                        when {
+                            !state.anyone -> stringResource(Res.string.people_none)
+                            state.searching -> stringResource(Res.string.people_no_match)
+                            state.labelFilter != null -> stringResource(Res.string.people_none_with_label)
+                            else -> stringResource(Res.string.people_none)
+                        },
+                    )
+                }
+            }
+            items(state.active, key = { it.id }) { PersonRow(it, state.today, muted = false) { onOpenPerson(it.id) } }
+            if (state.archived.isNotEmpty()) {
+                val count = state.archived.size
+                if (state.searching) {
+                    item(key = "archived-header") {
+                        Text(
+                            pluralStringResource(Res.plurals.people_archived_count, count, count),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(vertical = Spacing.item).testTag("people-archived-heading"),
+                        )
+                    }
+                    items(state.archived, key = { it.id }) { PersonRow(it, state.today, muted = true) { onOpenPerson(it.id) } }
+                } else {
+                    item(key = "archived-header") {
+                        FoldButton(
+                            pluralStringResource(Res.plurals.people_archived_count, count, count),
+                            open = archivedOpen,
+                            onToggle = { archivedOpen = !archivedOpen },
+                            modifier = Modifier.padding(vertical = Spacing.item).testTag("people-archived-fold"),
+                        )
+                    }
+                    if (archivedOpen) {
+                        items(state.archived, key = { it.id }) { PersonRow(it, state.today, muted = true) { onOpenPerson(it.id) } }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -174,16 +269,71 @@ internal fun LabelFilters(labels: List<RelationshipLabel>, selected: Long?, onSe
     }
 }
 
+/** One line for the Today card: each due item as "🎂 Birthday · Sam, in 3 days" or "☎ Stay in touch · Alex". */
 @Composable
-private fun PersonRow(person: PersonSummary, onClick: () -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(person.displayName, style = MaterialTheme.typography.titleMedium)
-        Text("@${person.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+private fun summaryOf(items: List<TodayItem>, today: LocalDate): String = items.map { item ->
+    when (item) {
+        is DateItem -> {
+            val whenText = when {
+                item.daysUntil < 0 -> stringResource(Res.string.people_today_on, formatShortDate(item.on, today))
+                item.daysUntil == 0 -> stringResource(Res.string.people_today_when_today)
+                else -> pluralStringResource(Res.plurals.people_today_in_days, item.daysUntil, item.daysUntil)
+            }
+            val icon = if (DateMath.isBirthday(item.label)) "🎂 " else "📅 "
+            icon + stringResource(Res.string.people_today_date, item.label.trim(), item.personName, whenText)
+        }
+        is TouchItem -> "☎ " + stringResource(Res.string.people_today_touch, item.personName)
+    }
+}.joinToString(" · ")
+
+@Composable
+private fun TodayCard(items: List<TodayItem>, today: LocalDate, onClick: () -> Unit) {
+    val summary = summaryOf(items, today)
+    val description = pluralStringResource(Res.plurals.people_today_card_description, items.size, items.size, summary)
+    SectionCard(
+        title = null,
+        onClick = onClick,
+        modifier = Modifier.testTag("people-today-card").clearAndSetSemantics {
+            contentDescription = description
+            role = Role.Button
+            onClick { onClick(); true }
+        },
+    ) {
+        Text(pluralStringResource(Res.plurals.people_today_card, items.size, items.size), style = MaterialTheme.typography.titleSmall)
         Text(
-            person.lastWith?.let { stringResource(Res.string.people_last_with, formatDate(it)) } ?: stringResource(Res.string.people_no_check_ins),
-            style = MaterialTheme.typography.bodySmall,
+            summary,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, onClick: () -> Unit) {
+    val lastWith = formatLastWith(person.lastWith, today)
+    val description = stringResource(Res.string.people_row_description, person.displayName, person.handle, lastWith)
+    val nameColor = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("person-row-${person.id}")
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { onClick(); true }
+            }
+            .padding(vertical = Spacing.tight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+    ) {
+        InitialsFace(person.displayName, seed = person.id, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(person.displayName, style = MaterialTheme.typography.titleMedium, color = nameColor)
+            Text("@${person.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(lastWith, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
