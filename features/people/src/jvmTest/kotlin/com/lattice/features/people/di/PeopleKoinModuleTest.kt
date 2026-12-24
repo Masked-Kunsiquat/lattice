@@ -1,5 +1,6 @@
 package com.lattice.features.people.di
 
+import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.insights.InsightsRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
@@ -21,6 +22,7 @@ class PeopleKoinModuleTest {
                 ReminderRepository::class,
                 InsightsRepository::class,
                 AppClock::class,
+                SavedStateHandle::class,
             ),
         )
     }
