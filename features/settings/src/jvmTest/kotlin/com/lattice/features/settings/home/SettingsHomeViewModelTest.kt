@@ -1,5 +1,6 @@
 package com.lattice.features.settings.home
 
+import kotlinx.coroutines.awaitCancellation
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
@@ -201,4 +202,18 @@ class SettingsHomeViewModelTest {
         assertEquals("0.4.0-test", bound.state.value.version)
         assertNull(vm(appInfo = null).state.value.version)
     }
+
+    /** CodeRabbit on #179: a part whose first read never comes doesn't hold back the other rows. */
+    @Test fun aSlowFirstReadHoldsBackOnlyItsOwnRow() {
+        val v = vm(backupSettings = NeverReadBackups(backups))
+        val seeded = await { trackers.board().first() }.size
+        val state = await { v.state.first { it.boardCount != null && it.suggestionsOn != null } }
+        assertEquals(seeded, state.boardCount)
+        assertNull(state.backup)
+    }
+}
+
+/** Backup settings whose folder is never read, as a stalled first DataStore read would be. */
+private class NeverReadBackups(inner: AutoBackupSettings) : AutoBackupSettings by inner {
+    override val folderUri: Flow<String?> = flow { awaitCancellation() }
 }

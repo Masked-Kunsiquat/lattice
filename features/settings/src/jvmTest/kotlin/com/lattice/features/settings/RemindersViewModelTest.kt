@@ -7,6 +7,9 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.FixedAppClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -166,6 +169,21 @@ class RemindersViewModelTest {
         moving.now = Instant.parse("2026-12-05T08:00:00Z")
         vm.refreshAccess(true) // the screen resumes; access did not change
         assertNull(vm.state.value.pausedUntil)
+    }
+
+    /** CodeRabbit on #179: with the page left open across midnight, a pause that ends gives way to the chips with no resume. */
+    @Test fun aPauseThatEndsWhileThePageIsOpenStopsShowing() {
+        val moving = MovingClock(Instant.parse("2026-12-04T12:00:00Z"))
+        val vm = vms.track(RemindersViewModel(settings, moving)).also { it.state.onEach { }.launchIn(scope) }
+        vm.refreshAccess(true)
+        vm.pauseDays(1)
+        assertEquals(LocalDate(2026, 12, 5), vm.state.value.pausedUntil)
+        // 100 ms before midnight, so the day loop's next look comes 100 ms later.
+        moving.now = Instant.parse("2026-12-04T23:59:59.900Z")
+        vm.refreshAccess(true)
+        moving.now = Instant.parse("2026-12-05T00:00:01Z")
+        runBlocking { withTimeout(5_000) { vm.state.first { it.pausedUntil == null } } }
+        assertEquals(LocalDate(2026, 12, 5), vm.state.value.today)
     }
 }
 

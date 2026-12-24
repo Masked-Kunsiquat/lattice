@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
@@ -64,18 +65,25 @@ class SettingsHomeViewModel(
 ) : ViewModel() {
     private val today = MutableStateFlow(clock.today())
 
-    // Each refresh re-reads the settings: a read that failed is tried again, and the backup's
-    // staleness is judged against the clock afresh.
+    // Each refresh re-reads every part: a read that failed is tried again, and the backup's
+    // staleness is judged against the clock afresh. Each part starts as null (outside the refresh,
+    // so a resume never resets a live row), so no row waits for another part's first read.
     private val refreshes = MutableStateFlow(0)
 
-    private val boardCount: Flow<Int?> = trackers.board().map<_, Int?> { it.size }.orNull()
+    private val boardCount: Flow<Int?> = refreshes.flatMapLatest {
+        trackers.board().map<_, Int?> { it.size }.orNull()
+    }.seeded()
 
-    private val labels: Flow<LabelsSummary?> = relationships.labels().map { all ->
-        val names = all.map { it.name }
-        if (names.isEmpty()) null else LabelsSummary(names.take(LABELS_SHOWN), more = names.size > LABELS_SHOWN)
-    }.orNull()
+    private val labels: Flow<LabelsSummary?> = refreshes.flatMapLatest {
+        relationships.labels().map { all ->
+            val names = all.map { it.name }
+            if (names.isEmpty()) null else LabelsSummary(names.take(LABELS_SHOWN), more = names.size > LABELS_SHOWN)
+        }.orNull()
+    }.seeded()
 
-    private val categoryCount: Flow<Int?> = memory.categories().map<_, Int?> { all -> all.count { !it.hidden } }.orNull()
+    private val categoryCount: Flow<Int?> = refreshes.flatMapLatest {
+        memory.categories().map<_, Int?> { all -> all.count { !it.hidden } }.orNull()
+    }.seeded()
 
     private val storedReminders: Flow<StoredReminders?> = refreshes.flatMapLatest {
         combine(
@@ -87,7 +95,7 @@ class SettingsHomeViewModel(
         ) { digest, digestAt, paused, checkIn, checkInAt ->
             StoredReminders(digest, digestAt, paused, checkIn, checkInAt) as StoredReminders?
         }.orNull()
-    }
+    }.seeded()
 
     // A pause that has ended (today >= its day) is not shown, as on the Reminders page.
     private val remindersSummary: Flow<RemindersSummary?> = combine(storedReminders, today) { r, day ->
@@ -102,7 +110,7 @@ class SettingsHomeViewModel(
 
     private val suggestionsOn: Flow<Boolean?> = refreshes.flatMapLatest {
         suggestions.enabled.map<_, Boolean?> { it }.orNull()
-    }
+    }.seeded()
 
     private val backup: Flow<BackupSummary?> = if (backups == null) {
         flowOf(null)
@@ -114,7 +122,7 @@ class SettingsHomeViewModel(
             ) { (folder, lost, last), (setAt, failure, leftOut) ->
                 backupSummary(folder, lost, last, setAt, failure, leftOut, clock.now(), clock.timeZone()) as BackupSummary?
             }.orNull()
-        }
+        }.seeded()
     }
 
     private val version = appInfo?.versionName
@@ -140,6 +148,9 @@ class SettingsHomeViewModel(
         const val LABELS_SHOWN = 3
     }
 }
+
+/** Starts a part as null (its row's static subtitle) until its first read: `combine` waits for every part, so one slow read would hold back every row. */
+private fun <T> Flow<T?>.seeded(): Flow<T?> = onStart { emit(null) }
 
 /** A part that can't be read becomes null (its row's static subtitle), never a crash of the whole screen. */
 private fun <T> Flow<T?>.orNull(): Flow<T?> = catch { e ->

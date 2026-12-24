@@ -6,6 +6,7 @@ import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.time.untilDayCheck
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,16 +17,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 
 /** One calendar day of the timeline. [averageValence] is null when no item that day has a mood. */
 data class DaySection(
@@ -91,15 +84,6 @@ class TimelineViewModel(journal: JournalRepository, private val clock: AppClock)
 }
 
 /** The strip's mark for [day]: items are newest first, so the slices are read oldest first and the last mood is the first found. */
-/**
- * How long the day loop sleeps from [now]: until the next midnight in [zone], at most a minute (so a
- * clock or zone change shows while the screen stays open) and at least 50 ms (so it can't spin).
- */
-internal fun untilDayCheck(now: Instant, zone: TimeZone): Duration {
-    val midnight = now.toLocalDateTime(zone).date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
-    return (midnight - now).coerceIn(50.milliseconds, 1.minutes)
-}
-
 private fun markOf(day: DaySection): DayMark {
     val average = day.averageValence ?: return DayMark.Plain
     val valences = day.items.mapNotNull { it.mood?.valence }
