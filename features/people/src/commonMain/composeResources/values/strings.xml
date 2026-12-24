@@ -97,6 +97,8 @@
     <string name="labels_add">Add label</string>
     <string name="labels_rename">Rename label</string>
     <string name="labels_delete_title">Delete "%1$s"?</string>
+    <string name="built_in">Built-in</string>
+    <string name="labels_builtin_note">Built-in: it can be renamed, not deleted.</string>
     <string name="labels_delete_text">It is removed from everyone who has it. Their pages and entries stay.</string>
     <!-- Gifts -->
     <string name="gift_date_error">Write a date like 2026-12-04, or leave it empty if you don't know it.</string>

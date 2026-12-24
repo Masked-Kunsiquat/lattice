@@ -1,25 +1,13 @@
 package com.lattice.features.people
 
-import com.lattice.core.ui.components.AddButton
-import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.text
-import com.lattice.features.people.resources.people_could_not_save
-import com.lattice.features.people.resources.people_could_not_delete
-import com.lattice.core.ui.text.uiText
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,35 +17,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.ui.components.AddButton
+import com.lattice.core.ui.components.CardBottom
+import com.lattice.core.ui.components.CardTop
 import com.lattice.core.ui.components.ConfirmDialog
-import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
+import com.lattice.core.ui.text.uiText
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.labels_add
+import com.lattice.features.people.resources.labels_add_button
+import com.lattice.features.people.resources.labels_builtin_note
+import com.lattice.features.people.resources.labels_delete_text
+import com.lattice.features.people.resources.labels_delete_title
+import com.lattice.features.people.resources.labels_rename
+import com.lattice.features.people.resources.people_could_not_delete
+import com.lattice.features.people.resources.people_could_not_save
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import org.koin.compose.viewmodel.koinViewModel
-import com.lattice.features.people.resources.Res
-import com.lattice.features.people.resources.delete
-import com.lattice.features.people.resources.labels_add
-import com.lattice.features.people.resources.labels_add_button
-import com.lattice.features.people.resources.labels_delete_text
-import com.lattice.features.people.resources.labels_delete_title
-import com.lattice.features.people.resources.labels_rename
-import com.lattice.features.people.resources.labels_title
-import com.lattice.features.people.resources.rename
 import org.jetbrains.compose.resources.stringResource
 
-/** What the labels screen can do. [LabelsViewModel] implements it; tests pass a fake. */
+/** What the labels tab can do. [LabelsViewModel] implements it; tests pass a fake. */
 interface LabelsActions {
     fun add(name: String, onDone: () -> Unit = {})
     fun rename(id: Long, name: String, onDone: () -> Unit = {})
@@ -116,8 +108,11 @@ private fun labelDialogSaver(labels: List<RelationshipLabel>): Saver<LabelDialog
     },
 )
 
-/** The relationship labels: rename any, delete custom ones (asks first), add more. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The labels tab (#170): one card of the labels in their stored order, built-ins tagged. A tap
+ * opens the rename dialog, which explains a built-in or offers Delete for your own (closing itself
+ * first, then asking). [snackbar] is the screen's, for messages while no dialog is open.
+ */
 @Composable
 fun LabelsContent(
     labels: List<RelationshipLabel>,
@@ -165,38 +160,39 @@ fun LabelsContent(
     }
     CloseOnSave(dialogSaves, dialogToken) { close() }
 
-    LazyColumn(modifier = modifier.fillMaxSize()) {
-            items(labels, key = { it.id }) { label ->
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).testTag("label-${label.id}"))
-                        TextButton(onClick = { open(LabelDialog.Rename(label)) }, modifier = Modifier.testTag("label-rename-${label.id}")) {
-                            Text(stringResource(Res.string.rename))
-                        }
-                        if (label.builtinKey == null) {
-                            TextButton(onClick = { open(LabelDialog.Delete(label)) }, modifier = Modifier.testTag("label-delete-${label.id}")) {
-                                Text(stringResource(Res.string.delete))
-                            }
-                        }
-                    }
-                    HorizontalDivider()
-                }
-            }
-            item(key = "add") {
-                AddButton(stringResource(Res.string.labels_add_button), onClick = { open(LabelDialog.Add) }, modifier = Modifier.testTag("labels-add").padding(horizontal = 4.dp))
+    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.screen)) {
+        item(key = "top") { CardTop(null) }
+        items(labels, key = { it.id }) { label ->
+            OrganizeRow(label.name, builtIn = label.builtinKey != null, tag = "label-${label.id}", onEdit = { open(LabelDialog.Rename(label)) }) {
+                Icon(LatticeIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        item(key = "bottom") { CardBottom() }
+        item(key = "add") {
+            AddButton(
+                stringResource(Res.string.labels_add_button),
+                onClick = { open(LabelDialog.Add) },
+                modifier = Modifier.testTag("labels-add").padding(top = Spacing.item),
+            )
+        }
+    }
 
     when (val d = dialog) {
         null -> Unit
         LabelDialog.Add -> NameDialog(stringResource(Res.string.labels_add), "", messageText, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
-        is LabelDialog.Rename -> NameDialog(
-            stringResource(Res.string.labels_rename),
-            d.label.name,
-            messageText,
-            onSave = { name -> actions.rename(d.label.id, name, closer()) },
-            onDismiss = ::close,
-        )
+        is LabelDialog.Rename -> {
+            val own = d.label.builtinKey == null
+            NameDialog(
+                stringResource(Res.string.labels_rename),
+                d.label.name,
+                messageText,
+                onSave = { name -> actions.rename(d.label.id, name, closer()) },
+                onDismiss = ::close,
+                builtInNote = if (own) null else stringResource(Res.string.labels_builtin_note),
+                onDelete = if (own) ({ close(); open(LabelDialog.Delete(d.label)) }) else null,
+                deleteTag = "label-delete-${d.label.id}",
+            )
+        }
         is LabelDialog.Delete -> ConfirmDialog(
             title = stringResource(Res.string.labels_delete_title, d.label.name),
             text = stringResource(Res.string.labels_delete_text),

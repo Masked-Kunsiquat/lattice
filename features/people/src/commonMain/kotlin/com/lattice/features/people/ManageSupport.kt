@@ -3,8 +3,10 @@ package com.lattice.features.people
 import com.lattice.core.ui.text.UiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,7 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
+import com.lattice.core.ui.theme.Spacing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.util.DataResult
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.delete
 import com.lattice.features.people.resources.name
 import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.save
@@ -54,7 +57,11 @@ internal fun ViewModel.performStep(
     }
 }
 
-/** Adds or renames a category or label. [error] is the ViewModel's message, shown in place. */
+/**
+ * Adds or renames a category or label. [error] is the ViewModel's message, shown in place.
+ * [builtInNote] says why a built-in has no Delete; [onDelete] (your own only) shows Delete, tagged
+ * [deleteTag], before Cancel.
+ */
 @Composable
 internal fun NameDialog(
     title: String,
@@ -62,13 +69,16 @@ internal fun NameDialog(
     error: String?,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
+    builtInNote: String? = null,
+    onDelete: (() -> Unit)? = null,
+    deleteTag: String? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -77,10 +87,22 @@ internal fun NameDialog(
                     modifier = Modifier.fillMaxWidth().testTag("name-field"),
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                builtInNote?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = { TextButton(onClick = { onSave(name) }, modifier = Modifier.testTag("name-save")) { Text(stringResource(Res.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) {
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = if (deleteTag != null) Modifier.testTag(deleteTag) else Modifier,
+                    ) { Text(stringResource(Res.string.delete)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            }
+        },
     )
 }
 
