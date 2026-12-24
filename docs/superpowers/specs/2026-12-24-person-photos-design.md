@@ -59,7 +59,7 @@ People are shown as initials on a colour. A photo makes a person's page feel lik
 - **A new table `person_photos`**: `person_id` (primary key, deleted with the person), `file_name` (unique), `width`, `height`. A table rather than a column on `people`, so saving a name can never overwrite a photo, and entry photos' shape is matched.
 - Database version 3: `MIGRATION_2_3` creates the table and changes nothing else.
 - **What is kept:** a square of at most 1024 × 1024 px, plus the 256 px thumbnail lists use. The original stays in the gallery. Re-cropping later means picking again.
-- `PhotoStore.add` takes an optional crop, as fractions of the upright photo. It is applied after the photo is turned upright and before it is shrunk. The photo is decoded large enough for the cropped part, so a zoomed-in crop stays sharp.
+- `PhotoStore.add` takes an optional crop, as fractions of the upright photo. It is applied after the photo is turned upright and before it is shrunk. The photo is decoded large enough for the cropped part, up to 24 megapixels in memory, so a zoomed-in crop stays sharp without running a phone out of memory.
 - **Replace** writes the new file, switches the row in one transaction, then deletes the old file. **Remove**, and deleting a person, delete the file once the row is gone.
 
 ### Clean-up
@@ -73,6 +73,7 @@ One query already answers "which photo files are in use?" (`PhotoDao.allFileName
 - An older Lattice refuses a version 2 file with its existing message asking to update.
 - The checks entry photos get apply here too: valid names, no name used twice (across both lists), every listed image present.
 - "N photos couldn't be included" and "your N photos will be removed" count people's photos too.
+- **A backup with entry photos but none of people** (every version 1 file) gets its own warning before "Replace everything?" when people have photos now: "This backup has no photos of people: N will be removed." Today's warning shows only when a file has no photos at all, so this loss would have gone unsaid (found while planning, 2026-12-24).
 
 ### Showing it (core/ui)
 
@@ -109,4 +110,3 @@ Two PRs: first storage, clean-up and backups (about 25 files), then the crop scr
 ## Left to the builder
 
 - The exact dimming and handles of the crop screen, and its TalkBack step sizes.
-- Whether the sample data gives a few invented people drawn portraits, to make device checks easier.
