@@ -53,6 +53,7 @@ import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.resources.Res
@@ -99,6 +100,9 @@ private const val NOTEBOOK = "\uD83D\uDCD3"
 const val MOMENT_MS = 1_200L
 private const val RING_MS = 700
 
+/** The smile opens within the grow-in, which the spring takes longer than this to settle. */
+private const val MOUTH_MS = 400
+
 /** The line in words: "First entry in 5 days. Welcome back", "😴 Sleep logged 4 days running", "3 check-ins this week". */
 @Composable
 fun momentLineText(line: MomentLine): String = when (line) {
@@ -116,6 +120,8 @@ fun momentLineText(line: MomentLine): String = when (line) {
  * [onFinished] exactly once. While [MomentUi.offer] is up it waits for [onRemindMe] or [onNotNow]
  * (each then finishes it), and a tap elsewhere does nothing. With reduced motion it shows still.
  * TalkBack reads the card as one announcement. Back is the screen's to handle.
+ * [still] is reduced motion; only tests pass it.
+ * The face is a 64 dp [MoodFace] whose mouth opens while it grows in and is done by the end of the grow-in.
  */
 @Composable
 fun SaveMoment(
@@ -125,16 +131,18 @@ fun SaveMoment(
     onRemindMe: () -> Unit,
     onNotNow: () -> Unit,
     modifier: Modifier = Modifier,
+    still: Boolean = reducedMotion(),
 ) {
-    val still = reducedMotion()
     val finish by rememberUpdatedState(onFinished)
     var ended by remember { mutableStateOf(false) }
     val end = { if (!ended) { ended = true; finish() } }
     val scale = remember { Animatable(if (still) 1f else 0.6f) }
     val sweep = remember { Animatable(if (still) 1f else 0f) }
+    val mouth = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(still) {
         if (!still) {
             launch { scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
+            launch { mouth.animateTo(1f, tween(MOUTH_MS, easing = FastOutSlowInEasing)) }
             sweep.animateTo(1f, tween(RING_MS, easing = FastOutSlowInEasing))
         }
     }
@@ -209,7 +217,7 @@ fun SaveMoment(
                     }
                     Box(Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, contentAlignment = Alignment.Center) {
                         when {
-                            moment.face != null -> Text(moment.face.emoji(), fontSize = 64.sp)
+                            moment.face != null -> MoodFace(moment.face, 64.dp, progress = mouth.value)
                             moment.photo != null -> PhotoImage(
                                 moment.photo,
                                 PhotoVariant.THUMB,

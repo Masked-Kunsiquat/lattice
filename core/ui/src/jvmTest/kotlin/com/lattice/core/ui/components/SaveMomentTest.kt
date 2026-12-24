@@ -1,6 +1,12 @@
 package com.lattice.core.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import com.lattice.core.ui.components.face.MoodFace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -225,5 +231,55 @@ class SaveMomentTest {
         onNodeWithTag("moment-remind-me").performScrollTo().performClick()
         waitForIdle()
         assertEquals(1, calls.remind)
+    }
+
+    /** The face as a finished 64 dp [MoodFace] on the moment's own surface, to look for in a screenshot. */
+    private fun finishedFace(face: Face): ImageBitmap {
+        lateinit var image: ImageBitmap
+        runComposeUiTest {
+            setContent {
+                LatticeTheme {
+                    Box(Modifier.testTag("ref").background(MaterialTheme.colorScheme.surface)) { MoodFace(face, 64.dp) }
+                }
+            }
+            image = onNodeWithTag("ref").captureToImage()
+        }
+        return image
+    }
+
+    /** How much of [part] (sampled) matches [whole] at its best place around the middle, 0..1. */
+    private fun bestMatch(whole: ImageBitmap, part: ImageBitmap): Double {
+        val w = whole.toPixelMap()
+        val p = part.toPixelMap()
+        val samples = (p.height / 3 + 1) * (p.width / 3 + 1)
+        var best = 0
+        for (ox in (w.width / 2 - 60)..(w.width / 2 - 10)) for (oy in 0..(w.height - p.height)) {
+            var n = 0
+            for (y in 0 until p.height step 3) for (x in 0 until p.width step 3) if (w[ox + x, oy + y] == p[x, y]) n++
+            best = maxOf(best, n)
+        }
+        return best.toDouble() / samples
+    }
+
+    /** The finished face is there, give or take an antialiased edge pixel the animation layer moves. */
+    private fun showsFinished(screen: ImageBitmap, face: Face) = bestMatch(screen, finishedFace(face)) >= 0.99
+
+    private fun androidx.compose.ui.test.ComposeUiTest.showMoment(still: Boolean) {
+        mainClock.autoAdvance = false
+        setContent { LatticeTheme { SaveMoment(moment(Face.GREAT), TODAY, onFinished = {}, onRemindMe = {}, onNotNow = {}, still = still) } }
+    }
+
+    /** The smile opens as the face grows in, and the face is finished once it has (#132). */
+    @Test fun theFaceEndsFinished() = runComposeUiTest {
+        showMoment(still = false)
+        mainClock.advanceTimeBy(60)
+        assertTrue(!showsFinished(onNodeWithTag("save-moment").captureToImage(), Face.GREAT), "the face starts unfinished")
+        mainClock.advanceTimeBy(1_000)
+        assertTrue(showsFinished(onNodeWithTag("save-moment").captureToImage(), Face.GREAT), "the face did not end finished")
+    }
+
+    @Test fun reducedMotionShowsTheFinishedFaceAtOnce() = runComposeUiTest {
+        showMoment(still = true)
+        assertTrue(showsFinished(onNodeWithTag("save-moment").captureToImage(), Face.GREAT), "the face is not finished at once")
     }
 }
