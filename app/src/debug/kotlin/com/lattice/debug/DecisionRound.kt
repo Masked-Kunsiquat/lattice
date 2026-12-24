@@ -5,6 +5,7 @@ import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.decision.BooleanResult
 import com.google.mlkit.genai.decision.DecisionMaker
+import com.google.mlkit.genai.decision.booleanQuestion
 import com.google.mlkit.genai.decision.decisionRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
