@@ -28,7 +28,7 @@
 - `recentFailure` with no backup ever reads "Last backup: none yet. The last try failed on {date}."
 - The photo-recovery card and Reminders' notifications-off banner are the same piece: it moves to core/ui as `StatusCard` (CLAUDE.md: a second screen's piece moves to core/ui).
 - Step 1's card has the heading "Import from Daylio" (existing `data_daylio_button`, as the mockup); step 3's card has none (the mockup's "Importing" is not in the spec's copy).
-- Activity rows: the name column `weight(1f)` and the choice menu `weight(1f, fill = false)`, so at large text neither takes the whole row.
+- Activity rows: the name column `weight(1f)` and the choice menu capped at 180 dp (`widthIn(max)`, its label ellipsized), so at large text the menu never takes the whole row. (Built this way instead of two weights, which would halve the name's room even beside a short menu.)
 - **#102** fits here: it needs only a count in core/data (`otherAttachmentCount`, `saveOtherAttachments` already works from the backup alone). On an `ALREADY_IMPORTED` refusal with other attachments, step 1 also shows the existing attachments sentence (`daylio_attachments_text`, which says "unencrypted"), the existing "Save N other attachments…" button, then a working line ("Saving the other attachments…") and a result line (existing `daylio_attachments_saved` good, or the existing failure strings as problem). Back is held while that save runs (a cancelled copy would leave partial files), "Choose another file" is disabled meanwhile, and nothing is written to the journal. A failed save keeps the button for a retry.
 
 ## Review Focus

@@ -181,6 +181,14 @@
     <string name="daylio_place">Place</string>
     <string name="daylio_context">Context</string>
     <string name="daylio_sleep_hours">Sleep hours</string>
+    <string name="daylio_step_file">File</string>
+    <string name="daylio_step_match">Match</string>
+    <string name="daylio_step_import">Import</string>
+    <string name="daylio_step_of">Step %1$d of %2$d</string>
+    <plurals name="daylio_import_entries">
+        <item quantity="one">Import %1$d entry</item>
+        <item quantity="other">Import %1$d entries</item>
+    </plurals>
     <!-- Data screen messages (#110) -->
     <plurals name="data_photos_left_out">
         <item quantity="one">%1$d photo couldn't be included</item>
