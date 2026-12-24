@@ -1,11 +1,14 @@
 package com.lattice.features.people
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.ui.components.personMatches
 import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 /**
  * [loaded] separates "still reading" from a genuinely empty list. [labels] are the filter chips;
@@ -28,13 +32,33 @@ data class PeopleListUiState(
     val labels: List<RelationshipLabel> = emptyList(),
     val labelFilter: Long? = null,
     val loaded: Boolean = false,
+    val today: LocalDate = LocalDate(1970, 1, 1),
+    /** True while the search box holds at least one word. */
+    val searching: Boolean = false,
+    /** True when any person exists at all, whatever the search and the label filter hide. */
+    val anyone: Boolean = false,
 )
 
 class PeopleListViewModel(
     private val people: PeopleRepository,
     relationships: RelationshipRepository,
+    private val savedState: SavedStateHandle,
+    private val clock: AppClock,
 ) : ViewModel() {
     private val labelFilter = MutableStateFlow<Long?>(null)
+    private val day = MutableStateFlow(clock.today())
+
+    /** The search box text, kept across a process death; a separate flow so the field updates at once. */
+    val search: StateFlow<String> = savedState.getStateFlow(SEARCH_KEY, "")
+
+    fun setSearch(text: String) {
+        savedState[SEARCH_KEY] = text
+    }
+
+    /** Reads today's date again (on resume). */
+    fun refreshDay() {
+        day.value = clock.today()
+    }
 
     // A filter on a label that has since been deleted falls back to All.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,12 +66,14 @@ class PeopleListViewModel(
         filter?.takeIf { id -> labels.any { it.id == id } } to labels
     }
         .flatMapLatest { (filter, labels) ->
-            people.people(filter).map { all ->
-                val (archived, active) = all.partition { it.archived }
-                PeopleListUiState(active, archived, labels, filter, loaded = true)
+            combine(people.people(filter), people.people(null), search, day) { shown, everyone, text, today ->
+                val words = searchWords(text)
+                val matching = if (words.isEmpty()) shown else shown.filter { p -> words.all { personMatches(p, it) } }
+                val (archived, active) = matching.partition { it.archived }
+                PeopleListUiState(active, archived, labels, filter, loaded = true, today = today, searching = words.isNotEmpty(), anyone = everyone.isNotEmpty())
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PeopleListUiState())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PeopleListUiState(today = day.value))
 
     /** Shows only people with [labelId]; null shows everyone. */
     fun setLabelFilter(labelId: Long?) {
@@ -72,6 +98,12 @@ class PeopleListViewModel(
         }
     }
 }
+
+private const val SEARCH_KEY = "people_search"
+
+/** The words of a search box: trimmed, split on whitespace, leading `@`s dropped, empty words gone. */
+internal fun searchWords(text: String): List<String> =
+    text.trim().split(Regex("\\s+")).map { it.trimStart('@') }.filter { it.isNotEmpty() }
 
 /** Lowercased name reduced to letters, digits and `_`: "Zoë Ann" becomes "zoëann". */
 fun suggestHandle(name: String): String =

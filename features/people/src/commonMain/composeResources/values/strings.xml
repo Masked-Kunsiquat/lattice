@@ -29,8 +29,26 @@
         <item quantity="one">Archived (%1$d)</item>
         <item quantity="other">Archived (%1$d)</item>
     </plurals>
-    <string name="people_last_with">last with: %1$s</string>
-    <string name="people_no_check_ins">no check-ins with them yet</string>
+    <string name="people_search_placeholder">Search people</string>
+    <string name="people_clear_search">Clear search</string>
+    <string name="people_no_match">No one matches.</string>
+    <plurals name="people_today_card">
+        <item quantity="one">Today · %1$d reminder</item>
+        <item quantity="other">Today · %1$d reminders</item>
+    </plurals>
+    <plurals name="people_today_card_description">
+        <item quantity="one">Today, %1$d reminder: %2$s</item>
+        <item quantity="other">Today, %1$d reminders: %2$s</item>
+    </plurals>
+    <string name="people_today_date">%1$s · %2$s, %3$s</string>
+    <string name="people_today_when_today">today</string>
+    <plurals name="people_today_in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <string name="people_today_on">on %1$s</string>
+    <string name="people_today_touch">Stay in touch · %1$s</string>
+    <string name="people_row_description">%1$s, @%2$s, last with %3$s</string>
     <string name="detail_delete_text">“%1$s” is removed from this page. Your entries stay as they are.</string>
     <string name="stay_in_touch_title">Stay in touch with %1$s</string>
     <string name="stay_in_touch_weeks_error">Choose between 1 and 52 weeks.</string>

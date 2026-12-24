@@ -26,15 +26,19 @@ fun atWord(textState: TextFieldState): AtWord? {
     return AtWord(start, end, text.substring(start + 1, end))
 }
 
-/** People whose handle, or a word of whose name, starts with [prefix]: live people first, at most [limit]. */
-fun peopleMatching(people: List<PersonSummary>, prefix: String, limit: Int = 5): List<PersonSummary> {
+/** True when [prefix] (case ignored) starts [person]'s handle or a space-separated word of their name; an empty prefix matches no one. */
+fun personMatches(person: PersonSummary, prefix: String): Boolean {
     val p = prefix.lowercase()
-    if (p.isEmpty()) return emptyList()
-    return people
-        .filter { person -> person.handle.lowercase().startsWith(p) || person.displayName.lowercase().split(' ').any { it.startsWith(p) } }
+    if (p.isEmpty()) return false
+    return person.handle.lowercase().startsWith(p) || person.displayName.lowercase().split(' ').any { it.startsWith(p) }
+}
+
+/** People whose handle, or a word of whose name, starts with [prefix]: live people first, at most [limit]. */
+fun peopleMatching(people: List<PersonSummary>, prefix: String, limit: Int = 5): List<PersonSummary> =
+    people
+        .filter { personMatches(it, prefix) }
         .sortedBy { it.archived }
         .take(limit)
-}
 
 /** One row per person, "Name  @handle". A plain column, so it sits above a field or inside a list item. */
 @Composable

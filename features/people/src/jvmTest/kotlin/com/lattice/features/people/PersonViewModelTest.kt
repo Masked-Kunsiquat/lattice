@@ -223,7 +223,7 @@ class PersonViewModelTest {
 
     @Test fun archiveFromPageMovesToArchivedSection() {
         val sam = create("Sam", "sam")
-        val list = viewModels.track(PeopleListViewModel(people, relationships))
+        val list = viewModels.track(PeopleListViewModel(people, relationships, androidx.lifecycle.SavedStateHandle(), clock))
         list.state.onEach { }.launchIn(scope)
         vm.open(sam)
         await { vm.state.first { it.page != null } }
