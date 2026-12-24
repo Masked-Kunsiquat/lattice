@@ -94,6 +94,20 @@ class PeopleListContentTest {
         onNodeWithTag("people-today").assertIsDisplayed()
     }
 
+    /** Today's plan may arrive before the people: the search field must still be on screen once they load, not scrolled above it. */
+    @Test fun theSearchFieldIsOnScreenWhenThePeopleLoadAfterTheCard() = runComposeUiTest {
+        var st by mutableStateOf(PeopleListUiState(today = today))
+        val touch = TouchItem(8, "Alex", 2, null, today, null)
+        setContent { LatticeTheme { PeopleListContent(st, "", view(touch), {}, {}, {}, {}, {}) } }
+        waitForIdle()
+        // Nothing is shown before the list loads, so nothing is later inserted above what's on screen.
+        onNodeWithTag("people-today-card").assertDoesNotExist()
+        st = state(active = listOf(person(1, "Sam", "sam"), person(8, "Alex", "alex")))
+        waitForIdle()
+        onNodeWithTag("people-search").assertIsDisplayed()
+        onNodeWithTag("people-today-card").assertIsDisplayed()
+    }
+
     @Test fun searchingShowsArchivedMatchesAndTheFoldComesBack() = runComposeUiTest {
         val old = person(5, "Lee Ann", "leeann", archived = true)
         var st by mutableStateOf(state(active = listOf(person(1, "Sam", "sam")), archived = listOf(old)))

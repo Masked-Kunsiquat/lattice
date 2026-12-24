@@ -166,6 +166,9 @@ internal fun PeopleListContent(
             contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.screen, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.item),
         ) {
+            // Nothing until the list loads: an item that showed first (Today's plan can arrive sooner) would
+            // stay anchored at the top while the search field and chips were inserted above it, out of view.
+            if (!state.loaded) return@LazyColumn
             if (state.anyone) {
                 item(key = "search") {
                     OutlinedTextField(
