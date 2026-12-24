@@ -11,7 +11,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -33,17 +32,19 @@ class TrackerBoardViewModelTest {
     private lateinit var trackers: TrackerRepository
     private lateinit var vm: TrackerBoardViewModel
     private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val viewModels = TestViewModels()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
         trackers = TrackerRepository(db)
-        vm = TrackerBoardViewModel(trackers)
+        vm = viewModels.track(TrackerBoardViewModel(trackers))
         vm.state.onEach { }.launchIn(scope)
     }
 
     @AfterTest fun tearDown() {
-        scope.cancel()
+        // Waits for the view model's writes to stop before the database closes (#169).
+        viewModels.clear(scope)
         db.close()
         Dispatchers.resetMain()
     }

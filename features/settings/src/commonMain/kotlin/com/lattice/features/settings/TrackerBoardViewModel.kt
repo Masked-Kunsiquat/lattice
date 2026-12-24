@@ -48,8 +48,21 @@ data class TrackerBoardUiState(
     val loaded: Boolean = false,
 )
 
+/** What the tracker board screen asks of its view model (a fake in screen tests). */
+interface TrackerBoardActions {
+    fun clearError()
+    fun add(draft: TrackerDraft, onDone: () -> Unit = {})
+    /** Saves the sheet's [draft] over tracker [id] (its tag is ignored). */
+    fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit = {})
+    fun reorder(ids: List<Long>)
+    fun moveUp(id: Long)
+    fun moveDown(id: Long)
+    fun setOnBoard(id: Long, onBoard: Boolean)
+    fun archive(id: Long, archived: Boolean = true)
+}
+
 /** The tracker board editor: add, edit, reorder and archive. */
-class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel() {
+class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel(), TrackerBoardActions {
     val state: StateFlow<TrackerBoardUiState> = trackers.all()
         .map { all ->
             val (archived, active) = all.partition { it.archived }
@@ -61,12 +74,12 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
     private val _error = MutableStateFlow<TrackerError?>(null)
     val error: StateFlow<TrackerError?> = _error.asStateFlow()
 
-    fun clearError() {
+    override fun clearError() {
         _error.value = null
     }
 
     /** Adds a tracker at the end of the order; [onDone] runs on success, otherwise [error] says why. */
-    fun add(draft: TrackerDraft, onDone: () -> Unit = {}) {
+    override fun add(draft: TrackerDraft, onDone: () -> Unit) {
         _error.value = when {
             !isTokenName(draft.tag.trim().removePrefix("#").lowercase()) -> TrackerError.InvalidTag
             draft.label.isBlank() -> TrackerError.BlankLabel
@@ -90,6 +103,9 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
             if (result is DataResult.Success) onDone()
         }
     }
+
+    override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) =
+        edit(id, draft.label, draft.emoji, draft.kind, draft.unit, draft.onBoard, onDone)
 
     /**
      * Changes label, emoji, kind, unit and on-board; the tag stays, so text tokens keep matching.
@@ -136,7 +152,7 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
      * Saves [ids] as the new order (the drag result). Trackers not in [ids] keep their relative
      * order after them, so a partial list never leaves two trackers on one position.
      */
-    fun reorder(ids: List<Long>) {
+    override fun reorder(ids: List<Long>) {
         viewModelScope.launch {
             guarded {
                 val rest = trackers.all().first().map { it.id }.filter { it !in ids }
@@ -149,7 +165,7 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
      * Takes a tracker off the board (it keeps its order, so it sits where it was among the others
      * off it) or puts it on at the end of the board (⊖ and ⊕; each undoes the other).
      */
-    fun setOnBoard(id: Long, onBoard: Boolean) {
+    override fun setOnBoard(id: Long, onBoard: Boolean) {
         viewModelScope.launch {
             guarded {
                 val before = trackers.all().first().firstOrNull { it.id == id } ?: return@guarded
@@ -172,10 +188,10 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
     }
 
     /** Moves a board tracker one place up. */
-    fun moveUp(id: Long) = move(id, -1)
+    override fun moveUp(id: Long) = move(id, -1)
 
     /** Moves a board tracker one place down. */
-    fun moveDown(id: Long) = move(id, +1)
+    override fun moveDown(id: Long) = move(id, +1)
 
     private fun move(id: Long, by: Int) {
         val ids = state.value.board.map { it.id }.toMutableList()
@@ -187,7 +203,7 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
     }
 
     /** Archives (or restores) a tracker. Its history keeps resolving; it leaves the board. */
-    fun archive(id: Long, archived: Boolean = true) {
+    override fun archive(id: Long, archived: Boolean) {
         viewModelScope.launch { guarded { trackers.setArchived(id, archived) } }
     }
 
