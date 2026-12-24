@@ -63,13 +63,15 @@ import com.lattice.core.ui.components.InitialsFace
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.TagChip
-import com.lattice.core.ui.components.emoji
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.loggedWhen
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.text.tokenText
+import com.lattice.core.ui.components.face.MoodFace
+import com.lattice.core.ui.components.face.carriesColour
 import com.lattice.core.ui.theme.LocalMoodColors
+import com.lattice.core.ui.theme.LocalMoodFaceStyle
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatEntryDate
@@ -318,11 +320,15 @@ private fun EntryHeader(kind: EntryKind, mood: Mood?, local: LocalDateTime, toda
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalAlignment = Alignment.CenterVertically) {
             if (mood != null) {
                 val face = Face.nearest(mood.valence)
-                Box(
-                    // The words say it: the emoji is decoration for a screen reader.
-                    Modifier.clearAndSetSemantics {}.size(HEADER_FACE).border(2.dp, LocalMoodColors.current.of(face), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) { Text(face.emoji(), style = MaterialTheme.typography.headlineMedium) }
+                // The words say it: the face is decoration for a screen reader. A drawn face wears its own colour; Emoji gets the ring.
+                if (LocalMoodFaceStyle.current.carriesColour) {
+                    MoodFace(face, HEADER_FACE, Modifier.clearAndSetSemantics {})
+                } else {
+                    Box(
+                        Modifier.clearAndSetSemantics {}.size(HEADER_FACE).border(2.dp, LocalMoodColors.current.of(face), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { MoodFace(face, EMOJI_HEADER_FACE) }
+                }
                 val energy = mood.energy?.let {
                     stringResource(
                         when (EnergyStep.nearest(it)) {
@@ -393,3 +399,6 @@ private fun PersonRow(person: PersonRef, note: String, tag: String, onOpenPerson
 
 /** The header's face circle: a fixed square, so its ring is round whatever the emoji's glyph box. */
 private val HEADER_FACE = 56.dp
+
+/** The emoji inside its ring, as dp: the old 28 sp headline glyph. */
+private val EMOJI_HEADER_FACE = 36.dp

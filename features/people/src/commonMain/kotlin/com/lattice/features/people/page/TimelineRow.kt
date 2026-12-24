@@ -11,10 +11,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
-import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.components.face.MoodFace
+import com.lattice.core.ui.components.label
 import com.lattice.features.people.formatDate
 
 /** An entry in the With them or Mentioned list: its date and mood, then up to three lines of text. */
@@ -26,9 +29,16 @@ internal fun TimelineRow(item: TimelineItem, onClick: () -> Unit) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(formatDate(item.localDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            item.mood?.let { Text(Face.nearest(it.valence).emoji()) }
+            item.mood?.let {
+                val face = Face.nearest(it.valence)
+                val name = face.label()
+                MoodFace(face, MOOD_FACE, Modifier.semantics { contentDescription = name })
+            }
         }
         if (item.text.isNotBlank()) Text(item.text, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
         HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
     }
 }
+
+/** The entry's mood beside its date. */
+private val MOOD_FACE = 18.dp

@@ -30,8 +30,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.lattice.core.ui.components.emoji
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
@@ -107,7 +107,8 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
                     val colours = mark.slices.map { moodColors.of(it) }
                     Box(Modifier.size(MARK_HEIGHT), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.matchParentSize()) { drawRing(colours, RING.toPx()) }
-                        Text(mark.face.emoji(), modifier = Modifier.clearAndSetSemantics {})
+                        // The day's words are on the column; the face is decoration.
+                        MoodFace(mark.face, FACE_SIZE)
                     }
                 }
                 DayMark.Plain -> Box(Modifier.size(DOT).clip(CircleShape).background(muted))
@@ -120,6 +121,9 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
 
 /** Room for a face, so a day with one is as tall as a day without. */
 private val MARK_HEIGHT = 28.dp
+
+/** A day's face inside its ring: small, but its eyes and mouth still show. */
+private val FACE_SIZE = 18.dp
 
 /** The mood-colour ring around a day's face. */
 private val RING = 2.dp

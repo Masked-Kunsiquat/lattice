@@ -9,6 +9,9 @@ import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.settings.ReminderSettings
+import com.lattice.core.data.mood.MoodFaceStyle
+import com.lattice.core.data.settings.AppearanceSettings
+import com.lattice.core.data.testing.InMemoryAppearanceSettings
 import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.testing.InMemorySuggestionSettings
 import com.lattice.features.settings.AppInfo
@@ -51,6 +54,7 @@ class SettingsHomeViewModelTest {
     private lateinit var memory: PersonMemoryRepository
     private val reminders = InMemoryReminderSettings()
     private val suggestions = InMemorySuggestionSettings()
+    private val appearance = InMemoryAppearanceSettings()
     private val backups = FakeAutoBackupSettings()
     private val scope = CoroutineScope(SupervisorJob())
     private val vms = TestViewModels()
@@ -73,13 +77,33 @@ class SettingsHomeViewModelTest {
         reminderSettings: ReminderSettings = reminders,
         backupSettings: AutoBackupSettings? = backups,
         appInfo: AppInfo? = null,
+        appearanceSettings: AppearanceSettings? = appearance,
     ) = vms.track(
-        SettingsHomeViewModel(trackers, relationships, memory, reminderSettings, suggestions, backupSettings, appInfo, clock),
+        SettingsHomeViewModel(trackers, relationships, memory, reminderSettings, suggestions, backupSettings, appInfo, appearanceSettings, clock),
     ).also { it.state.onEach { }.launchIn(scope) }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
     private fun SettingsHomeViewModel.awaitState(test: (SettingsHomeUiState) -> Boolean) = await { state.first(test) }
+
+    /** The mood faces row says the style in use, follows a change, and has nothing to say where the choice isn't stored (#132). */
+    @Test fun theFacesRowNamesTheStyle() {
+        val vm = vm()
+        assertEquals(MoodFaceStyle.SHAPES, vm.awaitState { it.moodFaces != null }.moodFaces)
+        await { appearance.setMoodFaces(MoodFaceStyle.LINE) }
+        vm.awaitState { it.moodFaces == MoodFaceStyle.LINE }
+        assertNull(vm(appearanceSettings = null).awaitState { it.boardCount != null }.moodFaces)
+    }
+
+    @Test fun anUnreadableFacesSettingLeavesTheOtherRowsLive() {
+        val broken = object : AppearanceSettings {
+            override val moodFaces: Flow<MoodFaceStyle> = flow { throw java.io.IOException("unreadable") }
+            override suspend fun setMoodFaces(style: MoodFaceStyle) = Unit
+        }
+        val vm = vm(appearanceSettings = broken)
+        vm.awaitState { it.boardCount != null }
+        assertNull(vm.state.value.moodFaces)
+    }
 
     @Test fun theBoardCount() {
         val vm = vm()

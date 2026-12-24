@@ -1,6 +1,8 @@
 package com.lattice.features.settings.di
 
 import com.lattice.features.settings.AppInfo
+import com.lattice.core.data.settings.AppearanceSettings
+import com.lattice.features.settings.faces.MoodFacesViewModel
 import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.DataViewModel
 import com.lattice.features.settings.home.SettingsHomeViewModel
@@ -22,9 +24,11 @@ val settingsModule = module {
     viewModelOf(::DataViewModel)
     viewModelOf(::SuggestionsViewModel)
     viewModelOf(::RemindersViewModel)
+    // AppearanceSettings is bound by the Android app; the page is reachable only where it is.
+    viewModelOf(::MoodFacesViewModel)
     // AutoBackupSettings and AppInfo are bound on Android only; elsewhere those rows keep their
     // static subtitle and the footer has no version line.
-    viewModel { SettingsHomeViewModel(get(), get(), get(), get(), get(), getOrNull<AutoBackupSettings>(), getOrNull<AppInfo>(), get()) }
+    viewModel { SettingsHomeViewModel(get(), get(), get(), get(), get(), getOrNull<AutoBackupSettings>(), getOrNull<AppInfo>(), getOrNull<AppearanceSettings>(), get()) }
     // LicenceSource is bound on Android only; the licence pages are reachable only there.
     viewModelOf(::LicencesViewModel)
     // ZipWalker is bound on Android only; elsewhere the Daylio import is hidden.

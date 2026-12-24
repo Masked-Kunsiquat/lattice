@@ -45,8 +45,15 @@ class WeekStripTest {
         }
     }
 
-    @Test fun aStripFaceWearsItsMoodColour() = runComposeUiTest {
-        val n = count(DayMark.Mood(Face.AWFUL, listOf(Face.AWFUL)), Face.AWFUL).single()
+    /** The ring alone: the day's face is Meh, so the awful colour can only come from the ring. */
+    @Test fun aStripRingWearsItsMoodColour() = runComposeUiTest {
+        val n = count(DayMark.Mood(Face.MEH, listOf(Face.AWFUL)), Face.AWFUL).single()
+        assertTrue(n > 20, "awful-coloured pixels: $n")
+    }
+
+    /** The face itself: the ring is Meh's, so the awful colour can only come from the face's body. */
+    @Test fun aStripFaceIsDrawnInsideItsRing() = runComposeUiTest {
+        val n = count(DayMark.Mood(Face.AWFUL, listOf(Face.MEH)), Face.AWFUL).single()
         assertTrue(n > 20, "awful-coloured pixels: $n")
     }
 

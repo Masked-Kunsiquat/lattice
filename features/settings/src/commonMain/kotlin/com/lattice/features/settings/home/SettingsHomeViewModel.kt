@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.mood.MoodFaceStyle
+import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
@@ -44,6 +46,8 @@ data class SettingsHomeUiState(
     val suggestionsOn: Boolean? = null,
     /** Null where AutoBackupSettings isn't bound, or until it's read. */
     val backup: BackupSummary? = null,
+    /** The chosen mood face style; null where AppearanceSettings isn't bound, or until it's read. */
+    val moodFaces: MoodFaceStyle? = null,
     val version: String? = null,
 )
 
@@ -61,6 +65,7 @@ class SettingsHomeViewModel(
     suggestions: SuggestionSettings,
     backups: AutoBackupSettings?,
     appInfo: AppInfo?,
+    appearance: AppearanceSettings?,
     private val clock: AppClock,
 ) : ViewModel() {
     private val today = MutableStateFlow(clock.today())
@@ -125,6 +130,12 @@ class SettingsHomeViewModel(
         }.seeded()
     }
 
+    private val moodFaces: Flow<MoodFaceStyle?> = if (appearance == null) {
+        flowOf(null)
+    } else {
+        refreshes.flatMapLatest { appearance.moodFaces.map<_, MoodFaceStyle?> { it }.orNull() }.seeded()
+    }
+
     private val version = appInfo?.versionName
 
     val state: StateFlow<SettingsHomeUiState> = combine(
@@ -133,7 +144,8 @@ class SettingsHomeViewModel(
         },
         suggestionsOn,
         backup,
-    ) { partial, on, backed -> partial.copy(suggestionsOn = on, backup = backed) }
+        moodFaces,
+    ) { partial, on, backed, faces -> partial.copy(suggestionsOn = on, backup = backed, moodFaces = faces) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsHomeUiState(clock.today(), version = version))
 
     /** Reads the clock again (the screen calls it on resume): a backup can go stale and a pause end with no settings change. */

@@ -10,7 +10,9 @@ import com.lattice.core.data.db.DatabaseKeyStore
 import com.lattice.core.data.db.LATTICE_DATABASE_NAME
 import com.lattice.core.data.db.checkOpens
 import com.lattice.core.data.db.closeAndReset
+import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.photos.PhotoKeyStore
+import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.recovery.KeyLostScreen
 import com.lattice.recovery.LostDatabaseRecovery
@@ -25,6 +27,8 @@ import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,7 +92,8 @@ class MainActivity : ComponentActivity() {
         setContent { LatticeTheme { Surface(Modifier.fillMaxSize()) {} } }
         val freshStart = savedInstanceState == null
         lifecycleScope.launch {
-            val unopenable = withContext(Dispatchers.IO) { databaseUnopenable() }
+            // The mood face style is read in the same wait, so the first draw already has it.
+            val (unopenable, moodFaces) = withContext(Dispatchers.IO) { databaseUnopenable() to storedMoodFaces() }
             if (unopenable) {
                 keyLost = true
                 setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
@@ -105,6 +110,7 @@ class MainActivity : ComponentActivity() {
                     photoPicker = photoPickerIo.picker,
                     onImportCompleted = ::restartAfterImport,
                     notifications = notificationAccess,
+                    initialMoodFaces = moodFaces,
                 )
             }
             ready = true
@@ -126,6 +132,16 @@ class MainActivity : ComponentActivity() {
         _pendingShortcut.value = intent.toShortcut()
         if (ready) runDebugHooks(intent)
     }
+
+    /** The stored mood face style; the default if it can't be read, which must never stop the app opening. */
+    private suspend fun storedMoodFaces(): MoodFaceStyle =
+        try {
+            get<AppearanceSettings>().moodFaces.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            MoodFaceStyle.DEFAULT
+        }
 
     private var keyLost = false
 
