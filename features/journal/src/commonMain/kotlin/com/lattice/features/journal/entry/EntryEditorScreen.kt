@@ -13,59 +13,37 @@ import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.text
 import com.lattice.features.journal.moment.MomentOverlay
 import kotlinx.coroutines.flow.drop
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import com.lattice.core.data.tokens.renderTokens
-import com.lattice.core.ui.components.FormHeader
 import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.PinnedSaveBar
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.atPickText
 import com.lattice.core.ui.components.atWord
 import com.lattice.core.ui.components.peopleMatching
-import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.tokenText
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.checkin_close
 import com.lattice.features.journal.resources.composer_placeholder
 import com.lattice.features.journal.resources.editor_shows_as
-import com.lattice.features.journal.resources.more_options
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,34 +56,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.components.ConfirmDialog
-import com.lattice.core.ui.components.MoodFaces
-import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.features.journal.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
-import com.lattice.features.journal.checkin.formatValue
-import com.lattice.features.journal.checkin.label
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Instant
 import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.cant_be_undone
 import com.lattice.features.journal.resources.clear
 import com.lattice.features.journal.resources.delete
@@ -113,17 +80,10 @@ import com.lattice.features.journal.resources.delete_entry_title
 import com.lattice.features.journal.resources.discard
 import com.lattice.features.journal.resources.discard_text
 import com.lattice.features.journal.resources.discard_title
-import com.lattice.features.journal.resources.editor_edit_check_in
-import com.lattice.features.journal.resources.editor_edit_entry
 import com.lattice.features.journal.resources.editor_mood_optional
-import com.lattice.features.journal.resources.editor_new_entry
 import com.lattice.features.journal.resources.editor_token_hint
-import com.lattice.features.journal.resources.editor_tracked
-import com.lattice.features.journal.resources.editor_with
 import com.lattice.features.journal.resources.keep_editing
-import com.lattice.features.journal.resources.note
 import com.lattice.features.journal.resources.save
-import com.lattice.features.journal.resources.timeline_write
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -212,8 +172,6 @@ internal fun EntryEditorContent(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var pickingDate by rememberSaveable { mutableStateOf(false) }
-    var pickingTime by rememberSaveable { mutableStateOf(false) }
     // Back (system or Close) with unsaved changes asks first; a clean or saved editor just leaves.
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val guardBack = state.isDirty && !state.deleted && !state.saved
@@ -224,14 +182,8 @@ internal fun EntryEditorContent(
         onBackCompleted = { confirmDiscard = true },
     )
     // A date or time picked while the save runs, or once it is saved, would be dropped: the
-    // buttons wait, and a picker left open closes.
+    // chips wait, and a picker left open closes (the header does both).
     val timeLocked = state.saving || state.settling || state.saved
-    LaunchedEffect(timeLocked) {
-        if (timeLocked) {
-            pickingDate = false
-            pickingTime = false
-        }
-    }
     val highlighting = rememberTokenHighlighting()
     // The draft in SavedStateHandle restores the text. Do not save another, uncapped copy in the Bundle.
     val field = remember { TextFieldState(state.text) }
@@ -250,25 +202,14 @@ internal fun EntryEditorContent(
     }
     val local = state.occurredAt.toLocalDateTime(state.zone)
 
-    if (state.isCheckIn) {
-        CheckInModeEditor(
-            state = state, field = field, textCap = textCap, highlighting = highlighting, local = local,
-            timeLocked = timeLocked, onBack = requestClose, onPickDate = { pickingDate = true },
-            onPickTime = { pickingTime = true }, onDelete = { confirmDelete = true }, onMood = onMood,
-            onAddPhotos = onAddPhotos, onRemovePhoto = onRemovePhoto,
-            onSave = { focus.clearFocus(); keyboard?.hide(); onSave() },
-            modifier = modifier,
-        )
-    } else {
-        LongEntryEditor(
-            state = state, field = field, textCap = textCap, highlighting = highlighting, local = local,
-            timeLocked = timeLocked, onBack = requestClose, onPickDate = { pickingDate = true },
-            onPickTime = { pickingTime = true }, onDelete = { confirmDelete = true }, onMood = onMood,
-            onClearMood = onClearMood, onAddPhotos = onAddPhotos, onRemovePhoto = onRemovePhoto,
-            onSave = { focus.clearFocus(); keyboard?.hide(); onSave() },
-            modifier = modifier,
-        )
-    }
+    LongEntryEditor(
+        state = state, field = field, textCap = textCap, highlighting = highlighting, local = local,
+        timeLocked = timeLocked, onBack = requestClose, onOccurredAt = onOccurredAt,
+        onDelete = { confirmDelete = true }, onMood = onMood,
+        onClearMood = onClearMood, onAddPhotos = onAddPhotos, onRemovePhoto = onRemovePhoto,
+        onSave = { focus.clearFocus(); keyboard?.hide(); onSave() },
+        modifier = modifier,
+    )
 
     // A prompt opened while a save ran has nothing left to discard once the save lands (or the entry is gone).
     if (confirmDiscard && !state.saved && !state.deleted) {
@@ -279,38 +220,6 @@ internal fun EntryEditorContent(
             onConfirm = { confirmDiscard = false; onClose() },
             onDismiss = { confirmDiscard = false },
             dismissText = stringResource(Res.string.keep_editing),
-        )
-    }
-
-    if (pickingDate && !timeLocked) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = local.date.atUtcMidnightMillis())
-        DatePickerDialog(
-            onDismissRequest = { pickingDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { ms ->
-                        val date = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.UTC).date
-                        onOccurredAt(LocalDateTime(date, local.time).toInstant(state.zone))
-                    }
-                    pickingDate = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(Res.string.cancel)) } },
-        ) { DatePicker(state = pickerState, modifier = Modifier.testTag("entry-date-picker")) }
-    }
-
-    if (pickingTime && !timeLocked) {
-        val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { pickingTime = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    onOccurredAt(LocalDateTime(local.date, LocalTime(pickerState.hour, pickerState.minute)).toInstant(state.zone))
-                    pickingTime = false
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pickingTime = false }) { Text(stringResource(Res.string.cancel)) } },
-            text = { TimePicker(state = pickerState) },
         )
     }
 
@@ -336,109 +245,6 @@ internal fun EntryEditorContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CheckInModeEditor(
-    state: EntryEditorUiState,
-    field: TextFieldState,
-    textCap: InputTransformation,
-    highlighting: OutputTransformation,
-    local: LocalDateTime,
-    timeLocked: Boolean,
-    onBack: () -> Unit,
-    onPickDate: () -> Unit,
-    onPickTime: () -> Unit,
-    onDelete: () -> Unit,
-    onMood: (Mood) -> Unit,
-    onAddPhotos: (() -> Unit)?,
-    onRemovePhoto: (String) -> Unit,
-    onSave: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SubPageScaffold(
-        modifier = modifier,
-        title = stringResource(Res.string.editor_edit_check_in),
-        onBack = onBack,
-        actions = {
-            if (!state.isNew) TextButton(onClick = onDelete) { Text(stringResource(Res.string.delete)) }
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onPickDate, enabled = !timeLocked, modifier = Modifier.testTag("entry-date")) { Text(formatDate(local.date)) }
-                OutlinedButton(onClick = onPickTime, enabled = !timeLocked, modifier = Modifier.testTag("entry-time")) { Text(formatTime(local.time.hour, local.time.minute)) }
-            }
-
-            OutlinedTextField(
-                state = field,
-                inputTransformation = textCap,
-                label = { Text(stringResource(Res.string.note)) },
-                supportingText = { Text(stringResource(Res.string.editor_token_hint)) },
-                outputTransformation = highlighting,
-                // The view model ignores edits while a save runs or is being checked.
-                readOnly = state.saving || state.settling,
-                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6, maxHeightInLines = 12),
-                modifier = Modifier.fillMaxWidth().testTag("entry-text"),
-            )
-
-            MoodFaces(selected = state.mood?.let { Face.nearest(it.valence) }, onSelect = {
-                onMood(Mood(it.valence, state.mood?.energy))
-            })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EnergyStep.entries.forEach { step ->
-                    val selected = state.mood?.energy?.let { EnergyStep.nearest(it) } == step
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            val m = state.mood ?: return@FilterChip
-                            onMood(Mood(m.valence, if (selected) null else step.energy))
-                        },
-                        label = { Text(step.label()) },
-                    )
-                }
-            }
-            if (state.trackers.isNotEmpty()) {
-                Text(stringResource(Res.string.editor_tracked), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.trackers.forEach { t ->
-                        AssistChip(onClick = {}, enabled = false, label = {
-                            Text(buildString {
-                                append(t.emoji).append(' ').append(t.tag)
-                                t.value?.let { append(' ').append(formatValue(it)) }
-                            })
-                        })
-                    }
-                }
-            }
-            if (state.withPeople.isNotEmpty()) {
-                Text(stringResource(Res.string.editor_with, state.withPeople.joinToString { it.displayName }), style = MaterialTheme.typography.bodyMedium)
-            }
-
-            PhotoRow(
-                photos = state.photos,
-                adding = state.addingPhotos || state.restoringPhotos,
-                enabled = state.photosEditable,
-                onAdd = onAddPhotos,
-                onRemove = onRemovePhoto,
-            )
-
-            state.error?.let { Text(it.text(), color = MaterialTheme.colorScheme.error) }
-
-            Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(Res.string.save))
-            }
-        }
-    }
-}
-
 @Composable
 private fun LongEntryEditor(
     state: EntryEditorUiState,
@@ -448,8 +254,7 @@ private fun LongEntryEditor(
     local: LocalDateTime,
     timeLocked: Boolean,
     onBack: () -> Unit,
-    onPickDate: () -> Unit,
-    onPickTime: () -> Unit,
+    onOccurredAt: (Instant) -> Unit,
     onDelete: () -> Unit,
     onMood: (Mood) -> Unit,
     onClearMood: () -> Unit,
@@ -459,46 +264,17 @@ private fun LongEntryEditor(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().imePadding()) {
-        FormHeader(
+        EntryFormHeader(
             closeText = stringResource(Res.string.checkin_close),
             onClose = onBack,
-            closeModifier = Modifier.testTag("editor-close"),
-        ) {
-            // With large text the chips scroll rather than squeeze out ⋮, the only way to Delete.
-            Row(
-                modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.item),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AssistChip(
-                    onClick = onPickDate,
-                    enabled = !timeLocked,
-                    label = { Text(formatEntryDate(local.date, state.today)) },
-                    modifier = Modifier.testTag("entry-date"),
-                )
-                AssistChip(
-                    onClick = onPickTime,
-                    enabled = !timeLocked,
-                    label = { Text(formatTime(local.time.hour, local.time.minute)) },
-                    modifier = Modifier.testTag("entry-time"),
-                )
-            }
-            if (!state.isNew) {
-                var menuOpen by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("editor-more")) {
-                        Icon(LatticeIcons.More, contentDescription = stringResource(Res.string.more_options))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.delete)) },
-                            onClick = { menuOpen = false; onDelete() },
-                            modifier = Modifier.testTag("editor-delete"),
-                        )
-                    }
-                }
-            }
-        }
+            local = local,
+            zone = state.zone,
+            today = state.today,
+            timeEnabled = !timeLocked,
+            onOccurredAt = onOccurredAt,
+            onDelete = if (state.isNew) null else onDelete,
+            tagPrefix = "editor",
+        )
 
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen),
@@ -612,9 +388,6 @@ private fun editorTextCap(mood: Mood?, occurredAt: Instant) = InputTransformatio
         }
     }
 }
-
-private fun LocalDate.atUtcMidnightMillis(): Long =
-    LocalDateTime(this, LocalTime(0, 0)).toInstant(TimeZone.UTC).toEpochMilliseconds()
 
 /** The editor field's last text sent to the view model (plain, not state: reading it recomposes nothing). */
 private class SentText(var value: String? = null)

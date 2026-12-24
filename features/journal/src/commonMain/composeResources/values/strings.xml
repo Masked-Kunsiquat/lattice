@@ -148,14 +148,11 @@
     <string name="discard_text">Your changes to this entry haven't been saved.</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
-    <string name="editor_edit_check_in">Edit check-in</string>
     <string name="editor_new_entry">New entry</string>
     <string name="editor_edit_entry">Edit entry</string>
     <string name="delete">Delete</string>
     <string name="note">Note</string>
     <string name="editor_token_hint">@person  #tracker(value)  +context  ~place</string>
-    <string name="editor_tracked">Tracked</string>
-    <string name="editor_with">With %1$s</string>
     <string name="more_options">More options</string>
     <string name="editor_shows_as">Shows as:</string>
     <string name="editor_mood_optional">Mood (optional)</string>

@@ -158,13 +158,6 @@ class EntryEditorContentTest {
         onNodeWithTag("editor-delete").assertExists()
     }
 
-    @Test fun checkInModeIsUnchanged() = runComposeUiTest {
-        show(clean.copy(isCheckIn = true))
-        onNodeWithText("Edit check-in").assertExists()
-        onNodeWithText("Note").assertExists()
-        onNodeWithTag("editor-close").assertDoesNotExist()
-    }
-
     @Test fun headerShowsDateTimeAndMenuOnlyWhenEditing() = runComposeUiTest {
         val set = show(long.copy(isNew = true))
         onNodeWithTag("entry-date").assertTextContains("Fri 4 Dec")
