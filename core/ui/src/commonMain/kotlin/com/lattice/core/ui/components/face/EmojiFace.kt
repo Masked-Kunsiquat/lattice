@@ -26,10 +26,10 @@ internal object EmojiFace : MoodFaceArt {
     }
 
     private fun Face.emoji(): String = when (this) {
-        Face.AWFUL -> "😣"
-        Face.BAD -> "🙁"
-        Face.MEH -> "😐"
-        Face.GOOD -> "🙂"
-        Face.GREAT -> "😄"
+        Face.AWFUL -> "\uD83D\uDE23"
+        Face.BAD -> "\uD83D\uDE41"
+        Face.MEH -> "\uD83D\uDE10"
+        Face.GOOD -> "\uD83D\uDE42"
+        Face.GREAT -> "\uD83D\uDE04"
     }
 }

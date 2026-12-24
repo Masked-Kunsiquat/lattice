@@ -13,6 +13,8 @@
     <string name="dates_last_7">Last 7 days</string>
     <string name="dates_last_30">Last 30 days</string>
     <string name="dates_this_year">This year</string>
+    <string name="chip_mood_range">%1$s to %2$s</string>
+    <string name="chip_mood_to">to</string>
     <string name="chip_remove">Remove %1$s</string>
     <string name="chip_add_filter">Filter</string>
     <string name="filter_person">Person</string>

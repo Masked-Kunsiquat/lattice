@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -21,21 +23,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.search.DateRange
+import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
-import com.lattice.core.ui.components.emoji
+import com.lattice.core.ui.components.face.MoodFace
+import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.entry.formatDate
 import kotlinx.datetime.LocalDate
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.chip_mentioned
+import com.lattice.features.journal.resources.chip_mood_range
+import com.lattice.features.journal.resources.chip_mood_to
 import com.lattice.features.journal.resources.chip_someone
 import com.lattice.features.journal.resources.chip_with
 import com.lattice.features.journal.resources.dates_last_30
@@ -54,7 +62,7 @@ import com.lattice.features.journal.resources.filter_place
 import com.lattice.features.journal.resources.more_filters
 
 /** One active filter as a chip: its label, and the filter without it. */
-internal data class FilterChip(val label: String, val without: SearchFilter)
+internal data class FilterChip(val label: String, val without: SearchFilter, val mood: MoodRange? = null)
 
 /** Every part of [filter] screen A shows as a chip, in a stable order. The text stays in the box. */
 @Composable
@@ -69,8 +77,11 @@ internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, tracker
         add(FilterChip(label, filter.copy(people = filter.people - p)))
     }
     filter.mood?.let { m ->
-        val label = if (m.from == m.to) m.from.emoji() else "${minOf(m.from, m.to).emoji()}–${maxOf(m.from, m.to).emoji()}"
-        add(FilterChip(label, filter.copy(mood = null)))
+        // In words, for "Remove …" and the reader; the chip itself shows the faces.
+        val low = minOf(m.from, m.to)
+        val high = maxOf(m.from, m.to)
+        val label = if (low == high) low.label() else stringResource(Res.string.chip_mood_range, low.label(), high.label())
+        add(FilterChip(label, filter.copy(mood = null), mood = m))
     }
     filter.trackers.forEach { c ->
         add(FilterChip(trackerChipLabel(c, trackers.firstOrNull { it.id == c.trackerId }), filter.minusTracker(c.trackerId)))
@@ -117,7 +128,7 @@ internal fun SearchChips(
             InputChip(
                 selected = true,
                 onClick = { onFilter(chip.without) },
-                label = { Text(chip.label) },
+                label = { chip.mood?.let { MoodChipLabel(it, chip.label) } ?: Text(chip.label) },
                 // Read as "Remove …", not "times".
                 trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
                 modifier = Modifier.semantics { onClick(label = remove) { onFilter(chip.without); true } },
@@ -137,3 +148,23 @@ internal fun SearchChips(
         AssistChip(onClick = onMoreFilters, label = { Text(stringResource(Res.string.more_filters)) })
     }
 }
+
+/** A mood chip's faces, with "to" between two; it reads as its [words] ("Bad to Good"). */
+@Composable
+private fun MoodChipLabel(range: MoodRange, words: String) {
+    val low = minOf(range.from, range.to)
+    val high = maxOf(range.from, range.to)
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = words },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MoodFace(low, MOOD_CHIP_FACE)
+        if (high != low) {
+            Text(stringResource(Res.string.chip_mood_to))
+            MoodFace(high, MOOD_CHIP_FACE)
+        }
+    }
+}
+
+private val MOOD_CHIP_FACE = 20.dp

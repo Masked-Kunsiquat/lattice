@@ -33,15 +33,6 @@ import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.LocalMoodFaceStyle
 import org.jetbrains.compose.resources.stringResource
 
-/** The emoji for a mood [Face]. Moves into the Emoji style when the last screen using it draws a [MoodFace]. */
-fun Face.emoji(): String = when (this) {
-    Face.AWFUL -> "\uD83D\uDE23"
-    Face.BAD -> "\uD83D\uDE41"
-    Face.MEH -> "\uD83D\uDE10"
-    Face.GOOD -> "\uD83D\uDE42"
-    Face.GREAT -> "\uD83D\uDE04"
-}
-
 /** The spoken label for a mood [Face]. */
 @Composable
 fun Face.label(): String = when (this) {
