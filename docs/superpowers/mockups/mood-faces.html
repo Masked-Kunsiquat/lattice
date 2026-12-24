@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lattice mood faces: three styles</title>
+<style>
+:root{--bg:#0b1117;--card:#161c20;--line:#40484c;--text:#dee3e8;--muted:#a9b4bc;--accent:#76d1ff;--sel:#38495a;--chip:#2a3238;--none:#1b242d}
+body.light{--bg:#f6fafe;--card:#ffffff;--line:#c0c8cd;--text:#171c1f;--muted:#586168;--accent:#00668a;--sel:#c4e7ff;--chip:#e6ecf0;--none:#d3c4b7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Roboto,"Segoe UI",system-ui,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:24px 20px 48px}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:24px;margin:0;font-weight:600}h2{font-size:19px;margin:0 0 2px;font-weight:600}
+p{margin:0 0 14px;color:var(--muted);max-width:62ch}
+button{font:inherit;color:inherit;cursor:pointer}
+.tog{background:var(--chip);border:0;border-radius:20px;padding:9px 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:18px;max-width:900px;margin:0 auto}header,main>p{max-width:900px;margin-left:auto;margin-right:auto}
+.style{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px}
+.lab{font-size:13px;color:var(--muted);margin:20px 0 8px}
+.row{display:flex;justify-content:space-between;align-items:center}
+.pick{width:60px;height:60px;border-radius:50%;border:2px solid transparent;background:none;padding:0;display:grid;place-items:center;transition:opacity .15s}
+.pick[aria-checked=true]{border-color:var(--accent);background:var(--sel)}
+.row.dim .pick[aria-checked=false]{opacity:.5}
+.strip{display:flex;justify-content:space-between}
+.day{display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--muted);width:44px}
+.ring{position:relative;width:38px;height:38px;display:grid;place-items:center}.ring>svg.arc{position:absolute;inset:0}
+.sizes{display:flex;gap:16px;align-items:flex-end}
+.moment{display:flex;align-items:center;gap:18px;background:var(--bg);border-radius:14px;padding:16px;border:0;width:100%;text-align:left}
+.moment .f{width:88px;height:88px;flex:none;display:grid;place-items:center}
+.moment b{display:block;font-weight:600}.moment span{color:var(--muted);font-size:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{display:inline-flex;gap:6px;align-items:center;background:var(--chip);border-radius:9px;padding:5px 11px;font-size:14px}
+svg{display:block;overflow:visible}.emo{font-family:"Segoe UI Emoji","Noto Color Emoji",sans-serif;line-height:1}
+.page{max-width:440px;margin:0 auto 18px}.opt{display:flex;gap:14px;align-items:center;width:100%;background:none;border:0;padding:12px 4px;text-align:left}.opt i{width:20px;height:20px;border-radius:50%;border:2px solid var(--muted);flex:none}.opt[aria-checked=true] i{border:6px solid var(--accent)}.opt>span{flex:1}.opt b{font-weight:500}.five{display:flex;justify-content:space-between;margin-top:8px;max-width:290px}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style></head><body><main>
+<header><h1>Mood faces</h1><button class="tog" id="theme">Light theme</button></header>
+<p>Tap a face to select it. Tap a save moment to play it.</p>
+<section class="style page"><h2>Mood faces</h2><p>Settings, Your journal, Mood faces. A tap changes the faces everywhere.</p><div id="set" role="radiogroup" aria-label="Mood faces"></div></section>
+<div class="grid" id="grid"></div>
+</main>
+<script>
+const N=["Awful","Bad","Meh","Good","Great"], E=["\u{1F623}","\u{1F641}","\u{1F610}","\u{1F642}","\u{1F604}"];
+const C=["#7A2E05","#B8641A","#8A949E","#5CB8E8","#BAE6FD"];
+// The edge keeps each face at 3:1 on its background: lighter on dark (awful), darker on light (good, great).
+const EDGE_D=["#C4703F","#D08A48","#A9B2BB","#8ACDF0","#DDF3FE"],EDGE_L=["#5E2203","#93500F","#6E7881","#2C84B3","#2F83AD"];
+const edge=i=>(light()?EDGE_L:EDGE_D)[i];
+const INK=["#FFE1CC","#2A1202","#171D22","#07283A","#0B3246"];        // features on the solid colour
+const LINE_D=["#E08A58","#E39A55","#AEB8C1","#5CB8E8","#BAE6FD"];     // features as lines, dark theme
+const LINE_L=["#7A2E05","#9A4F0E","#5A646D","#1F6E9C","#1787B8"];     // ... light theme
+const light=()=>document.body.classList.contains("light");
+// mouth: [flat, final], same path structure so it can be animated
+const M=[
+ ["M30 70Q36 70 41 70Q46 70 51 70Q56 70 60 70Q65 70 70 70","M30 74Q35 63 41 70Q46 77 51 70Q56 63 60 70Q65 77 70 68"],
+ ["M34 68Q50 68 66 68","M33 74Q50 58 67 74"],
+ ["M35 68Q50 68 65 68","M35 68Q50 67 65 66"],
+ ["M32 64Q50 64 68 64","M30 60Q50 80 70 60"],
+ ["M30 60Q50 60 70 60Q66 62 50 62Q34 62 30 60Z","M26 55Q50 61 74 55Q73 84 50 84Q27 84 26 55Z"]];
+function lerp(a,b,t){const n=/-?\d+(\.\d+)?/g,y=b.match(n).map(Number);let i=0;return a.replace(n,v=>(+v+(y[i++]-v)*t).toFixed(2))}
+function eyes(i,ink,w){
+ const s=`fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+ if(i===0)return `<path ${s} d="M27 36L39 43L27 49M73 36L61 43L73 49"/>`;
+ if(i===4)return `<path ${s} d="M27 44Q34 32 41 44M59 44Q66 32 73 44"/>`;
+ const y=i===1?47:43;
+ let e=`<ellipse cx="35" cy="${y}" rx="5.2" ry="7" fill="${ink}"/><ellipse cx="65" cy="${y}" rx="5.2" ry="7" fill="${ink}"/>`;
+ if(i===1)e+=`<path ${s} stroke-width="${w*.85}" d="M25 36Q33 34 40 29M75 36Q67 34 60 29"/>`;
+ return e}
+function mouth(i,ink,w,t){
+ const d=lerp(M[i][0],M[i][1],t);
+ if(i===4)return `<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="77" rx="11" ry="${5*t}" fill="#F2917E"/>`;
+ return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round"/>`}
+const blush=(i,c,o)=>i>=3?`<ellipse cx="21" cy="57" rx="7" ry="4.6" fill="${c}" opacity="${o}"/><ellipse cx="79" cy="57" rx="7" ry="4.6" fill="${c}" opacity="${o}"/>`:"";
+function scallop(n,r,a){let d="";for(let k=0;k<=120;k++){const t=k/120*2*Math.PI,q=r+a*Math.cos(n*t);d+=(k?"L":"M")+(50+q*Math.sin(t)).toFixed(1)+" "+(50-q*Math.cos(t)).toFixed(1)}return d+"Z"}
+// awful: a frazzled burst with softened points (a brown slumped mound read as something else)
+function burst(n,r0,r1){const P=[];for(let k=0;k<2*n;k++){const t=k/(2*n)*2*Math.PI+.17,q=k%2?r0:r1;P.push([50+q*Math.sin(t),50-q*Math.cos(t)])}
+ const mid=(a,b,u)=>[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];let d="";P.forEach((p,k)=>{const a=P[(k+2*n-1)%(2*n)],b=P[(k+1)%(2*n)],i=mid(p,a,.3),o=mid(p,b,.3);d+=(k?"L":"M")+i.map(v=>v.toFixed(1)).join(" ")+"Q"+p.map(v=>v.toFixed(1)).join(" ")+" "+o.map(v=>v.toFixed(1)).join(" ")});return d+"Z"}
+const SHAPE=[
+ burst(9,41,48.5),
+ "M50 7C72 7 88 25 92 49C96 74 84 95 50 95C16 95 4 74 8 49C12 25 28 7 50 7Z",
+ "M50 5C82 5 95 18 95 50C95 82 82 95 50 95C18 95 5 82 5 50C5 18 18 5 50 5Z",
+ "M50 4A46 46 0 1 1 49.9 4Z", scallop(10,46.5,2.8)];
+const S={
+ round:(i,t)=>`<circle cx="50" cy="50" r="46" fill="${C[i]}" stroke="${edge(i)}" stroke-width="3"/>${blush(i,"#F2917E",.6)}${eyes(i,INK[i],6)}${mouth(i,INK[i],6,t)}`,
+ shapes:(i,t)=>`<path d="${SHAPE[i]}" fill="${C[i]}" stroke="${edge(i)}" stroke-width="3"/><g transform="translate(0 ${[0,5,0,0,0][i]})">${blush(i,"#F2917E",.6)}${eyes(i,INK[i],6)}${mouth(i,INK[i],6,t)}</g>`,
+ line:(i,t)=>{const c=(light()?LINE_L:LINE_D)[i];return `<circle cx="50" cy="50" r="45" fill="${c}" fill-opacity=".16" stroke="${c}" stroke-width="5"/>${blush(i,"#F2917E",.55)}${eyes(i,c,6.5)}${mouth(i,c,6.5,t)}`}};
+const svg=(k,i,px,t=1)=>k==="emoji"?`<span class="emo" style="font-size:${px*.8}px" aria-hidden="true">${E[i]}</span>`:`<svg width="${px}" height="${px}" viewBox="0 0 100 100" aria-hidden="true">${S[k](i,t)}</svg>`;
+function arcs(list){const r=17.5,c=2*Math.PI*r,n=list.length,g=n>1?4:0;return `<svg class="arc" viewBox="0 0 38 38">${list.map((m,j)=>`<circle cx="19" cy="19" r="${r}" fill="none" stroke="${C[m]}" stroke-width="2.5" stroke-dasharray="${c/n-g} ${c-c/n+g}" stroke-dashoffset="${-(c/n)*j-g/2}" transform="rotate(-90 19 19)"/>`).join("")}</svg>`}
+const WEEK=[["Fri",3,[3]],["Sat",4,[3,4]],["Sun",2,[2]],["Mon",1,[1,2,1]],["Tue",0,[0]],["Wed",3,[2,3]],["Thu",4,[4]]];
+const STYLES=[ ["shapes","Shapes (default)","The body changes with the mood: awful is a frazzled burst, bad droops, great is a sunny scallop."],
+ ["round","Round","Solid mood colour, bold features, a little blush on the good ones."],
+ ["line","Line","A light tint with the features drawn in the mood colour."],
+ ["emoji","Emoji","As before: drawn by each phone's own emoji font, so Samsung and Google differ."]];
+const sel={};let choice="shapes";
+function draw(){document.getElementById("grid").innerHTML=STYLES.map(([k,t,d])=>`<section class="style"><h2>${t}</h2><p>${d}</p>
+ <div class="lab">Check-in and composer</div><div class="row ${sel[k]!=null?"dim":""}" role="radiogroup" aria-label="${t}">${N.map((n,i)=>`<button class="pick" role="radio" aria-checked="${sel[k]===i}" aria-label="${n}" data-k="${k}" data-i="${i}">${svg(k,i,44)}</button>`).join("")}</div>
+ <div class="lab">Week strip, with each day's rings</div><div class="strip">${WEEK.map(([n,f,l])=>`<div class="day">${n}<div class="ring">${arcs(l)}${svg(k,f,26)}</div></div>`).join("")}</div>
+ <div class="lab">Search chips and a person's rows</div><div class="chips"><span class="chip">${svg(k,1,20)} to ${svg(k,3,20)}</span><span class="chip">${svg(k,4,20)} Great</span><span class="chip">${svg(k,0,20)} Awful</span></div>
+ <div class="lab">Save moment</div><button class="moment" data-m="${k}"><div class="f">${svg(k,sel[k]??4,84)}</div><div><b>Saved</b><span>Your third check-in this week.</span></div></button></section>`).join("");
+ document.getElementById("set").innerHTML=STYLES.map(([k,t])=>`<button class="opt" role="radio" aria-checked="${choice===k}" data-c="${k}"><i></i><span><b>${t.replace(" (default)","")}</b><span class="five">${N.map((n,i)=>svg(k,i,40)).join("")}</span></span></button>`).join("")}
+function play(b){const k=b.dataset.m,i=sel[k]??4,f=b.querySelector(".f"),t0=performance.now(),still=matchMedia("(prefers-reduced-motion:reduce)").matches;if(still)return;
+ (function step(now){const t=Math.min((now-t0)/900,1),g=Math.min(t/.45,1),s=.35+.65*(1+2.2*Math.pow(g-1,3)+1.2*Math.pow(g-1,2)),m=Math.max(0,Math.min((t-.35)/.5,1)),e=1-Math.pow(1-m,3);
+ f.innerHTML=svg(k,i,84,e);f.style.transform=`scale(${s})`;if(t<1)requestAnimationFrame(step);else f.style.transform=""})(t0)}
+document.addEventListener("click",e=>{const o=e.target.closest(".opt");if(o){choice=o.dataset.c;draw();document.querySelector(`.opt[data-c=${choice}]`).focus();return}const p=e.target.closest(".pick"),m=e.target.closest(".moment");if(p){const k=p.dataset.k,i=+p.dataset.i;sel[k]=sel[k]===i?null:i;draw();document.querySelector(`.pick[data-k=${k}][data-i="${i}"]`).focus()}if(m)play(m)});
+document.getElementById("theme").onclick=e=>{document.body.classList.toggle("light");e.target.textContent=light()?"Dark theme":"Light theme";draw()};
+if(location.hash==="#light")document.getElementById("theme").click();else draw();
+</script></body></html>
