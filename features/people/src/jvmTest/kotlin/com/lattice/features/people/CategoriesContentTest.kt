@@ -17,7 +17,6 @@ import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
-import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -52,11 +51,7 @@ class CategoriesContentTest {
         categories: List<DetailCategory> = listOf(NOTES, LIKES, HOBBIES, PETS),
         message: UiText? = null,
     ) {
-        setContent {
-            LatticeTheme {
-                CategoriesContent(categories = categories, actions = actions, message = message, onMessageShown = {}, onBack = {})
-            }
-        }
+        setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, categories = categories, categoryActions = actions, categoryMessage = message) }
     }
 
     /** #119 minor: a refusal reaches the open dialog as its sentence. */

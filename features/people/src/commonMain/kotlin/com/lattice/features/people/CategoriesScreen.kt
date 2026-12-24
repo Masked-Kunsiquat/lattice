@@ -147,17 +147,6 @@ private fun categoryDialogSaver(categories: List<DetailCategory>): Saver<Categor
     },
 )
 
-@Composable
-fun CategoriesScreen(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: CategoriesViewModel = koinViewModel(),
-) {
-    val categories by viewModel.categories.collectAsStateWithLifecycle()
-    val message by viewModel.message.collectAsStateWithLifecycle()
-    CategoriesContent(categories, viewModel, message, viewModel::clearMessage, onBack, modifier, viewModel.dialogSaves)
-}
-
 /**
  * The detail categories, in order: move up and down, hide or show, rename, and delete (custom
  * ones only; built-ins can be hidden instead). Deleting asks first, with the count of details
@@ -170,12 +159,11 @@ fun CategoriesContent(
     actions: CategoriesActions,
     message: UiText?,
     onMessageShown: () -> Unit,
-    onBack: () -> Unit,
+    snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
     dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val messageText = message?.text()
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var dialog by rememberSaveable(stateSaver = categoryDialogSaver(categories)) { mutableStateOf<CategoryDialog?>(null) }
 
@@ -213,13 +201,7 @@ fun CategoriesContent(
     }
     CloseOnSave(dialogSaves, dialogToken) { close() }
 
-    SubPageScaffold(
-        modifier = modifier,
-        title = stringResource(Res.string.categories_title),
-        onBack = onBack,
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
+    LazyColumn(modifier = modifier.fillMaxSize()) {
             item(key = "intro") {
                 Text(
                     stringResource(Res.string.categories_hidden_hint),
@@ -255,7 +237,6 @@ fun CategoriesContent(
                 )
             }
         }
-    }
 
     when (val d = dialog) {
         null -> Unit

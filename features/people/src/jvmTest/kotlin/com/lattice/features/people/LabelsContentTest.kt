@@ -9,7 +9,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.model.RelationshipLabel
-import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -34,7 +33,7 @@ class LabelsContentTest {
     )
 
     private fun ComposeUiTest.show(actions: LabelsActions) {
-        setContent { LatticeTheme { LabelsContent(labels = labels, actions = actions, message = null, onMessageShown = {}, onBack = {}) } }
+        setContent { OrganizeHost(PeopleOrganizeTab.LABELS, labels = labels, labelActions = actions) }
     }
 
     @Test fun builtInLabelsHaveNoDelete() = runComposeUiTest {

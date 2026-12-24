@@ -116,17 +116,6 @@ private fun labelDialogSaver(labels: List<RelationshipLabel>): Saver<LabelDialog
     },
 )
 
-@Composable
-fun LabelsScreen(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: LabelsViewModel = koinViewModel(),
-) {
-    val labels by viewModel.labels.collectAsStateWithLifecycle()
-    val message by viewModel.message.collectAsStateWithLifecycle()
-    LabelsContent(labels, viewModel, message, viewModel::clearMessage, onBack, modifier, viewModel.dialogSaves)
-}
-
 /** The relationship labels: rename any, delete custom ones (asks first), add more. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,12 +124,11 @@ fun LabelsContent(
     actions: LabelsActions,
     message: UiText?,
     onMessageShown: () -> Unit,
-    onBack: () -> Unit,
+    snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
     dialogSaves: DialogSaves = remember { DialogSaves() },
 ) {
     val messageText = message?.text()
-    val snackbar = remember { SnackbarHostState() }
     var dialog by rememberSaveable(stateSaver = labelDialogSaver(labels)) { mutableStateOf<LabelDialog?>(null) }
 
     LaunchedEffect(messageText, dialog == null) {
@@ -177,13 +165,7 @@ fun LabelsContent(
     }
     CloseOnSave(dialogSaves, dialogToken) { close() }
 
-    SubPageScaffold(
-        modifier = modifier,
-        title = stringResource(Res.string.labels_title),
-        onBack = onBack,
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        LazyColumn(modifier = Modifier.padding(padding).fillMaxSize()) {
+    LazyColumn(modifier = modifier.fillMaxSize()) {
             items(labels, key = { it.id }) { label ->
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +186,6 @@ fun LabelsContent(
                 AddButton(stringResource(Res.string.labels_add_button), onClick = { open(LabelDialog.Add) }, modifier = Modifier.testTag("labels-add").padding(horizontal = 4.dp))
             }
         }
-    }
 
     when (val d = dialog) {
         null -> Unit
