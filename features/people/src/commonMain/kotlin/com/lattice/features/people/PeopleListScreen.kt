@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +99,10 @@ fun PeopleListScreen(
     }
     val today = todayViewModel.state.collectAsStateWithLifecycle().value
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val search by viewModel.search.collectAsStateWithLifecycle()
+    // The field's text is held here and set in the same frame as the keystroke: fed back through the
+    // flow it would arrive a frame late, and a fast typist's characters could be dropped or reordered.
+    // The view model keeps it across a process death, so this starts from the saved search.
+    var search by remember { mutableStateOf(viewModel.search.value) }
     val editError by viewModel.editError.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
 
@@ -106,7 +110,7 @@ fun PeopleListScreen(
         state = state,
         search = search,
         today = today,
-        onSearch = viewModel::setSearch,
+        onSearch = { search = it; viewModel.setSearch(it) },
         onLabelFilter = viewModel::setLabelFilter,
         onOpenPerson = onOpenPerson,
         onOpenToday = onOpenToday,
