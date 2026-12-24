@@ -24,6 +24,15 @@ private fun mimeFor(extension: String): String = when (extension) {
 }
 
 /**
+ * How many attachments that aren't photos some entry of [backup] uses, each zip member once: what
+ * [saveOtherAttachments] would write. Needs only the backup, never the journal, so a backup
+ * already imported can still offer them (#102).
+ */
+fun otherAttachmentCount(backup: DaylioBackup): Int =
+    backup.document.dayEntries.flatMap { it.assets }.distinct().mapNotNull { backup.assets[it] }
+        .filter { it.kind == AssetKind.OTHER }.distinctBy { it.path }.size
+
+/**
  * Copies every attachment that isn't a photo (videos, audio…) out of the `.daylio` file through
  * [create], unencrypted: only on the owner's request, into a folder they picked. Each is named by
  * the local date of the first entry (in time order) that holds it, numbered from 1 per date.
