@@ -217,7 +217,9 @@ class CheckInViewModelTest {
     @Test fun archivedPeopleAreHiddenAndRowCapsAtThree() {
         val ids = await { (1..10).map { ok(people.create("P$it", "p$it")) } }
         await { people.setArchived(ids[0], true) }
-        val st = await { vm.state.first { it.searchablePeople.size == 9 } }
+        // Wait for these nine, not for any nine: the state may still be catching up with the ten
+        // creates, and the first nine of them include the one archived since.
+        val st = await { vm.state.first { s -> s.searchablePeople.map { it.id }.toSet() == ids.drop(1).toSet() } }
         assertEquals(3, st.people.size)
         assertTrue(st.searchablePeople.none { it.id == ids[0] })
         assertTrue(st.people.none { it.id == ids[0] })
