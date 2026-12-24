@@ -21,7 +21,10 @@ fun LatticeTheme(
 
     SystemBarAppearance(darkTheme)
 
-    CompositionLocalProvider(LocalMoodColors provides if (darkTheme) darkMoodColors else lightMoodColors) {
+    CompositionLocalProvider(
+        LocalMoodColors provides if (darkTheme) darkMoodColors else lightMoodColors,
+        LocalStatusColors provides if (darkTheme) darkStatusColors else lightStatusColors,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

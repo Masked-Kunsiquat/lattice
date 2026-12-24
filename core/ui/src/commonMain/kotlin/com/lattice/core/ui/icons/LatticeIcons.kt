@@ -11,10 +11,12 @@ import com.lattice.core.ui.resources.bar_chart
 import com.lattice.core.ui.resources.bar_chart_filled
 import com.lattice.core.ui.resources.book_2
 import com.lattice.core.ui.resources.book_2_filled
+import com.lattice.core.ui.resources.check_circle
 import com.lattice.core.ui.resources.chevron_left
 import com.lattice.core.ui.resources.chevron_right
 import com.lattice.core.ui.resources.close
 import com.lattice.core.ui.resources.edit
+import com.lattice.core.ui.resources.error
 import com.lattice.core.ui.resources.expand_more
 import com.lattice.core.ui.resources.group
 import com.lattice.core.ui.resources.group_filled
@@ -26,6 +28,7 @@ import com.lattice.core.ui.resources.search
 import com.lattice.core.ui.resources.send
 import com.lattice.core.ui.resources.settings
 import com.lattice.core.ui.resources.settings_filled
+import com.lattice.core.ui.resources.warning
 import org.jetbrains.compose.resources.painterResource
 
 /**
@@ -59,4 +62,10 @@ object LatticeIcons {
     val SettingsFilled: Painter @Composable get() = painterResource(Res.drawable.settings_filled)
     val Send: Painter @Composable get() = painterResource(Res.drawable.send)
     val OpenInFull: Painter @Composable get() = painterResource(Res.drawable.open_in_full)
+    /** A status line's "good" (#168). */
+    val CheckCircle: Painter @Composable get() = painterResource(Res.drawable.check_circle)
+    /** A status line's "attention" (#168). */
+    val Warning: Painter @Composable get() = painterResource(Res.drawable.warning)
+    /** A status line's "problem" (#168). */
+    val Error: Painter @Composable get() = painterResource(Res.drawable.error)
 }
