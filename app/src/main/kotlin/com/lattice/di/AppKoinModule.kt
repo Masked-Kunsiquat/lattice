@@ -22,6 +22,8 @@ import com.lattice.ai.MlKitDetailSuggester
 import com.lattice.ai.MlKitNanoInitializer
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.NanoInitializer
+import com.lattice.appearance.AppearanceStore
+import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.reminders.CheckInReminderWorker
@@ -57,6 +59,8 @@ val appModule = module {
         bind<ReminderSettings>()
         bind<SuggestionSettings>()
     }
+    // How the app looks (mood faces), read before the first draw: its own DataStore.
+    single { AppearanceStore(androidContext()) } withOptions { bind<AppearanceSettings>() }
     singleOf(::ReminderScheduler)
     workerOf(::DigestWorker)
     workerOf(::CheckInReminderWorker)
