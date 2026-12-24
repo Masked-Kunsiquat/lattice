@@ -26,6 +26,12 @@ fun atWord(textState: TextFieldState): AtWord? {
     return AtWord(start, end, text.substring(start + 1, end))
 }
 
+/** What an `@` pick puts over [word] in [text]: `@handle`, and a space after it only when the text ends there or no whitespace follows. */
+fun atPickText(text: CharSequence, word: AtWord, handle: String): String {
+    val spaced = word.end >= text.length || !text[word.end].isWhitespace()
+    return if (spaced) "@$handle " else "@$handle"
+}
+
 /** True when [prefix] (case ignored) starts [person]'s handle or a space-separated word of their name; an empty prefix matches no one. */
 fun personMatches(person: PersonSummary, prefix: String): Boolean {
     val p = prefix.lowercase()

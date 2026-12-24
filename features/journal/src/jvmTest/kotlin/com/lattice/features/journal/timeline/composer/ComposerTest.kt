@@ -76,6 +76,21 @@ class ComposerTest {
         }
     }
 
+    /** A pick inside a word with a space after it adds no second space (#173). */
+    @Test fun aPickMidWordAddsNoSecondSpace() = runComposeUiTest {
+        val box = TextFieldState("@mi and more", TextRange(2))
+        setContent {
+            LatticeTheme {
+                Composer(ComposerUiState(text = "@mi and more", people = listOf(mira)), box, onFace = {}, onSend = {}, onOpen = {})
+            }
+        }
+        onNodeWithText("Mira Calder  @mira").performClick()
+        runOnIdle {
+            assertEquals("@mira and more", box.text.toString())
+            assertEquals(TextRange(5), box.selection)
+        }
+    }
+
     @Test fun theOpenButtonIsDisabledWhileSaving() = runComposeUiTest {
         setContent {
             LatticeTheme {

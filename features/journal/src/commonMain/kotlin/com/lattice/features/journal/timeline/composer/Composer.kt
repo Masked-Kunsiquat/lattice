@@ -28,6 +28,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.PersonSuggestionRows
+import com.lattice.core.ui.components.atPickText
 import com.lattice.core.ui.components.atWord
 import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.ui.icons.LatticeIcons
@@ -69,9 +70,9 @@ internal fun Composer(
                 PersonSuggestionRows(suggestions, onPick = { person ->
                     // Bounds from now, not from the last composition: a keystroke may have come in between.
                     val word = atWord(textState) ?: return@PersonSuggestionRows
-                    val insert = "@${person.handle} "
-                    // edit {} skips the input transformation, so the budget is checked here: no room, no insert.
                     val text = textState.text
+                    val insert = atPickText(text, word, person.handle)
+                    // edit {} skips the input transformation, so the budget is checked here: no room, no insert.
                     val proposed = StringBuilder(text.length + insert.length).append(text, 0, word.start).append(insert).append(text, word.end, text.length)
                     if (composerTextCut(proposed) == proposed.length) {
                         textState.edit {

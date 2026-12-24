@@ -27,6 +27,12 @@ class PersonSuggestionsTest {
         assertEquals(AtWord(0, 5, "noor"), atWord(box("@noor x", 1)))
     }
 
+    @Test fun aPickAddsASpaceOnlyWhereNoneFollows() {
+        assertEquals("@noor ", atPickText("hi @no", AtWord(3, 6, "no"), "noor"))
+        assertEquals("@noor", atPickText("hi @no there", AtWord(3, 6, "no"), "noor"))
+        assertEquals("@noor", atPickText("@no\nnext", AtWord(0, 3, "no"), "noor"))
+    }
+
     @Test fun peopleMatchHandleOrAWordOfTheName() {
         val people = listOf(person(1, "Mira Calder", "mira"), person(2, "Mike Ross", "mike"), person(3, "Sam Ito", "sam"))
         assertEquals(listOf("Mira Calder", "Mike Ross"), peopleMatching(people, "mi").map { it.displayName })

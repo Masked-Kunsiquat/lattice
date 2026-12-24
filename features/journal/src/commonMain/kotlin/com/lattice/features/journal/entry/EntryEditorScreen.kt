@@ -29,6 +29,7 @@ import com.lattice.core.ui.components.FormHeader
 import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.PinnedSaveBar
 import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.atPickText
 import com.lattice.core.ui.components.atWord
 import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.ui.icons.LatticeIcons
@@ -522,9 +523,7 @@ private fun LongEntryEditor(
                     // Bounds from now, not from the last composition: a keystroke may have come in between.
                     val word = atWord(field) ?: return@PersonSuggestionRows
                     val text = field.text
-                    // A space after the handle only when none follows; the end of the text needs one.
-                    val spaced = word.end >= text.length || !text[word.end].isWhitespace()
-                    val insert = if (spaced) "@${person.handle} " else "@${person.handle}"
+                    val insert = atPickText(text, word, person.handle)
                     // edit {} skips the input transformation, so the budget is checked here: no room, no insert.
                     val proposed = StringBuilder(text.length + insert.length).append(text, 0, word.start).append(insert).append(text, word.end, text.length)
                     val cap = maxOf(DRAFT_TEXT_CAP, editorDraftEncodedLength(text, state.mood, state.occurredAt))
