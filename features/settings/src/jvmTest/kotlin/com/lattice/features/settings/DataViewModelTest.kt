@@ -25,7 +25,9 @@ import com.lattice.core.data.time.FixedAppClock
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import com.lattice.core.ui.components.StatusKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -430,5 +432,55 @@ class DataViewModelTest {
             "Import failed: Photos from an earlier import are still being put in place. Restart Lattice and try again. Nothing was changed.",
             await { vm.state.first { !it.busy && it.message != null } }.message.english(),
         )
+    }
+    private fun outcome(): Pair<DataCard, StatusKind> =
+        await { vm.state.first { !it.busy && it.message != null } }.message!!.let { it.card to it.kind }
+
+    /** #171: each result shows in the card it came from, with its status. */
+    @Test fun eachResultBelongsToItsCard() {
+        vm.export { block -> block(nullSink()) }
+        assertEquals(DataCard.Export to StatusKind.Good, outcome())
+        transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 2))
+        vm.export { block -> block(nullSink()) }
+        assertEquals(DataCard.Export to StatusKind.Attention, outcome())
+        transfer.exportResult = DataResult.Error(java.io.IOException("disk full"))
+        vm.export { block -> block(nullSink()) }
+        assertEquals(DataCard.Export to StatusKind.Problem, outcome())
+
+        transfer.prepareResult = DataResult.Error(BackupFormatException(BackupProblem.NOT_LATTICE))
+        pick()
+        assertEquals(DataCard.Import to StatusKind.Problem, outcome())
+        vm.importFrom { throw java.io.IOException("gone") }
+        assertEquals(DataCard.Import to StatusKind.Problem, outcome())
+        transfer.prepareResult = DataResult.Success(prepared())
+        transfer.commitResult = DataResult.Error(IllegalStateException("database error"))
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        assertEquals(DataCard.Import to StatusKind.Problem, outcome())
+    }
+
+    /** #171: the progress bar sits in the card whose action runs. */
+    @Test fun theWorkingCardFollowsTheAction() {
+        val written = CompletableDeferred<Unit>()
+        vm.export { block -> written.await(); block(nullSink()) }
+        assertEquals(DataCard.Export, vm.state.value.working)
+        assertTrue(vm.state.value.busy)
+        written.complete(Unit)
+        assertNull(await { vm.state.first { !it.busy } }.working)
+
+        val read = CompletableDeferred<Unit>()
+        vm.importFrom { block -> read.await(); block(BackupSource { -1 }) }
+        assertEquals(DataCard.Import, vm.state.value.working)
+        transfer.prepareResult = DataResult.Success(prepared())
+        read.complete(Unit)
+        assertNull(await { vm.state.first { it.pendingImport != null } }.working)
+
+        val gate = CompletableDeferred<Unit>()
+        transfer.commitGate = gate
+        vm.confirmImport()
+        assertEquals(DataCard.Import, vm.state.value.working)
+        gate.complete(Unit)
+        assertNull(await { vm.state.first { it.imported } }.working)
     }
 }

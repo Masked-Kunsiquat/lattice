@@ -306,6 +306,25 @@ class DaylioImportViewModelTest {
         assertTrue(thread.contains("DefaultDispatcher"), "read on $thread")
     }
 
+    /** Feature review on #184: a duplicate caught only at import still offers the other attachments. */
+    @Test fun aDuplicateCaughtAtImportOffersTheOtherAttachments() {
+        vm.onFilePicked(opener(backupZip(withOther = true)))
+        val m = mapping()
+        assertEquals(1, m.summary.others)
+        assertEquals(1, (importFailed(m, AppError.ValidationError.DaylioRefused(DaylioProblem.ALREADY_IMPORTED)) as DaylioImportState.Failed).others)
+        assertEquals(0, (importFailed(m, AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED)) as DaylioImportState.Failed).others)
+    }
+
+    /** Feature review on #184: with no reset before the picker, a refused file is replaced by the next one picked. */
+    @Test fun aFilePickedAfterARefusalIsRead() {
+        val again = pickedAgain(backupZip(withOther = true))
+        assertEquals(1, failed(again).others)
+        // The same entries without the attachment: refused again, but now as this file, with nothing to save.
+        again.onFilePicked(opener(backupZip()))
+        val next = await { again.state.first { it is DaylioImportState.Failed && it.others == 0 } } as DaylioImportState.Failed
+        assertEquals("This Daylio backup is already in your journal.", next.message.english())
+    }
+
     /** #110: the screen goes back to choosing a file for a problem with the file itself, and keeps the mapping otherwise. */
     @Test fun fileProblemsReturnToPicking() {
         vm.onFilePicked(opener(backupZip()))
@@ -331,5 +350,85 @@ class DaylioImportViewModelTest {
             "The import didn't finish. Try again.",
             (importFailed(m, IllegalStateException("disk")) as DaylioImportState.Mapping).error.english(),
         )
+    }
+
+    private fun failed(model: DaylioImportViewModel = vm): DaylioImportState.Failed =
+        await { model.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
+
+    /** Imports [bytes] once, then returns a fresh screen's view model that picked them again. */
+    private fun pickedAgain(bytes: ByteArray): DaylioImportViewModel {
+        vm.onFilePicked(opener(bytes))
+        mapping()
+        vm.startImport()
+        await { vm.state.first { it is DaylioImportState.Attachments || it is DaylioImportState.Done } }
+        if (vm.state.value is DaylioImportState.Attachments) vm.skipAttachments()
+        return DaylioImportViewModel(importer, trackers, JavaZipWalker()).also { it.onFilePicked(opener(bytes)) }
+    }
+
+    private suspend fun entryCount(): Int = JournalRepository(db, clock, InMemoryPhotoStore()).timeline().first().size
+
+    /** #102: a backup already in the journal can still save its other attachments, writing nothing else. */
+    @Test fun aRefusedDuplicateOffersItsOtherAttachments() {
+        val again = pickedAgain(backupZip(withOther = true))
+        val refused = failed(again)
+        assertEquals("This Daylio backup is already in your journal.", refused.message.english())
+        assertEquals(1, refused.others)
+        assertFalse(refused.holdsBack)
+        val before = await { entryCount() }
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val saved = mutableMapOf<String, Int>()
+        val create: CreateFile = { name, _, write -> gate.await(); var n = 0; write(BackupSink { _, _, len -> n += len }); saved[name] = n }
+        again.saveRefusedAttachments(create)
+        val saving = again.state.value as DaylioImportState.Failed
+        assertTrue(saving.savingOthers)
+        assertTrue(saving.holdsBack)
+        // Nothing else may start meanwhile.
+        again.reset()
+        again.onFilePicked(opener(backupZip()))
+        assertTrue((again.state.value as DaylioImportState.Failed).savingOthers)
+
+        gate.complete(Unit)
+        val done = await { again.state.first { it is DaylioImportState.Failed && !it.savingOthers } } as DaylioImportState.Failed
+        assertEquals(OthersResult(done.othersResult!!.text, saved = true), done.othersResult)
+        assertEquals("1 other attachment saved.", done.othersResult.text.english())
+        assertEquals(setOf("daylio-2022-04-15-1.m4a"), saved.keys)
+        assertEquals("This Daylio backup is already in your journal.", done.message.english())
+        assertFalse(done.holdsBack)
+        assertEquals(before, await { entryCount() })
+    }
+
+    @Test fun aRefusedDuplicateWithoutOthersOffersNothing() {
+        val refused = failed(pickedAgain(backupZip()))
+        assertEquals("This Daylio backup is already in your journal.", refused.message.english())
+        assertEquals(0, refused.others)
+    }
+
+    @Test fun aFailedSaveFromARefusedFileSaysSo() {
+        val again = pickedAgain(backupZip(withOther = true))
+        failed(again)
+        again.saveRefusedAttachments { _, _, _ -> throw java.io.IOException("the file could not be created") }
+        val done = await { again.state.first { it is DaylioImportState.Failed && it.othersResult != null } } as DaylioImportState.Failed
+        assertFalse(done.othersResult!!.saved)
+        assertEquals("The other attachments couldn't be saved.", done.othersResult.text.english())
+        assertEquals(1, done.others) // the button stays for another try
+    }
+
+    @Test fun otherRefusalsOfferNothing() {
+        vm.onFilePicked(opener("not a zip".encodeToByteArray()))
+        assertEquals(0, failed().others)
+        // A refusal resets to the start, where nothing is held.
+        vm.reset()
+        assertEquals(DaylioImportState.Idle, vm.state.value)
+    }
+
+    @Test fun backIsHeldFromTheImportUntilTheRestart() {
+        assertFalse(DaylioImportState.Idle.holdsBack)
+        assertFalse(DaylioImportState.Reading.holdsBack)
+        assertFalse(DaylioImportState.Failed(com.lattice.core.ui.text.UiText.Raw("x")).holdsBack)
+        assertTrue(DaylioImportState.Importing(0, 1).holdsBack)
+        assertTrue(DaylioImportState.SavingAttachments.holdsBack)
+        assertTrue(DaylioImportState.Attachments(com.lattice.core.data.daylio.DaylioImportReport(1, 0), 1).holdsBack)
+        assertTrue(DaylioImportState.Done(com.lattice.core.data.daylio.DaylioImportReport(1, 0)).holdsBack)
     }
 }

@@ -1,42 +1,32 @@
 package com.lattice.features.settings.daylio
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.core.ui.text.text
-import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.daylio_attachments_text
-import com.lattice.features.settings.resources.daylio_save_attachments
-import com.lattice.features.settings.resources.daylio_restart_explainer
-import com.lattice.features.settings.resources.daylio_intro
-import com.lattice.features.settings.resources.daylio_mapping_error
-import com.lattice.features.settings.resources.daylio_entries
-import com.lattice.features.settings.resources.daylio_photos
-import com.lattice.features.settings.resources.daylio_archived_in_daylio
-import com.lattice.features.settings.resources.daylio_same_name
-import com.lattice.features.settings.resources.daylio_tracker
-import com.lattice.features.settings.resources.daylio_sleep_hours_n
-import com.lattice.features.settings.resources.daylio_archived
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
+import com.lattice.features.settings.announced
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,6 +40,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,46 +55,86 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.data.daylio.ActivityChoice
 import com.lattice.core.data.daylio.ActivityRow
+import com.lattice.core.data.daylio.DaylioTagGroup
 import com.lattice.core.data.daylio.sleepHours
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.components.PinnedSaveBar
+import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.StatusKind
+import com.lattice.core.ui.components.StatusLine
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.text
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.DocumentActions
-import kotlinx.serialization.Serializable
-import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_daylio_button
 import com.lattice.features.settings.resources.data_import
 import com.lattice.features.settings.resources.data_restart
 import com.lattice.features.settings.resources.daylio_adding_entries
+import com.lattice.features.settings.resources.daylio_adding_photos
+import com.lattice.features.settings.resources.daylio_archived
+import com.lattice.features.settings.resources.daylio_archived_in_daylio
+import com.lattice.features.settings.resources.daylio_attachments_text
 import com.lattice.features.settings.resources.daylio_attachments_title
 import com.lattice.features.settings.resources.daylio_choose
 import com.lattice.features.settings.resources.daylio_choose_another
 import com.lattice.features.settings.resources.daylio_confirm_title
 import com.lattice.features.settings.resources.daylio_context
 import com.lattice.features.settings.resources.daylio_done_title
+import com.lattice.features.settings.resources.daylio_entries
+import com.lattice.features.settings.resources.daylio_import_entries
 import com.lattice.features.settings.resources.daylio_imported
+import com.lattice.features.settings.resources.daylio_intro
+import com.lattice.features.settings.resources.daylio_mapping_error
 import com.lattice.features.settings.resources.daylio_mapping_hint
 import com.lattice.features.settings.resources.daylio_new_tracker
+import com.lattice.features.settings.resources.daylio_others
+import com.lattice.features.settings.resources.daylio_photos
 import com.lattice.features.settings.resources.daylio_place
 import com.lattice.features.settings.resources.daylio_reading
+import com.lattice.features.settings.resources.daylio_restart_explainer
+import com.lattice.features.settings.resources.daylio_same_name
+import com.lattice.features.settings.resources.daylio_save_attachments
 import com.lattice.features.settings.resources.daylio_saving_attachments
 import com.lattice.features.settings.resources.daylio_set_all
 import com.lattice.features.settings.resources.daylio_skip
 import com.lattice.features.settings.resources.daylio_sleep_hours
+import com.lattice.features.settings.resources.daylio_sleep_hours_n
+import com.lattice.features.settings.resources.daylio_step_file
+import com.lattice.features.settings.resources.daylio_step_import
+import com.lattice.features.settings.resources.daylio_step_match
+import com.lattice.features.settings.resources.daylio_step_of
+import com.lattice.features.settings.resources.daylio_tracker
 import com.lattice.features.settings.resources.daylio_unavailable
-import com.lattice.features.settings.resources.daylio_adding_photos
-import com.lattice.features.settings.resources.daylio_others
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Import from a Daylio backup (reached from the Data screen). */
 @Serializable
 object DaylioImportDestination
+
+/** What the Daylio import's controls do; [DaylioImportScreen] builds it from its view model and the pickers. */
+class DaylioActions(
+    val onPick: () -> Unit,
+    val onChoice: (Long, ActivityChoice) -> Unit,
+    val onGroup: (Long, ActivityChoice) -> Unit,
+    val onStartImport: () -> Unit,
+    val onSaveAttachments: () -> Unit,
+    val onSkipAttachments: () -> Unit,
+    val onSaveRefusedAttachments: () -> Unit,
+    val onImportCompleted: () -> Unit,
+    val onBack: () -> Unit,
+)
 
 /**
  * Pick a `.daylio` file, map its activities, confirm, import; then offer to save the other
  * attachments, and restart through [onImportCompleted]. Back is held while an import runs and
  * after it is written (the app must restart).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DaylioImportScreen(
     documents: DocumentActions?,
@@ -107,45 +144,74 @@ fun DaylioImportScreen(
     viewModel: DaylioImportViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val holding = state is DaylioImportState.Importing || state is DaylioImportState.Attachments ||
-        state is DaylioImportState.SavingAttachments || state is DaylioImportState.Done
+    DaylioImportContent(
+        state = state,
+        available = documents != null,
+        actions = DaylioActions(
+            // No reset first: a cancelled picker keeps the refusal and its attachments offer, and a
+            // file picked replaces them (onFilePicked does that, and refuses while they save).
+            onPick = { documents?.openDocument { read -> viewModel.onFilePicked(read) } },
+            onChoice = viewModel::setChoice,
+            onGroup = viewModel::setGroup,
+            onStartImport = viewModel::startImport,
+            onSaveAttachments = { documents?.createInFolder { create -> viewModel.saveAttachments(create) } },
+            onSkipAttachments = viewModel::skipAttachments,
+            onSaveRefusedAttachments = { documents?.createInFolder { create -> viewModel.saveRefusedAttachments(create) } },
+            onImportCompleted = onImportCompleted,
+            onBack = onBack,
+        ),
+        modifier = modifier,
+    )
+}
+
+/** Which of the three steps (File, Match, Import) [this] belongs to. */
+internal fun DaylioImportState.step(): Int = when (this) {
+    DaylioImportState.Idle, DaylioImportState.Reading, is DaylioImportState.Failed -> 1
+    is DaylioImportState.Mapping -> 2
+    is DaylioImportState.Importing, DaylioImportState.SavingAttachments, is DaylioImportState.Attachments, is DaylioImportState.Done -> 3
+}
+
+/**
+ * The Daylio import (#171): a step indicator, then the file card (and, for a backup already in the
+ * journal, its other attachments, #102), the mapping cards with Import pinned at the bottom, or the
+ * import's progress. The confirmation, the attachments dialog and the done dialog are unchanged.
+ */
+@Composable
+internal fun DaylioImportContent(
+    state: DaylioImportState,
+    available: Boolean,
+    actions: DaylioActions,
+    modifier: Modifier = Modifier,
+) {
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = holding,
+        isBackEnabled = state.holdsBack,
         onBackCompleted = { /* an import is running or written: stay until the restart */ },
     )
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val pick: () -> Unit = { documents?.openDocument { read -> viewModel.onFilePicked(read) } }
 
     SubPageScaffold(
         modifier = modifier,
         title = stringResource(Res.string.data_daylio_button),
-        onBack = onBack,
-        backEnabled = !holding,
+        onBack = actions.onBack,
+        backEnabled = !state.holdsBack,
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            when (val s = state) {
-                DaylioImportState.Idle -> Intro(enabled = documents != null, onPick = { pick() })
-                DaylioImportState.Reading -> Working(stringResource(Res.string.daylio_reading), null)
-                is DaylioImportState.Failed -> Intro(
-                    enabled = documents != null,
-                    error = s.message.text(),
-                    onPick = { viewModel.reset(); pick() },
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            StepIndicator(state.step())
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (val s = state) {
+                    DaylioImportState.Idle, DaylioImportState.Reading, is DaylioImportState.Failed -> FileStep(s, available, actions)
+                    is DaylioImportState.Mapping -> MappingList(s, actions.onChoice, actions.onGroup)
+                    else -> ImportStep(s)
+                }
+            }
+            (state as? DaylioImportState.Mapping)?.let { m ->
+                PinnedSaveBar(
+                    saveText = pluralStringResource(Res.plurals.daylio_import_entries, m.summary.entries, m.summary.entries),
+                    enabled = true,
+                    onSave = { confirming = true },
+                    saveModifier = Modifier.testTag("daylio-import"),
                 )
-                is DaylioImportState.Mapping -> MappingList(
-                    state = s,
-                    onChoice = viewModel::setChoice,
-                    onGroup = viewModel::setGroup,
-                    onImport = { confirming = true },
-                )
-                is DaylioImportState.Importing ->
-                    if (s.addingEntries) {
-                        Working(stringResource(Res.string.daylio_adding_entries), null)
-                    } else {
-                        Working(pluralStringResource(Res.plurals.daylio_adding_photos, s.total, s.done, s.total), s.done.toFloat() / s.total)
-                    }
-                DaylioImportState.SavingAttachments -> Working(stringResource(Res.string.daylio_saving_attachments), null)
-                is DaylioImportState.Attachments, is DaylioImportState.Done -> Working(stringResource(Res.string.daylio_imported), 1f)
             }
         }
     }
@@ -156,7 +222,7 @@ fun DaylioImportScreen(
             title = stringResource(Res.string.daylio_confirm_title),
             text = confirmQuestion(mapping.summary).text(),
             confirmText = stringResource(Res.string.data_import),
-            onConfirm = { confirming = false; viewModel.startImport() },
+            onConfirm = { confirming = false; actions.onStartImport() },
             onDismiss = { confirming = false },
         )
     }
@@ -165,15 +231,13 @@ fun DaylioImportScreen(
         AlertDialog(
             onDismissRequest = { /* Save or Skip: the file may not be readable after the restart */ },
             title = { Text(stringResource(Res.string.daylio_attachments_title)) },
-            text = {
-                Text(pluralStringResource(Res.plurals.daylio_attachments_text, a.count, a.count))
-            },
+            text = { Text(pluralStringResource(Res.plurals.daylio_attachments_text, a.count, a.count)) },
             confirmButton = {
-                TextButton(onClick = { documents?.createInFolder { create -> viewModel.saveAttachments(create) } }) {
+                TextButton(onClick = actions.onSaveAttachments) {
                     Text(pluralStringResource(Res.plurals.daylio_save_attachments, a.count, a.count))
                 }
             },
-            dismissButton = { TextButton(onClick = viewModel::skipAttachments) { Text(stringResource(Res.string.daylio_skip)) } },
+            dismissButton = { TextButton(onClick = actions.onSkipAttachments) { Text(stringResource(Res.string.daylio_skip)) } },
         )
     }
 
@@ -187,90 +251,179 @@ fun DaylioImportScreen(
                         .joinToString("\n\n"),
                 )
             },
-            confirmButton = { TextButton(onClick = onImportCompleted) { Text(stringResource(Res.string.data_restart)) } },
+            confirmButton = { TextButton(onClick = actions.onImportCompleted) { Text(stringResource(Res.string.data_restart)) } },
         )
     }
 }
 
+/** "1 File  2 Match  3 Import", the [current] one in the accent colour and bold; read as "Step N of 3". */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Intro(enabled: Boolean, onPick: () -> Unit, error: String? = null) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            stringResource(Res.string.daylio_intro),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        error?.let { ErrorCard(it) }
-        Button(onClick = onPick, enabled = enabled) { Text(if (error == null) stringResource(Res.string.daylio_choose) else stringResource(Res.string.daylio_choose_another)) }
-        if (!enabled) Text(stringResource(Res.string.daylio_unavailable), style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun ErrorCard(message: String) {
-    Card(Modifier.fillMaxWidth()) {
-        Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable
-private fun Working(label: String, progress: Float?) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (progress == null) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        } else {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+private fun StepIndicator(current: Int) {
+    val labels = listOf(Res.string.daylio_step_file, Res.string.daylio_step_match, Res.string.daylio_step_import)
+    val description = stringResource(Res.string.daylio_step_of, current, labels.size)
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.tight)
+            .testTag("daylio-steps").clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.screen, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(Spacing.tight),
+    ) {
+        labels.forEachIndexed { i, label ->
+            val n = i + 1
+            val on = n == current
+            val colour = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            val weight = if (on) FontWeight.Bold else null
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                val dot = Modifier.sizeIn(minWidth = StepDot, minHeight = StepDot).clip(CircleShape)
+                Box(
+                    if (on) dot.background(colour) else dot.border(1.dp, colour, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        n.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = weight,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else colour,
+                        modifier = Modifier.padding(horizontal = Spacing.tight),
+                    )
+                }
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = weight, color = colour)
+            }
         }
-        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
+private val StepDot = 20.dp
+
+/** The widest a choice menu grows, so an activity's name always keeps room beside it. */
+private val MenuMaxWidth = 180.dp
+
+/**
+ * Step 1: the intro and "Choose Daylio backup", a refusal as a problem line with "Choose another
+ * file", or "Reading the backup…". A backup refused as already imported that holds other
+ * attachments offers to save them (#102).
+ */
+@Composable
+private fun FileStep(state: DaylioImportState, available: Boolean, actions: DaylioActions) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.screen),
+    ) {
+        SectionCard(title = stringResource(Res.string.data_daylio_button)) {
+            Muted(stringResource(Res.string.daylio_intro))
+            when (state) {
+                DaylioImportState.Reading -> {
+                    StatusLine(StatusKind.Working, stringResource(Res.string.daylio_reading))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                is DaylioImportState.Failed -> {
+                    StatusLine(StatusKind.Problem, state.message.text(), Modifier.testTag("daylio-refusal").announced())
+                    Button(onClick = actions.onPick, enabled = available && !state.savingOthers) {
+                        Text(stringResource(Res.string.daylio_choose_another))
+                    }
+                }
+                else -> Button(onClick = actions.onPick, enabled = available) { Text(stringResource(Res.string.daylio_choose)) }
+            }
+            if (!available) Muted(stringResource(Res.string.daylio_unavailable))
+        }
+        (state as? DaylioImportState.Failed)?.takeIf { it.others > 0 }?.let { failed ->
+            SectionCard(title = stringResource(Res.string.daylio_attachments_title), modifier = Modifier.testTag("daylio-refused-others")) {
+                Muted(pluralStringResource(Res.plurals.daylio_attachments_text, failed.others, failed.others))
+                if (failed.savingOthers) {
+                    StatusLine(StatusKind.Working, stringResource(Res.string.daylio_saving_attachments))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                failed.othersResult?.let { result ->
+                    StatusLine(if (result.saved) StatusKind.Good else StatusKind.Problem, result.text.text(), Modifier.announced())
+                }
+                // Saved once is enough; a failed save can be tried again.
+                if (failed.othersResult?.saved != true) {
+                    OutlinedButton(onClick = actions.onSaveRefusedAttachments, enabled = available && !failed.savingOthers) {
+                        Text(pluralStringResource(Res.plurals.daylio_save_attachments, failed.others, failed.others))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Step 3: the import's progress, then "Imported."; the dialogs appear over it. */
+@Composable
+private fun ImportStep(state: DaylioImportState) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen)) {
+        SectionCard(title = null, modifier = Modifier.testTag("daylio-progress")) {
+            when (state) {
+                is DaylioImportState.Importing ->
+                    if (state.addingEntries) {
+                        StatusLine(StatusKind.Working, stringResource(Res.string.daylio_adding_entries))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        StatusLine(StatusKind.Working, pluralStringResource(Res.plurals.daylio_adding_photos, state.total, state.done, state.total))
+                        LinearProgressIndicator(progress = { state.done.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
+                    }
+                DaylioImportState.SavingAttachments -> {
+                    StatusLine(StatusKind.Working, stringResource(Res.string.daylio_saving_attachments))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                else -> StatusLine(StatusKind.Good, stringResource(Res.string.daylio_imported))
+            }
+        }
+    }
+}
+
+/** Step 2: the summary, any error from the last attempt, and one card per Daylio group. */
 @Composable
 private fun MappingList(
     state: DaylioImportState.Mapping,
     onChoice: (Long, ActivityChoice) -> Unit,
     onGroup: (Long, ActivityChoice) -> Unit,
-    onImport: () -> Unit,
 ) {
     val byGroup = state.rows.groupBy { it.groupId }
-    val trackers = state.existingTrackers
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.screen)) {
         state.error?.let { error ->
-            item(key = "error") { ErrorCard(stringResource(Res.string.daylio_mapping_error, error.text())) }
+            item(key = "error") {
+                StatusLine(StatusKind.Problem, stringResource(Res.string.daylio_mapping_error, error.text()), Modifier.testTag("daylio-mapping-error"))
+            }
         }
-        item {
+        item(key = "summary") {
             val s = state.summary
-            Text(
-                listOfNotNull(
-                    pluralStringResource(Res.plurals.daylio_entries, s.entries, s.entries),
-                    pluralStringResource(Res.plurals.daylio_photos, s.photos, s.photos),
-                    if (s.others > 0) pluralStringResource(Res.plurals.daylio_others, s.others, s.others) else null,
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                stringResource(Res.string.daylio_mapping_hint),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            val counts = listOfNotNull(
+                pluralStringResource(Res.plurals.daylio_entries, s.entries, s.entries),
+                pluralStringResource(Res.plurals.daylio_photos, s.photos, s.photos),
+                if (s.others > 0) pluralStringResource(Res.plurals.daylio_others, s.others, s.others) else null,
+            ).joinToString(" · ")
+            SectionCard(title = counts) { Muted(stringResource(Res.string.daylio_mapping_hint)) }
         }
         for (group in state.groups) {
             val rows = byGroup[group.id].orEmpty()
             if (rows.isEmpty()) continue
-            item(key = "g${group.id}") {
-                HorizontalDivider(Modifier.padding(top = 8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(group.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    val sleep = state.sleepAvailable && rows.any { sleepHours(it.name) != null }
-                    ChoiceMenu(
-                        label = stringResource(Res.string.daylio_set_all),
-                        options = groupOptions(sleep),
-                        onPick = { onGroup(group.id, it) },
-                    )
-                }
-            }
-            items(rows, key = { it.tagId }) { row -> ActivityLine(row, trackers, state.sleepAvailable, onChoice) }
+            item(key = "g${group.id}") { GroupCard(group, rows, state, onChoice, onGroup) }
         }
-        item {
-            Button(onClick = onImport, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(Res.string.data_import)) }
+    }
+}
+
+/** One Daylio group: its name with "Set all to…", then each activity with its choice. */
+@Composable
+private fun GroupCard(
+    group: DaylioTagGroup,
+    rows: List<ActivityRow>,
+    state: DaylioImportState.Mapping,
+    onChoice: (Long, ActivityChoice) -> Unit,
+    onGroup: (Long, ActivityChoice) -> Unit,
+) {
+    SectionCard(title = null, modifier = Modifier.testTag("daylio-group-${group.id}")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
+            Text(group.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { heading() })
+            val sleep = state.sleepAvailable && rows.any { sleepHours(it.name) != null }
+            ChoiceMenu(
+                label = stringResource(Res.string.daylio_set_all),
+                options = groupOptions(sleep),
+                onPick = { onGroup(group.id, it) },
+            )
+        }
+        rows.forEachIndexed { i, row ->
+            if (i > 0) HorizontalDivider()
+            ActivityLine(row, state.existingTrackers, state.sleepAvailable, onChoice)
         }
     }
 }
@@ -282,14 +435,15 @@ private fun ActivityLine(
     sleepAvailable: Boolean,
     onChoice: (Long, ActivityChoice) -> Unit,
 ) {
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
+            Column(Modifier.weight(1f).testTag("daylio-activity-${row.tagId}")) {
                 Text(row.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     pluralStringResource(Res.plurals.daylio_entries, row.uses, row.uses) +
                         if (row.archived) " · " + stringResource(Res.string.daylio_archived_in_daylio) else "",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             val hours = if (sleepAvailable) sleepHours(row.name) else null
@@ -297,23 +451,20 @@ private fun ActivityLine(
                 label = choiceLabel(row.choice, trackers),
                 options = rowOptions(trackers, hours),
                 onPick = { onChoice(row.tagId, it) },
+                modifier = Modifier.testTag("daylio-choice-${row.tagId}"),
             )
         }
         val clash = row.clashLabel
         if (clash != null && row.choice == ActivityChoice.NewTracker) {
-            Text(
-                stringResource(Res.string.daylio_same_name, clash),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
+            StatusLine(StatusKind.Attention, stringResource(Res.string.daylio_same_name, clash), Modifier.testTag("daylio-same-name-${row.tagId}"))
         }
     }
 }
 
 @Composable
-private fun ChoiceMenu(label: String, options: List<Pair<String, ActivityChoice>>, onPick: (ActivityChoice) -> Unit) {
+private fun ChoiceMenu(label: String, options: List<Pair<String, ActivityChoice>>, onPick: (ActivityChoice) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier.widthIn(max = MenuMaxWidth)) {
         OutlinedButton(onClick = { open = true }) {
             Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Icon(LatticeIcons.ExpandMore, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
@@ -324,6 +475,11 @@ private fun ChoiceMenu(label: String, options: List<Pair<String, ActivityChoice>
             }
         }
     }
+}
+
+@Composable
+private fun Muted(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun hoursText(h: Double): String = if (h % 1.0 == 0.0) h.toLong().toString() else h.toString()

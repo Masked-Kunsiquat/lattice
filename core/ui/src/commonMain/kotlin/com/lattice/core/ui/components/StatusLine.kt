@@ -3,6 +3,7 @@ package com.lattice.core.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -11,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -33,19 +36,18 @@ enum class StatusKind { Good, Working, Attention, Problem }
  */
 @Composable
 fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
-    val tones = LocalStatusColors.current
-    val colour = when (kind) {
-        StatusKind.Good -> tones.good
-        StatusKind.Working -> tones.working
-        StatusKind.Attention -> tones.attention
-        StatusKind.Problem -> MaterialTheme.colorScheme.error
-    }
+    val colour = kind.colour()
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
+        val style = MaterialTheme.typography.bodyMedium
         val tag = Modifier.testTag("status-icon-${kind.name.lowercase()}")
+        // The icon sits on the first line, centred in a box one line tall, so a wrapped line keeps it
+        // beside its first words instead of halfway down the text (at any font scale).
+        // Through px: TextUnit.toDp() is restricted to Compose's own library (lint RestrictedApi).
+        Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toPx().toDp() }), contentAlignment = Alignment.Center) {
         when (kind) {
             StatusKind.Working -> Box(tag.size(IconSize), contentAlignment = Alignment.Center) {
                 // Its progress semantics would be read beside the words; the words already say it's working.
@@ -67,7 +69,20 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
                 modifier = tag.size(IconSize),
             )
         }
-        Text(text, color = colour, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+        Text(text, color = colour, style = style, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** This kind's colour: the fixed `StatusColors` tone, or the scheme's `error` for a problem. */
+@Composable
+fun StatusKind.colour(): Color {
+    val tones = LocalStatusColors.current
+    return when (this) {
+        StatusKind.Good -> tones.good
+        StatusKind.Working -> tones.working
+        StatusKind.Attention -> tones.attention
+        StatusKind.Problem -> MaterialTheme.colorScheme.error
     }
 }
 

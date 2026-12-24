@@ -16,7 +16,6 @@
     <string name="settings_suggestions_summary">Detail suggestions from entries, on this phone</string>
     <string name="settings_labels_categories">Labels &amp; categories</string>
     <string name="settings_labels_categories_summary">Relationship labels and detail categories</string>
-    <string name="settings_data">Data</string>
     <string name="settings_backups_stopped">Backups stopped</string>
     <string name="settings_data_summary">Export or import everything</string>
     <string name="licences_title">Open-source licences</string>
@@ -104,7 +103,8 @@
     <string name="tracker_unit">Unit (optional)</string>
     <string name="tracker_on_board_switch">On board</string>
     <string name="save">Save</string>
-    <string name="data_auto_backup_explainer">Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 lattice-backup files there. It never touches other files. Backups are not encrypted.</string>
+    <string name="data_auto_backup_explainer">Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 lattice-backup files there. It never touches other files.</string>
+    <string name="data_auto_backup_not_encrypted">Backups are not encrypted.</string>
     <string name="data_folder">Folder: %1$s</string>
     <string name="data_last_backup">Last backup: %1$s</string>
     <string name="data_last_backup_none">none yet</string>
@@ -116,8 +116,11 @@
     <string name="data_import">Import</string>
     <string name="data_import_explainer">Replaces everything in Lattice with the contents of a Lattice export file (a .zip). You'll be asked to confirm first.</string>
     <string name="data_import_button">Import from file</string>
+    <string name="data_restore">Restore a Lattice backup</string>
     <string name="data_daylio_explainer">Adds the history from a Daylio backup (.daylio) to your journal. Nothing here is replaced.</string>
     <string name="data_daylio_button">Import from Daylio</string>
+    <string name="data_from_daylio">From Daylio</string>
+    <string name="data_dismiss">Dismiss</string>
     <string name="data_auto_backup">Automatic backup folder</string>
     <string name="data_auto_backup_load_error">Couldn't read the automatic backup settings.</string>
     <string name="data_choose_folder">Choose backup folder</string>
@@ -178,6 +181,14 @@
     <string name="daylio_place">Place</string>
     <string name="daylio_context">Context</string>
     <string name="daylio_sleep_hours">Sleep hours</string>
+    <string name="daylio_step_file">File</string>
+    <string name="daylio_step_match">Match</string>
+    <string name="daylio_step_import">Import</string>
+    <string name="daylio_step_of">Step %1$d of %2$d</string>
+    <plurals name="daylio_import_entries">
+        <item quantity="one">Import %1$d entry</item>
+        <item quantity="other">Import %1$d entries</item>
+    </plurals>
     <!-- Data screen messages (#110) -->
     <plurals name="data_photos_left_out">
         <item quantity="one">%1$d photo couldn't be included</item>
@@ -197,6 +208,7 @@
     <string name="data_backup_stopped">Automatic backups have stopped. Last backup: %1$s.</string>
     <string name="data_backup_none_yet">No automatic backup yet.</string>
     <string name="data_backup_last_try">%1$s The last try failed on %2$s.</string>
+    <string name="data_backup_failed_since">Last backup: %1$s. The last try failed on %2$s.</string>
     <string name="data_photo_recovery_pending">Some photos are still being restored. Restart Lattice to try again.</string>
     <string name="data_import_complete">Import complete</string>
     <string name="data_import_photos_pending">Some photos are still being restored; Lattice will try again when it restarts.</string>

@@ -1,0 +1,294 @@
+package com.lattice.features.settings
+
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.lattice.core.ui.components.StatusKind
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/** Backup and restore (#171): cards, results in place, the status line, and the held Back. */
+@OptIn(ExperimentalTestApi::class)
+class DataContentTest {
+    private val calls = mutableListOf<String>()
+    private var unhandledBacks = 0
+    private val back = DirectNavigationEventInput()
+    private val dispatcher = NavigationEventDispatcher(onBackCompletedFallback = { unhandledBacks++ }).apply { addInput(back) }
+    private val backOwner = object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = dispatcher
+    }
+
+    private val actions = DataActions(
+        onExport = { calls += "export" },
+        onImport = { calls += "import" },
+        onChooseFolder = { calls += "folder" },
+        onTurnOff = { calls += "off" },
+        onRetryLoad = { calls += "retry" },
+        onDismissMessage = { calls += "dismiss" },
+        onConfirmImport = { calls += "confirm" },
+        onCancelImport = { calls += "cancel" },
+        onImportCompleted = { calls += "restart" },
+        onBack = { calls += "back" },
+    )
+
+    private val folder = "content://tree/primary%3ADownload%2FLattice"
+    private val last = Instant.parse("2026-12-21T09:00:00Z")
+
+    private fun ComposeUiTest.show(
+        initial: DataUiState = DataUiState(),
+        auto: AutoBackupUiState = AutoBackupUiState(),
+        available: Boolean = true,
+        daylio: Boolean = true,
+        fontScale: Float? = null,
+    ): (DataUiState) -> Unit {
+        var state by mutableStateOf(initial)
+        setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides backOwner,
+                LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale),
+            ) {
+                LatticeTheme {
+                    Box(if (fontScale == null) Modifier else Modifier.width(360.dp)) {
+                        DataContent(state, auto, available, actions, onDaylioImport = if (daylio) ({ calls += "daylio" }) else null)
+                    }
+                }
+            }
+        }
+        return { state = it }
+    }
+
+    private fun ComposeUiTest.inside(tag: String, text: String) =
+        onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+
+    private fun ComposeUiTest.iconInside(tag: String, kind: String) =
+        onNode(hasTestTag("status-icon-$kind") and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+
+    private fun message(text: String, card: DataCard, kind: StatusKind) = DataMessage(UiText.Raw(text), card, kind)
+
+    @Test fun eachResultShowsInItsCardWithItsKind() = runComposeUiTest {
+        val set = show()
+        for ((card, kind) in listOf(
+            DataCard.Export to StatusKind.Good,
+            DataCard.Export to StatusKind.Attention,
+            DataCard.Export to StatusKind.Problem,
+            DataCard.Import to StatusKind.Problem,
+        )) {
+            set(DataUiState(message = message("Result ${card.name} ${kind.name}", card, kind)))
+            val here = "data-result-${card.name.lowercase()}"
+            val other = "data-result-${if (card == DataCard.Export) "import" else "export"}"
+            inside(here, "Result ${card.name} ${kind.name}").assertExists()
+            // Read out when it appears (feature review on #184).
+            onNodeWithTag(here).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            iconInside(here, kind.name.lowercase()).assertExists()
+            onNodeWithTag(other).assertDoesNotExist()
+        }
+    }
+
+    @Test fun dismissClearsTheResult() = runComposeUiTest {
+        show(DataUiState(message = message("Export saved.", DataCard.Export, StatusKind.Good)))
+        onNodeWithContentDescription("Dismiss").performScrollTo().performClick()
+        assertEquals(listOf("dismiss"), calls)
+    }
+
+    @Test fun theBarSitsInTheWorkingCard() = runComposeUiTest {
+        val set = show(DataUiState(working = DataCard.Export))
+        onNodeWithTag("data-working-export").assertExists()
+        onNodeWithTag("data-working-import").assertDoesNotExist()
+        set(DataUiState(working = DataCard.Import))
+        onNodeWithTag("data-working-import").assertExists()
+        onNodeWithTag("data-working-export").assertDoesNotExist()
+        set(DataUiState())
+        onNodeWithTag("data-working-import").assertDoesNotExist()
+    }
+
+    @Test fun theAutoBackupStatusPerState() {
+        val cases = listOf(
+            AutoBackupUiState(folderLost = true) to ("problem" to "Backup folder no longer available — choose it again"),
+            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00", stoppedMessage = UiText.Raw("Automatic backups have stopped.")) to
+                ("problem" to "Automatic backups have stopped."),
+            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00", recentFailure = last, recentFailureText = "2026-12-22") to
+                ("attention" to "Last backup: 2026-12-21 09:00. The last try failed on 2026-12-22."),
+            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00", photosLeftOut = 3) to
+                ("attention" to "Last backup: 2026-12-21 09:00 · 3 photos couldn't be included"),
+            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00") to ("good" to "Last backup: 2026-12-21 09:00"),
+            AutoBackupUiState(folderUri = folder) to (null to "Last backup: none yet"),
+        )
+        for ((auto, expected) in cases) {
+            runComposeUiTest {
+                show(auto = auto)
+                val (kind, text) = expected
+                inside("auto-backup-status", text).assertExists()
+                for (k in listOf("good", "working", "attention", "problem")) {
+                    val icon = iconInside("auto-backup-status", k)
+                    if (k == kind) icon.assertExists() else icon.assertDoesNotExist()
+                }
+                if (auto.stoppedMessage != null) inside("auto-backup-stopped", text).assertExists()
+                else onNodeWithTag("auto-backup-stopped").assertDoesNotExist()
+            }
+        }
+        // No folder: nothing beyond the explainer and "Choose backup folder".
+        runComposeUiTest {
+            show()
+            onNodeWithTag("auto-backup-status", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithText("Choose backup folder").assertExists()
+            onNodeWithText("Turn off automatic backup").assertDoesNotExist()
+        }
+    }
+
+    @Test fun aFolderShowsItsNameAndBothButtons() = runComposeUiTest {
+        show(auto = AutoBackupUiState(folderUri = folder))
+        onNodeWithText("Folder: Download/Lattice").assertExists()
+        onNodeWithText("Change backup folder").performClick()
+        onNodeWithText("Turn off automatic backup").performClick()
+        assertEquals(listOf("folder", "off"), calls)
+    }
+
+    @Test fun theNotEncryptedLineIsAttention() = runComposeUiTest {
+        show()
+        onNodeWithText("Backups are not encrypted.").assertExists()
+        onNodeWithText(
+            "Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 lattice-backup files there. It never touches other files.",
+        ).assertExists()
+        // The export's warning and the backups' one: both amber, nothing red.
+        assertEquals(2, onAllNodes(hasTestTag("status-icon-attention"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        onNode(hasTestTag("status-icon-problem"), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun aFolderErrorIsAProblem() = runComposeUiTest {
+        show(auto = AutoBackupUiState(error = UiText.Raw("Could not use that folder: no permission.")))
+        onNodeWithText("Could not use that folder: no permission.").assertExists()
+        onNode(hasTestTag("status-icon-problem"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theLoadErrorShowsRetry() = runComposeUiTest {
+        show(auto = AutoBackupUiState(loadError = true))
+        onNodeWithTag("auto-backup-load-error", useUnmergedTree = true).assertExists()
+        onNodeWithText("Choose backup folder").assertDoesNotExist()
+        onNodeWithText("Retry").performClick()
+        assertEquals(listOf("retry"), calls)
+    }
+
+    @Test fun thePhotoRecoveryCardOnlyWithItsMessage() = runComposeUiTest {
+        val set = show()
+        onNodeWithTag("data-photo-recovery").assertDoesNotExist()
+        set(DataUiState(photoRecoveryMessage = UiText.Raw("Some photos are still being restored. Restart Lattice to try again.")))
+        inside("data-photo-recovery", "Some photos are still being restored. Restart Lattice to try again.").assertExists()
+        iconInside("data-photo-recovery", "attention").assertExists()
+    }
+
+    @Test fun unavailableDisablesEveryAction() = runComposeUiTest {
+        show(available = false)
+        onNodeWithTag("data-unavailable").assertExists()
+        onNodeWithText("Export and import are not available on this device.").assertExists()
+        onNodeWithText("Export to file").assertIsNotEnabled()
+        onNodeWithText("Import from file").assertIsNotEnabled()
+        onNodeWithText("Choose backup folder").assertIsNotEnabled()
+        onNodeWithText("From Daylio").assertDoesNotExist()
+        onNodeWithText("Import from Daylio").assertDoesNotExist()
+    }
+
+    @Test fun theCardsAndTheirButtons() = runComposeUiTest {
+        show()
+        onNodeWithTag("data-unavailable").assertDoesNotExist()
+        for (title in listOf("Backup & restore", "Automatic backup folder", "Export", "Restore a Lattice backup", "From Daylio")) {
+            onNodeWithText(title).assertExists()
+        }
+        onNodeWithText("Export to file").performClick()
+        onNodeWithText("Import from file").performScrollTo().performClick()
+        onNodeWithText("Import from Daylio").performScrollTo().performClick()
+        assertEquals(listOf("export", "import", "daylio"), calls)
+    }
+
+    @Test fun noDaylioCardWithoutItsImport() = runComposeUiTest {
+        show(daylio = false)
+        onNodeWithText("From Daylio").assertDoesNotExist()
+    }
+
+    @Test fun busyOrImportedDisablesTheFileButtons() = runComposeUiTest {
+        val set = show(DataUiState(working = DataCard.Export))
+        for (button in listOf("Export to file", "Import from file", "Import from Daylio")) onNodeWithText(button).assertIsNotEnabled()
+        onNodeWithText("Choose backup folder").assertIsEnabled()
+        set(DataUiState(imported = true))
+        for (button in listOf("Export to file", "Import from file", "Import from Daylio")) onNodeWithText(button).assertIsNotEnabled()
+    }
+
+    @Test fun theReplaceConfirmShowsTheCountsAndWarnings() = runComposeUiTest {
+        show(DataUiState(pendingImport = ImportPreview(entries = 3, people = 1, trackers = 12, photosRemoved = 2)))
+        onNodeWithText("Replace everything?").assertExists()
+        onNodeWithText("Replace everything with: 3 entries, 1 person, 12 trackers?", substring = true).assertExists()
+        onNodeWithText("Everything in Lattice now is deleted and cannot be recovered.", substring = true).assertExists()
+        onNodeWithText("This backup has no photos: your 2 photos will be removed.", substring = true).assertExists()
+        onNodeWithTag("confirm-cancel").performClick()
+        onNodeWithTag("confirm-delete").performClick()
+        assertEquals(listOf("cancel", "confirm"), calls)
+    }
+
+    @Test fun systemBackIsHeldWhileAnImportIsWritten() = runComposeUiTest {
+        val set = show(DataUiState(working = DataCard.Import, committing = true))
+        runOnIdle { back.backCompleted() }
+        assertEquals(0, unhandledBacks)
+        onNodeWithContentDescription("Back").assertIsNotEnabled()
+
+        set(DataUiState(imported = true))
+        runOnIdle { back.backCompleted() }
+        assertEquals(0, unhandledBacks)
+        onNodeWithText("Import complete").assertExists()
+        onNodeWithText("Lattice will restart to load the imported data.").assertExists()
+        onNodeWithText("Restart").performClick()
+        assertEquals(listOf("restart"), calls)
+
+        set(DataUiState(imported = true, importPhotosPending = true))
+        onNodeWithText("Some photos are still being restored; Lattice will try again when it restarts.").assertExists()
+
+        set(DataUiState())
+        runOnIdle { back.backCompleted() }
+        assertEquals(1, unhandledBacks)
+    }
+
+    @Test fun theDismissKeepsItsWidthWithLargeText() = runComposeUiTest {
+        show(
+            DataUiState(message = message("Import failed: the database could not be written to, so nothing changed at all. Nothing was changed.", DataCard.Import, StatusKind.Problem)),
+            fontScale = 2f,
+        )
+        onNodeWithTag("data-dismiss").performScrollTo()
+        val dismiss = onNodeWithTag("data-dismiss").getBoundsInRoot()
+        val root = onRoot().getBoundsInRoot()
+        assertTrue(dismiss.right - dismiss.left > 24.dp, "dismiss width ${dismiss.right - dismiss.left}")
+        assertTrue(dismiss.right <= root.right, "dismiss ends at ${dismiss.right}, root at ${root.right}")
+    }
+}

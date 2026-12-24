@@ -14,7 +14,8 @@ class HighlightTest {
     /** Each match looks only at the tokens near it: a long entry of tokens all matching stays quick. */
     @Test fun manyTokensHighlightQuickly() {
         val raw = "#w ".repeat(100_000)
-        val took = TimeSource.Monotonic.measureTime { highlightRendered(raw, "w", emptyMap()) }
+        // The best of three: one slow spell on a shared CI runner is not the code getting slower.
+        val took = (1..3).minOf { TimeSource.Monotonic.measureTime { highlightRendered(raw, "w", emptyMap()) } }
         assertTrue(took < 2.seconds, "took $took")
     }
 

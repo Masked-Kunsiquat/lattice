@@ -75,8 +75,7 @@ class DaylioImporter internal constructor(
         DaylioSummary(
             entries = backup.document.dayEntries.size,
             photos = used.filter { it.kind == AssetKind.IMAGE }.sumOf { uses[it.id] ?: 0 },
-            // Per zip member: saveOtherAttachments writes each member once.
-            others = used.filter { it.kind == AssetKind.OTHER }.distinctBy { it.path }.size,
+            others = otherAttachmentCount(backup),
         )
     }
 

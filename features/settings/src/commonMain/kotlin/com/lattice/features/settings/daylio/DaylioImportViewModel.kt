@@ -34,6 +34,7 @@ import com.lattice.core.data.daylio.DaylioTagGroup
 import com.lattice.core.data.daylio.OpenFile
 import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.core.data.daylio.defaultRows
+import com.lattice.core.data.daylio.otherAttachmentCount
 import com.lattice.core.data.daylio.readDaylio
 import com.lattice.core.data.daylio.saveOtherAttachments
 import com.lattice.core.data.daylio.sleepHours
@@ -83,8 +84,30 @@ sealed interface DaylioImportState {
         val message: UiText get() = doneMessage(report)
     }
 
-    data class Failed(val message: UiText) : DaylioImportState
+    /**
+     * The file was refused. [others] is set only when it was refused as already imported and still
+     * holds other attachments, which can be saved from it alone (#102); [savingOthers] while they
+     * are copied, then [othersResult].
+     */
+    data class Failed(
+        val message: UiText,
+        val others: Int = 0,
+        val savingOthers: Boolean = false,
+        val othersResult: OthersResult? = null,
+    ) : DaylioImportState
 }
+
+/** What saving a refused backup's other attachments came to: [saved] false is a failure. */
+data class OthersResult(val text: UiText, val saved: Boolean)
+
+/**
+ * Back stays on the screen while an import runs and once it is written (the app must restart), and
+ * while a refused backup's other attachments are copied (leaving would stop the copy half done).
+ */
+val DaylioImportState.holdsBack: Boolean
+    get() = this is DaylioImportState.Importing || this is DaylioImportState.SavingAttachments ||
+        this is DaylioImportState.Attachments || this is DaylioImportState.Done ||
+        (this is DaylioImportState.Failed && savingOthers)
 
 /** The confirm dialog's question. */
 fun confirmQuestion(s: DaylioSummary): UiText {
@@ -115,7 +138,10 @@ fun doneMessage(r: DaylioImportReport): UiText {
 internal fun importFailed(mapping: DaylioImportState.Mapping, error: Throwable): DaylioImportState {
     val problem = error.daylioProblem()
     val message = error.userMessage(uiText(Res.string.daylio_import_failed))
-    return if (problem?.aboutTheFile == true) DaylioImportState.Failed(message) else mapping.copy(error = message)
+    // A duplicate the importer only caught now (the journal changed since the check) still offers
+    // the backup's other attachments, as one refused at pick time does (feature review on #184).
+    val others = if (problem == DaylioProblem.ALREADY_IMPORTED) mapping.summary.others else 0
+    return if (problem?.aboutTheFile == true) DaylioImportState.Failed(message, others) else mapping.copy(error = message)
 }
 
 /**
@@ -139,6 +165,9 @@ class DaylioImportViewModel(
     fun onFilePicked(open: OpenFile) {
         val zip = zip ?: return
         if (_state.value is DaylioImportState.Importing) return
+        if ((_state.value as? DaylioImportState.Failed)?.savingOthers == true) return
+        backup = null
+        this.open = null
         _state.value = DaylioImportState.Reading
         viewModelScope.launch {
             _state.value = try {
@@ -159,7 +188,7 @@ class DaylioImportViewModel(
                                 .sortedBy { it.archived },
                         )
                     }
-                    is DataResult.Error -> DaylioImportState.Failed(summary.throwable.userMessage(uiText(Res.string.daylio_read_failed)))
+                    is DataResult.Error -> refused(read, open, summary.throwable)
                     DataResult.Loading -> error("summarize returned Loading")
                 }
             } catch (e: CancellationException) {
@@ -170,6 +199,20 @@ class DaylioImportViewModel(
                 DaylioImportState.Failed(e.userMessage(uiText(Res.string.daylio_read_failed)))
             }
         }
+    }
+
+    /**
+     * The file was refused at the summary. One already in the journal still offers its other
+     * attachments (#102): the backup and its opener are kept for [saveRefusedAttachments].
+     */
+    private fun refused(read: DaylioBackup, open: OpenFile, error: Throwable): DaylioImportState.Failed {
+        val message = error.userMessage(uiText(Res.string.daylio_read_failed))
+        val others = if (error.daylioProblem() == DaylioProblem.ALREADY_IMPORTED) otherAttachmentCount(read) else 0
+        if (others > 0) {
+            backup = read
+            this.open = open
+        }
+        return DaylioImportState.Failed(message, others = others)
     }
 
     /** Sets one activity's choice. Sleep hours apply only to an hour-range name, and only when the Sleep tracker exists. */
@@ -234,12 +277,31 @@ class DaylioImportViewModel(
             val message = when (val saved = saveOtherAttachments(backup, open, zip, create)) {
                 is DataResult.Success -> uiText(Res.string.daylio_attachments_saved, uiPlural(Res.plurals.daylio_other_attachments, saved.data, saved.data))
                 // The import is already written: never reuse the import's "nothing was added" text here.
-                is DataResult.Error -> (saved.throwable as? AppError.ValidationError)
-                    ?.let { uiText(Res.string.daylio_attachments_failed_reason, it.userMessage(uiText(Res.string.daylio_attachments_failed))) }
-                    ?: uiText(Res.string.daylio_attachments_failed)
+                is DataResult.Error -> saved.throwable.attachmentsFailed()
                 DataResult.Loading -> null
             }
             _state.value = DaylioImportState.Done(current.report, message)
+        }
+    }
+
+    /**
+     * Saves the other attachments of a backup refused as already imported, through [create] (a
+     * folder the owner picked). Writes nothing to the journal; the screen stays on the refusal.
+     */
+    fun saveRefusedAttachments(create: CreateFile) {
+        val current = _state.value as? DaylioImportState.Failed ?: return
+        if (current.others == 0 || current.savingOthers) return
+        val backup = backup ?: return
+        val open = open ?: return
+        val zip = zip ?: return
+        _state.value = current.copy(savingOthers = true, othersResult = null)
+        viewModelScope.launch {
+            val result = when (val saved = saveOtherAttachments(backup, open, zip, create)) {
+                is DataResult.Success -> OthersResult(uiText(Res.string.daylio_attachments_saved, uiPlural(Res.plurals.daylio_other_attachments, saved.data, saved.data)), saved = true)
+                is DataResult.Error -> OthersResult(saved.throwable.attachmentsFailed(), saved = false)
+                DataResult.Loading -> null
+            }
+            _state.value = current.copy(savingOthers = false, othersResult = result)
         }
     }
 
@@ -248,11 +310,21 @@ class DaylioImportViewModel(
         _state.value = DaylioImportState.Done(current.report)
     }
 
-    /** Back to the start after a failure. */
+    /** Back to the start after a failure (not while a refused backup's attachments are being saved). */
     fun reset() {
-        if (_state.value is DaylioImportState.Failed) _state.value = DaylioImportState.Idle
+        val failed = _state.value as? DaylioImportState.Failed ?: return
+        if (failed.savingOthers) return
+        backup = null
+        open = null
+        _state.value = DaylioImportState.Idle
     }
 }
+
+/** Why the other attachments couldn't be saved; never the import's "nothing was added" text. */
+private fun Throwable.attachmentsFailed(): UiText =
+    (this as? AppError.ValidationError)
+        ?.let { uiText(Res.string.daylio_attachments_failed_reason, it.userMessage(uiText(Res.string.daylio_attachments_failed))) }
+        ?: uiText(Res.string.daylio_attachments_failed)
 
 /** The Daylio refusal anywhere in this error's cause chain (#118), or null. */
 private fun Throwable.daylioProblem(): DaylioProblem? =

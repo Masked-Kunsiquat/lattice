@@ -131,4 +131,30 @@ class DaylioAttachmentsTest {
         val result = saveOtherAttachments(backup, openBytes(zip(doc)), walker, recorder(LinkedHashMap()))
         assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED), (result as com.lattice.core.data.util.DataResult.Error).throwable)
     }
+    /** #102: what saveOtherAttachments would write, counted without the journal. */
+    @Test
+    fun otherAttachmentsAreCountedPerMember() = runTest {
+        val doc = document(
+            entries = listOf(
+                entry(1, 1_650_000_000_000L, assets = listOf(1, 2)),
+                entry(2, 1_650_100_000_000L, assets = listOf(3, 4)),
+            ),
+            assets = listOf(
+                DaylioAssetRow(1, checksum('a'), 1), // a photo
+                DaylioAssetRow(2, checksum('m'), 2), // two rows, one member
+                DaylioAssetRow(3, checksum('m'), 2),
+                DaylioAssetRow(4, checksum('v'), 2),
+                DaylioAssetRow(5, checksum('u'), 2), // no entry uses it
+            ),
+        )
+        val members = mapOf(
+            "p/${checksum('a')}" to JPEG,
+            "a/${checksum('m')}" to ftyp("M4A "),
+            "v/${checksum('v')}" to ftyp("isom"),
+            "u/${checksum('u')}" to ftyp("M4A "),
+        )
+        assertEquals(2, otherAttachmentCount(readDaylio(openBytes(zip(doc, members)), walker)))
+        val photosOnly = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
+        assertEquals(0, otherAttachmentCount(readDaylio(openBytes(zip(photosOnly, mapOf("p/${checksum('a')}" to JPEG))), walker)))
+    }
 }

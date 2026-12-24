@@ -1,17 +1,13 @@
 package com.lattice.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedCard
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.StatusKind
-import com.lattice.core.ui.components.StatusLine
+import com.lattice.core.ui.components.StatusCard
 import com.lattice.core.ui.text.formatShortDate
-import com.lattice.core.ui.theme.LocalStatusColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.resources.reminders_checkin_note
 import com.lattice.features.settings.resources.reminders_digest_note
@@ -185,19 +181,8 @@ fun RemindersContent(
 /** Shown only while a reminder is on and the system blocks Lattice's notifications. */
 @Composable
 private fun NotificationsOffBanner(onOpenSettings: () -> Unit) {
-    OutlinedCard(
-        modifier = Modifier.fillMaxWidth().testTag("notifications-off"),
-        border = BorderStroke(1.dp, LocalStatusColors.current.attention),
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.tight, top = Spacing.tight, bottom = Spacing.tight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.item),
-        ) {
-            StatusLine(StatusKind.Attention, stringResource(Res.string.reminders_notifications_off), Modifier.weight(1f))
-            TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.reminders_open_settings)) }
-        }
+    StatusCard(StatusKind.Attention, stringResource(Res.string.reminders_notifications_off), Modifier.testTag("notifications-off")) {
+        TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.reminders_open_settings)) }
     }
 }
 
