@@ -123,14 +123,14 @@ class MoodFaceTest {
             val (flat, done) = render(64, dark = true, styles = listOf(style), progressSteps = listOf(0f, 1f))
             // Good's mouth is a plain curve (no tongue), so only the path itself can change it; great adds an open mouth.
             for (face in listOf(Face.GOOD, Face.GREAT)) {
-            val a = flat.getValue(tag(style, face)).toPixelMap()
-            val b = done.getValue(tag(style, face)).toPixelMap()
-            // Above the middle (the eyes) the two match; below it (the mouth) they differ.
-            var upperDiffers = 0
-            var lowerDiffers = 0
-            for (x in 0 until 64) for (y in 0 until 64) if (a[x, y] != b[x, y]) if (y < 32) upperDiffers++ else lowerDiffers++
-            assertEquals(0, upperDiffers, "$style: the eyes moved with progress")
-            assertTrue(lowerDiffers > 40, "$style $face: the mouth did not open ($lowerDiffers pixels)")
+                val a = flat.getValue(tag(style, face)).toPixelMap()
+                val b = done.getValue(tag(style, face)).toPixelMap()
+                // Above the middle (the eyes) the two match; below it (the mouth) they differ.
+                var upperDiffers = 0
+                var lowerDiffers = 0
+                for (x in 0 until 64) for (y in 0 until 64) if (a[x, y] != b[x, y]) if (y < 32) upperDiffers++ else lowerDiffers++
+                assertEquals(0, upperDiffers, "$style: the eyes moved with progress")
+                assertTrue(lowerDiffers > 40, "$style $face: the mouth did not open ($lowerDiffers pixels)")
             }
         }
     }
