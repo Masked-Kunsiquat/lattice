@@ -108,6 +108,27 @@ class MoodFaceTest {
         }
     }
 
+    /** CodeRabbit on #188: a see-through inside lost its contrast on the selected face's highlight. */
+    @Test fun theInsideOfAFaceIgnoresWhatIsBehindIt() = runComposeUiTest {
+        val hosts = listOf(Color.Black, Color.White, Color(0xFFF59E0B))
+        setContent {
+            LatticeTheme(darkTheme = true, dynamicColor = false) {
+                Column {
+                    hosts.forEachIndexed { i, host ->
+                        Row {
+                            for (style in drawn) Box(Modifier.testTag("$style-$i").background(host)) { MoodFace(Face.MEH, 50.dp, style = style) }
+                        }
+                    }
+                }
+            }
+        }
+        for (style in drawn) {
+            // Between the eyes and the mouth: only the face's inside.
+            val inside = hosts.indices.map { onNodeWithTag("$style-$it").captureToImage().toPixelMap()[25, 27] }
+            assertEquals(1, inside.toSet().size, "$style lets its host show through: $inside")
+        }
+    }
+
     @Test fun facesOfAStyleDiffer() {
         val images = render(64, dark = true).single()
         for (style in drawn) {

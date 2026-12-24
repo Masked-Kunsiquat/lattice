@@ -6,20 +6,26 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.lattice.core.data.mood.MoodFaceStyle
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.IOException
 
 class AppearanceStoreTest {
     @get:Rule val folder = TemporaryFolder()
@@ -48,6 +54,23 @@ class AppearanceStoreTest {
         val data = dataStore()
         data.edit { it[stringPreferencesKey("mood_faces")] = "SPARKLE" }
         assertEquals(MoodFaceStyle.SHAPES, AppearanceStore(data).moodFaces.first())
+    }
+
+    /** CodeRabbit on #188: a collector already running must see a choice saved after the file can be read again. */
+    @Test fun aCollectorRecoversFromAFailedRead() = runBlocking {
+        val good = dataStore()
+        var failures = 2
+        val flaky = object : DataStore<Preferences> by good {
+            override val data: Flow<Preferences> = flow {
+                if (failures-- > 0) throw IOException("unreadable for a moment")
+                emitAll(good.data)
+            }
+        }
+        val store = AppearanceStore(flaky, firstRetryMs = 1)
+        val seen = async { withTimeout(5_000) { store.moodFaces.take(2).toList() } }
+        delay(50)
+        store.setMoodFaces(MoodFaceStyle.LINE)
+        assertEquals(listOf(MoodFaceStyle.SHAPES, MoodFaceStyle.LINE), seen.await())
     }
 
     @Test fun anUnreadableFileIsShapes() = runBlocking {

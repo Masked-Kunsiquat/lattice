@@ -18,9 +18,10 @@ internal object LineFace : MoodFaceArt {
     override fun Draw(face: Face, size: Dp, progress: Float) {
         val colours = LocalMoodFaceColors.current
         val line = colours.line(face)
+        val body = colours.lineBody(face)
         Canvas(Modifier.size(size)) {
             inUnits {
-                drawCircle(line.copy(alpha = 0.16f), radius = 45f, center = Offset(50f, 50f), style = Fill)
+                drawCircle(body, radius = 45f, center = Offset(50f, 50f), style = Fill)
                 drawCircle(line, radius = 45f, center = Offset(50f, 50f), style = strokeOf(edgeWidth(5f)))
                 drawBlush(face, colours.blush, 0.55f)
                 drawEyes(face, line, 6.5f)
