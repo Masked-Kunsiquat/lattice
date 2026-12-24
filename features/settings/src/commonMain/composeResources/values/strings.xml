@@ -66,7 +66,9 @@
     <string name="reminders_open_settings">Open settings</string>
     <string name="reminders_digest">Daily digest</string>
     <string name="reminders_digest_time">Digest time</string>
-    <string name="reminders_pause">Pause the digest</string>
+    <string name="reminders_pause">Pause</string>
+    <string name="reminders_digest_note">Once a day: the dates and people to stay in touch with that are due.</string>
+    <string name="reminders_checkin_note">A nudge if you haven't checked in by then.</string>
     <string name="reminders_pause_day">1 day</string>
     <string name="reminders_pause_week">1 week</string>
     <string name="reminders_resume">Resume</string>

@@ -32,6 +32,8 @@ data class RemindersUiState(
     val digestMinute: Int = 1140,
     /** Set only while the pause is still in effect. */
     val pausedUntil: LocalDate? = null,
+    /** The day the page was last read for ("Paused until" leaves out this year); null in hand-built states. */
+    val today: LocalDate? = null,
     val checkInEnabled: Boolean = false,
     val checkInMinute: Int = 1260,
     /** A reminder is on but the system blocks Lattice's notifications. */
@@ -95,6 +97,7 @@ class RemindersViewModel(
                 digestEnabled = f.digest,
                 digestMinute = f.digestAt,
                 pausedUntil = f.paused?.takeIf { day < it },
+                today = day,
                 checkInEnabled = f.checkIn,
                 checkInMinute = f.checkInAt,
                 notificationsOff = (f.digest || f.checkIn) && ok == false,

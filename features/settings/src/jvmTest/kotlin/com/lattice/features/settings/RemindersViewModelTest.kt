@@ -46,6 +46,10 @@ class RemindersViewModelTest {
         if (granted != null) it.refreshAccess(granted)
     }
 
+    @Test fun theStateCarriesToday() {
+        assertEquals(LocalDate(2026, 12, 4), vm().state.value.today)
+    }
+
     @Test fun pauseOneWeekSetsTodayPlus7() {
         val vm = vm()
         vm.pauseDays(7)
