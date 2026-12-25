@@ -52,7 +52,8 @@ class HouseRulesTest {
                 .filter { !it.hasPrivateModifier && !it.hasInternalModifier }
                 .filter { function ->
                     val type = function.returnType?.text.orEmpty()
-                    if (function.hasSuspendModifier) !type.startsWith("DataResult<") else type.startsWith("Flow<DataResult<")
+                    val plainFlow = type.startsWith("Flow<") && !type.startsWith("Flow<DataResult<")
+                    !type.startsWith("DataResult<") && (function.hasSuspendModifier || !plainFlow)
                 }
                 .map { "${repository.name}.${it.name}: ${it.returnType?.text ?: "no type"}" }
         }
@@ -94,9 +95,21 @@ class HouseRulesTest {
         assertNone("A module uses one it may not:", broken)
     }
 
+    @Test fun theAiContractsUseNoAndroidAndNoCompose() = assertNone(
+        "core/ai stays plain Kotlin; the ML Kit code is in app:",
+        files.filter { it.place.startsWith("core/ai/") }.linesWith(Regex("""^import (android|androidx|org\.jetbrains\.compose)\.""")),
+    )
+
+    private val opensTheDatabase = setOf(
+        "MainActivity", // opens it at start, before any screen, and closes it for an import's restart
+        "DebugModules", // debug builds: the same restart after filling in the sample journal
+        "SampleData", // debug builds: refuses to fill a journal that isn't empty
+    )
+
     @Test fun onlyTheDataLayerTouchesTheDatabase() = assertNone(
         "Go through a repository:",
-        files.filterNot { it.place.startsWith("core/data/") }.linesWith(Regex("""^import com\.lattice\.core\.data\.db\.dao\.""")),
+        files.filterNot { it.place.startsWith("core/data/") || it.name in opensTheDatabase }
+            .linesWith(Regex("""^import com\.lattice\.core\.data\.db\.(dao\.|LatticeDatabase|getDatabase)""")),
     )
 
     @Test fun nothingReachesTheNetwork() = assertNone(
@@ -104,13 +117,34 @@ class HouseRulesTest {
         files.linesWith(Regex("""^import (java\.net|javax\.net|okhttp3|io\.ktor|retrofit2|android\.webkit|android\.net\.http)\.""")),
     )
 
+    /** A log call given the exception itself (as an argument or inside the text), or its message. `e::class.simpleName` is fine. */
+    private val logsTheException = Regex(
+        """\blog\.[a-z]+\([^)]|\bLog\.[a-z]+\([^)]*, *(e|it|t|throwable)\)|""" +
+            """\b[Ll]og\.[a-z]+.*(\.(message|text)\b|\$(e|it|t|throwable)\b(?!::)|\$\{([a-zA-Z.]+\.)?(e|it|t|throwable)})""",
+    )
+
     /** An exception's message can quote what was typed (a search the database refused does), so only its kind is logged. */
-    @Test fun codeThatHoldsTheJournalNeverLogsAnException() {
-        val logsTheException = Regex("""\blog\.[a-z]+\([^)]|\bLog\.[a-z]+\([^)]*, *(e|it|t|throwable)\)|\b[Ll]og\.[a-z]+.*\.(message|text)\b""")
-        assertNone(
-            "Log `e::class.simpleName`, never the exception or its message:",
-            files.filter { it.place.startsWith("features/") || it.place.startsWith("core/") }.linesWith(logsTheException),
-        )
+    @Test fun codeThatHoldsTheJournalNeverLogsAnException() = assertNone(
+        "Log `e::class.simpleName`, never the exception or its message:",
+        files.filter { it.place.startsWith("features/") || it.place.startsWith("core/") }.linesWith(logsTheException),
+    )
+
+    @Test fun theLogRuleKnowsEveryWayToLogAnException() {
+        // "§" stands for the dollar sign, which a raw string would take as its own.
+        val refused = listOf(
+            """log.e(e) { "failed" }""",
+            """Log.w(TAG, "failed", e)""",
+            """log.w { "failed: §e" }""",
+            """log.w { "failed: §{e.message}" }""",
+            """log.w { "failed: §{found.throwable}" }""",
+        ).map { it.replace('§', '$') }
+        val fine = listOf(
+            """log.w { "failed: §{e::class.simpleName}" }""",
+            """log.w { "failed: §{found.throwable::class.simpleName}" }""",
+            """log.d { "3 entries" }""",
+        ).map { it.replace('§', '$') }
+        assertEquals(emptyList(), refused.filterNot { logsTheException.containsMatchIn(it) })
+        assertEquals(emptyList(), fine.filter { logsTheException.containsMatchIn(it) })
     }
 
     /** Tables a backup leaves out on purpose. */
