@@ -5,7 +5,6 @@ import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.model.PhotoRef
-import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import kotlinx.datetime.TimeZone
@@ -70,8 +69,6 @@ data class CheckInUiState(
     val saved: Boolean = false,
     /** The save moment to show before the screen closes (#125); null after a restored save. */
     val moment: MomentUi? = null,
-    /** Non-archived people available to the check-in's shared name/handle search. */
-    val searchablePeople: List<PersonSummary> = emptyList(),
     /** A user-facing message when the last save failed; null otherwise. */
     val error: UiText? = null,
     /** The form edits a saved check-in (#162). */

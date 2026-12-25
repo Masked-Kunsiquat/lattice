@@ -3,13 +3,16 @@ package com.lattice.features.people
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.model.PeopleSort
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.components.personMatches
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,13 +41,16 @@ data class PeopleListUiState(
     val searching: Boolean = false,
     /** True when any person exists at all, whatever the search and the label filter hide. */
     val anyone: Boolean = false,
+    val sort: PeopleSort = PeopleSort.DEFAULT,
 )
 
+/** The People list's state, and the check-in's people picker's (#199), each screen with its own. */
 class PeopleListViewModel(
     private val people: PeopleRepository,
     relationships: RelationshipRepository,
     private val savedState: SavedStateHandle,
     private val clock: AppClock,
+    private val appearance: AppearanceSettings? = null,
 ) : ViewModel() {
     private val labelFilter = MutableStateFlow<Long?>(null)
     private val day = MutableStateFlow(clock.today())
@@ -53,6 +60,24 @@ class PeopleListViewModel(
 
     fun setSearch(text: String) {
         savedState[SEARCH_KEY] = text
+    }
+
+    /** A choice that could not be stored: it holds while this screen is open. */
+    private val unstoredSort = MutableStateFlow<PeopleSort?>(null)
+    private val sort = combine(unstoredSort, appearance?.peopleSort ?: flowOf(PeopleSort.DEFAULT)) { chosen, stored -> chosen ?: stored }
+
+    /** Orders the list by [sort] and remembers it. */
+    fun setSort(sort: PeopleSort) {
+        viewModelScope.launch {
+            unstoredSort.value = try {
+                appearance?.setPeopleSort(sort)
+                if (appearance == null) sort else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                sort
+            }
+        }
     }
 
     /** Reads today's date again (on resume). */
@@ -66,11 +91,11 @@ class PeopleListViewModel(
         filter?.takeIf { id -> labels.any { it.id == id } } to labels
     }
         .flatMapLatest { (filter, labels) ->
-            combine(people.people(filter), people.people(null), search, day) { shown, everyone, text, today ->
+            combine(people.people(filter), people.people(null), search, day, sort) { shown, everyone, text, today, sort ->
                 val words = searchWords(text)
                 val matching = if (words.isEmpty()) shown else shown.filter { p -> words.all { personMatches(p, it) } }
-                val (archived, active) = matching.partition { it.archived }
-                PeopleListUiState(active, archived, labels, filter, loaded = true, today = today, searching = words.isNotEmpty(), anyone = everyone.isNotEmpty())
+                val (archived, active) = sort.sort(matching).partition { it.archived }
+                PeopleListUiState(active, archived, labels, filter, loaded = true, today = today, searching = words.isNotEmpty(), anyone = everyone.isNotEmpty(), sort = sort)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PeopleListUiState(today = day.value))

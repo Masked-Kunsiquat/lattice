@@ -32,6 +32,19 @@
     <string name="people_search_placeholder">Search people</string>
     <string name="people_clear_search">Clear search</string>
     <string name="people_no_match">No one matches.</string>
+    <string name="people_sort">Sort: %1$s</string>
+    <string name="people_sort_recent">Recently seen</string>
+    <string name="people_sort_oldest">Longest ago</string>
+    <string name="people_sort_az">A–Z</string>
+    <string name="people_sort_za">Z–A</string>
+    <string name="picker_title">Who were you with?</string>
+    <string name="picker_none">No people yet.</string>
+    <string name="picker_add_named">Add “%1$s”</string>
+    <string name="picker_done">Done</string>
+    <plurals name="picker_done_count">
+        <item quantity="one">Done · %1$d person</item>
+        <item quantity="other">Done · %1$d people</item>
+    </plurals>
     <plurals name="people_today_card">
         <item quantity="one">Today · %1$d reminder</item>
         <item quantity="other">Today · %1$d reminders</item>

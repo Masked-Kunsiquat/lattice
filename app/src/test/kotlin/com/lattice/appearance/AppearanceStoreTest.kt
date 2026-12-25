@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.lattice.core.data.model.PeopleSort
 import com.lattice.core.data.mood.MoodFaceStyle
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,15 @@ class AppearanceStoreTest {
             folder.root.resolve("appearance.preferences_pb")
         }
         assertEquals(MoodFaceStyle.LINE, AppearanceStore(reopened).moodFaces.first())
+    }
+
+    @Test fun thePeopleSortIsKeptBesideTheFaces() = runBlocking {
+        val store = AppearanceStore(dataStore())
+        assertEquals(PeopleSort.RECENT, store.peopleSort.first())
+        store.setMoodFaces(MoodFaceStyle.LINE)
+        store.setPeopleSort(PeopleSort.NAME_ZA)
+        assertEquals(PeopleSort.NAME_ZA, store.peopleSort.first())
+        assertEquals(MoodFaceStyle.LINE, store.moodFaces.first())
     }
 
     @Test fun anUnknownNameIsShapes() = runBlocking {

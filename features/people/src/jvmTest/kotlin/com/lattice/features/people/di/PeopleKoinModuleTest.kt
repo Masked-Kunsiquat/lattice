@@ -7,6 +7,7 @@ import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.ReminderRepository
+import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.time.AppClock
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
@@ -24,6 +25,7 @@ class PeopleKoinModuleTest {
                 ReminderRepository::class,
                 InsightsRepository::class,
                 AppClock::class,
+                AppearanceSettings::class,
                 SavedStateHandle::class,
             ),
         )

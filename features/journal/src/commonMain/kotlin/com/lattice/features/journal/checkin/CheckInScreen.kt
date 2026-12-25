@@ -20,17 +20,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconToggleButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -55,12 +54,11 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.TrackerKind
-import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.MoodFaces
-import com.lattice.core.ui.components.PersonSuggestionRows
+import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.components.PinnedSaveBar
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.TRACKERS_SHOWN
@@ -68,11 +66,11 @@ import com.lattice.core.ui.components.TrackerTile
 import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.trackerTileDetail
 import com.lattice.core.ui.components.trackerTileLabel
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.core.ui.components.peopleMatching
 import com.lattice.features.journal.moment.MomentOverlay
 import com.lattice.core.ui.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.PhotoRow
@@ -97,11 +95,6 @@ import com.lattice.features.journal.resources.checkin_energy_optional
 import com.lattice.features.journal.resources.checkin_extras_title
 import com.lattice.features.journal.resources.checkin_form_pane
 import com.lattice.features.journal.resources.checkin_keep_editing
-import com.lattice.features.journal.resources.checkin_no_people_match
-import com.lattice.features.journal.resources.checkin_open_people
-import com.lattice.features.journal.resources.checkin_people_search
-import com.lattice.features.journal.resources.checkin_search_hint
-import com.lattice.features.journal.resources.checkin_search_prompt
 import com.lattice.features.journal.resources.checkin_someone_else
 import com.lattice.features.journal.resources.checkin_today_so_far
 import com.lattice.features.journal.resources.checkin_trackers_more
@@ -110,12 +103,12 @@ import com.lattice.features.journal.resources.checkin_who_with
 import com.lattice.features.journal.resources.contact_call
 import com.lattice.features.journal.resources.contact_in_person
 import com.lattice.features.journal.resources.contact_messages
+import com.lattice.features.journal.resources.contact_mode_description
 import com.lattice.features.journal.resources.energy_high
 import com.lattice.features.journal.resources.energy_low
 import com.lattice.features.journal.resources.energy_ok
 import com.lattice.features.journal.resources.note
 import com.lattice.features.journal.resources.save
-import com.lattice.features.journal.resources.show_done
 import com.lattice.features.journal.resources.timeline_how_are_you
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -127,19 +120,22 @@ import org.jetbrains.compose.resources.stringResource
  * restored draft also keeps its face. [onDone] runs after a save moment or a confirmed close.
  * With [entryId] it edits that check-in (#162; the view model reads the same id from the route):
  * [onEdited] runs after its save (no save moment), [onDeleted] after its delete, [onDone] on a close
- * or when it no longer exists.
+ * or when it no longer exists. [onPickPeople] opens the people picker with those marked so far; its
+ * choice comes back as [picked], taken once ([onPickedHandled]).
  */
 @Composable
 fun CheckInScreen(
     face: Face?,
     onDone: () -> Unit,
-    onOpenPeople: () -> Unit,
+    onPickPeople: (marked: List<Long>) -> Unit,
     modifier: Modifier = Modifier,
     withPerson: Long? = null,
     entryId: Long? = null,
     onEdited: (Long) -> Unit = { onDone() },
     onDeleted: (Long) -> Unit = { onDone() },
     notifications: NotificationAccess? = null,
+    picked: List<Long>? = null,
+    onPickedHandled: () -> Unit = {},
     viewModel: CheckInViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -151,6 +147,12 @@ fun CheckInScreen(
     // A person the check-in was opened with (from Today) is marked first, once; a restored draft wins.
     LaunchedEffect(withPerson) {
         if (withPerson != null) viewModel.seedWith(withPerson)
+    }
+    LaunchedEffect(picked) {
+        if (picked != null) {
+            viewModel.setPeople(picked)
+            onPickedHandled()
+        }
     }
     // Preselect the route's face once. Saved, so a recreated screen doesn't undo the user's choice.
     var appliedFace by rememberSaveable { mutableStateOf<Face?>(null) }
@@ -180,14 +182,13 @@ fun CheckInScreen(
         onResetTracker = viewModel::resetTracker,
         onTrackerValue = viewModel::setTrackerValue,
         onToggleWith = viewModel::toggleWith,
-        onPickPerson = viewModel::pickPerson,
         onMode = viewModel::setMode,
         onNote = viewModel::setNote,
         onAddPhotos = picker?.let { p -> { p.pick() } },
         onRemovePhoto = viewModel::removePhoto,
         onSave = viewModel::save,
         onClose = onDone,
-        onOpenPeople = onOpenPeople,
+        onPickPeople = onPickPeople,
         onOccurredAt = viewModel::setOccurredAt,
         onDelete = viewModel::delete,
         // Under the moment, the form is out of TalkBack's reach.
@@ -219,22 +220,19 @@ internal fun CheckInContent(
     onResetTracker: (Long) -> Unit,
     onTrackerValue: (Long, Double?) -> Unit,
     onToggleWith: (Long) -> Unit,
-    onPickPerson: (Long) -> Unit,
     onMode: (Long, ContactMode?) -> Unit,
     onNote: (String) -> Unit,
     onAddPhotos: (() -> Unit)?,
     onRemovePhoto: (String) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
-    onOpenPeople: () -> Unit,
+    onPickPeople: (marked: List<Long>) -> Unit,
     modifier: Modifier = Modifier,
     onOccurredAt: (Instant) -> Unit = {},
     onDelete: () -> Unit = {},
 ) {
     var showDiscard by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var showPeopleSearch by rememberSaveable { mutableStateOf(false) }
-    var searchText by rememberSaveable { mutableStateOf("") }
     var trackersExpanded by rememberSaveable { mutableStateOf(false) }
     var valueTrackerOpen by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -302,7 +300,7 @@ internal fun CheckInContent(
                     onNote = onNote,
                     onAddPhotos = onAddPhotos,
                     onRemovePhoto = onRemovePhoto,
-                    onOpenSearch = { showPeopleSearch = true; searchText = "" },
+                    onPickPeople = { onPickPeople(state.people.filter { it.selected }.map { it.id }) },
                     trackersExpanded = trackersExpanded,
                     onToggleTrackersExpanded = { trackersExpanded = !trackersExpanded },
                     valueTrackerOpen = valueTrackerOpen,
@@ -355,20 +353,6 @@ internal fun CheckInContent(
         )
     }
 
-    if (showPeopleSearch) {
-        PeopleSearchDialog(
-            people = state.searchablePeople,
-            query = searchText,
-            onQueryChange = { searchText = it },
-            onPick = { person ->
-                // The view model marks them (keeping an existing mark) and keeps them on the chips.
-                onPickPerson(person.id)
-                showPeopleSearch = false
-            },
-            onOpenPeople = { showPeopleSearch = false; onOpenPeople() },
-            onDismiss = { showPeopleSearch = false },
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -385,7 +369,7 @@ private fun CheckInForm(
     onNote: (String) -> Unit,
     onAddPhotos: (() -> Unit)?,
     onRemovePhoto: (String) -> Unit,
-    onOpenSearch: () -> Unit,
+    onPickPeople: () -> Unit,
     trackersExpanded: Boolean,
     onToggleTrackersExpanded: () -> Unit,
     valueTrackerOpen: Long?,
@@ -477,27 +461,13 @@ private fun CheckInForm(
                         FilterChip(selected = person.selected, onClick = { onToggleWith(person.id) }, label = { Text(person.name) })
                     }
                     AssistChip(
-                        onClick = onOpenSearch,
+                        onClick = onPickPeople,
                         label = { Text(stringResource(Res.string.checkin_someone_else)) },
-                        modifier = Modifier.testTag("people-open-search"),
+                        modifier = Modifier.testTag("people-open-picker"),
                     )
                 }
                 state.people.filter { it.selected }.forEach { person ->
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.tight),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(person.name, style = MaterialTheme.typography.bodyMedium)
-                        ContactMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = person.mode == mode,
-                                onClick = { onMode(person.id, if (person.mode == mode) null else mode) },
-                                label = { Text(mode.label()) },
-                            )
-                        }
-                    }
+                    ContactModeRow(person, onMode = { onMode(person.id, it) })
                 }
             }
         }
@@ -517,46 +487,30 @@ private fun CheckInForm(
     }
 }
 
+/**
+ * How contact with one marked person was made, on one line (#199): their face, the name with the chosen
+ * mode's word under it, and an icon button per mode, in the same place on every row. All optional.
+ */
 @Composable
-private fun PeopleSearchDialog(
-    people: List<PersonSummary>,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onPick: (PersonSummary) -> Unit,
-    onOpenPeople: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val matches = remember(people, query) { peopleMatching(people, query.trim(), limit = people.size) }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(Spacing.screen),
-                verticalArrangement = Arrangement.spacedBy(Spacing.item),
-            ) {
-                Text(stringResource(Res.string.checkin_people_search), style = MaterialTheme.typography.titleLarge)
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    label = { Text(stringResource(Res.string.checkin_search_hint)) },
-                    modifier = Modifier.fillMaxWidth().testTag("people-search"),
-                )
-                when {
-                    query.isBlank() -> Text(stringResource(Res.string.checkin_search_prompt), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    matches.isNotEmpty() -> LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                        item { PersonSuggestionRows(matches, onPick = onPick) }
-                    }
-                    else -> {
-                        Text(stringResource(Res.string.checkin_no_people_match), modifier = Modifier.testTag("people-no-match"))
-                        TextButton(onClick = onOpenPeople, modifier = Modifier.testTag("people-open-tab")) {
-                            Text(stringResource(Res.string.checkin_open_people))
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.show_done)) }
-                }
+private fun ContactModeRow(person: PersonChip, onMode: (ContactMode?) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
+        modifier = Modifier.fillMaxWidth().testTag("with-${person.id}"),
+    ) {
+        PersonFace(person.name, personId = person.id, size = 32.dp)
+        Column(Modifier.weight(1f).padding(start = Spacing.tight)) {
+            Text(person.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            person.mode?.let {
+                Text(it.label(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        ContactMode.entries.forEach { mode ->
+            OutlinedIconToggleButton(
+                checked = person.mode == mode,
+                onCheckedChange = { onMode(if (person.mode == mode) null else mode) },
+                modifier = Modifier.testTag("mode-${person.id}-${mode.name}"),
+            ) { Icon(mode.icon(), contentDescription = stringResource(Res.string.contact_mode_description, person.name, mode.label())) }
         }
     }
 }
@@ -595,6 +549,13 @@ internal fun EnergyStep.label() = when (this) {
     EnergyStep.LOW -> stringResource(Res.string.energy_low)
     EnergyStep.OK -> stringResource(Res.string.energy_ok)
     EnergyStep.HIGH -> stringResource(Res.string.energy_high)
+}
+
+@Composable
+private fun ContactMode.icon() = when (this) {
+    ContactMode.IN_PERSON -> LatticeIcons.InPerson
+    ContactMode.CALL -> LatticeIcons.Call
+    ContactMode.MESSAGES -> LatticeIcons.Messages
 }
 
 @Composable

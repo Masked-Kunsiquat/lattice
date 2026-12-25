@@ -72,7 +72,7 @@ private data class Form(
     val taps: Map<Long, Double?> = emptyMap(),
     /** personId to contact mode, insertion-ordered. */
     val with: Map<Long, ContactMode?> = emptyMap(),
-    /** People picked through search or seeded, kept on the chips when unmarked; not content. */
+    /** People picked in the people picker or seeded, kept on the chips when unmarked; not content. */
     val picked: Set<Long> = emptySet(),
     val note: String = "",
     /** When the check-in happened: null follows the clock (a new check-in left alone saves at save time). */
@@ -403,7 +403,6 @@ class CheckInViewModel(
             },
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected || it.id in f.picked } + archivedWith,
             seededWith = f.seededWith,
-            searchablePeople = available,
             note = f.note,
             photos = f.photos,
             addingPhotos = f.addingPhotos || f.restoringPhotos,
@@ -465,8 +464,11 @@ class CheckInViewModel(
 
     /** Applies a form change, unless a save runs, a restored save is still being checked, or an edit is still being read. */
     private fun edit(change: (Form) -> Form) = form.update {
-        if (it.settling || it.saving || it.deleted || (entryId != null && it.loaded == null)) it else change(it)
+        if (it.locked) it else change(it)
     }
+
+    /** The form takes no change: a save runs or is being checked, or an edit is unread or deleted. */
+    private val Form.locked: Boolean get() = settling || saving || deleted || (entryId != null && loaded == null)
 
     /** Moves the check-in to [at]; a new check-in then saves at that time instead of the clock's. */
     fun setOccurredAt(at: Instant) = edit { it.copy(occurredAt = at) }
@@ -519,11 +521,15 @@ class CheckInViewModel(
     }
 
     /**
-     * The "Someone else" search's pick: marks [personId] "with" if not yet marked (an existing mark and
-     * its mode stay) and keeps them on the chips for this check-in even if unmarked later.
+     * The people picker's choice (#199): exactly [ids] are "with". Someone already marked keeps their mode,
+     * and all of them stay on the chips for this check-in even if unmarked later. The choice can come back
+     * before a restored form is ready (its check-in still being read): it waits for that.
      */
-    fun pickPerson(personId: Long) = edit { f ->
-        f.copy(with = if (personId in f.with) f.with else f.with + (personId to null), picked = f.picked + personId)
+    fun setPeople(ids: Collection<Long>) {
+        viewModelScope.launch {
+            form.first { !it.locked }
+            edit { f -> f.copy(with = f.with.filterKeys { it in ids } + (ids - f.with.keys).associateWith { null }, picked = ids.toSet()) }
+        }
     }
 
     fun setMode(personId: Long, mode: ContactMode?) = edit { f ->
