@@ -49,5 +49,14 @@ paths:
 - A commit refuses, deleting its own never-committed staging. `BackupWorker` retries.
 - The Data screen says to restart (`PhotoRecoveryStatus`, bound in `AppKoinModule`).
 
+## Encrypted backups (#195, design `2026-12-25-encrypted-backups-design.md`)
+Built so far: the lock itself, `backup/lock` in `javaSharedMain`. Nothing in the app uses it yet.
+- **One key, two locks.** `BackupLock.make` makes an age key and locks its secret half with the password and with the recovery code. `BackupLocks` (the public half and the two locked copies) is all that may be stored: it can only lock.
+- **The file** (`LockedBackup`) is a zip of four members in a fixed order: a readable text whose first line is `lattice-encrypted-backup 1`, the two locks, and `backup.zip.age`, an ordinary backup inside. Anything missing, extra, moved or repeated is refused.
+- **`LockedBackup.open` returns only for a whole file:** a missing end shows at the end, so it reads to it. Act on the result after `open`, never inside its block.
+- **`BackupLock` and `LockedBackup` are the only users of the age library** (`kage`). A new version of it must pass the whole `backup/lock` test package: the published test files, the official age program both ways (`OfficialAgeTest`; CI sets `AGE_HOME`, set it locally to a folder with age 1.3 or newer), and `BackupLockDeviceTest` on a phone.
+- A password costs scrypt 2^17: 128 MB and about a second. Never call it on the main thread, nor in the daily backup, which needs only the public half. More than 2^17 in a file is refused.
+- Never log or save the password, the code or a `BackupKey`.
+
 ## File pickers
 `app/.../data/DocumentIo.kt`, passed into `App(documents = ...)`: create is `application/zip`; open accepts zip and `application/octet-stream`. Pending callbacks live in the process-wide `DocumentCallbacks`, so a result survives the activity being recreated, not process death.

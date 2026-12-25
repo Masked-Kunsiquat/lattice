@@ -58,11 +58,12 @@ The inside is unchanged, so `BACKUP_FORMAT_VERSION` stays 2, and what comes out 
 **Opening one without Lattice** (goes in the text file and the guide):
 
 ```
-age -d key-password.age > key.txt          asks for the password (or use key-recovery-code.age)
-age -d -i key.txt backup.zip.age > backup.zip
+age -d -i key-password.age -o backup.zip backup.zip.age
 ```
 
-It needs age 1.3 or newer. Some Linux systems still ship an older one, so the text says where to get a current one. Then delete `key.txt`: it opens every backup made with this key. This replaces the script promised on #195, because the tool already exists.
+It asks for the password. With `key-recovery-code.age` in place of `key-password.age` it asks for the code.
+
+It needs age 1.3 or newer. Some Linux systems still ship an older one, so the text says where to get a current one. The unlocked key is never written to disk. This replaces the script promised on #195, because the tool already exists.
 
 ## Using it
 
@@ -129,7 +130,7 @@ Pick a file as now. If it is encrypted, one box asks for "Password or recovery c
 - **Password hashing:** scrypt at 2^17, which needs 128 MB for about a second. It runs only when setting up, checking, changing or restoring, never in the daily run. The S10 allows an app 256 MB, so image caches are cleared first. If memory still runs out, setting up uses 2^16 and restoring says to close other apps and try again. When reading, anything over 2^17 is refused.
 - **The recovery code** is 24 characters (0–9 and A–Z without I, L, O, U) from the system's secure random source: 120 bits, too many to guess. The dashes are part of what is locked, so the code as shown works in the age tool.
 - **Limits:** the three small members are read with a 64 KB cap. The inside goes through today's import with every cap and check it has now. age confirms each 64 KB piece before the import sees it, and a missing end is an error.
-- **Never kept:** the password, code and secret half are not in a saved state, a log or an exception's text. They are held only while in use, and their arrays are cleared after.
+- **Never kept:** the password, code and secret half are not in a saved state, a log or an exception's text. They are held only while in use.
 - **Retention** counts encrypted and plain files together, newest seven by date.
 - The Daylio import is not touched.
 
@@ -147,11 +148,12 @@ There is no formal audit of the library, and we can't buy one. This is what we d
 
 ## Building it
 
-Three pull requests, each safe to ship alone:
+Four pull requests, each safe to ship alone:
 
 1. **The lock** (core/data): make, open and check encrypted backups, with all the tests above. Nothing visible yet.
 2. **Restore, then turn it on:** the password box on restore, setup, the daily backup, export, changing and turning off. The guide and the privacy page change with it.
-3. **Getting it off the phone:** "Share a backup…" on the card, and removing the old plain ones.
+3. **Getting it off the phone, by hand:** "Share a backup…" on the card, and removing the old plain ones.
+4. **Getting it off the phone, by itself:** Android's own backup and phone-to-phone transfer (next section).
 
 A clickable mockup of the setup and restore pages comes before the second one.
 
@@ -164,6 +166,18 @@ A clickable mockup of the setup and restore pages comes before the second one.
 - Encryption carries over to a new phone after a restore.
 - The six-month line about checking your password is a line on that page only.
 
-## Left for you
+## Getting it off the phone (owner, 2026-12-25)
 
-**Where would you keep a backup that isn't on the phone?** A cloud app (Google Drive, OneDrive), a folder a sync app copies, or your own server. It decides how the third pull request works, and nothing before it.
+The owner would keep backups in Google Drive, and wants Android's own backup and phone-to-phone transfer switched on now that a copy can be opened elsewhere. **Neither needs the internet permission:** Lattice hands over a file, and Android or the Drive app carries it.
+
+**Android's backup.** Today every folder is left out, because the journal's key can't leave the phone. That stays true for the journal, its photos and its settings. The one thing let in is a folder of encrypted backups that Lattice writes for this:
+
+- **Phone to phone:** the full backup with photos. Android allows 2 GB there.
+- **Google's cloud:** Android allows about 25 MB for each app, and one page of its documentation says 2 MB. If the full backup is over what fits, the cloud gets one **without photos**, and Lattice says so on the card and again when restoring from it.
+- The daily run refreshes these files, only while encryption is on. Turning it off deletes them. They take about as much room as one more backup.
+- **On the new phone** the files are there before Lattice first opens. With an empty journal it says "Your journal from your other phone is here", asks for the password or the code, and restores as usual. Until you restore it or say no, the daily run must not replace it.
+- `android:allowBackup` becomes `true`, with rules that *include* only that folder. A test holds that nothing else can be in them. `CLAUDE.md`, `.coderabbit.yaml` and the privacy page change with it.
+
+**Google Drive.** The share sheet and the save dialog already reach it. To find out: whether Drive lets an app keep updating one file it was given, which would make a daily copy there possible. A folder in Drive can't be chosen, as far as we know.
+
+**To check before promising anything:** the real cloud limit; that Samsung's Smart Switch carries the folder; a transfer with Android's test commands on the S10; and the whole move with an invented journal.

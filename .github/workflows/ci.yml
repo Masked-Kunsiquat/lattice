@@ -57,6 +57,16 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      # The official age program opens our encrypted backups in OfficialAgeTest (#195). Pinned by its
+      # checksum: it runs here, nothing of it ships.
+      - name: Get the official age program
+        if: matrix.name == 'test'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/age.tar.gz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz
+          echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP"
+          echo "AGE_HOME=$RUNNER_TEMP/age" >> "$GITHUB_ENV"
+
       - name: ./gradlew ${{ matrix.tasks }}
         run: ./gradlew ${{ matrix.tasks }} --stacktrace
 

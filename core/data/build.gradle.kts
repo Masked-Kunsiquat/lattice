@@ -76,6 +76,10 @@ kotlin {
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
         }
+        getByName("javaSharedMain").dependencies {
+            // Encrypted backups (#195): used only by `backup/lock`.
+            implementation(libs.kage)
+        }
         jvmMain.dependencies {
             // Platform builders choose the driver; JVM and iOS use the plain bundled one.
             implementation(libs.sqlite.bundled)
