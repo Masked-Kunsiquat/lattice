@@ -54,10 +54,10 @@ private const val MOVE_STEP = 0.1f
  * [preview] under a round window, the rest dimmed. Drag to move, pinch to zoom; [state] holds the
  * result. Black behind, as the photo viewer: the photo is the only colour. TalkBack gets the same
  * as actions (zoom in and out, move four ways). The photo is decoded from [PhotoPreview.bytes]
- * here and kept nowhere else.
+ * here and kept nowhere else. With [enabled] false (while it is saved) the crop holds still.
  */
 @Composable
-fun CropPhoto(preview: PhotoPreview, state: CropState, modifier: Modifier = Modifier) {
+fun CropPhoto(preview: PhotoPreview, state: CropState, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val bitmap = remember(preview) { runCatching { preview.bytes.decodeToImageBitmap() }.getOrNull() }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { Spacing.screen.toPx() }
@@ -83,11 +83,13 @@ fun CropPhoto(preview: PhotoPreview, state: CropState, modifier: Modifier = Modi
             .background(Color.Black)
             .clipToBounds()
             .onSizeChanged { box = it }
-            .pointerInput(state) {
+            .pointerInput(state, enabled) {
+                if (!enabled) return@pointerInput
                 detectTransformGestures { _, pan, zoom, _ -> state.transform(zoom, pan, currentWindow) }
             }
             .semantics {
                 contentDescription = description
+                if (!enabled) return@semantics
                 // "Move right" moves the window right over the photo, so the photo moves left.
                 customActions = listOf(
                     CustomAccessibilityAction(zoomIn) { act(ZOOM_STEP, Offset.Zero) },

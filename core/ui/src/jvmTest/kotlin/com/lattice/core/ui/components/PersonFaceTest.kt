@@ -25,9 +25,14 @@ import com.lattice.core.ui.photos.createPhotoImageLoader
 import com.lattice.core.ui.theme.LatticeTheme
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import javax.imageio.ImageIO
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class PersonFaceTest {
@@ -41,6 +46,17 @@ class PersonFaceTest {
         runBlocking { (store.add(png()) as DataResult.Success).data }.let { PhotoRef(it.fileName, it.width, it.height) }
 
     private val anyDescription = SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
+
+    /** The photos are read again after a failure, so a photo saved later still shows. */
+    @Test fun aFailedReadIsTriedAgain() = runBlocking {
+        var reads = 0
+        val source = flow {
+            if (++reads <= 2) throw IOException("busy")
+            emit("photos")
+        }
+        assertEquals("photos", withTimeout(5_000) { source.retrying(firstMs = 1).first() })
+        assertEquals(3, reads)
+    }
 
     @Test fun withoutAPhotoItIsTheInitials() = runComposeUiTest {
         val loader = createPhotoImageLoader(PlatformContext.INSTANCE, InMemoryPhotoStore())

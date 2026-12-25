@@ -67,7 +67,7 @@ fun CropScreen(
         },
     ) { padding ->
         if (cropping != null && state != null) {
-            CropPhoto(cropping.preview, state, Modifier.padding(padding).fillMaxSize().testTag("crop-photo"))
+            CropPhoto(cropping.preview, state, Modifier.padding(padding).fillMaxSize().testTag("crop-photo"), enabled = !saving)
         } else {
             val reading = stringResource(Res.string.photo_reading)
             Box(Modifier.padding(padding).fillMaxSize().semantics { contentDescription = reading }, contentAlignment = Alignment.Center) {

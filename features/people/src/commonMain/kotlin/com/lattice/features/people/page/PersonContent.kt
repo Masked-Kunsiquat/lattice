@@ -89,6 +89,7 @@ import com.lattice.features.people.resources.unlink_title
 import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.person_tab_mentioned
 import com.lattice.features.people.resources.person_tab_with
+import com.lattice.features.people.resources.photo_view
 import org.jetbrains.compose.resources.pluralStringResource
 
 /**
@@ -345,6 +346,13 @@ fun PersonContent(
                         text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
                         onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
                     )
+                    if (hasPhoto) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.photo_view)) },
+                            onClick = { menuOpen = false; onViewPhoto() },
+                            modifier = Modifier.testTag("menu-photo-view"),
+                        )
+                    }
                     if (picker != null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (hasPhoto) Res.string.photo_replace else Res.string.photo_add)) },

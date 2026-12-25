@@ -1,7 +1,9 @@
 package com.lattice.features.people.photo
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -55,6 +57,8 @@ class CropScreenTest {
         onNodeWithContentDescription("Back").assertIsNotEnabled().performClick()
         onNodeWithTag("photo-save").assertIsNotEnabled()
         assertEquals(0, cancelled)
+        // The crop being saved holds still: what is on screen is what is stored.
+        onNodeWithTag("crop-photo").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
     }
 
     @Test fun aFailedSaveSaysSoOnTheSaveBar() = runComposeUiTest {

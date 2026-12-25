@@ -120,6 +120,7 @@ class PersonPhotoActionsTest {
         onNodeWithText("Add photo").assertExists()
         onNodeWithText("Replace photo").assertDoesNotExist()
         onNodeWithTag("menu-photo-remove").assertDoesNotExist()
+        onNodeWithTag("menu-photo-view").assertDoesNotExist()
         onNodeWithTag("menu-photo-pick").performClick()
         assertEquals(1, picks.one)
     }
@@ -133,6 +134,15 @@ class PersonPhotoActionsTest {
         onNodeWithTag("menu-photo-remove").assertExists()
         onNodeWithTag("menu-photo-pick").performClick()
         assertEquals(1, picks.one)
+    }
+
+    @Test fun theMenuOffersViewWithAPhoto() = runComposeUiTest {
+        val events = mutableListOf<String>()
+        show(withPhoto = true, Picks(), events)
+        menu()
+        onNodeWithTag("menu-photo-view").performClick()
+        assertEquals(listOf("view"), events)
+        onNodeWithTag("menu-photo-view").assertDoesNotExist()
     }
 
     @Test fun removeAsksFirst() = runComposeUiTest {

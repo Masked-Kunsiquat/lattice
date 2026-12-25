@@ -18,10 +18,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -119,6 +121,22 @@ class PersonPhotoViewModelTest {
         vm.onPicked(listOf({ throw IOException("gone") }))
         assertEquals(Stage.None, vm.state.value.stage)
         assertEquals("This photo can't be added.", vm.state.value.message.english())
+    }
+
+    /** A blocking read that fails only after Back must not close the crop of the next pick. */
+    @Test fun aReadThatFailsAfterBackSaysNothing() {
+        val fail = CompletableDeferred<Unit>()
+        vm.onPicked(listOf({
+            withContext(NonCancellable) { fail.await() }
+            throw IOException("late")
+        }))
+        assertEquals(Stage.Reading, vm.state.value.stage)
+        vm.cancel()
+        vm.onPicked(pick())
+        cropping()
+        fail.complete(Unit)
+        cropping()
+        assertNull(vm.state.value.message)
     }
 
     @Test fun aPhotoTheStoreRefusesSaysSo() {

@@ -17,27 +17,35 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import com.lattice.core.data.repository.PersonPhotoRepository
-import kotlinx.coroutines.flow.catch
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.photos.PhotoImage
 import org.koin.compose.koinInject
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.retryWhen
 
 /** Every person's photo by id, provided by `App()`; empty until read, and if it can't be read. */
 val LocalPersonPhotos = compositionLocalOf<Map<Long, PhotoRef>> { emptyMap() }
 
 /**
  * Reads every person's photo once for the whole app and provides it as [LocalPersonPhotos]. A read
- * that fails leaves the map empty (initials everywhere) until the app restarts: a photo is never
- * worth an error.
+ * that fails shows no error, a photo is never worth one: the faces stay as they were (initials, if
+ * none were read yet) and it is tried again ([retrying]).
  */
 @Composable
 fun ProvidePersonPhotos(
     photos: PersonPhotoRepository = koinInject(),
     content: @Composable () -> Unit,
 ) {
-    val map by remember(photos) { photos.photos.catch { emit(emptyMap()) } }.collectAsState(emptyMap())
+    val map by remember(photos) { photos.photos.retrying() }.collectAsState(emptyMap())
     CompositionLocalProvider(LocalPersonPhotos provides map, content = content)
+}
+
+/** Collects again after a failure, waiting [firstMs] and then twice as long each time, up to 64 times that. */
+internal fun <T> Flow<T>.retrying(firstMs: Long = 1_000): Flow<T> = retryWhen { _, attempt ->
+    delay(firstMs shl attempt.coerceAtMost(6L).toInt())
+    true
 }
 
 /** The largest face drawn from the 256 px thumbnail; a larger one uses the stored photo. */

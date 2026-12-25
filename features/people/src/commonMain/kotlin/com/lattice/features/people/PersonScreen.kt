@@ -3,6 +3,7 @@ package com.lattice.features.people
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +52,8 @@ fun PersonScreen(
     val moodLine by viewModel.moodLine.collectAsStateWithLifecycle()
     LaunchedEffect(state.loaded, state.page == null) { if (state.loaded && state.page == null) onBack() }
 
+    // Keeps the page's tab, place and open dialog while the crop is shown instead of it.
+    val page = rememberSaveableStateHolder()
     val photo by photoViewModel.state.collectAsStateWithLifecycle()
     if (photo.stage != Stage.None) {
         // The crop takes the page's place while a photo is read and cropped.
@@ -65,26 +68,28 @@ fun PersonScreen(
         return
     }
 
-    PersonContent(
-        state = state,
-        actions = viewModel,
-        today = today,
-        editError = editError,
-        message = photo.message ?: message,
-        onMessageShown = {
-            photoViewModel.messageShown()
-            viewModel.clearMessage()
-        },
-        onViewPhoto = onViewPhoto,
-        onRemovePhoto = photoViewModel::remove,
-        onOpenEntry = onOpenEntry,
-        onOpenPerson = onOpenPerson,
-        onBack = onBack,
-        modifier = modifier,
-        onManageLabels = onManageLabels,
-        onManageCategories = onManageCategories,
-        dialogSaves = viewModel.dialogSaves,
-        moodLine = moodLine,
-        onSearch = onSearch,
-    )
+    page.SaveableStateProvider("page") {
+        PersonContent(
+            state = state,
+            actions = viewModel,
+            today = today,
+            editError = editError,
+            message = photo.message ?: message,
+            onMessageShown = {
+                photoViewModel.messageShown()
+                viewModel.clearMessage()
+            },
+            onViewPhoto = onViewPhoto,
+            onRemovePhoto = photoViewModel::remove,
+            onOpenEntry = onOpenEntry,
+            onOpenPerson = onOpenPerson,
+            onBack = onBack,
+            modifier = modifier,
+            onManageLabels = onManageLabels,
+            onManageCategories = onManageCategories,
+            dialogSaves = viewModel.dialogSaves,
+            moodLine = moodLine,
+            onSearch = onSearch,
+        )
+    }
 }

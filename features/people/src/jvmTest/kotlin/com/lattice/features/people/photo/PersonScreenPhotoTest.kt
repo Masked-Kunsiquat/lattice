@@ -2,8 +2,12 @@ package com.lattice.features.people.photo
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -54,8 +58,8 @@ class PersonScreenPhotoTest {
         Dispatchers.resetMain()
     }
 
-    /** A photo picked while Android recreated the activity waits in the inbox; the page, back again, takes it. */
-    @Test fun aPickDeliveredBeforeThePageIsBackStillOpensTheCrop() = runComposeUiTest {
+    /** Shows Sam's page, taking picked photos from [inbox]. */
+    private fun androidx.compose.ui.test.ComposeUiTest.showSam(inbox: PickedPhotoInbox) {
         val store = InMemoryPhotoStore()
         val journal = JournalRepository(db, clock, store)
         val people = PeopleRepository(db, journal, clock)
@@ -64,9 +68,6 @@ class PersonScreenPhotoTest {
             PersonViewModel(people, PersonMemoryRepository(db, clock), RelationshipRepository(db), ReminderRepository(db, clock), InsightsRepository(db), clock),
         )
         val photo = viewModels.track(PersonPhotoViewModel(PersonPhotoRepository(db, journal, store)))
-
-        val inbox = PickedPhotoInbox()
-        inbox.deliver(listOf<suspend () -> ByteArray>({ byteArrayOf(1, 2, 3) }))
 
         setContent {
             LatticeTheme {
@@ -86,6 +87,28 @@ class PersonScreenPhotoTest {
                 }
             }
         }
+    }
+
+    private fun picked() = listOf<suspend () -> ByteArray>({ byteArrayOf(1, 2, 3) })
+
+    /** The crop takes the page's place, and the page comes back as it was left: here, on its second tab. */
+    @Test fun thePageKeepsItsTabBehindTheCrop() = runComposeUiTest {
+        val inbox = PickedPhotoInbox()
+        showSam(inbox)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Mentioned (0)").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Mentioned (0)").performClick().assertIsSelected()
+        inbox.deliver(picked())
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("photo-save") }
+        onNodeWithText("Mentioned (0)").assertDoesNotExist()
+        onNodeWithContentDescription("Back").performClick()
+        onNodeWithText("Mentioned (0)").assertIsSelected()
+    }
+
+    /** A photo picked while Android recreated the activity waits in the inbox; the page, back again, takes it. */
+    @Test fun aPickDeliveredBeforeThePageIsBackStillOpensTheCrop() = runComposeUiTest {
+        val inbox = PickedPhotoInbox()
+        inbox.deliver(picked())
+        showSam(inbox)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("photo-save") }
         onNodeWithText("Photo of Sam").assertExists()
         onNodeWithTag("photo-save").assertExists()

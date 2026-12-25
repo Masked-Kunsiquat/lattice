@@ -57,7 +57,6 @@ class BitmapPhotoProcessor : PhotoProcessor {
 
     private fun cropSquare(source: ByteArray, crop: SquareCrop): ProcessedPhoto? {
         if (source.isEmpty()) return null
-        if (!(crop.side > 0f && crop.left >= 0f && crop.top >= 0f && crop.side <= 1f && crop.left <= 1f && crop.top <= 1f)) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(source, 0, source.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -66,10 +65,8 @@ class BitmapPhotoProcessor : PhotoProcessor {
         val turned = orientation in TURNED
         val uprightWidth = if (turned) bounds.outHeight else bounds.outWidth
         val uprightHeight = if (turned) bounds.outWidth else bounds.outHeight
+        if (!crop.fitsIn(uprightWidth, uprightHeight, FULL_EDGE)) return null
         val cropSide = crop.side * min(uprightWidth, uprightHeight)
-        // The square must lie inside the photo (a pixel of slack for the float fractions).
-        if (crop.left * uprightWidth + cropSide > uprightWidth + 1f) return null
-        if (crop.top * uprightHeight + cropSide > uprightHeight + 1f) return null
 
         val options = BitmapFactory.Options().apply {
             inSampleSize = cropSample(bounds.outWidth, bounds.outHeight, cropSide)

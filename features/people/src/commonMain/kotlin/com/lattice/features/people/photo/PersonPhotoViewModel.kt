@@ -17,6 +17,7 @@ import com.lattice.features.people.resources.photo_could_not_remove
 import com.lattice.features.people.resources.photo_could_not_save
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,10 +65,14 @@ class PersonPhotoViewModel(private val photos: PersonPhotoRepository) : ViewMode
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                // A blocking read can still fail after Back cancelled it: another pick may be open by then.
+                ensureActive()
                 _state.update { PersonPhotoUiState(message = InputProblem.PHOTO_CANT_ADD.text()) }
                 return@launch
             }
-            when (val preview = photos.preview(bytes)) {
+            val preview = photos.preview(bytes)
+            ensureActive()
+            when (preview) {
                 is DataResult.Success -> {
                     picked = bytes
                     _state.update { PersonPhotoUiState(stage = Stage.Cropping(preview.data)) }

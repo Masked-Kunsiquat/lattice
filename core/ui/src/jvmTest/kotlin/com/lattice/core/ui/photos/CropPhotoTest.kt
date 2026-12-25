@@ -2,6 +2,9 @@ package com.lattice.core.ui.photos
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -53,6 +56,27 @@ class CropPhotoTest {
         val config = onNodeWithTag("crop").fetchSemanticsNode().config
         val action = config[SemanticsActions.CustomActions].first { it.label == name }
         return { action.action() }
+    }
+
+    @Test fun whileItIsSavedNothingMovesIt() = runComposeUiTest {
+        val state = CropState(400, 300)
+        var enabled by mutableStateOf(false)
+        setContent {
+            LatticeTheme { Box(Modifier.size(360.dp)) { CropPhoto(preview(), state, Modifier.testTag("crop"), enabled = enabled) } }
+        }
+        val before = state.crop
+        val drag = { onNodeWithTag("crop").performTouchInput { swipe(center, center + Offset(60f, 0f)) } }
+        drag()
+        waitForIdle()
+        assertEquals(before, state.crop)
+        assertTrue(SemanticsActions.CustomActions !in onNodeWithTag("crop").fetchSemanticsNode().config)
+        // A failed save gives it back.
+        enabled = true
+        waitForIdle()
+        drag()
+        waitForIdle()
+        assertTrue(state.crop.left < before.left, "left ${state.crop.left} vs ${before.left}")
+        assertTrue(SemanticsActions.CustomActions in onNodeWithTag("crop").fetchSemanticsNode().config)
     }
 
     @Test fun theActionsZoomAndMove() = runComposeUiTest {
