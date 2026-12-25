@@ -100,6 +100,15 @@ class CheckInContentTest {
         assertEquals(listOf(4L), asked)
     }
 
+    /** Opened before an edit is read, it would show no one ticked and Done would unmark them all (CodeRabbit, #200). */
+    @Test fun thePickerWaitsForAnEditToBeRead() = runComposeUiTest {
+        var state by mutableStateOf(CheckInUiState(editing = true, timeEditable = false))
+        show({ state })
+        onNodeWithTag("people-open-picker").assertIsNotEnabled()
+        state = state.copy(timeEditable = true)
+        onNodeWithTag("people-open-picker").assertIsEnabled()
+    }
+
     /** #199: only marked people get a row; each mode is named with its person, and a second tap clears it. */
     @Test fun aMarkedPersonsContactModeIsChosenAndCleared() = runComposeUiTest {
         var dana by mutableStateOf(PersonChip(4, "Dana Lee", selected = true, mode = null))

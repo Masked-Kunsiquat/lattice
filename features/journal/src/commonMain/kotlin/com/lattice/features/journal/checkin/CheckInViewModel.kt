@@ -523,13 +523,12 @@ class CheckInViewModel(
     /**
      * The people picker's choice (#199): exactly [ids] are "with". Someone already marked keeps their mode,
      * and all of them stay on the chips for this check-in even if unmarked later. The choice can come back
-     * before a restored form is ready (its check-in still being read): it waits for that.
+     * before a restored form is ready (its check-in still being read): this waits for that, and returns
+     * once the form holds the choice.
      */
-    fun setPeople(ids: Collection<Long>) {
-        viewModelScope.launch {
-            form.first { !it.locked }
-            edit { f -> f.copy(with = f.with.filterKeys { it in ids } + (ids - f.with.keys).associateWith { null }, picked = ids.toSet()) }
-        }
+    suspend fun setPeople(ids: Collection<Long>) {
+        form.first { !it.locked }
+        edit { f -> f.copy(with = f.with.filterKeys { it in ids } + (ids - f.with.keys).associateWith { null }, picked = ids.toSet()) }
     }
 
     fun setMode(personId: Long, mode: ContactMode?) = edit { f ->

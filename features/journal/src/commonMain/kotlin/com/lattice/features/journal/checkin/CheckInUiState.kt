@@ -81,7 +81,7 @@ data class CheckInUiState(
     val isToday: Boolean = true,
     /** The zone the time is shown and picked in. */
     val zone: TimeZone = TimeZone.UTC,
-    /** The date and time chips can be used (the form is read and no save runs). */
+    /** The date and time chips and the people picker can be used (the form is read and no save runs). */
     val timeEditable: Boolean = true,
     /** The edited check-in was deleted here: the screen leaves. */
     val deleted: Boolean = false,

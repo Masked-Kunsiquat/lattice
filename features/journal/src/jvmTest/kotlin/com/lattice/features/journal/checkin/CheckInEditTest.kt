@@ -151,7 +151,7 @@ class CheckInEditTest {
             ok(journal.saveCheckIn(CheckInDraft(Mood(Face.GOOD.valence, null), emptyList(), listOf(WithPerson(sam, ContactMode.CALL)), "")))
         }
         val vm = edit(id)
-        vm.setPeople(listOf(sam, zoe))
+        await { vm.setPeople(listOf(sam, zoe)) }
         val s = vm.until { st -> st.people.any { it.id == zoe && it.selected } }
         assertEquals(ContactMode.CALL, s.people.single { it.id == sam }.mode)
         assertTrue(s.changed)

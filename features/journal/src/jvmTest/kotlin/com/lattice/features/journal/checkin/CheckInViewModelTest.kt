@@ -589,7 +589,7 @@ class CheckInViewModelTest {
 
     @Test fun aPickedPersonStaysOnTheChipsWhenUnmarked() {
         val dana = fourPeople().last()
-        vm.setPeople(listOf(dana))
+        await { vm.setPeople(listOf(dana)) }
         until { s -> s.people.any { it.id == dana && it.selected } }
         vm.toggleWith(dana)
         val st = until { s -> s.people.any { it.id == dana && !it.selected } }
@@ -601,7 +601,7 @@ class CheckInViewModelTest {
         vm.toggleWith(dana)
         vm.setMode(dana, ContactMode.IN_PERSON)
         until { s -> s.people.any { it.id == dana && it.mode == ContactMode.IN_PERSON } }
-        vm.setPeople(listOf(dana))
+        await { vm.setPeople(listOf(dana)) }
         val chip = until { s -> s.people.any { it.id == dana } }.people.single { it.id == dana }
         assertTrue(chip.selected)
         assertEquals(ContactMode.IN_PERSON, chip.mode)
@@ -614,16 +614,16 @@ class CheckInViewModelTest {
         vm.toggleWith(bea)
         vm.setMode(bea, ContactMode.CALL)
         until { s -> s.people.any { it.id == bea && it.mode == ContactMode.CALL } }
-        vm.setPeople(listOf(bea, dana))
+        await { vm.setPeople(listOf(bea, dana)) }
         val st = until { s -> s.people.any { it.id == dana && it.selected } }
         assertEquals(mapOf(bea to ContactMode.CALL, dana to null), st.people.filter { it.selected }.associate { it.id to it.mode })
-        vm.setPeople(emptyList())
+        await { vm.setPeople(emptyList()) }
         until { s -> s.people.none { it.selected } }
     }
 
     @Test fun aPickedRecentPersonShowsOnce() {
         val ari = fourPeople().first()
-        vm.setPeople(listOf(ari))
+        await { vm.setPeople(listOf(ari)) }
         vm.toggleWith(ari)
         val st = until { s -> s.people.any { it.id == ari && !it.selected } }
         assertEquals(listOf("Ari", "Bea", "Cora"), st.people.map { it.name })
@@ -635,7 +635,7 @@ class CheckInViewModelTest {
         val first = checkIn(handle)
         await { first.state.first { it.people.size == 3 } }
         first.selectFace(Face.GOOD)
-        first.setPeople(listOf(dana))
+        await { first.setPeople(listOf(dana)) }
         first.toggleWith(dana)
         // Picked, and no longer marked: an empty "with" list is left out of the JSON.
         awaitSaved(handle, "checkin_draft") { it?.contains("picked") == true && !it.contains("\"with\"") }
@@ -670,7 +670,7 @@ class CheckInViewModelTest {
     @Test fun aPickedPersonArchivedLaterLeavesTheChips() {
         val dana = fourPeople().last()
         vm.selectFace(Face.GOOD)
-        vm.setPeople(listOf(dana))
+        await { vm.setPeople(listOf(dana)) }
         vm.toggleWith(dana)
         until { s -> s.people.any { it.id == dana && !it.selected } }
         await { people.setArchived(dana, true) }

@@ -152,6 +152,7 @@ fun CheckInScreen(
     }
     LaunchedEffect(picked) {
         if (picked != null) {
+            // Kept in the saved state until the form holds it: a kill while the form is still read loses nothing.
             viewModel.setPeople(picked)
             onPickedHandled()
         }
@@ -464,6 +465,8 @@ private fun CheckInForm(
                     }
                     AssistChip(
                         onClick = onPickPeople,
+                        // Not before an edit is read: the picker would open with no one ticked, and Done would unmark them all.
+                        enabled = state.timeEditable,
                         label = { Text(stringResource(Res.string.checkin_someone_else)) },
                         modifier = Modifier.testTag("people-open-picker"),
                     )

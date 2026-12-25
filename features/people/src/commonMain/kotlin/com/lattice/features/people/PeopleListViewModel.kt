@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -62,21 +63,25 @@ class PeopleListViewModel(
         savedState[SEARCH_KEY] = text
     }
 
-    /** A choice that could not be stored: it holds while this screen is open. */
-    private val unstoredSort = MutableStateFlow<PeopleSort?>(null)
-    private val sort = combine(unstoredSort, appearance?.peopleSort ?: flowOf(PeopleSort.DEFAULT)) { chosen, stored -> chosen ?: stored }
+    /** A choice that could not be stored, and the stored one it was made over: it holds until another is stored. */
+    private data class UnstoredSort(val sort: PeopleSort, val over: PeopleSort)
+
+    private val storedSort = appearance?.peopleSort ?: flowOf(PeopleSort.DEFAULT)
+    private val unstoredSort = MutableStateFlow<UnstoredSort?>(null)
+    private val sort = combine(unstoredSort, storedSort) { unstored, stored -> unstored?.takeIf { it.over == stored }?.sort ?: stored }
 
     /** Orders the list by [sort] and remembers it. */
     fun setSort(sort: PeopleSort) {
         viewModelScope.launch {
-            unstoredSort.value = try {
-                appearance?.setPeopleSort(sort)
-                if (appearance == null) sort else null
+            val stored = appearance != null && try {
+                appearance.setPeopleSort(sort)
+                true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                sort
+                false
             }
+            unstoredSort.value = if (stored) null else UnstoredSort(sort, over = storedSort.first())
         }
     }
 
