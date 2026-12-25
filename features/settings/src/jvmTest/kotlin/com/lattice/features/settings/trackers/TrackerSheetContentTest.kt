@@ -253,6 +253,14 @@ class TrackerSheetContentTest {
         assertEquals("🚶", calls.draft?.emoji)
     }
 
+    /** The old text field took 16 characters: one saved that way must not push the name out. */
+    @Test fun aLongTextEmojiLeavesTheNameItsRoom() = runComposeUiTest {
+        atFontScale(1f) {
+            TrackerSheetContent(initial = coffee.copy(emoji = "W".repeat(16)), error = null, onChange = {}, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {}, emojiPicker = FakePicker)
+        }
+        onNodeWithTag("tracker-name").assertWidthIsAtLeast(180.dp)
+    }
+
     @Test fun aBlankEmojiCanStillBeChanged() = runComposeUiTest {
         val calls = sheet(coffee.copy(emoji = ""), picker = FakePicker)
         onNodeWithTag("tracker-emoji")

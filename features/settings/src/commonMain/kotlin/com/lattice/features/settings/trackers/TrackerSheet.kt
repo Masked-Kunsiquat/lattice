@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
@@ -286,6 +288,9 @@ internal fun TrackerSheetContent(
 
 private val EMOJI_BOX = 72.dp
 private val EMOJI_BUTTON_MIN = 56.dp
+
+/** An emoji typed before the picker can be a word: it is cut here, so the name keeps its room. */
+private val EMOJI_BUTTON_MAX = 120.dp
 /** A blank emoji shows this, faintly, so the button still has something to tap. */
 private const val BLANK_EMOJI = "⭐"
 private const val BLANK_EMOJI_ALPHA = 0.4f
@@ -301,6 +306,9 @@ private fun EmojiButton(emoji: String, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            // The name's outline starts this far down, under its label.
+            .padding(top = Spacing.item)
+            .widthIn(max = EMOJI_BUTTON_MAX)
             .defaultMinSize(EMOJI_BUTTON_MIN, EMOJI_BUTTON_MIN)
             .clip(shape)
             .border(1.dp, MaterialTheme.colorScheme.outline, shape)
@@ -314,6 +322,7 @@ private fun EmojiButton(emoji: String, onClick: () -> Unit) {
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = if (emoji.isBlank()) Modifier.alpha(BLANK_EMOJI_ALPHA) else Modifier,
         )
     }
@@ -330,10 +339,12 @@ private fun EmojiPickerSheet(picker: EmojiPicker, onPick: (String) -> Unit, onCl
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetGesturesEnabled = false,
+        // Nothing to drag, so no handle.
+        dragHandle = null,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.item),
         ) {
             Text(
                 stringResource(Res.string.tracker_emoji_choose),

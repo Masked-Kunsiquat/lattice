@@ -91,7 +91,7 @@ Releases are signed with the same key as hangr (alias `hangr`): the planned cros
 
 ## Verification
 
-Run before each PR:
+CI runs the full verification: open a **draft** PR and mark it ready when CI is green (the machine here has 16 GB, and CI is faster). Locally, run the affected modules' tests, and `:core:data:assembleAndroidDeviceTest` when device tests change (CI does not compile them). The full list, for a run without CI:
 
 ```bash
 ./gradlew test :core:data:testAndroidHostTest :core:ai:jvmTest :core:ai:compileCommonMainKotlinMetadata :core:data:jvmTest :core:data:compileCommonMainKotlinMetadata :core:sample:jvmTest :core:sample:compileCommonMainKotlinMetadata :core:ui:jvmTest :features:journal:jvmTest :features:journal:compileCommonMainKotlinMetadata :features:people:jvmTest :features:people:compileCommonMainKotlinMetadata :features:settings:jvmTest :features:settings:compileCommonMainKotlinMetadata :features:insights:jvmTest :features:insights:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata lint assembleDebug
