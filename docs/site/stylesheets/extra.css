@@ -1,0 +1,8 @@
+/* Phone screenshots: phone-sized, side by side where there is room. */
+img.phone {
+  width: 260px;
+  max-width: 46%;
+  border-radius: 14px;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  margin: 0.4rem 0.6rem 0.4rem 0;
+}
