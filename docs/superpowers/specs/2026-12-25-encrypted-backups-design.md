@@ -62,7 +62,7 @@ age -d key-password.age > key.txt          asks for the password (or use key-rec
 age -d -i key.txt backup.zip.age > backup.zip
 ```
 
-Then delete `key.txt`: it opens every backup made with this key. This replaces the script promised on #195, because the tool already exists.
+It needs age 1.3 or newer. Some Linux systems still ship an older one, so the text says where to get a current one. Then delete `key.txt`: it opens every backup made with this key. This replaces the script promised on #195, because the tool already exists.
 
 ## Using it
 
@@ -125,7 +125,7 @@ Pick a file as now. If it is encrypted, one box asks for "Password or recovery c
 
 - **Fail closed.** That encryption is on, the public half and both locked copies live in one file in `noBackupFilesDir`, written through a temporary file and a rename. If the file exists but can't be read, exports and daily backups **fail with a visible reason** ("Set up encryption again"). They never fall back to plain.
 - **The library** is [kage](https://github.com/android-password-store/kage) 0.8.0 or later (Apache 2.0 or MIT, Android 8 and up), which uses Bouncy Castle. All of it sits behind one small `BackupLock` in core/data's `javaSharedMain`, so the JVM tests run the shipped code and the library can be replaced: the format is a standard, so old files would still open.
-- **Key type:** age's hybrid `MLKEM768-X25519`, the official tool's default. The older type opens too, but the tool then warns about future quantum computers. A computer needs age 1.3 or later.
+- **Key type:** age's hybrid `MLKEM768-X25519`, the official tool's default. The older type opens too, but the tool then warns about future quantum computers.
 - **Password hashing:** scrypt at 2^17, which needs 128 MB for about a second. It runs only when setting up, checking, changing or restoring, never in the daily run. The S10 allows an app 256 MB, so image caches are cleared first. If memory still runs out, setting up uses 2^16 and restoring says to close other apps and try again. When reading, anything over 2^17 is refused.
 - **The recovery code** is 24 characters (0–9 and A–Z without I, L, O, U) from the system's secure random source: 120 bits, too many to guess. The dashes are part of what is locked, so the code as shown works in the age tool.
 - **Limits:** the three small members are read with a 64 KB cap. The inside goes through today's import with every cap and check it has now. age confirms each 64 KB piece before the import sees it, and a missing end is an error.
@@ -138,7 +138,7 @@ Pick a file as now. If it is encrypted, one box asks for "Password or recovery c
 There is no formal audit of the library, and we can't buy one. This is what we do instead, all of it in CI:
 
 1. **age's own published test files,** the deliberately broken ones included.
-2. **The official age program, both ways:** it opens ours, and Lattice opens a backup it made.
+2. **The official age program, both ways:** it opens ours, and Lattice opens a backup it made. Its `age-inspect` must also call every member quantum-safe, so a library update can't quietly change the key type.
 3. **Attacks on our own backups:** cut at many points, bits flipped, members swapped between two backups, missing, repeated or reordered, an oversized password setting, wrong and near-miss passwords and codes.
 4. **Rules as tests:** with encryption on, nothing plain reaches the backup folder, a damaged setting included.
 5. **Reading the part we use** (about 2,000 lines), above all where its random numbers come from. Already checked: every key, salt and nonce comes from the system's `SecureRandom`.
