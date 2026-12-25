@@ -30,6 +30,7 @@ private val LOST = booleanPreferencesKey("folder_lost")
 private val LEFT_OUT = intPreferencesKey("last_photos_left_out")
 private val FOLDER_SET = longPreferencesKey("folder_set_ms")
 private val LAST_FAILURE = longPreferencesKey("last_failure_ms")
+private val FINISHED_TMP = stringPreferencesKey("finished_tmp")
 
 /**
  * What replaces a damaged settings file. The folder in it can't be known any more, so it counts as
@@ -89,7 +90,19 @@ class BackupFolderStore(
         context.autoBackupStore.edit {
             it[LAST_BACKUP] = at.toEpochMilliseconds()
             it[LEFT_OUT] = photosLeftOut
+            it.remove(FINISHED_TMP)
         }
+    }
+
+    /**
+     * The name of a finished backup that was never put in place, if there is one. It outlives a lost
+     * or changed folder: the same folder may be chosen again, and in another the name is not there.
+     */
+    suspend fun finishedTmp(): String? = data.first()[FINISHED_TMP]
+
+    /** Called by the worker once a `.tmp` is complete; [recordSuccess] clears it. */
+    suspend fun recordFinishedTmp(name: String) {
+        context.autoBackupStore.edit { it[FINISHED_TMP] = name }
     }
 
     /** Called by the worker when a run gives up after its retries (or can never succeed); shown on the Data screen. */

@@ -33,8 +33,8 @@ private const val MAX_ATTEMPTS = 3
  *
  * - The file is written under `<name>.tmp` first and renamed when complete, so a failure never
  *   leaves half a backup under the real name. A provider that cannot rename gets the completed
- *   `.tmp` copied into the final name (the export runs once; the `.tmp` is removed only after the
- *   copy succeeded). `.tmp` files are ignored by retention.
+ *   `.tmp` copied into the final name (the export runs once). A finished `.tmp` that could not be
+ *   put in place is kept until a later backup is ([BackupFolder.writeBackup]).
  * - If the persisted permission is gone, or the folder is missing or refuses us (SecurityException,
  *   FileNotFoundException), the folder is cleared and the work cancelled; the result is still
  *   success so WorkManager does not retry. The Data screen then tells the user to choose again.
@@ -70,7 +70,7 @@ class BackupWorker(
             }
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
-                    .writeBackup(backupFileName(clock.today())) { sink -> exportTo(sink) }
+                    .writeBackup(backupFileName(clock.today()), store.finishedTmp(), store::recordFinishedTmp, ::exportTo)
             }
             store.recordSuccess(clock.now(), leftOut)
             Result.success()
@@ -138,82 +138,29 @@ class BackupWorker(
 }
 
 /** A chosen folder (a tree URI) driven through [DocumentsContract], without the documentfile library. */
-internal class SafFolder(private val resolver: ContentResolver, private val tree: Uri) {
-    private class Child(val uri: Uri, val name: String)
-
+internal class SafFolder(private val resolver: ContentResolver, private val tree: Uri) : BackupFolder<Uri> {
     private val treeId = DocumentsContract.getTreeDocumentId(tree)
     private val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
 
-    /**
-     * Writes [finalName] (via a .tmp name) by running [export] against the file's stream, then
-     * applies retention. Returns what [export] returned (the photos left out). A failure before the
-     * file is in place throws; retention is best-effort and only logged, since the backup itself
-     * succeeded. If the rename fails, the completed `.tmp` is copied into the final file
-     * ([copyCompletedBackup]); [export] runs once. A `.tmp` is deleted on a failure only while it is
-     * incomplete: from then on it may be the only full backup.
-     */
-    suspend fun writeBackup(finalName: String, export: suspend (BackupSink) -> Int): Int {
-        val tmpName = "$finalName.tmp"
-        val existing = list() // the only listing of this run: retention reuses it
-        // A leftover .tmp from an earlier failed run.
-        existing.filter { it.name == tmpName }.forEach(::delete)
+    override fun create(name: String, mime: String): Uri =
+        DocumentsContract.createDocument(resolver, parent, mime, name) ?: throw IOException("could not create the backup file")
 
-        // Not application/json: a provider may append an extension for a known type, which would
-        // rename "x.json.tmp" to "x.json.tmp.json".
-        val tmp = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", tmpName)
-            ?: throw IOException("could not create the backup file")
-        val leftOut = replaceBackup(
-            writeTmp = { write(tmp, export) },
-            deleteTmp = { deleteQuietly(resolver, tmp) },
-            deleteOld = { existing.filter { it.name == finalName }.forEach(::delete) },
-            rename = { DocumentsContract.renameDocument(resolver, tmp, finalName) != null },
-            copy = {
-                copyCompletedBackup(
-                    openSource = { resolver.openInputStream(tmp) ?: throw IOException("the backup file could not be read") },
-                    createTarget = {
-                        DocumentsContract.createDocument(resolver, parent, "application/zip", finalName)
-                            ?: throw IOException("could not create the backup file")
-                    },
-                    openTarget = { resolver.openForWriting(it) },
-                    // A failed delete only leaves an old backup in the folder: the next run tries again.
-                    deleteTarget = { deleteQuietly(resolver, it) },
-                    deleteSource = { delete(tmp) },
-                )
-            },
-        )
+    override fun read(file: Uri): InputStream =
+        resolver.openInputStream(file) ?: throw IOException("the backup file could not be read")
 
+    override fun write(file: Uri): OutputStream = resolver.openForWriting(file)
+
+    override fun rename(file: Uri, name: String): Boolean = DocumentsContract.renameDocument(resolver, file, name) != null
+
+    override fun delete(file: Uri) {
         try {
-            // `existing` never holds the new file's final name once replaced; protect it anyway
-            // (a name list that includes it would otherwise let a skewed clock delete today's file).
-            val names = existing.map { it.name }.filter { it != finalName } + finalName
-            val doomed = filesToDelete(names, protect = finalName).toSet()
-            existing.filter { it.name in doomed || isLeftoverTmp(it.name) }.forEach(::delete)
-        } catch (e: Exception) {
-            Log.w(TAG, "retention failed; the backup was written", e)
-        }
-        return leftOut
-    }
-
-    private suspend fun write(uri: Uri, export: suspend (BackupSink) -> Int): Int {
-        val stream = resolver.openForWriting(uri)
-        return stream.use { out ->
-            val result = export(BackupSink { bytes, offset, length -> out.write(bytes, offset, length) })
-            out.flush()
-            result
-        }
-    }
-
-    private fun delete(child: Child) = delete(child.uri)
-
-    private fun delete(uri: Uri) {
-        try {
-            DocumentsContract.deleteDocument(resolver, uri)
+            DocumentsContract.deleteDocument(resolver, file)
         } catch (e: FileNotFoundException) {
             // Already gone.
         }
     }
 
-    private fun list(): List<Child> {
+    override fun list(): List<BackupFolder.Item<Uri>> {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
         val cursor = try {
             resolver.query(
@@ -227,77 +174,9 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         return cursor.use {
             buildList {
                 while (it.moveToNext()) {
-                    add(Child(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), it.getString(1) ?: ""))
+                    add(BackupFolder.Item(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), it.getString(1) ?: ""))
                 }
             }
         }
-    }
-}
-
-/**
- * Puts a new backup in place of the same day's old one and returns what [writeTmp] returned. The
- * old one goes only once the new `.tmp` is complete, and from then on nothing here deletes the
- * `.tmp`: it may be the only full backup. [rename] says whether it worked; one that throws, however
- * it does, counts as not, and the `.tmp` is then copied instead ([copy], never a second export).
- */
-internal suspend fun <R> replaceBackup(
-    writeTmp: suspend () -> R,
-    deleteTmp: () -> Unit,
-    deleteOld: () -> Unit,
-    rename: () -> Boolean,
-    copy: () -> Unit,
-): R {
-    val written = try {
-        writeTmp()
-    } catch (e: Exception) {
-        deleteTmp()
-        throw e
-    }
-    deleteOld()
-    val renamed = try {
-        rename()
-    } catch (e: Exception) {
-        false
-    }
-    if (!renamed) copy()
-    return written
-}
-
-/**
- * Copies a completed backup ([openSource], the `.tmp`) into a new final file, for a provider that
- * cannot rename. A failed copy deletes the partial final file and keeps the source, which may be
- * the only complete backup; the source is deleted only after the copy succeeded.
- */
-internal fun <T> copyCompletedBackup(
-    openSource: () -> InputStream,
-    createTarget: () -> T,
-    openTarget: (T) -> OutputStream,
-    deleteTarget: (T) -> Unit,
-    deleteSource: () -> Unit,
-) {
-    openSource().use { input ->
-        val target = createTarget()
-        try {
-            openTarget(target).use { out ->
-                input.copyTo(out)
-                out.flush()
-            }
-        } catch (e: Exception) {
-            // Half a backup must never stay under the real name.
-            deleteTarget(target)
-            throw e
-        }
-    }
-    deleteSource()
-}
-
-/** Deletes [uri], ignoring any failure but cancellation (the callers say why that is safe). */
-private fun deleteQuietly(resolver: ContentResolver, uri: Uri) {
-    try {
-        DocumentsContract.deleteDocument(resolver, uri)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        // Ignored on purpose.
     }
 }

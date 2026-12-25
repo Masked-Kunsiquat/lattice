@@ -65,6 +65,7 @@ class ReplaceBackupTest {
 
     @Test fun aTmpLeftBehindIsToldApartFromOtherFiles() {
         assertTrue(isLeftoverTmp("lattice-backup-2026-12-24.zip.tmp"))
+        assertTrue(isLeftoverTmp("lattice-backup-2026-12-24.zip.2.tmp"))
         assertFalse(isLeftoverTmp("lattice-backup-2026-12-24.zip"))
         assertFalse(isLeftoverTmp("lattice-export-2026-12-24.zip.tmp"))
         assertFalse(isLeftoverTmp("notes.tmp"))
