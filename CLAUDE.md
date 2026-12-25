@@ -47,7 +47,7 @@ Each topic has its own file in `.claude/rules/`. Claude Code loads one when a fi
 
 ## Docs site
 
-The user guide (#80) is Markdown in `docs/site`, built by Zensical (`zensical.toml`, pinned in `docs/requirements.txt`); `docs/superpowers` is never part of it. It describes the latest release: a change to what the app does or says updates its page in the same PR. Preview with `zensical serve`. `docs.yml` builds it with `--strict` and publishes to GitHub Pages only from `main` and only while the repository variable `DOCS_PUBLISH` is `true`. The site loads no web fonts; its one outside request is the header's GitHub box (`repo_url`: stars, forks and the latest release from api.github.com). Screenshots show only the sample journal.
+The user guide (#80) is Markdown in `docs/site`, built by Zensical (`zensical.toml`, pinned in `docs/requirements.txt`); `docs/superpowers` is never part of it. It describes the latest release: a change to what the app does or says updates its page in the same PR. Preview with `zensical serve`. `docs.yml` builds it with `--strict` and publishes to GitHub Pages only with a release (a `v*` tag) or by hand (`gh workflow run docs.yml --ref <tag>`; on `main` that also shows what isn't released yet), and only while the repository variable `DOCS_PUBLISH` is `true`. The site loads no web fonts; its one outside request is the header's GitHub box (`repo_url`: stars, forks and the latest release from api.github.com). Screenshots show only the sample journal.
 
 ## Release builds
 
