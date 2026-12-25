@@ -52,6 +52,7 @@ import kotlinx.datetime.toLocalDateTime
  * `localDate` is computed once at write time from [AppClock.timeZone] and stored; it is never
  * recomputed on read, and an edit recomputes it only when `occurredAt` changes.
  */
+@MustUseReturnValues
 class JournalRepository(
     private val db: LatticeDatabase,
     private val clock: AppClock,
@@ -417,7 +418,8 @@ class JournalRepository(
             dao.insertEvents(taps.map { TrackerEventEntity(entryId = id, trackerId = it.trackerId, value = it.value, source = EventSource.TAP) })
         }
         rebuildTextRows(id, note)
-        replacePhotos(id, photos, nowMs)
+        // A new entry had no photos, so none are left to delete.
+        val _ = replacePhotos(id, photos, nowMs)
         return id
     }
 

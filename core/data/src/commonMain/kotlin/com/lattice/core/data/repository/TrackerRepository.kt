@@ -8,6 +8,7 @@ import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.Flow
 
 /** Trackers. Archiving hides a tracker from the board; its events keep resolving in history. */
+@MustUseReturnValues
 class TrackerRepository(private val db: LatticeDatabase) {
     private val dao = db.trackerDao()
 
@@ -59,6 +60,6 @@ class TrackerRepository(private val db: LatticeDatabase) {
      * Returns the id of each tag (keys lowercased), creating unknown ones off the board as
      * `toggle`, or as `value` when the tag is in [valued] (a value was written with it).
      */
-    suspend fun ensureTags(tags: Collection<String>, valued: Set<String> = emptySet()): Map<String, Long> =
+    internal suspend fun ensureTags(tags: Collection<String>, valued: Set<String> = emptySet()): Map<String, Long> =
         db.writeTransaction { ensureTrackerTags(dao, tags, valued) }
 }

@@ -12,6 +12,7 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 
 /** Export ([snapshot]) and import ([replaceAll]) of the whole database. */
+@MustUseReturnValues
 class BackupRepository(private val db: LatticeDatabase, private val clock: AppClock) : BackupRows {
     private val dao = db.backupDao()
 

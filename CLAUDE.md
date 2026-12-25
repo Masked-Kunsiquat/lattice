@@ -13,6 +13,7 @@ The Gradle root is the repo root. Package root `com.lattice`; applicationId `com
 ```
 app/          Android start-up: LatticeApp (startKoin), MainActivity (reads the stored mood face style in the wait that opens the database and hands it to `App(initialMoodFaces)`), appearance/AppearanceStore (`AppearanceSettings`: the mood face style and the people sort, DataStore `appearance`, not exported), di/AppKoinModule (allModules; binds settings' optional `AppInfo` from `BuildConfig.VERSION_NAME`)
 shared/       KMP/CMP root: App()
+architecture/ JVM, tests only: the house rules as tests (HouseRulesTest); nothing of it ships
 core/ai/      KMP: Nano types copied from hangr, DetailSuggester contract, DetailPrompt, grounding (no Compose, no Android APIs)
 core/data/    KMP: AppClock (and `time/untilDayCheck`: how long a screen showing "today" waits before reading the day again, until midnight and at most a minute), DataResult, AppError, Room, export/import, photo storage, mood/ (`Face`, `Face.ofDay`: a day's face, a tie going to its last mood), daylio/ (Daylio import), search/ (SearchFilter, SearchRepository, highlight), insights/ (per-day facts and statistics), tokens/ (the `@ # ~ +` tokens in a text, and rendering them), reminders/ (what the digest says and when), settings/ (the settings contracts the app implements), Koin data module (dataModule = commonDataModule + androidDataModule)
 core/sample/  KMP: debug-only sample-data seeder (seedSampleData, SeedClock): 8 weeks of invented history through the real repositories; app depends on it with debugImplementation only
@@ -23,7 +24,7 @@ features/people/   KMP/CMP: the people list and picker, the person page, labels 
 features/settings/ KMP/CMP: Settings and its pages: mood faces, tracker board, reminders, suggestions, Backup & restore, Daylio import, licences (settings.md)
 ```
 
-Every non-`app` module targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. The "Check in" launcher shortcut (`res/xml/shortcuts.xml`, action `com.lattice.shortcut.CHECK_IN`) is routed by `MainActivity` into `App(pendingShortcut)`.
+Every module but `app` and `architecture` targets `android`, `jvm`, `iosArm64` and `iosSimulatorArm64`. Each has a `test` lifecycle task that runs `testAndroidHostTest` and `jvmTest`, so the root `./gradlew test` covers them. The "Check in" launcher shortcut (`res/xml/shortcuts.xml`, action `com.lattice.shortcut.CHECK_IN`) is routed by `MainActivity` into `App(pendingShortcut)`.
 
 ## Where the details are
 
@@ -82,7 +83,7 @@ Test rules and anything that could lose or expose data thoroughly. For a screen,
 
 Coverage (#75) is a report, never a gate: Kover (applied to every KMP module from the root `build.gradle.kts`, with generated code and the test fixtures excluded) merges the JVM tests into `./gradlew :koverHtmlReport :koverXmlReport` (`build/reports/kover/`), and `python -I tools/coverage_summary.py build/reports/kover/report.xml` prints the per-module table. CI's `test` job writes that table to the run summary and uploads the report as the `coverage` artifact. Add no verify rules or thresholds.
 
-CI (`ci.yml`) also runs Kover's report and the `clock-reads` check; `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally). A new module is added to the list above.
+CI (`ci.yml`) also runs Kover's report; `ios-compile.yml` runs `iosCompileCheck` (add `-Pkotlin.native.enableKlibsCrossCompilation=true` locally). A new module is added to the list above.
 
 ## UI
 
@@ -98,7 +99,9 @@ When a second screen needs the same piece (a row, a chip, a picker), move it int
 
 ## Rules
 
-- **Clock:** read now and today through `AppClock` (`com.lattice.core.data.time`; `SystemAppClock` in production, `FixedAppClock` in tests), never `Clock.System`, `currentSystemDefault()`, `System.currentTimeMillis()`, `Instant.now()`, `LocalDate(Time).now()`, `java.util.Date(`, `Calendar.getInstance` or `SystemClock.`. The only exception is `AppClock.kt`. CI's `clock-reads` job fails on any other direct read.
+**Checked by tests (#151):** `architecture/` reads every module's source with Konsist and fails when one of these is broken: the clock, `DataResult` from repositories, what each module may import, no database access outside core/data, no network imports, no exception logged where journal text is held, who writes contact, and **every table and column being in the backup**. An exception is named in `HouseRulesTest`, with its reason. A new rule is broken on purpose once, to see it fail. Ignoring a repository's answer is a compile error (`@MustUseReturnValues`, `-Xreturn-value-checker` in the root build file); `val _ = …` says it is meant.
+
+- **Clock:** read now and today through `AppClock` (`com.lattice.core.data.time`; `SystemAppClock` in production, `FixedAppClock` in tests), never `Clock.System`, `currentSystemDefault()`, `System.currentTimeMillis()`, `Instant.now()`, `LocalDate(Time).now()`, `java.util.Date(`, `Calendar.getInstance` or `SystemClock.`. The only exception is `AppClock.kt`.
 - **A mention is never contact.** `@person` in any text writes only `entry_mentions`. Only an explicit "with" tap in a check-in writes `entry_contacts`.
 - **Text is the source of truth.** Mentions, contexts and places are derived from entry text and rebuilt on save.
 - **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`. ML Kit GenAI (Gemini Nano in `app/.../ai`) brings INTERNET and ACCESS_NETWORK_STATE in through its transport library; the app manifest removes both with `tools:node="remove"` and CI checks the debug APK.

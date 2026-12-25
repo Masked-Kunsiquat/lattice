@@ -9,6 +9,7 @@ import com.lattice.core.data.repository.readTransaction
 import com.lattice.core.data.util.DataResult
 
 /** Journal search (#39): entries matching a [SearchFilter], newest first. Never logs the filter or results. */
+@MustUseReturnValues
 class SearchRepository(
     private val db: LatticeDatabase,
     private val journal: JournalRepository,

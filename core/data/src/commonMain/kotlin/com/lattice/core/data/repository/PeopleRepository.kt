@@ -22,6 +22,7 @@ import kotlinx.datetime.LocalDate
  * Creating or renaming links every earlier entry that mentions the new handle. `lastWith` comes
  * only from `entry_contacts`.
  */
+@MustUseReturnValues
 class PeopleRepository(
     private val db: LatticeDatabase,
     private val journal: JournalRepository,

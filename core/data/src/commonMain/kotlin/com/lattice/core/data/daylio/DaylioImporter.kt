@@ -206,7 +206,7 @@ class DaylioImporter internal constructor(
                     ActivityChoice.Skip -> Unit
                 }
             }
-            journal.insertImportedCheckIn(
+            val _ = journal.insertImportedCheckIn(
                 occurredAtMs = e.datetime,
                 localDate = e.localDate,
                 mood = Mood(moods.getValue(e.mood).face().valence, null),

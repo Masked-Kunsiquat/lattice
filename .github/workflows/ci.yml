@@ -95,38 +95,16 @@ jobs:
           path: ${{ matrix.reports }}
           retention-days: 7
 
-  # "Now" and "today" are read through AppClock. Only the clock itself may read
-  # the system clock directly.
-  clock-reads:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: No direct system-clock reads outside AppClock
-        run: |
-          allowed='core/data/src/commonMain/kotlin/com/lattice/core/data/time/AppClock\.kt'
-          pattern='Clock\.System|currentSystemDefault\(\)|System\.currentTimeMillis\(\)|Instant\.now\(\)|LocalDate\.now\(\)|LocalDateTime\.now\(\)|java\.util\.Date\(|Calendar\.getInstance|SystemClock\.'
-          hits=$(grep -rlE "$pattern" --include=*.kt \
-            core features shared app \
-            | grep -E '/src/(commonMain|javaSharedMain|androidMain|jvmMain|iosMain|main)/' \
-            | grep -vE "$allowed" || true)
-          if [ -n "$hits" ]; then
-            echo "::error::Read now/today through AppClock (com.lattice.core.data.time), not the system clock:"
-            echo "$hits"
-            exit 1
-          fi
-
-  # The single required status check; fails unless every gradle job and the clock check succeeded.
+  # The single required status check; fails unless every gradle job succeeded.
   android:
-    needs: [gradle, clock-reads]
+    needs: [gradle]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: All Gradle jobs passed
         run: |
-          if [ "${{ needs.gradle.result }}" != "success" ] || [ "${{ needs.clock-reads.result }}" != "success" ]; then
-            echo "::error::Gradle jobs: ${{ needs.gradle.result }}, clock check: ${{ needs.clock-reads.result }}"
+          if [ "${{ needs.gradle.result }}" != "success" ]; then
+            echo "::error::Gradle jobs: ${{ needs.gradle.result }}"
             exit 1
           fi

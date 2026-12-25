@@ -7,6 +7,7 @@ import com.lattice.core.data.util.DataResult
 import kotlinx.datetime.LocalDate
 
 /** Insights (#58): per-day facts for a range. Never logs what it reads. */
+@MustUseReturnValues
 class InsightsRepository(private val db: LatticeDatabase) {
     private val dao = db.insightsDao()
 

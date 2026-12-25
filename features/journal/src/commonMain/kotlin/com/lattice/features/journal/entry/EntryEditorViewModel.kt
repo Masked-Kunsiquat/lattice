@@ -370,7 +370,7 @@ class EntryEditorViewModel(
                 is DataResult.Success -> found.data
 
                 is DataResult.Error -> {
-                    log.e(found.throwable) { "unknown-handle lookup failed after save" }
+                    log.e { "unknown-handle lookup failed after save: ${found.throwable::class.simpleName}" }
                     emptySet()
                 }
 

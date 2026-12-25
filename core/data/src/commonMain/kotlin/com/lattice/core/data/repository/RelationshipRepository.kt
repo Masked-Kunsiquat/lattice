@@ -28,6 +28,7 @@ val LINK_SUGGESTIONS = listOf(
  * How people are known (labels on a person) and how they relate (links between two people). A
  * link is stored once with `person_a < person_b`; each side keeps its own label.
  */
+@MustUseReturnValues
 class RelationshipRepository(private val db: LatticeDatabase) {
     private val dao = db.relationshipDao()
 
