@@ -201,6 +201,10 @@ class PeopleListViewModelTest {
         settings.failSaves = false
         await { settings.setPeopleSort(PeopleSort.NAME_ZA) }
         await { list.state.first { it.sort == PeopleSort.NAME_ZA } }
+        // For good: storing the order it was made over does not bring it back.
+        await { settings.setPeopleSort(PeopleSort.RECENT) }
+        val back = await { list.state.first { it.sort != PeopleSort.NAME_ZA } }
+        assertEquals(PeopleSort.RECENT, back.sort)
     }
 
     @Test fun todayIsTheClocksDay() {

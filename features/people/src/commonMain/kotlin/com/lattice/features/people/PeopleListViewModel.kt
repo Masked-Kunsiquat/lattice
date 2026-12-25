@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -68,7 +69,14 @@ class PeopleListViewModel(
 
     private val storedSort = appearance?.peopleSort ?: flowOf(PeopleSort.DEFAULT)
     private val unstoredSort = MutableStateFlow<UnstoredSort?>(null)
-    private val sort = combine(unstoredSort, storedSort) { unstored, stored -> unstored?.takeIf { it.over == stored }?.sort ?: stored }
+    private val sort = combine(unstoredSort, storedSort) { unstored, stored -> unstored?.sort ?: stored }
+
+    init {
+        // For as long as the screen exists, shown or not: another screen may store a choice over this one.
+        viewModelScope.launch {
+            storedSort.collect { stored -> unstoredSort.update { it?.takeIf { unstored -> unstored.over == stored } } }
+        }
+    }
 
     /** Orders the list by [sort] and remembers it. */
     fun setSort(sort: PeopleSort) {
