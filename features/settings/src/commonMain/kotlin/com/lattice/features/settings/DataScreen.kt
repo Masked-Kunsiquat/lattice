@@ -96,6 +96,7 @@ import com.lattice.features.settings.resources.encryption_change
 import com.lattice.features.settings.resources.encryption_check
 import com.lattice.features.settings.resources.encryption_check_overdue
 import com.lattice.features.settings.resources.encryption_done
+import com.lattice.features.settings.resources.encryption_done_later
 import com.lattice.features.settings.resources.encryption_done_no_folder
 import com.lattice.features.settings.resources.encryption_done_text
 import com.lattice.features.settings.resources.encryption_done_title
@@ -183,7 +184,10 @@ fun DataScreen(
         auto = auto,
         available = documents != null,
         actions = DataActions(
-            onExport = { form -> documents?.createDocument(viewModel.exportFileName(form)) { write -> viewModel.export(form, write) } },
+            onExport = { form ->
+                val export = viewModel.newExport(form)
+                documents?.createDocument(export.fileName) { write -> viewModel.export(export, write) }
+            },
             onImport = { documents?.openDocument { read -> viewModel.importFrom(read) } },
             onChooseFolder = { documents?.pickFolder { uri -> autoBackup.chooseFolder(uri) } },
             onTurnOff = autoBackup::turnOff,
@@ -290,8 +294,15 @@ internal fun DataContent(
             onDismissRequest = actions.onTurnedOnSeen,
             title = { Text(stringResource(Res.string.encryption_done_title)) },
             text = {
-                val folder = result == EncryptionResult.TURNED_ON
-                Text(stringResource(if (folder) Res.string.encryption_done_text else Res.string.encryption_done_no_folder))
+                Text(
+                    stringResource(
+                        when (result) {
+                            EncryptionResult.TURNED_ON_NO_FOLDER -> Res.string.encryption_done_no_folder
+                            EncryptionResult.TURNED_ON_BACKUP_LATER -> Res.string.encryption_done_later
+                            else -> Res.string.encryption_done_text
+                        },
+                    ),
+                )
             },
             confirmButton = { TextButton(onClick = actions.onTurnedOnSeen) { Text(stringResource(Res.string.encryption_done)) } },
         )

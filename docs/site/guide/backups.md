@@ -34,11 +34,11 @@ Later, on the same page:
 | To | Tap | What happens |
 |---|---|---|
 | See that you still know it | **Check my password** | Nothing changes |
-| Change the password | **Change password** | New backups use the new one. Older files keep the old password, and your recovery code opens all of them |
+| Change the password | **Change password** | New backups use the new one. Older files keep the password they were made with. Your recovery code stays the same |
 | Replace the recovery code | **⋮ → New recovery code** | New backups use the new code. Older files keep the old one |
 | Stop encrypting | **⋮ → Turn off encryption** | New backups can be read by anyone who has the file. The encrypted ones stay encrypted |
 
-If the page says Lattice can't read its encryption settings, no backups are made until you tap **Set up again**. It never makes a readable one instead.
+If the page says Lattice can't read its encryption settings, no backups are made until you tap **Set up again**. It never makes a readable one instead, unless you pick **Not encrypted** for an export yourself.
 
 ## Export a backup
 

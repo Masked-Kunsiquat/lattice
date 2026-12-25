@@ -24,6 +24,9 @@ interface AutoBackupSettings {
     /** How many photos the last automatic backup had to leave out (unreadable files); 0 when none. */
     val lastPhotosLeftOut: Flow<Int>
 
+    /** Whether the last automatic backup was encrypted (#195). */
+    val lastEncrypted: Flow<Boolean>
+
     /** When the current folder was chosen; null when off, or chosen before Lattice recorded it. */
     val folderSetAt: Flow<Instant?>
 

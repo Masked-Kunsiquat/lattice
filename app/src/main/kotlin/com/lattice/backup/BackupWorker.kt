@@ -84,7 +84,7 @@ class BackupWorker(
                 SafFolder(applicationContext.contentResolver, folder)
                     .writeBackup(backupFileName(clock.today(), encrypted), store.finishedTmp(), store::recordFinishedTmp) { transfer.exportAs(encrypted, it) }
             }
-            store.recordSuccess(folder.toString(), clock.now(), leftOut)
+            store.recordSuccess(folder.toString(), clock.now(), leftOut, encrypted)
             Result.success()
         } catch (e: CancellationException) {
             throw e

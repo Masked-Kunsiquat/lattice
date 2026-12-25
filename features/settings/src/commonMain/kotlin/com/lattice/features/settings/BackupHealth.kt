@@ -20,14 +20,16 @@ data class StoredAutoBackup(
     val lastBackup: Instant? = null,
     val lastFailure: Instant? = null,
     val photosLeftOut: Int = 0,
+    val encrypted: Boolean = false,
 )
 
 /** The stored settings as one value, again on every change. Fails if any of them can't be read. */
 fun AutoBackupSettings.stored(): Flow<StoredAutoBackup> = combine(
     combine(folderUri, folderLost, folderSetAt, ::Triple),
     combine(lastBackup, lastFailure, lastPhotosLeftOut, ::Triple),
-) { (folder, lost, setAt), (last, failure, leftOut) ->
-    StoredAutoBackup(folder, lost, setAt, last, failure, leftOut)
+    lastEncrypted,
+) { (folder, lost, setAt), (last, failure, leftOut), encrypted ->
+    StoredAutoBackup(folder, lost, setAt, last, failure, leftOut, encrypted)
 }
 
 /**

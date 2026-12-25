@@ -421,20 +421,21 @@ class ZipBackupTransfer(
 
     override suspend fun commitImport(prepared: PreparedImport): DataResult<Unit> = withContext(Dispatchers.IO) {
         awaitReady()
-        val result = commitLock.withLock { commit(prepared) }
-        if (result is DataResult.Success) prepared.locks?.let { adopt(it) }
-        result
-    }
-
-    /** The journal is restored whether this works or not; if not, the backup page shows encryption as off. */
-    private suspend fun adopt(given: BackupLocks) {
-        try {
-            locks.adopt(given)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Said above.
+        val result = commitLock.withLock {
+            // First, and under the lock: an export between the two would write the restored journal readable.
+            // If the locks can't be kept, nothing is replaced.
+            val undo = try {
+                prepared.locks?.let { locks.adopt(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@withLock null to e
+            }
+            commit(prepared).also { if (it is DataResult.Error) undo?.invoke() } to null
         }
+        val (committed, notKept) = result
+        if (notKept != null) discard(prepared) // takes the lock itself
+        committed ?: DataResult.Error(notKept as? AppError ?: AppError.Unexpected(notKept))
     }
 
     private suspend fun commit(prepared: PreparedImport): DataResult<Unit> {

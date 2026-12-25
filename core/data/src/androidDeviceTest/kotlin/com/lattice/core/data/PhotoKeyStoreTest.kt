@@ -375,7 +375,7 @@ class PhotoKeyStoreTest {
                 locks = object : ExportLocks {
                     override suspend fun current() = null
 
-                    override suspend fun adopt(locks: BackupLocks) = Unit
+                    override suspend fun adopt(locks: BackupLocks): suspend () -> Unit = {}
                 },
             )
             // A stored photo, encrypted with the key as the app does.

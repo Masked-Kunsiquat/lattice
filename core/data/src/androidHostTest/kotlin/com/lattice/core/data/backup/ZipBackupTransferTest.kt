@@ -86,9 +86,10 @@ class ZipBackupTransferTest {
 
         override suspend fun current(): BackupLocks? = if (unreadable) throw EncryptionUnreadableException() else set
 
-        override suspend fun adopt(locks: BackupLocks) {
+        override suspend fun adopt(locks: BackupLocks): suspend () -> Unit {
             if (refuses) throw java.io.IOException("disk full")
             adopted += locks
+            return { adopted -= locks }
         }
     }
 
@@ -961,12 +962,23 @@ class ZipBackupTransferTest {
     }
 
     @Test
-    fun aRestoreCountsEvenIfTheLocksCantBeKept() = runTest {
+    fun aRestoreWhoseLocksCantBeKeptChangesNothing() = runTest {
+        // Else the next daily backup of the restored journal would be readable (CodeRabbit on #218).
         val bytes = encryptedExport()
         exportLocks.refuses = true
         val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes), password)).data
-        assertIs<DataResult.Success<Unit>>(transfer().commitImport(prepared))
-        assertEquals(1, rows.doc.photos.size)
+        assertIs<DataResult.Error>(transfer().commitImport(prepared))
+        assertTrue(rows.doc.photos.isEmpty())
+        assertNoStaging()
+    }
+
+    @Test
+    fun aRestoreThatFailsGivesTheLocksBack() = runTest {
+        val bytes = encryptedExport()
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes), password)).data
+        rows.failReplace = true
+        assertIs<DataResult.Error>(transfer().commitImport(prepared))
+        assertTrue(exportLocks.adopted.isEmpty())
     }
 
     @Test

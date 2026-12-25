@@ -2,8 +2,6 @@ package com.lattice.features.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lattice.core.data.backup.BackupEncryption
-import com.lattice.core.data.backup.EncryptionState
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.text.UiText
@@ -43,7 +41,7 @@ data class AutoBackupUiState(
     val error: UiText? = null,
     /** The settings could not be read: the card shows a message and Retry, not the folder buttons. */
     val loadError: Boolean = false,
-    /** The last backup was made with encryption on. */
+    /** The last backup is encrypted. */
     val encrypted: Boolean = false,
 ) {
     /** The card's state line (#171); null when backups are off or the settings aren't read. */
@@ -97,7 +95,6 @@ private fun dateAndTime(at: LocalDateTime): String =
 class AutoBackupViewModel(
     private val settings: AutoBackupSettings,
     private val clock: AppClock,
-    private val encryption: BackupEncryption,
 ) : ViewModel() {
     private val error = MutableStateFlow<UiText?>(null)
 
@@ -115,16 +112,15 @@ class AutoBackupViewModel(
     /** Bumped on resume: whether backups have stopped depends on the time, which passes without a settings change. */
     private val healthCheck = MutableStateFlow(0)
 
-    val state: StateFlow<AutoBackupUiState> = combine(stored, error, encryption.state, healthCheck) { stored, error, encryption, _ ->
+    val state: StateFlow<AutoBackupUiState> = combine(stored, error, healthCheck) { stored, error, _ ->
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
-            val last = stored.lastBackup
             AutoBackupUiState(
                 stored.folderUri,
                 backupSummary(stored, clock.now(), clock.timeZone()),
                 error,
-                encrypted = encryption is EncryptionState.On && last != null && last >= encryption.since,
+                encrypted = stored.encrypted,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())

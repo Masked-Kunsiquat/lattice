@@ -14,7 +14,9 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     private val leftOut = MutableStateFlow(0)
     private val setAt = MutableStateFlow<Instant?>(null)
     private val failure = MutableStateFlow<Instant?>(null)
+    private val encrypted = MutableStateFlow(false)
     var failNextSet: Exception? = null
+    var failBackUpNow: Exception? = null
     val setCalls = mutableListOf<String?>()
 
     /** While true, every read fails (an unreadable preferences file). Checked when a read starts. */
@@ -32,6 +34,7 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     override val lastPhotosLeftOut: Flow<Int> get() = read(leftOut)
     override val folderSetAt: Flow<Instant?> get() = read(setAt)
     override val lastFailure: Flow<Instant?> get() = read(failure)
+    override val lastEncrypted: Flow<Boolean> get() = read(encrypted)
 
     override suspend fun setFolder(uri: String?) {
         failNextSet?.let {
@@ -47,6 +50,7 @@ class FakeAutoBackupSettings : AutoBackupSettings {
         private set
 
     override suspend fun backUpNow() {
+        failBackUpNow?.let { throw it }
         backUpNowCalls++
     }
 
@@ -57,8 +61,9 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     fun simulateLeftOut(count: Int) {
         leftOut.value = count
     }
-    fun simulateBackup(at: Instant) {
+    fun simulateBackup(at: Instant, isEncrypted: Boolean = false) {
         last.value = at
+        encrypted.value = isEncrypted
     }
     fun simulateFolder(uri: String, setAtTime: Instant) {
         folder.value = uri

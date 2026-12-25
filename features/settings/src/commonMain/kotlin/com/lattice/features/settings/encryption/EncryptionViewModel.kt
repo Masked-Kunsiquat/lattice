@@ -37,6 +37,9 @@ enum class EncryptionResult {
 
     /** On, but there is no folder for a daily backup. */
     TURNED_ON_NO_FOLDER,
+
+    /** On, but a first backup could not be asked for: the daily job makes it. */
+    TURNED_ON_BACKUP_LATER,
     NEW_CODE,
     PASSWORD_CHANGED,
     CHECKED,
@@ -144,14 +147,8 @@ class EncryptionViewModel(
             }
 
             EncryptionStep.CODE -> run({ setUp(if (purpose == EncryptionPurpose.NEW_CODE) s.secret else s.password, s.code) }) {
-                val folder = backUpNow()
-                finish(
-                    when {
-                        purpose == EncryptionPurpose.NEW_CODE -> EncryptionResult.NEW_CODE
-                        folder -> EncryptionResult.TURNED_ON
-                        else -> EncryptionResult.TURNED_ON_NO_FOLDER
-                    },
-                )
+                val turnedOn = backUpNow()
+                finish(if (purpose == EncryptionPurpose.NEW_CODE) EncryptionResult.NEW_CODE else turnedOn)
             }
         }
     }
@@ -207,12 +204,17 @@ class EncryptionViewModel(
     /** Lets go of everything typed. */
     private fun finish(result: EncryptionResult) = _state.update { EncryptionUiState(purpose, it.step, result = result) }
 
-    /** Has a backup made with what was just set. False if there is no folder for one; a failure shows on the backup page. */
-    private suspend fun backUpNow(): Boolean = try {
-        (backups.folderUri.first() != null).also { if (it) backups.backUpNow() }
+    /** Has a backup made with what was just set, and says what became of that. */
+    private suspend fun backUpNow(): EncryptionResult = try {
+        if (backups.folderUri.first() == null) {
+            EncryptionResult.TURNED_ON_NO_FOLDER
+        } else {
+            backups.backUpNow()
+            EncryptionResult.TURNED_ON
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
-        false
+        EncryptionResult.TURNED_ON_BACKUP_LATER
     }
 }

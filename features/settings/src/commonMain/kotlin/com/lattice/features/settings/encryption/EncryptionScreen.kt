@@ -114,7 +114,7 @@ fun EncryptionScreen(viewModel: EncryptionViewModel, onDone: (EncryptionResult) 
             onCopy = copy,
             onGoOn = {
                 // Only now is the password final: this is when a password manager is asked to save it.
-                if (state.step == EncryptionStep.PASSWORD) autofill?.commit()
+                if (state.step == EncryptionStep.PASSWORD && state.canGoOn) autofill?.commit()
                 viewModel.goOn()
             },
             onBack = back,

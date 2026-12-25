@@ -124,11 +124,11 @@ class DataViewModelTest {
     }
 
     @Test fun exportFileNameIsAZipDatedByTheClock() {
-        assertEquals("lattice-export-2026-12-04.zip", vm.exportFileName(ExportForm.AS_SET))
+        assertEquals("lattice-export-2026-12-04.zip", vm.newExport(ExportForm.AS_SET).fileName)
         for (state in listOf(EncryptionState.On(clock.now(), clock.now()), EncryptionState.Unreadable)) {
             encryption.state.value = state
-            assertEquals("lattice-export-2026-12-04-encrypted.zip", vm.exportFileName(ExportForm.AS_SET))
-            assertEquals("lattice-export-2026-12-04.zip", vm.exportFileName(ExportForm.PLAIN))
+            assertEquals("lattice-export-2026-12-04-encrypted.zip", vm.newExport(ExportForm.AS_SET).fileName)
+            assertEquals("lattice-export-2026-12-04.zip", vm.newExport(ExportForm.PLAIN).fileName)
         }
     }
 
@@ -665,10 +665,31 @@ class DataViewModelTest {
 
     @Test fun theChosenFormIsWhatIsExported() {
         for (form in ExportForm.entries) {
-            vm.export(form) { block -> block(nullSink()) }
+            vm.export(vm.newExport(form)) { block -> block(nullSink()) }
             await { vm.state.first { !it.busy } }
         }
         assertEquals(ExportForm.entries.toList(), transfer.exportedForms)
+    }
+
+    /** Turned off while the place was being picked: a readable file named "encrypted" must not be left (CodeRabbit on #218). */
+    @Test fun anExportThatIsNotWhatItsNameSaysFails() {
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        val export = vm.newExport(ExportForm.AS_SET)
+        encryption.state.value = EncryptionState.Off
+        var kept = true
+        vm.export(export) { block ->
+            try {
+                block(nullSink())
+            } catch (e: Exception) {
+                kept = false // DocumentIo deletes the file
+                throw e
+            }
+        }
+        assertFalse(kept)
+        assertEquals(
+            "Export failed: encryption was turned on or off meanwhile, try again. Nothing was written.",
+            await { vm.state.first { it.message != null } }.message.english(),
+        )
     }
 
     @Test fun anExportThatCantBeEncryptedSaysWhy() {

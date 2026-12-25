@@ -199,6 +199,12 @@ data class DataUiState(
     val busy: Boolean get() = working != null
 }
 
+/** An export that was asked for: its [fileName] says whether it is to be [encrypted]. */
+class NewExport(val form: ExportForm, val encrypted: Boolean, val fileName: String)
+
+/** Encryption was turned on or off between naming a file and writing it. */
+internal class EncryptionChangedException : Exception("The encryption setting changed")
+
 /** Opens the picked file and runs the block with its source; can be called again. */
 private typealias ReadFile = suspend (suspend (BackupSource) -> Unit) -> Unit
 
@@ -240,7 +246,7 @@ class DataViewModel(
     /** What the encryption pages came to. */
     fun encryptionDone(result: EncryptionResult) {
         val text = when (result) {
-            EncryptionResult.TURNED_ON, EncryptionResult.TURNED_ON_NO_FOLDER -> {
+            EncryptionResult.TURNED_ON, EncryptionResult.TURNED_ON_NO_FOLDER, EncryptionResult.TURNED_ON_BACKUP_LATER -> {
                 _state.update { it.copy(turnedOn = result, message = null) }
                 return
             }
@@ -296,10 +302,10 @@ class DataViewModel(
     /** The staged import behind [DataUiState.pendingImport]; discarded unless it is committed. */
     private var pending: PreparedImport? = null
 
-    /** `lattice-export-<yyyy-MM-dd>.zip`, dated by [AppClock.today]; `…-encrypted.zip` when it will be. */
-    fun exportFileName(form: ExportForm): String {
+    /** The export to ask a place for: `lattice-export-<yyyy-MM-dd>.zip`, dated by [AppClock.today], or `…-encrypted.zip`. */
+    fun newExport(form: ExportForm): NewExport {
         val encrypted = form == ExportForm.AS_SET && _state.value.encryption != EncryptionCard.Off
-        return "lattice-export-${clock.today()}${if (encrypted) "-encrypted" else ""}.zip"
+        return NewExport(form, encrypted, "lattice-export-${clock.today()}${if (encrypted) "-encrypted" else ""}.zip")
     }
 
     fun clearMessage() {
@@ -310,16 +316,22 @@ class DataViewModel(
      * Streams the export into the chosen file: [write] opens it and runs the block with its sink.
      * Photos that could not be read are left out and reported.
      */
-    fun export(form: ExportForm = ExportForm.AS_SET, write: suspend (suspend (BackupSink) -> Unit) -> Unit) {
+    fun export(export: NewExport = newExport(ExportForm.AS_SET), write: suspend (suspend (BackupSink) -> Unit) -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(working = DataCard.Export, message = null) }
         viewModelScope.launch {
             val message = try {
                 var leftOut = 0
                 write { sink ->
-                    when (val result = transfer.export(form, sink)) {
-                        is DataResult.Success -> leftOut = result.data.photosLeftOut
+                    when (val result = transfer.export(export.form, sink)) {
+                        is DataResult.Success -> {
+                            // Turned on or off while the place was being picked: a file whose name is wrong is not kept.
+                            if (result.data.encrypted != export.encrypted) throw EncryptionChangedException()
+                            leftOut = result.data.photosLeftOut
+                        }
+
                         is DataResult.Error -> throw result.throwable
+
                         DataResult.Loading -> Unit
                     }
                 }

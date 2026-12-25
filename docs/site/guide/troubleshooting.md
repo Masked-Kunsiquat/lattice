@@ -15,7 +15,7 @@ Open **Settings → Backup & restore**.
 
 - **"Backup folder no longer available":** the folder was moved or deleted, or Lattice lost access to it. Choose it again.
 - **"Automatic backups have stopped":** none has worked for three days. Check that the phone has free space and that the folder still exists, then export a file by hand to see whether that works.
-- **"Lattice can't read its encryption settings":** tap **Set up again** and choose a password. Until then no backups are made, so that none is ever written unencrypted by mistake.
+- **"Lattice can't read its encryption settings":** tap **Set up again** and choose a password. Until then no daily backups are made, so that none is ever written unencrypted by mistake. You can still export one by hand and pick **Not encrypted**.
 
 Automatic backups wait while the battery is low.
 

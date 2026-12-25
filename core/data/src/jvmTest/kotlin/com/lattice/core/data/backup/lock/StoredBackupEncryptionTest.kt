@@ -19,8 +19,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 
 class StoredBackupEncryptionTest {
     private val folder = Files.createTempDirectory("encryption-test").toFile()
@@ -170,6 +173,55 @@ class StoredBackupEncryptionTest {
         val third = quickLock.make("a third password", stored().newRecoveryCode())
         stored().adopt(third)
         assertEquals(theirs.publicHalf, assertNotNull(stored().current()).publicHalf)
+    }
+
+    /** The restore the locks came with failed: the phone is as it was, a broken setting included. */
+    @Test fun adoptingCanBeUndone() = runBlocking<Unit> {
+        val theirs = quickLock.make("the other phone's password", stored().newRecoveryCode())
+        stored().adopt(theirs)()
+        assertEquals(EncryptionState.Off, state())
+        file.writeText("hello")
+        stored().adopt(theirs)()
+        assertEquals("hello", file.readText())
+        assertEquals(EncryptionState.Unreadable, state())
+        setUp()
+        val own = file.readText()
+        stored().adopt(theirs)()
+        assertEquals(own, file.readText())
+    }
+
+    /** One passing failure must not stop every backup until the app is restarted (CodeRabbit on #218). */
+    @Test fun whatCouldNotBeReadIsTriedAgain() = runBlocking<Unit> {
+        setUp()
+        val whole = file.readText()
+        val encryption = stored()
+        file.writeText("hello")
+        assertEquals(EncryptionState.Unreadable, encryption.state.first())
+        file.writeText(whole)
+        assertIs<EncryptionState.On>(encryption.state.first())
+        // And found broken by an export, it shows at once.
+        file.writeText("hello")
+        assertFailsWith<EncryptionUnreadableException> { encryption.current() }
+        file.writeText(whole)
+        assertIs<EncryptionState.On>(encryption.state.first())
+    }
+
+    @Test fun aBreakFoundByAnExportShowsOnThePage() = runBlocking<Unit> {
+        setUp()
+        val encryption = stored()
+        val seen = mutableListOf<EncryptionState>()
+        val watching = launch(Dispatchers.Unconfined) { encryption.state.collect { seen += it } }
+        assertNotNull(encryption.current())
+        file.writeText("hello")
+        assertFailsWith<EncryptionUnreadableException> { encryption.current() }
+        yield()
+        watching.cancel()
+        assertEquals(EncryptionState.Unreadable, seen.last())
+    }
+
+    @Test fun aCodeChosenAsThePasswordIsAPassword() = runBlocking<Unit> {
+        setUp(password = CODE)
+        assertEquals(SecretCheck.RIGHT, stored().checkPassword(CODE).value())
     }
 
     @Test fun nothingButTheFileIsLeftBehind() = runBlocking {

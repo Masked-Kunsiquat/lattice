@@ -35,8 +35,8 @@ interface ExportLocks {
     /** The locks to encrypt with, null only when encryption is off. Throws [EncryptionUnreadableException] when it is on and broken. */
     suspend fun current(): BackupLocks?
 
-    /** Takes over a restored backup's [locks], unless encryption is on here already. */
-    suspend fun adopt(locks: BackupLocks)
+    /** Takes over a restored backup's [locks], unless encryption is on here already. What it returns puts back what was there. */
+    suspend fun adopt(locks: BackupLocks): suspend () -> Unit
 }
 
 /**
@@ -52,7 +52,8 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
     private val known = MutableStateFlow<EncryptionState?>(null)
 
     override val state: Flow<EncryptionState> = flow {
-        if (known.value == null) changes.withLock { withContext(Dispatchers.IO) { readState() } }
+        // What couldn't be read is tried again: it may have been a passing failure.
+        if (known.value.let { it == null || it == EncryptionState.Unreadable }) changes.withLock { withContext(Dispatchers.IO) { readState() } }
         emitAll(known.filterNotNull())
     }
 
@@ -83,13 +84,22 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
         withContext(Dispatchers.IO) { read()?.locks() }
     }
 
-    override suspend fun adopt(locks: BackupLocks) = withContext(NonCancellable + Dispatchers.IO) {
+    override suspend fun adopt(locks: BackupLocks): suspend () -> Unit = withContext(NonCancellable + Dispatchers.IO) {
         changes.withLock {
-            if (readState() !is EncryptionState.On) {
-                val now = clock.now()
-                write(Stored.of(locks, since = now, checked = now))
-            }
+            if (readState() is EncryptionState.On) return@withContext {}
+            val before = if (Files.notExists(file.toPath())) null else file.readBytes()
+            val now = clock.now()
+            write(Stored.of(locks, since = now, checked = now))
+            return@withContext { putBack(before) }
         }
+    }
+
+    private suspend fun putBack(before: ByteArray?) = withContext(NonCancellable + Dispatchers.IO) {
+        changes.withLock {
+            if (before == null) Files.deleteIfExists(file.toPath()) else write(before)
+            readState()
+        }
+        Unit
     }
 
     /** Opens the stored locks with [secret] and runs [then] if that worked. */
@@ -101,7 +111,8 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
 
             Unlocking.NotEnoughMemory -> SecretCheck.NOT_ENOUGH_MEMORY
 
-            is Unlocking.Opened -> if (passwordOnly && !opened.byPassword) {
+            // The code may have been chosen as the password too: then it opens that lock as well.
+            is Unlocking.Opened -> if (passwordOnly && !opened.byPassword && lock.open(locks.password, locks.password, secret) !is Unlocking.Opened) {
                 SecretCheck.PASSWORD_NEEDED
             } else {
                 then(stored, opened.key)
@@ -135,7 +146,7 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
         return state
     }
 
-    /** Null only when there is no file. */
+    /** Null only when there is no file. A failure is told to whoever watches [state] as well. */
     private fun read(): Stored? {
         if (Files.notExists(file.toPath())) return null
         try {
@@ -147,19 +158,24 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
             require(BackupLock.isWholeLock(locks.password) && BackupLock.isWholeLock(locks.recoveryCode)) { "locks" }
             return stored
         } catch (e: Exception) {
+            known.value = EncryptionState.Unreadable
             throw EncryptionUnreadableException(e)
         }
     }
 
     private fun write(stored: Stored) {
         val json = Json.encodeToString(Stored.serializer(), stored)
+        write("${checksum(json)}\n$json".toByteArray())
+        readState()
+    }
+
+    private fun write(bytes: ByteArray) {
         val tmp = File(file.path + ".tmp")
         FileOutputStream(tmp).use { out ->
-            out.write("${checksum(json)}\n$json".toByteArray())
+            out.write(bytes)
             out.fd.sync()
         }
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        readState()
     }
 
     private fun checksum(text: String): String =

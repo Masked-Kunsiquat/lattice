@@ -65,6 +65,16 @@ class EncryptionViewModelTest {
         assertEquals(0, backups.backUpNowCalls)
     }
 
+    /** The folder is there: "choose a folder" would be wrong (CodeRabbit on #218). */
+    @Test fun aBackupThatCantBeAskedForIsNotAMissingFolder() {
+        folder()
+        backups.failBackUpNow = IllegalStateException("no")
+        val vm = page(EncryptionPurpose.SET_UP, FakeBackupEncryption())
+        vm.choose(password)
+        vm.keepCode()
+        assertEquals(EncryptionResult.TURNED_ON_BACKUP_LATER, vm.state.value.result)
+    }
+
     @Test fun aShortOrMistypedPasswordGoesNowhere() {
         val vm = page(EncryptionPurpose.SET_UP, FakeBackupEncryption())
         for ((new, again) in listOf("eleven char" to "eleven char", password to password.dropLast(1), " ".repeat(20) to " ".repeat(20), "" to "")) {
