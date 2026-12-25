@@ -1,0 +1,38 @@
+# Privacy and security
+
+## Nothing leaves your phone by itself
+
+- **No internet permission.** Android won't let Lattice open a connection. The project's automatic checks look for this on every change.
+- **No account, no ads, no analytics, no crash reports.**
+- **Suggestions run on the phone.** They use Gemini Nano through an Android system service, and are off until you [turn them on](guide/suggestions.md).
+
+Your journal leaves the app only when you export it, choose a backup folder, or save files from a Daylio import. What happens to those files is up to you and the app that stores them.
+
+## How it's protected
+
+| What | How |
+|---|---|
+| Journal | An encrypted database (SQLCipher) |
+| Photos | Each file encrypted with AES-256-GCM. Location and camera details are removed. |
+| Keys | Random, made on your phone, and locked with a key in Android's Keystore |
+| Lock screen | The daily digest shows a count, not names, if your phone hides sensitive notifications |
+
+## What it doesn't protect against
+
+- **Someone using your unlocked phone.** Lattice has no lock of its own, so anyone who can open your apps can open it. Your phone's screen lock is what protects it.
+- **Backup files.** They are [not encrypted](guide/backups.md).
+- **A phone that's been tampered with.** An app can't protect itself from an attacker who controls the whole phone.
+
+## Why Android's backup leaves it out
+
+The key can't leave your phone, so a copy of the journal made by Android's cloud backup or phone-to-phone transfer could never be opened. Lattice switches both off rather than let you count on a copy that doesn't work. Use [Lattice's own backups](guide/backups.md).
+
+## Check it yourself
+
+Lattice's code is [public](https://github.com/Masked-Kunsiquat/lattice). To list what a release may do, with Android's build tools:
+
+```bash
+aapt2 dump permissions lattice-<version>.apk
+```
+
+There should be no `android.permission.INTERNET`. You can also [check who signed the file](guide/install.md#check-the-download).

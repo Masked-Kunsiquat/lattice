@@ -1,0 +1,69 @@
+name: Docs
+
+# Builds the docs site (docs/site, zensical.toml) and keeps it as an artifact to preview.
+# It is published to GitHub Pages only from main, and only once the owner has switched it on:
+# Settings > Pages > Source: GitHub Actions, then the repository variable DOCS_PUBLISH = true.
+on:
+  pull_request:
+    paths:
+      - 'docs/site/**'
+      - 'docs/requirements.txt'
+      - 'zensical.toml'
+      - '.github/workflows/docs.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/site/**'
+      - 'docs/requirements.txt'
+      - 'zensical.toml'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - run: pip install -r docs/requirements.txt
+
+      # --strict: a warning (a broken link, say) fails the build.
+      - run: zensical build --clean --strict
+
+      # The specs and plans are for GitHub, not the site.
+      - name: No design documents in the site
+        run: test -z "$(find build/docs-site -path '*superpowers*')"
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/docs-site
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DOCS_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

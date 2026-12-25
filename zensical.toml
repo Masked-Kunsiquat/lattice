@@ -1,0 +1,64 @@
+# The docs site (#80), built by Zensical: `zensical serve` to preview. Its pages are docs/site;
+# docs/superpowers (design specs and plans) stays out of it.
+[project]
+site_name = "Lattice"
+site_description = "A private, local-first journal for Android: mood check-ins, entries, people and trackers."
+site_url = "https://masked-kunsiquat.github.io/lattice/"
+# No repo_url: with it, the theme asks api.github.com for the star count on every visit. The nav links to it.
+docs_dir = "docs/site"
+site_dir = "build/docs-site"
+
+nav = [
+  { "Home" = "index.md" },
+  { "Guide" = [
+    { "Install and update" = "guide/install.md" },
+    { "Getting started" = "guide/getting-started.md" },
+    { "Check-ins and entries" = "guide/writing.md" },
+    { "Trackers" = "guide/trackers.md" },
+    { "People" = "guide/people.md" },
+    { "Reminders" = "guide/reminders.md" },
+    { "Search" = "guide/search.md" },
+    { "Insights" = "guide/insights.md" },
+    { "Suggestions" = "guide/suggestions.md" },
+    { "Backups and moving phones" = "guide/backups.md" },
+    { "Import from Daylio" = "guide/daylio.md" },
+    { "Troubleshooting" = "guide/troubleshooting.md" },
+  ] },
+  { "Privacy and security" = "privacy.md" },
+  { "Developers" = "developers/index.md" },
+  { "Lattice on GitHub" = "https://github.com/Masked-Kunsiquat/lattice" },
+]
+
+extra_css = ["stylesheets/extra.css"]
+
+[project.theme]
+language = "en"
+# No web fonts: a page about a private app asks nothing of another company's servers.
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light"
+
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.tables]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions.pymdownx.superfences]
