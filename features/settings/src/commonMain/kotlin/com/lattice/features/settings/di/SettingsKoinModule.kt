@@ -4,6 +4,7 @@ import com.lattice.features.settings.AppInfo
 import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.features.settings.faces.MoodFacesViewModel
 import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.features.settings.AutoBackupViewModel
 import com.lattice.features.settings.DataViewModel
 import com.lattice.features.settings.home.SettingsHomeViewModel
 import com.lattice.features.settings.licences.LicencesViewModel
@@ -22,6 +23,7 @@ import org.koin.dsl.module
 val settingsModule = module {
     viewModelOf(::TrackerBoardViewModel)
     viewModelOf(::DataViewModel)
+    viewModelOf(::AutoBackupViewModel)
     viewModelOf(::SuggestionsViewModel)
     viewModelOf(::RemindersViewModel)
     // AppearanceSettings is bound by the Android app; the page is reachable only where it is.

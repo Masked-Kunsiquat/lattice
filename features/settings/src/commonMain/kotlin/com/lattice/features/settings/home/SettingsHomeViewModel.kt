@@ -14,6 +14,7 @@ import com.lattice.features.settings.AppInfo
 import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.BackupSummary
 import com.lattice.features.settings.backupSummary
+import com.lattice.features.settings.stored
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -121,12 +122,7 @@ class SettingsHomeViewModel(
         flowOf(null)
     } else {
         refreshes.flatMapLatest {
-            combine(
-                combine(backups.folderUri, backups.folderLost, backups.lastBackup) { folder, lost, last -> Triple(folder, lost, last) },
-                combine(backups.folderSetAt, backups.lastFailure, backups.lastPhotosLeftOut) { setAt, failure, leftOut -> Triple(setAt, failure, leftOut) },
-            ) { (folder, lost, last), (setAt, failure, leftOut) ->
-                backupSummary(folder, lost, last, setAt, failure, leftOut, clock.now(), clock.timeZone()) as BackupSummary?
-            }.orNull()
+            backups.stored().map<_, BackupSummary?> { backupSummary(it, clock.now(), clock.timeZone()) }.orNull()
         }.seeded()
     }
 

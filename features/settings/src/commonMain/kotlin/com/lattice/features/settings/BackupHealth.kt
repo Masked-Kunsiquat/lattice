@@ -1,6 +1,8 @@
 package com.lattice.features.settings
 
-import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration
@@ -9,6 +11,24 @@ import kotlin.time.Instant
 
 /** How long automatic backup may go without a success before Lattice says it has stopped. */
 val STALE_BACKUP_AFTER: Duration = 3.days
+
+/** Everything [AutoBackupSettings] stores, read together; the names are its. */
+data class StoredAutoBackup(
+    val folderUri: String? = null,
+    val folderLost: Boolean = false,
+    val folderSetAt: Instant? = null,
+    val lastBackup: Instant? = null,
+    val lastFailure: Instant? = null,
+    val photosLeftOut: Int = 0,
+)
+
+/** The stored settings as one value, again on every change. Fails if any of them can't be read. */
+fun AutoBackupSettings.stored(): Flow<StoredAutoBackup> = combine(
+    combine(folderUri, folderLost, folderSetAt, ::Triple),
+    combine(lastBackup, lastFailure, lastPhotosLeftOut, ::Triple),
+) { (folder, lost, setAt), (last, failure, leftOut) ->
+    StoredAutoBackup(folder, lost, setAt, last, failure, leftOut)
+}
 
 /**
  * True when automatic backup is on ([folder] set) and nothing has succeeded for longer than
@@ -22,21 +42,27 @@ fun backupStopped(folder: String?, lastBackup: Instant?, folderSetAt: Instant?, 
     return now - since > STALE_BACKUP_AFTER
 }
 
-/** What the Settings home says about automatic backup (#168), the first state that applies. */
+/**
+ * How automatic backup is doing. [backupSummary] is the one place that decides it; the Settings
+ * home (#168) and the backup page (#171) only word it. Times are the phone's own.
+ */
 sealed interface BackupSummary {
     /** The folder could not be used any more and was cleared. */
     data object FolderLost : BackupSummary
 
-    /** On, and nothing has succeeded for over [STALE_BACKUP_AFTER] ([backupStopped]). */
-    data object Stopped : BackupSummary
+    /**
+     * On, and nothing has succeeded for over [STALE_BACKUP_AFTER] ([backupStopped]). [failure] is the
+     * last try that gave up, if it came after [lastBackup]; either is null if there is none.
+     */
+    data class Stopped(val lastBackup: LocalDateTime?, val failure: LocalDateTime?) : BackupSummary
 
-    /** The last try gave up after the last success; [lastBackup] is null if none has succeeded. */
-    data class LastTryFailed(val lastBackup: LocalDate?) : BackupSummary
+    /** The last try gave up, at [failure], after the last success; [lastBackup] is null if none has succeeded. */
+    data class LastTryFailed(val lastBackup: LocalDateTime?, val failure: LocalDateTime) : BackupSummary
 
     /** The last backup succeeded but had to leave [count] photos out. */
-    data class PhotosLeftOut(val lastBackup: LocalDate, val count: Int) : BackupSummary
+    data class PhotosLeftOut(val lastBackup: LocalDateTime, val count: Int) : BackupSummary
 
-    data class Ok(val lastBackup: LocalDate) : BackupSummary
+    data class Ok(val lastBackup: LocalDateTime) : BackupSummary
 
     /** A folder is set and no backup has run yet. */
     data object FirstSoon : BackupSummary
@@ -46,28 +72,22 @@ sealed interface BackupSummary {
 }
 
 /**
- * The [BackupSummary] for the stored settings at [now]: the first that applies of a [lost] folder,
- * no [folder], [backupStopped], a [failure] after the [last] success (or with none), [photosLeftOut]
- * by the last run, a success, or a folder with nothing yet. Dates are [last]'s day in [zone].
+ * The [BackupSummary] for [stored] at [now]: the first that applies of a lost folder, no folder,
+ * [backupStopped], a failure after the last success (or with none), photos left out by the last
+ * run, a success, or a folder with nothing yet. Times are in [zone].
  */
-fun backupSummary(
-    folder: String?,
-    lost: Boolean,
-    last: Instant?,
-    setAt: Instant?,
-    failure: Instant?,
-    photosLeftOut: Int,
-    now: Instant,
-    zone: TimeZone,
-): BackupSummary {
-    val lastDay = last?.toLocalDateTime(zone)?.date
+fun backupSummary(stored: StoredAutoBackup, now: Instant, zone: TimeZone): BackupSummary {
+    val last = stored.lastBackup?.toLocalDateTime(zone)
+    val failure = stored.lastFailure
+        ?.takeIf { stored.lastBackup == null || it > stored.lastBackup }
+        ?.toLocalDateTime(zone)
     return when {
-        lost -> BackupSummary.FolderLost
-        folder == null -> BackupSummary.Off
-        backupStopped(folder, last, setAt, now) -> BackupSummary.Stopped
-        failure != null && (last == null || failure > last) -> BackupSummary.LastTryFailed(lastDay)
-        photosLeftOut > 0 && lastDay != null -> BackupSummary.PhotosLeftOut(lastDay, photosLeftOut)
-        lastDay != null -> BackupSummary.Ok(lastDay)
-        else -> BackupSummary.FirstSoon
+        stored.folderLost -> BackupSummary.FolderLost
+        stored.folderUri == null -> BackupSummary.Off
+        backupStopped(stored.folderUri, stored.lastBackup, stored.folderSetAt, now) -> BackupSummary.Stopped(last, failure)
+        failure != null -> BackupSummary.LastTryFailed(last, failure)
+        last == null -> BackupSummary.FirstSoon
+        stored.photosLeftOut > 0 -> BackupSummary.PhotosLeftOut(last, stored.photosLeftOut)
+        else -> BackupSummary.Ok(last)
     }
 }

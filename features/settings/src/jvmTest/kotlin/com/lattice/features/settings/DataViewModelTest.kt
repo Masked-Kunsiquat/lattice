@@ -66,7 +66,7 @@ class DataViewModelTest {
         personPhotos = PersonPhotoRepository(db, journal, photoStore)
         backup = BackupRepository(db, clock)
         transfer = FakeBackupTransfer()
-        vm = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
+        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false })
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
             journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))
@@ -90,7 +90,7 @@ class DataViewModelTest {
     private fun nullSink() = BackupSink { _, _, _ -> }
 
     @Test fun unfinishedPhotoRecoveryIsShown() {
-        val pending = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { true })
+        val pending = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { true })
         assertEquals(
             "Some photos are still being restored. Restart Lattice to try again.",
             await { pending.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage.english(),
@@ -100,7 +100,7 @@ class DataViewModelTest {
 
     @Test fun photoRecoveryIsAskedAgainOnRefresh() {
         var pending = false
-        val model = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
+        val model = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { pending })
         assertNull(model.state.value.photoRecoveryMessage.english())
         pending = true
         model.refreshPhotoRecovery()
@@ -234,7 +234,7 @@ class DataViewModelTest {
 
     @Test fun anImportWhosePhotosAreStillBeingRestoredSaysSo() {
         var pending = false
-        val model = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
+        val model = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { pending })
         transfer.prepareResult = DataResult.Success(prepared())
         model.importFrom { block -> block(BackupSource { -1 }) }
         await { model.state.first { it.pendingImport != null } }
@@ -263,7 +263,7 @@ class DataViewModelTest {
         val p = prepared(photos = 0)
         // The count query fails: its table is gone.
         await { db.useWriterConnection { c -> c.execSQL("DROP TABLE entry_photos") } }
-        vm = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
+        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false })
         transfer.prepareResult = DataResult.Success(p)
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)

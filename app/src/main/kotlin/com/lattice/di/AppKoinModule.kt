@@ -9,6 +9,7 @@ import com.lattice.features.settings.di.settingsModule
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupWorker
+import com.lattice.core.data.time.AppClock
 import com.lattice.BuildConfig
 import com.lattice.features.settings.AppInfo
 import com.lattice.features.settings.AutoBackupSettings
@@ -44,7 +45,7 @@ import org.koin.dsl.module
  */
 val appModule = module {
     singleOf(::BackupScheduler)
-    singleOf(::BackupFolderStore) { bind<AutoBackupSettings>() }
+    single { BackupFolderStore(androidContext(), get<BackupScheduler>(), get<AppClock>()) } withOptions { bind<AutoBackupSettings>() }
     workerOf(::BackupWorker)
     // The Data screen's "photos are still being restored" note: asked after start-up recovery ran.
     single<PhotoRecoveryStatus> {

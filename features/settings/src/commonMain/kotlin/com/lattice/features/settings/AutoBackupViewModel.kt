@@ -1,0 +1,137 @@
+package com.lattice.features.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.ui.components.StatusKind
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiText
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.data_backup_failed_since
+import com.lattice.features.settings.resources.data_backup_last_try
+import com.lattice.features.settings.resources.data_backup_none_yet
+import com.lattice.features.settings.resources.data_backup_stopped
+import com.lattice.features.settings.resources.data_folder_failed
+import com.lattice.features.settings.resources.data_folder_lost
+import com.lattice.features.settings.resources.data_last_backup
+import com.lattice.features.settings.resources.data_last_backup_none
+import com.lattice.features.settings.resources.data_unknown_error
+import com.lattice.features.settings.resources.settings_two_parts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
+
+/** The "Automatic backup" card: the folder, how backups are doing, and what went wrong. */
+data class AutoBackupUiState(
+    val folderUri: String? = null,
+    /** Null until the settings are read, and while they can't be. */
+    val summary: BackupSummary? = null,
+    val error: UiText? = null,
+    /** The settings could not be read: the card shows a message and Retry, not the folder buttons. */
+    val loadError: Boolean = false,
+) {
+    /** The card's state line (#171); null when backups are off or the settings aren't read. */
+    val status: AutoBackupStatus?
+        get() = when (summary) {
+            null, BackupSummary.Off -> null
+            BackupSummary.FolderLost -> AutoBackupStatus(StatusKind.Problem, uiText(Res.string.data_folder_lost))
+            is BackupSummary.Stopped -> AutoBackupStatus(StatusKind.Problem, stoppedText(summary))
+            is BackupSummary.LastTryFailed -> AutoBackupStatus(
+                StatusKind.Attention,
+                uiText(Res.string.data_backup_failed_since, lastText(summary.lastBackup), summary.failure.date.toString()),
+            )
+            is BackupSummary.PhotosLeftOut -> AutoBackupStatus(
+                StatusKind.Attention,
+                uiText(Res.string.settings_two_parts, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)), photosLeftOutText(summary.count)),
+            )
+            is BackupSummary.Ok -> AutoBackupStatus(StatusKind.Good, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)))
+            BackupSummary.FirstSoon -> AutoBackupStatus(null, uiText(Res.string.data_last_backup, lastText(null)))
+        }
+}
+
+/** The automatic backup's state line: [kind] null is a plain, muted line. */
+data class AutoBackupStatus(val kind: StatusKind?, val text: UiText)
+
+/** When the last backup was, and the last failed try if it came after it. */
+private fun stoppedText(stopped: BackupSummary.Stopped): UiText {
+    val head = stopped.lastBackup?.let { uiText(Res.string.data_backup_stopped, dateAndTime(it)) }
+        ?: uiText(Res.string.data_backup_none_yet)
+    return stopped.failure?.let { uiText(Res.string.data_backup_last_try, head, it.date.toString()) } ?: head
+}
+
+private fun lastText(last: LocalDateTime?): UiText =
+    last?.let { UiText.Raw(dateAndTime(it)) } ?: uiText(Res.string.data_last_backup_none)
+
+private fun dateAndTime(at: LocalDateTime): String =
+    "${at.date} ${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}"
+
+/** The backup page's automatic backup: its folder and how it is doing. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AutoBackupViewModel(
+    private val settings: AutoBackupSettings,
+    private val clock: AppClock,
+) : ViewModel() {
+    private val error = MutableStateFlow<UiText?>(null)
+
+    /** Each Retry re-subscribes to the settings. */
+    private val attempt = MutableStateFlow(0)
+
+    /** The stored settings; null when they could not be read (never defaults: those would read as "off"). */
+    private val stored: Flow<StoredAutoBackup?> = attempt.flatMapLatest {
+        settings.stored().map<_, StoredAutoBackup?> { it }.catch { e ->
+            if (e is CancellationException) throw e
+            emit(null)
+        }
+    }
+
+    /** Bumped on resume: whether backups have stopped depends on the time, which passes without a settings change. */
+    private val healthCheck = MutableStateFlow(0)
+
+    val state: StateFlow<AutoBackupUiState> = combine(stored, error, healthCheck) { stored, error, _ ->
+        if (stored == null) {
+            AutoBackupUiState(error = error, loadError = true)
+        } else {
+            AutoBackupUiState(stored.folderUri, backupSummary(stored, clock.now(), clock.timeZone()), error)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
+
+    /** Works out again whether automatic backup has stopped, for the time now. */
+    fun recheckHealth() {
+        healthCheck.update { it + 1 }
+    }
+
+    /** Reads the settings again after [AutoBackupUiState.loadError]. */
+    fun retryLoad() {
+        attempt.update { it + 1 }
+    }
+
+    /** Turns automatic backup on for the picked folder [treeUri]. */
+    fun chooseFolder(treeUri: String) = setFolder(treeUri)
+
+    /** Turns automatic backup off. */
+    fun turnOff() = setFolder(null)
+
+    private fun setFolder(uri: String?) {
+        error.value = null
+        viewModelScope.launch {
+            try {
+                settings.setFolder(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error.value = uiText(Res.string.data_folder_failed, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))
+            }
+        }
+    }
+}

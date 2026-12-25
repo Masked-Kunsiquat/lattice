@@ -8,6 +8,9 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ## [Unreleased]
 
+### Fixed
+- **Choosing a new backup folder** while a backup to the old one is still failing no longer switches automatic backup off.
+
 ---
 
 ## [0.4.0] — 2026-12-25

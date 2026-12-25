@@ -17,21 +17,12 @@ import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.data_backup_last_try
-import com.lattice.features.settings.resources.data_backup_failed_since
-import com.lattice.features.settings.resources.data_last_backup
-import com.lattice.features.settings.resources.data_last_backup_none
-import com.lattice.features.settings.resources.settings_two_parts
 import com.lattice.features.settings.resources.data_database_error
 import com.lattice.features.settings.resources.data_unknown_error
-import com.lattice.features.settings.resources.data_backup_none_yet
-import com.lattice.features.settings.resources.data_backup_stopped
 import com.lattice.features.settings.resources.data_entries_count
 import com.lattice.features.settings.resources.data_export_failed
 import com.lattice.features.settings.resources.data_export_saved
 import com.lattice.features.settings.resources.data_export_saved_left_out
-import com.lattice.features.settings.resources.data_folder_failed
-import com.lattice.features.settings.resources.data_folder_lost
 import com.lattice.features.settings.resources.data_import_failed
 import com.lattice.features.settings.resources.data_people_count
 import com.lattice.features.settings.resources.data_photo_recovery_pending
@@ -55,16 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -157,181 +139,14 @@ data class DataUiState(
     val busy: Boolean get() = working != null
 }
 
-/** The "Automatic backup folder" section: the folder, the last success, and what went wrong. */
-data class AutoBackupUiState(
-    val folderUri: String? = null,
-    val lastBackup: Instant? = null,
-    /** [lastBackup] as `yyyy-MM-dd HH:mm` in the clock's zone. */
-    val lastBackupText: String? = null,
-    val folderLost: Boolean = false,
-    /** How many photos the last automatic backup left out. */
-    val photosLeftOut: Int = 0,
-    val error: UiText? = null,
-    /** The settings could not be read: the section shows a message and Retry, not the folder buttons. */
-    val loadError: Boolean = false,
-    /** Set while automatic backup is on but nothing has succeeded for over [STALE_BACKUP_AFTER]. */
-    val stoppedMessage: UiText? = null,
-    /**
-     * The last try that gave up, when it came after [lastBackup] (or none has succeeded) and backups
-     * haven't stopped: [stoppedMessage] already names it then (#171).
-     */
-    val recentFailure: Instant? = null,
-    /** [recentFailure]'s day, as the stopped message writes it (`yyyy-MM-dd`, the clock's zone). */
-    val recentFailureText: String? = null,
-) {
-    val leftOutMessage: UiText? get() = if (photosLeftOut > 0) photosLeftOutText(photosLeftOut) else null
-
-    /** Set only while the folder is off because it was lost, not because the user cleared it. */
-    val lostMessage: UiText? get() = if (folderLost && folderUri == null) uiText(Res.string.data_folder_lost) else null
-
-    /**
-     * The section's state line (#171), the first that applies, in the Settings home's order: a lost
-     * folder, stopped, a recent failure, photos left out, the last backup, none yet. Null with no
-     * folder or while the settings can't be read.
-     */
-    val status: AutoBackupStatus?
-        get() {
-            if (loadError) return null
-            lostMessage?.let { return AutoBackupStatus(StatusKind.Problem, it) }
-            stoppedMessage?.let { return AutoBackupStatus(StatusKind.Problem, it) }
-            if (folderUri == null) return null
-            val last = lastBackupText?.let(UiText::Raw) ?: uiText(Res.string.data_last_backup_none)
-            if (recentFailureText != null) {
-                return AutoBackupStatus(StatusKind.Attention, uiText(Res.string.data_backup_failed_since, last, recentFailureText))
-            }
-            val lastLine = uiText(Res.string.data_last_backup, last)
-            if (lastBackupText == null) return AutoBackupStatus(null, lastLine)
-            leftOutMessage?.let { return AutoBackupStatus(StatusKind.Attention, uiText(Res.string.settings_two_parts, lastLine, it)) }
-            return AutoBackupStatus(StatusKind.Good, lastLine)
-        }
-}
-
-/** The automatic backup's state line: [kind] null is a plain, muted line. */
-data class AutoBackupStatus(val kind: StatusKind?, val text: UiText)
-
-/** Export and import of the whole journal, and the automatic backup folder. */
-@OptIn(ExperimentalCoroutinesApi::class)
+/** Export and import of the whole journal. Automatic backup is [AutoBackupViewModel]'s. */
 class DataViewModel(
     private val transfer: BackupTransfer,
     private val journal: JournalRepository,
     private val personPhotos: PersonPhotoRepository,
     private val clock: AppClock,
-    private val autoBackupSettings: AutoBackupSettings,
     private val photoRecovery: PhotoRecoveryStatus,
 ) : ViewModel() {
-    private val autoBackupError = MutableStateFlow<UiText?>(null)
-    // Each Retry re-subscribes to the settings.
-    private val autoBackupAttempt = MutableStateFlow(0)
-
-    private data class StoredBackup(
-        val folder: String?,
-        val last: Instant?,
-        val lost: Boolean,
-        val leftOut: Int,
-        val setAt: Instant? = null,
-        val failure: Instant? = null,
-    )
-
-    /** The stored settings; null when they could not be read (never defaults: those would read as "off"). */
-    private val storedBackup: Flow<StoredBackup?> = autoBackupAttempt.flatMapLatest {
-        combine(
-            autoBackupSettings.folderUri,
-            autoBackupSettings.lastBackup,
-            autoBackupSettings.folderLost,
-            autoBackupSettings.lastPhotosLeftOut,
-        ) { folder, last, lost, leftOut ->
-            StoredBackup(folder, last, lost, leftOut)
-        }.combine(
-            combine(autoBackupSettings.folderSetAt, autoBackupSettings.lastFailure) { setAt, failure -> setAt to failure },
-        ) { stored, (setAt, failure) ->
-            stored.copy(setAt = setAt, failure = failure) as StoredBackup?
-        }.catch { e ->
-            if (e is CancellationException) throw e
-            emit(null)
-        }
-    }
-
-    /** Bumped on resume: the stopped message depends on the time, which passes without a settings change. */
-    private val healthCheck = MutableStateFlow(0)
-
-    val autoBackup: StateFlow<AutoBackupUiState> = combine(storedBackup, autoBackupError, healthCheck) { stored, error, _ ->
-        if (stored == null) {
-            AutoBackupUiState(error = error, loadError = true)
-        } else {
-            // One reading of the clock for both checks: two could fall either side of the cutoff,
-            // and then neither the stopped message nor the recent failure would show (CodeRabbit, #184).
-            val now = clock.now()
-            AutoBackupUiState(
-                stored.folder,
-                stored.last,
-                stored.last?.let(::formatInstant),
-                stored.lost,
-                stored.leftOut,
-                error,
-                stoppedMessage = stoppedMessage(stored, now),
-            ).let { state ->
-                val recent = recentFailure(stored, now)
-                state.copy(recentFailure = recent, recentFailureText = recent?.let(::formatDay))
-            }
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
-
-    /** Works out again whether automatic backup has stopped, for the time now. */
-    fun recheckBackupHealth() {
-        healthCheck.update { it + 1 }
-    }
-
-    /** Reads the automatic backup settings again after [AutoBackupUiState.loadError]. */
-    fun retryAutoBackupLoad() {
-        autoBackupAttempt.update { it + 1 }
-    }
-
-    /** Null unless [backupStopped]; then when the last backup was, and the last failed try if it came after it. */
-    private fun stoppedMessage(stored: StoredBackup, now: Instant): UiText? {
-        if (!backupStopped(stored.folder, stored.last, stored.setAt, now)) return null
-        val head = stored.last?.let { uiText(Res.string.data_backup_stopped, formatInstant(it)) }
-            ?: uiText(Res.string.data_backup_none_yet)
-        val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last }
-            ?: return head
-        return uiText(Res.string.data_backup_last_try, head, formatDay(failure))
-    }
-
-    /** The last failed try when it came after the last success and backups haven't stopped; else null. */
-    private fun recentFailure(stored: StoredBackup, now: Instant): Instant? {
-        val failure = stored.failure?.takeIf { f -> stored.last == null || f > stored.last } ?: return null
-        return if (backupStopped(stored.folder, stored.last, stored.setAt, now)) null else failure
-    }
-
-    private fun formatDay(instant: Instant): String = instant.toLocalDateTime(clock.timeZone()).date.toString()
-
-    private fun formatInstant(instant: Instant): String {
-        val t = instant.toLocalDateTime(clock.timeZone())
-        return "${t.date} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
-    }
-
-    /** Turns automatic backup on for the picked folder [treeUri]. */
-    fun chooseBackupFolder(treeUri: String) = setBackupFolder(treeUri)
-
-    /** Turns automatic backup off. */
-    fun clearBackupFolder() = setBackupFolder(null)
-
-    fun clearBackupFolderError() {
-        autoBackupError.value = null
-    }
-
-    private fun setBackupFolder(uri: String?) {
-        autoBackupError.value = null
-        viewModelScope.launch {
-            try {
-                autoBackupSettings.setFolder(uri)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                autoBackupError.value = uiText(Res.string.data_folder_failed, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))
-            }
-        }
-    }
-
     private val _state = MutableStateFlow(DataUiState())
     val state: StateFlow<DataUiState> = _state.asStateFlow()
 
