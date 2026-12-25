@@ -57,7 +57,7 @@ class BackupWorker(
     override suspend fun doWork(): Result {
         // The folder was cleared while this run was queued: nothing to back up.
         val folder = store.folderUri.first()?.let(Uri::parse) ?: return Result.success()
-        if (!store.hasPermission(folder)) return lost()
+        if (!hasPermission(folder)) return lost(folder)
         return try {
             // A worker can start the process: let start-up recovery finish before reading photo files.
             maintenance.awaitReady()
@@ -66,35 +66,35 @@ class BackupWorker(
             if (maintenance.hasPendingSwap()) {
                 Log.w(TAG, "an import's photo swap is still pending; backup deferred (attempt ${runAttemptCount + 1})")
                 // Same cap as other errors: then wait for the next day. Never a recorded success.
-                return retryOrGiveUp()
+                return retryOrGiveUp(folder)
             }
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
                     .writeBackup(backupFileName(clock.today()), store.finishedTmp(), store::recordFinishedTmp, ::exportTo)
             }
-            store.recordSuccess(clock.now(), leftOut)
+            store.recordSuccess(folder.toString(), clock.now(), leftOut)
             Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            failed(e)
+            failed(folder, e)
         } catch (e: FileNotFoundException) {
-            failed(e)
+            failed(folder, e)
         } catch (e: BackupTooLargeException) {
             // An import would refuse this backup; retrying cannot shrink it. Nothing is recorded.
             Log.w(TAG, "backup is too large to restore; not written")
-            recordFailure()
+            recordFailure(folder)
             Result.failure()
         } catch (e: Exception) {
             Log.w(TAG, "backup failed (attempt ${runAttemptCount + 1})", e)
-            retryOrGiveUp()
+            retryOrGiveUp(folder)
         }
     }
 
     /** Retries until [MAX_ATTEMPTS]; the last attempt records the failure (the Data screen shows it) and stops for today. */
-    private suspend fun retryOrGiveUp(): Result {
+    private suspend fun retryOrGiveUp(folder: Uri): Result {
         if (runAttemptCount + 1 < MAX_ATTEMPTS) return Result.retry()
-        recordFailure()
+        recordFailure(folder)
         return Result.success()
     }
 
@@ -107,11 +107,11 @@ class BackupWorker(
         }
 
     /** A permission or missing-folder error: retried (default exponential backoff); lost only on the last attempt. */
-    private suspend fun failed(e: Exception): Result {
+    private suspend fun failed(folder: Uri, e: Exception): Result {
         Log.w(TAG, "backup folder error (attempt ${runAttemptCount + 1})", e)
         return when (failureOutcome(permissionPresent = true, attempt = runAttemptCount, maxAttempts = MAX_ATTEMPTS)) {
             FailureOutcome.RETRY -> Result.retry()
-            FailureOutcome.LOST -> lost()
+            FailureOutcome.LOST -> lost(folder)
         }
     }
 
@@ -119,9 +119,9 @@ class BackupWorker(
      * Records that automatic backup gave up, for the Data screen. Best effort: a preferences write
      * that fails is logged, not thrown, so the run still ends as decided.
      */
-    private suspend fun recordFailure() {
+    private suspend fun recordFailure(folder: Uri) {
         try {
-            store.recordFailure(clock.now())
+            store.recordFailure(folder.toString(), clock.now())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -129,12 +129,15 @@ class BackupWorker(
         }
     }
 
-    private suspend fun lost(): Result {
+    private suspend fun lost(folder: Uri): Result {
         Log.w(TAG, "backup folder is no longer usable; clearing it")
-        store.markLost()
-        recordFailure()
+        store.markLost(folder.toString())
         return Result.success()
     }
+
+    /** True while the persisted write permission for [folder] is still held. */
+    private fun hasPermission(folder: Uri): Boolean =
+        applicationContext.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isWritePermission }
 }
 
 /** A chosen folder (a tree URI) driven through [DocumentsContract], without the documentfile library. */

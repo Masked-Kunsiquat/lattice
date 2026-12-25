@@ -247,7 +247,8 @@ private fun AutoBackupCard(auto: AutoBackupUiState, available: Boolean, actions:
         }
         if (!auto.loadError) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
-                OutlinedButton(onClick = actions.onChooseFolder, enabled = available) {
+                // Until the settings are read, a pick could replace a folder the card has not shown yet.
+                OutlinedButton(onClick = actions.onChooseFolder, enabled = available && auto.summary != null) {
                     Text(stringResource(if (auto.folderUri == null) Res.string.data_choose_folder else Res.string.data_change_folder))
                 }
                 if (auto.folderUri != null) {

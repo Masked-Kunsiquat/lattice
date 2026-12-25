@@ -71,7 +71,7 @@ class DataContentTest {
 
     private fun ComposeUiTest.show(
         initial: DataUiState = DataUiState(),
-        auto: AutoBackupUiState = AutoBackupUiState(),
+        auto: AutoBackupUiState = AutoBackupUiState(summary = BackupSummary.Off),
         available: Boolean = true,
         daylio: Boolean = true,
         fontScale: Float? = null,
@@ -169,8 +169,14 @@ class DataContentTest {
         }
     }
 
+    /** Until the settings are read, a pick could replace a folder the card has not shown yet. */
+    @Test fun noFolderCanBeChosenBeforeTheSettingsAreRead() = runComposeUiTest {
+        show(auto = AutoBackupUiState())
+        onNodeWithText("Choose backup folder").assertIsNotEnabled()
+    }
+
     @Test fun aFolderShowsItsNameAndBothButtons() = runComposeUiTest {
-        show(auto = AutoBackupUiState(folderUri = folder))
+        show(auto = AutoBackupUiState(folder, BackupSummary.FirstSoon))
         onNodeWithText("Folder: Download/Lattice").assertExists()
         onNodeWithText("Change backup folder").performClick()
         onNodeWithText("Turn off automatic backup").performClick()
