@@ -335,6 +335,9 @@ class TrackerSheetContentTest {
         val emojiText = onNode(hasText("🚶") and hasAnyAncestor(hasTestTag("tracker-emoji")), useUnmergedTree = true)
         val emojiLayout = emojiText.layout()
         assertFalse(emojiLayout.didOverflowHeight, "the emoji is clipped")
+        // A lone glyph too wide for its space reports no overflow: compare its own width (CodeRabbit, #190).
+        val wants = emojiLayout.multiParagraph.intrinsics.maxIntrinsicWidth
+        assertTrue(wants <= emojiLayout.size.width + 0.5f, "the emoji is cut sideways: wants $wants, has ${emojiLayout.size.width}")
         assertEquals(1, emojiLayout.lineCount)
         val button = onNodeWithTag("tracker-emoji").getBoundsInRoot()
         val inner = emojiText.getBoundsInRoot()

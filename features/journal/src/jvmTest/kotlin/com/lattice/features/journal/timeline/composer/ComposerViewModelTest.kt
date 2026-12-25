@@ -190,7 +190,7 @@ class ComposerViewModelTest {
         assertEquals(entries().single().id, s.newestSaved)
         assertEquals(Face.MEH, s.moment!!.face)
         assertEquals(MomentLine.ThisWeek(EntryKind.ENTRY, 1), s.moment!!.line)
-        assertNull(handle.get<String>(COMPOSER_DRAFT_KEY))
+        awaitSaved(handle, COMPOSER_DRAFT_KEY) { it == null }
         assertNull(handle.get<String>(COMPOSER_SAVING_KEY))
         c.momentShown(s.moment!!)
         assertNull(c.state.value.moment)
@@ -278,7 +278,7 @@ class ComposerViewModelTest {
         assertEquals("", s.text)
         assertEquals(1, entries().size)
         assertNull(handle.get<String>(COMPOSER_SAVING_KEY))
-        assertNull(handle.get<String>(COMPOSER_DRAFT_KEY))
+        awaitSaved(handle, COMPOSER_DRAFT_KEY) { it == null }
     }
 
     @Test fun aRestoredSaveThatLandedAsksAgain() {
