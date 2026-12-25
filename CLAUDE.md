@@ -57,7 +57,7 @@ Releases are signed with the same key as hangr (alias `hangr`): the planned cros
 CI runs the full verification: open a **draft** PR and mark it ready when CI is green (the machine here has 16 GB, and CI is faster). Locally, run the affected modules' tests, and `:core:data:assembleAndroidDeviceTest` when device tests change (CI does not compile them). The full list, for a run without CI:
 
 ```bash
-./gradlew test lint assembleDebug :core:ai:compileCommonMainKotlinMetadata :core:data:compileCommonMainKotlinMetadata :core:sample:compileCommonMainKotlinMetadata :core:ui:compileCommonMainKotlinMetadata :features:insights:compileCommonMainKotlinMetadata :features:journal:compileCommonMainKotlinMetadata :features:people:compileCommonMainKotlinMetadata :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata
+./gradlew spotlessCheck test lint assembleDebug :core:ai:compileCommonMainKotlinMetadata :core:data:compileCommonMainKotlinMetadata :core:sample:compileCommonMainKotlinMetadata :core:ui:compileCommonMainKotlinMetadata :features:insights:compileCommonMainKotlinMetadata :features:journal:compileCommonMainKotlinMetadata :features:people:compileCommonMainKotlinMetadata :features:settings:compileCommonMainKotlinMetadata :shared:compileCommonMainKotlinMetadata
 ```
 
 Then check that the debug APK requests no network permission (no output and exit 0 expected; it fails if the APK or aapt2 is missing; CI's `build` job runs the same check; the subshell keeps `set -e` out of your shell):
@@ -75,6 +75,8 @@ Then check that the debug APK requests no network permission (no output and exit
 ```
 
 Gradle's build cache and configuration cache are on (`gradle.properties`, #87): unchanged tasks come back `FROM-CACHE`, even after a clean or a branch switch. Build logic must stay configuration-cache safe: read project state at configuration time and hand tasks providers, never `project` at execution time; a run that reports configuration cache problems is a failure to fix, not to suppress. Locally, Gradle runs with `--max-workers=2` and Android Studio closed (the machine has 16 GB).
+
+**Formatting:** ktlint through Spotless (#152, rules in `.editorconfig`, lines up to 160 characters). Run `./gradlew spotlessApply` before committing Kotlin; CI's `lint` job fails on `spotlessCheck`.
 
 Test rules and anything that could lose or expose data thoroughly. For a screen, test what it must do (what it saves, what it asks before deleting, what a screen reader hears), not how it looks: such tests only break at the next redesign.
 

@@ -11,6 +11,7 @@ git clone https://github.com/Masked-Kunsiquat/lattice
 cd lattice
 ./gradlew assembleDebug   # com.lattice.debug: installs beside the real app, with its own data
 ./gradlew test            # JVM and Android host tests
+./gradlew spotlessApply   # format the Kotlin (CI checks it)
 ```
 
 A debug build can fill itself with an invented journal:

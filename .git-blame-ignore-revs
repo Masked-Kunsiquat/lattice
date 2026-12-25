@@ -1,0 +1,5 @@
+# Commits `git blame` skips; GitHub reads this file by itself. Locally, once:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# All Kotlin formatted with ktlint (#152)
+7d4f36807555a8f7f5f1e6967c6588fe189d4e89
