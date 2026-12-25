@@ -165,6 +165,16 @@ class EncryptedDatabaseTest {
         db.useWriterConnection { it.execSQL("UPDATE entries SET text = 'Kayak trip' WHERE id = 1") }
         assertEquals(emptyList(), matches("\"river*\""))
         assertEquals(listOf(1L), matches("\"kayak*\""))
+        // Version 1 reaches the current version, with the people's photos table and its index.
+        val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
+        assertEquals(3L, version)
+        assertEquals(0, db.photoDao().personPhotoCount())
+        val photoIndexes = db.useReaderConnection { c ->
+            c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'person_photos'") { s ->
+                buildList { while (s.step()) add(s.getText(0)) }
+            }
+        }
+        assertTrue("index_person_photos_file_name" in photoIndexes, photoIndexes.toString())
     }
 
     @Test

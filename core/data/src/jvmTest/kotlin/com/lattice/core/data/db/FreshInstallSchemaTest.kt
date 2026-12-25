@@ -3,6 +3,8 @@ package com.lattice.core.data.db
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.room.execSQL
+import com.lattice.core.data.db.entities.EntryPhotoEntity
+import com.lattice.core.data.db.entities.PersonPhotoEntity
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -162,8 +164,45 @@ class FreshInstallSchemaTest {
     }
 
     @Test
-    fun databaseIsVersionTwo() = runBlocking {
+    fun databaseIsVersionThree() = runBlocking {
         val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
-        assertEquals(2L, version)
+        assertEquals(3L, version)
+    }
+
+    @Test
+    fun namesInUseCoverBothTables() = runBlocking {
+        db.useWriterConnection { c ->
+            c.execSQL(
+                "INSERT INTO entries (id, kind, occurred_at, local_date, text, created_at, updated_at) " +
+                    "VALUES (1, 'entry', 0, '2026-01-01', 'x', 0, 0)",
+            )
+            c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'A', 0, 0)")
+        }
+        val dao = db.photoDao()
+        dao.insertAll(listOf(EntryPhotoEntity(entryId = 1, fileName = "entry-file", position = 0, width = 5, height = 5, addedAt = 0)))
+        dao.putPersonPhoto(PersonPhotoEntity(personId = 1, fileName = "person-file", width = 8, height = 8))
+        assertEquals(setOf("entry-file", "person-file"), dao.allFileNames().toSet())
+        assertEquals(2, dao.count())
+        assertEquals(1, dao.personPhotoCount())
+        assertEquals("person-file", dao.personPhoto(1)?.fileName)
+        assertEquals(null, dao.personPhoto(2))
+    }
+
+    @Test
+    fun aPersonsPhotoGoesWithThePerson() = runBlocking {
+        db.useWriterConnection { c ->
+            c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'A', 0, 0)")
+        }
+        db.photoDao().putPersonPhoto(PersonPhotoEntity(personId = 1, fileName = "person-file", width = 8, height = 8))
+        db.useWriterConnection { c -> c.execSQL("DELETE FROM people WHERE id = 1") }
+        assertEquals(0, db.photoDao().personPhotoCount())
+    }
+
+    @Test
+    fun aPhotoForAMissingPersonFails() {
+        val e = assertFailsWith<Exception> {
+            runBlocking { db.photoDao().putPersonPhoto(PersonPhotoEntity(personId = 9, fileName = "f", width = 8, height = 8)) }
+        }
+        assertTrue(e.message.orEmpty().contains("FOREIGN KEY"), e.message)
     }
 }

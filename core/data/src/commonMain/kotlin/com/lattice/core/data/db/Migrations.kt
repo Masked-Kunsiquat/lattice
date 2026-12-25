@@ -16,3 +16,17 @@ internal val MIGRATION_1_2 = object : Migration(1, 2) {
         connection.execSQL("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')")
     }
 }
+
+/** Version 2 to 3: the table `person_photos` (#128), nothing else. Its SQL is copied from `schemas/.../3.json`. */
+internal val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `person_photos` (`person_id` INTEGER NOT NULL, `file_name` TEXT NOT NULL, " +
+                "`width` INTEGER NOT NULL, `height` INTEGER NOT NULL, PRIMARY KEY(`person_id`), " +
+                "FOREIGN KEY(`person_id`) REFERENCES `people`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        connection.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_person_photos_file_name` ON `person_photos` (`file_name`)",
+        )
+    }
+}
