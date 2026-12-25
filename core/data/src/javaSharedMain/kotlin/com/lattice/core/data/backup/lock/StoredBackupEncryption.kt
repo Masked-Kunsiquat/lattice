@@ -1,6 +1,8 @@
 package com.lattice.core.data.backup.lock
 
 import com.lattice.core.data.backup.BackupEncryption
+import com.lattice.core.data.backup.BackupFormatException
+import com.lattice.core.data.backup.BackupProblem
 import com.lattice.core.data.backup.EncryptionState
 import com.lattice.core.data.backup.EncryptionUnreadableException
 import com.lattice.core.data.backup.SecretCheck
@@ -118,7 +120,7 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
             } catch (e: Exception) {
                 DataResult.Error(e as? AppError ?: AppError.Unexpected(e))
             } catch (e: OutOfMemoryError) {
-                DataResult.Error(AppError.Unexpected(e))
+                DataResult.Error(BackupFormatException(BackupProblem.NOT_ENOUGH_MEMORY, cause = e))
             }
         }
     }

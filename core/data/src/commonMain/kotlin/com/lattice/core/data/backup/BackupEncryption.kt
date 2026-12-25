@@ -32,7 +32,8 @@ enum class SecretCheck {
 
 /**
  * Turns the encryption of backups on and off and changes its password. The phone keeps only what can
- * lock a backup, never what opens one. Every call but [turnOff] and [newRecoveryCode] takes a second or more.
+ * lock a backup, never what opens one. Every call but [turnOff] and [newRecoveryCode] takes a second or more,
+ * and up to 128 MB: [BackupProblem.NOT_ENOUGH_MEMORY] if [setUp] can't have it.
  */
 interface BackupEncryption {
     val state: Flow<EncryptionState>

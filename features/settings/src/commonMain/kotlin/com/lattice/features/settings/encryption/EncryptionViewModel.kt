@@ -3,8 +3,11 @@ package com.lattice.features.settings.encryption
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.backup.BackupEncryption
+import com.lattice.core.data.backup.BackupFormatException
+import com.lattice.core.data.backup.BackupProblem
 import com.lattice.core.data.backup.SecretCheck
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.photos.PhotoMemory
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
@@ -181,7 +184,7 @@ class EncryptionViewModel(
                     SecretCheck.NOT_ENOUGH_MEMORY -> uiText(Res.string.backup_not_enough_memory)
                 }
 
-                is DataResult.Error -> if (done.throwable.isOutOfMemory()) {
+                is DataResult.Error -> if (done.throwable.findCause<BackupFormatException>()?.problem == BackupProblem.NOT_ENOUGH_MEMORY) {
                     uiText(Res.string.backup_not_enough_memory)
                 } else {
                     uiText(Res.string.encryption_failed, done.throwable.reasonText(uiText(Res.string.data_unknown_error)))
@@ -213,5 +216,3 @@ class EncryptionViewModel(
         false
     }
 }
-
-private fun Throwable.isOutOfMemory(): Boolean = generateSequence(this) { it.cause.takeIf { cause -> cause !== it } }.any { it is OutOfMemoryError }

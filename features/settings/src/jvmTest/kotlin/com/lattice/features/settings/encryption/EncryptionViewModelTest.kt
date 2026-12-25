@@ -1,7 +1,8 @@
 package com.lattice.features.settings.encryption
 
+import com.lattice.core.data.backup.BackupFormatException
+import com.lattice.core.data.backup.BackupProblem
 import com.lattice.core.data.backup.EncryptionState
-import com.lattice.core.data.util.AppError
 import com.lattice.features.settings.FakeAutoBackupSettings
 import com.lattice.features.settings.english
 import kotlin.test.AfterTest
@@ -129,7 +130,7 @@ class EncryptionViewModelTest {
         val encryption = FakeBackupEncryption()
         val vm = page(EncryptionPurpose.SET_UP, encryption)
         vm.choose(password)
-        encryption.failure = AppError.Unexpected(OutOfMemoryError())
+        encryption.failure = BackupFormatException(BackupProblem.NOT_ENOUGH_MEMORY)
         vm.keepCode()
         assertEquals("Your phone is short of memory for this. Close other apps and try again.", vm.state.value.problem.english())
         encryption.failure = java.io.IOException("disk full")
