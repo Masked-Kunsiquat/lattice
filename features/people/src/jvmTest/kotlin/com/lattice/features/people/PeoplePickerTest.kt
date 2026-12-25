@@ -21,13 +21,13 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 
 /** The check-in's people picker (#199). */
 @OptIn(ExperimentalTestApi::class)
@@ -89,7 +89,8 @@ class PeoplePickerTest {
         val state = PeopleListUiState(archived = listOf(archived(8, "Old"), archived(9, "Gone")), loaded = true, today = LocalDate(2026, 12, 4), anyone = true)
         setContent {
             LatticeTheme {
-                PeoplePickerContent(state, "", initial = setOf(8), ticked = setOf(8), onSearch = {}, onSort = {}, onLabelFilter = {}, onToggle = {}, onAdd = {}, onDone = {}, onBack = {})
+                PeoplePickerContent(state, "", initial = setOf(8), ticked = setOf(8), onSearch = {
+                }, onSort = {}, onLabelFilter = {}, onToggle = {}, onAdd = {}, onDone = {}, onBack = {})
             }
         }
         onNodeWithTag("person-row-8").assertIsOn()

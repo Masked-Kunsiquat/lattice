@@ -89,7 +89,10 @@ internal fun DateDialog(
             title = stringResource(Res.string.date_delete_title),
             text = stringResource(Res.string.date_delete_text, initial?.label.orEmpty()),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { confirming = false; onDelete() },
+            onConfirm = {
+                confirming = false
+                onDelete()
+            },
             onDismiss = { confirming = false },
         )
         return
@@ -125,7 +128,10 @@ internal fun DateDialog(
                         }
                         DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
                             (1..12).forEach { m ->
-                                DropdownMenuItem(text = { Text(monthName(m)) }, onClick = { month = m; monthMenu = false })
+                                DropdownMenuItem(text = { Text(monthName(m)) }, onClick = {
+                                    month = m
+                                    monthMenu = false
+                                })
                             }
                         }
                     }
@@ -155,7 +161,10 @@ internal fun DateDialog(
                 OutlinedTextField(
                     readOnly = saving,
                     value = headsUp,
-                    onValueChange = { headsUp = it.filter(Char::isDigit).take(2); headsUpEdited = true },
+                    onValueChange = {
+                        headsUp = it.filter(Char::isDigit).take(2)
+                        headsUpEdited = true
+                    },
                     label = { Text(stringResource(Res.string.date_heads_up)) },
                     supportingText = { Text(stringResource(Res.string.date_heads_up_hint)) },
                     singleLine = true,
@@ -180,7 +189,9 @@ internal fun DateDialog(
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, enabled = !saving, modifier = Modifier.testTag("date-delete")) { Text(stringResource(Res.string.delete)) }
+                    TextButton(onClick = {
+                        confirming = true
+                    }, enabled = !saving, modifier = Modifier.testTag("date-delete")) { Text(stringResource(Res.string.delete)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }

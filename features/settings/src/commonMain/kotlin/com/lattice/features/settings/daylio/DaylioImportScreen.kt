@@ -1,6 +1,5 @@
 package com.lattice.features.settings.daylio
 
-import com.lattice.features.settings.announced
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +67,7 @@ import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.DocumentActions
+import com.lattice.features.settings.announced
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_daylio_button
 import com.lattice.features.settings.resources.data_import
@@ -222,7 +222,10 @@ internal fun DaylioImportContent(
             title = stringResource(Res.string.daylio_confirm_title),
             text = confirmQuestion(mapping.summary).text(),
             confirmText = stringResource(Res.string.data_import),
-            onConfirm = { confirming = false; actions.onStartImport() },
+            onConfirm = {
+                confirming = false
+                actions.onStartImport()
+            },
             onDismiss = { confirming = false },
         )
     }
@@ -316,12 +319,14 @@ private fun FileStep(state: DaylioImportState, available: Boolean, actions: Dayl
                     StatusLine(StatusKind.Working, stringResource(Res.string.daylio_reading))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
+
                 is DaylioImportState.Failed -> {
                     StatusLine(StatusKind.Problem, state.message.text(), Modifier.testTag("daylio-refusal").announced())
                     Button(onClick = actions.onPick, enabled = available && !state.savingOthers) {
                         Text(stringResource(Res.string.daylio_choose_another))
                     }
                 }
+
                 else -> Button(onClick = actions.onPick, enabled = available) { Text(stringResource(Res.string.daylio_choose)) }
             }
             if (!available) Muted(stringResource(Res.string.daylio_unavailable))
@@ -361,10 +366,12 @@ private fun ImportStep(state: DaylioImportState) {
                         StatusLine(StatusKind.Working, pluralStringResource(Res.plurals.daylio_adding_photos, state.total, state.done, state.total))
                         LinearProgressIndicator(progress = { state.done.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
                     }
+
                 DaylioImportState.SavingAttachments -> {
                     StatusLine(StatusKind.Working, stringResource(Res.string.daylio_saving_attachments))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
+
                 else -> StatusLine(StatusKind.Good, stringResource(Res.string.daylio_imported))
             }
         }
@@ -471,7 +478,10 @@ private fun ChoiceMenu(label: String, options: List<Pair<String, ActivityChoice>
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((text, choice) in options) {
-                DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(choice) })
+                DropdownMenuItem(text = { Text(text) }, onClick = {
+                    open = false
+                    onPick(choice)
+                })
             }
         }
     }
@@ -488,10 +498,15 @@ private fun hoursText(h: Double): String = if (h % 1.0 == 0.0) h.toLong().toStri
 private fun choiceLabel(choice: ActivityChoice, trackers: List<TrackerEntity>): String = when (choice) {
     is ActivityChoice.ExistingTracker -> trackers.firstOrNull { it.id == choice.trackerId }
         ?.let { "${it.emoji} ${it.label}" } ?: stringResource(Res.string.daylio_tracker)
+
     ActivityChoice.NewTracker -> stringResource(Res.string.daylio_new_tracker)
+
     is ActivityChoice.SleepHours -> stringResource(Res.string.daylio_sleep_hours_n, hoursText(choice.hours))
+
     ActivityChoice.Place -> stringResource(Res.string.daylio_place)
+
     ActivityChoice.Context -> stringResource(Res.string.daylio_context)
+
     ActivityChoice.Skip -> stringResource(Res.string.daylio_skip)
 }
 

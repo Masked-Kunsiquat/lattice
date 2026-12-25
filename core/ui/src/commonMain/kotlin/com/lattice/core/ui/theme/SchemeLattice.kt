@@ -78,4 +78,3 @@ internal val latticeDarkScheme = darkColorScheme(
     surfaceContainerHigh = latticeSurfaceContainerHighDark,
     surfaceContainerHighest = latticeSurfaceContainerHighestDark,
 )
-

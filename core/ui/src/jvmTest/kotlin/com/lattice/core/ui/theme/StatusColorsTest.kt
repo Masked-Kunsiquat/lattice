@@ -45,9 +45,11 @@ class StatusColorsTest {
 
     @Test fun statusTextIsReadableOnItsSurfaces() {
         for ((name, palette, rest) in palettes) {
-            for ((tone, colour) in palette.tones()) for (surface in rest.first) {
-                val ratio = contrast(colour, surface)
-                assertTrue(ratio >= 4.5, "$name $tone is only $ratio:1 on $surface")
+            for ((tone, colour) in palette.tones()) {
+                for (surface in rest.first) {
+                    val ratio = contrast(colour, surface)
+                    assertTrue(ratio >= 4.5, "$name $tone is only $ratio:1 on $surface")
+                }
             }
         }
     }
@@ -55,9 +57,11 @@ class StatusColorsTest {
     @Test fun theFourStatesStayDistinct() {
         for ((name, palette, rest) in palettes) {
             val all = palette.tones() + ("problem" to rest.second)
-            for (i in all.indices) for (j in i + 1 until all.size) {
-                val gap = deltaE(all[i].second, all[j].second)
-                assertTrue(gap >= 20.0, "$name: ${all[i].first} and ${all[j].first} are only $gap apart")
+            for (i in all.indices) {
+                for (j in i + 1 until all.size) {
+                    val gap = deltaE(all[i].second, all[j].second)
+                    assertTrue(gap >= 20.0, "$name: ${all[i].first} and ${all[j].first} are only $gap apart")
+                }
             }
         }
     }

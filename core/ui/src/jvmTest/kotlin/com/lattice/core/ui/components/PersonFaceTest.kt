@@ -17,7 +17,6 @@ import coil3.EventListener
 import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import java.util.concurrent.atomic.AtomicInteger
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.util.DataResult
@@ -26,13 +25,14 @@ import com.lattice.core.ui.theme.LatticeTheme
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class PersonFaceTest {

@@ -1,50 +1,50 @@
 package com.lattice.features.journal.checkin
 
-import com.lattice.core.data.db.EntryKind
-import com.lattice.core.data.repository.MomentLine
-import com.lattice.core.data.testing.InMemoryReminderSettings
-import com.lattice.features.journal.TestViewModels
-import com.lattice.core.data.model.TrackerTap
-import com.lattice.core.data.model.CheckInDraft
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.MomentLine
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.data.testing.InMemoryReminderSettings
+import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.features.journal.TestViewModels
+import com.lattice.features.journal.entry.SaveMarker
 import com.lattice.features.journal.moment.SaveMoments
-import kotlin.test.assertNotNull
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import com.lattice.core.data.time.AppClock
-import com.lattice.features.journal.entry.SaveMarker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 
@@ -67,7 +67,18 @@ class CheckInViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), clock, SaveMoments(journal, InMemoryReminderSettings(), clock)).also { vms.track(it) }
+        vm =
+            CheckInViewModel(
+                journal,
+                trackers,
+                people,
+                InMemoryPhotoStore(),
+                SavedStateHandle(),
+                clock,
+                SaveMoments(journal, InMemoryReminderSettings(), clock),
+            ).also {
+                vms.track(it)
+            }
         // Keep the WhileSubscribed state flow hot.
         vm.state.onEach { }.launchIn(scope)
     }
@@ -83,7 +94,10 @@ class CheckInViewModelTest {
     // The form is mirrored into the saved state by its own coroutine, which can still be running on a
     // database thread when a state the test waited for arrives: wait for the mirror, never read it once.
     private fun awaitSaved(handle: SavedStateHandle, key: String, ready: (String?) -> Boolean): String? =
-        await { while (!ready(handle.get<String>(key))) delay(5); handle.get<String>(key) }
+        await {
+            while (!ready(handle.get<String>(key))) delay(5)
+            handle.get<String>(key)
+        }
 
     private fun loaded(): CheckInUiState = await { vm.state.first { it.board.isNotEmpty() } }
 
@@ -197,7 +211,10 @@ class CheckInViewModelTest {
         assertEquals(sam, with.id)
         val mode = await {
             db.useReaderConnection { c ->
-                c.usePrepared("SELECT mode FROM entry_contacts") { st -> st.step(); st.getText(0) }
+                c.usePrepared("SELECT mode FROM entry_contacts") { st ->
+                    st.step()
+                    st.getText(0)
+                }
             }
         }
         assertEquals("in_person", mode)
@@ -383,7 +400,14 @@ class CheckInViewModelTest {
         vm.save()
         until { it.saved }
         // Saved on its own: the earlier check-in keeps its 2, this one has 1.
-        val counts = await { db.useReaderConnection { c -> c.usePrepared("SELECT value FROM tracker_events WHERE tracker_id = $coffee ORDER BY id") { st -> buildList { while (st.step()) add(st.getDouble(0)) } } } }
+        val counts =
+            await {
+                db.useReaderConnection { c ->
+                    c.usePrepared("SELECT value FROM tracker_events WHERE tracker_id = $coffee ORDER BY id") { st ->
+                        buildList { while (st.step()) add(st.getDouble(0)) }
+                    }
+                }
+            }
         assertEquals(listOf(2.0, 1.0), counts)
     }
 
@@ -394,7 +418,15 @@ class CheckInViewModelTest {
             override fun now() = Instant.parse("2026-12-03T10:00:00Z")
             override fun timeZone() = berlin
         }
-        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), zoned, SaveMoments(journal, InMemoryReminderSettings(), zoned))
+        val c = CheckInViewModel(
+            journal,
+            trackers,
+            people,
+            InMemoryPhotoStore(),
+            SavedStateHandle(),
+            zoned,
+            SaveMoments(journal, InMemoryReminderSettings(), zoned),
+        )
             .also { vms.track(it) }
         // Nothing collects it yet: this is the initial value the screen's first frame shows.
         assertEquals(berlin, c.state.value.zone)
@@ -408,7 +440,15 @@ class CheckInViewModelTest {
         }
         val coffee = trackerId("coffee")
         await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
-        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late, SaveMoments(journal, InMemoryReminderSettings(), late)).also {
+        val c = CheckInViewModel(
+            journal,
+            trackers,
+            people,
+            InMemoryPhotoStore(),
+            SavedStateHandle(),
+            late,
+            SaveMoments(journal, InMemoryReminderSettings(), late),
+        ).also {
             vms.track(it)
             it.state.onEach { }.launchIn(scope)
         }
@@ -424,7 +464,15 @@ class CheckInViewModelTest {
             override fun now() = at
             override fun timeZone() = TimeZone.UTC
         }
-        val c = CheckInViewModel(journal, trackers, people, InMemoryPhotoStore(), SavedStateHandle(), late, SaveMoments(journal, InMemoryReminderSettings(), late)).also {
+        val c = CheckInViewModel(
+            journal,
+            trackers,
+            people,
+            InMemoryPhotoStore(),
+            SavedStateHandle(),
+            late,
+            SaveMoments(journal, InMemoryReminderSettings(), late),
+        ).also {
             vms.track(it)
             it.state.onEach { }.launchIn(scope)
         }

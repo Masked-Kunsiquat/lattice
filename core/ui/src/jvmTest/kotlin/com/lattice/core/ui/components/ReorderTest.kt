@@ -63,7 +63,10 @@ class ReorderTest {
 
     @Test fun aDragReportsOneMoveOnRelease() = runComposeUiTest {
         showList()
-        onNodeWithTag("handle-1").performTouchInput { down(center); dragRows(2.5f) }
+        onNodeWithTag("handle-1").performTouchInput {
+            down(center)
+            dragRows(2.5f)
+        }
         waitForIdle()
         assertEquals(listOf(2, 3, 1, 4), state.order)
         assertTrue(moves.isEmpty(), "saved before release: $moves")
@@ -76,23 +79,39 @@ class ReorderTest {
     /** Review Focus 2: down and back to where it started saves nothing. */
     @Test fun aDragBackToItsPlaceReportsNothing() = runComposeUiTest {
         showList()
-        onNodeWithTag("handle-2").performTouchInput { down(center); dragRows(2f); dragRows(-2f, withSlop = false); up() }
+        onNodeWithTag("handle-2").performTouchInput {
+            down(center)
+            dragRows(2f)
+            dragRows(-2f, withSlop = false)
+            up()
+        }
         waitForIdle()
         assertTrue(moves.isEmpty(), "moves $moves")
     }
 
     @Test fun aDragStaysInItsSection() = runComposeUiTest {
         showList()
-        onNodeWithTag("handle-4").performTouchInput { down(center); dragRows(3f); up() }
+        onNodeWithTag("handle-4").performTouchInput {
+            down(center)
+            dragRows(3f)
+            up()
+        }
         waitForIdle()
-        onNodeWithTag("handle-1").performTouchInput { down(center); dragRows(-2f); up() }
+        onNodeWithTag("handle-1").performTouchInput {
+            down(center)
+            dragRows(-2f)
+            up()
+        }
         waitForIdle()
         assertTrue(moves.isEmpty(), "moves $moves")
     }
 
     @Test fun holdingNearTheBottomEdgeScrolls() = runComposeUiTest {
         showList(keys = (1..20).toList(), height = 200)
-        onNodeWithTag("handle-1").performTouchInput { down(center); dragRows(2.6f) }
+        onNodeWithTag("handle-1").performTouchInput {
+            down(center)
+            dragRows(2.6f)
+        }
         // It scrolls until the list ends, then asks for no more frames.
         mainClock.advanceTimeBy(5_000)
         waitForIdle()

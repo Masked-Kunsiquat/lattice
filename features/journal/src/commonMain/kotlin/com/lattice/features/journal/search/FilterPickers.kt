@@ -19,7 +19,6 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.theme.Spacing
-import kotlinx.datetime.LocalDate
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.filter_dates
@@ -31,6 +30,7 @@ import com.lattice.features.journal.resources.kind_check_ins
 import com.lattice.features.journal.resources.kind_entries
 import com.lattice.features.journal.resources.people_none_to_add
 import com.lattice.features.journal.resources.places_none
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 /** The quick picker [picker] for [state]'s filter; a choice applies it and closes the picker. */
@@ -43,16 +43,24 @@ internal fun FilterPicker(
     onClose: () -> Unit,
 ) {
     val f = state.filter
-    val pick: (SearchFilter) -> Unit = { onFilter(it); onClose() }
+    val pick: (SearchFilter) -> Unit = {
+        onFilter(it)
+        onClose()
+    }
     val (title, choices) = when (picker) {
         Picker.PERSON -> stringResource(Res.string.filter_person) to state.people.sortedBy { it.archived }.filter { p -> f.people.none { it.personId == p.id } }
             .map { p -> p.displayName to { pick(f.copy(people = f.people + PersonFilter(p.id, PersonFilter.How.EITHER))) } }
+
         Picker.MOOD -> stringResource(Res.string.filter_mood) to emptyList()
-        Picker.PLACE -> stringResource(Res.string.filter_place) to state.places.filter { it !in f.places }.map { p -> "~$p" to { pick(f.copy(places = f.places + p)) } }
+
+        Picker.PLACE -> stringResource(Res.string.filter_place) to
+            state.places.filter { it !in f.places }.map { p -> "~$p" to { pick(f.copy(places = f.places + p)) } }
+
         Picker.KIND -> stringResource(Res.string.filter_kind) to listOf(
             stringResource(Res.string.kind_entries) to { pick(f.copy(kind = EntryKind.ENTRY)) },
             stringResource(Res.string.kind_check_ins) to { pick(f.copy(kind = EntryKind.CHECKIN)) },
         )
+
         Picker.DATES -> stringResource(Res.string.filter_dates) to datePresets(today).map { (label, range) -> label to { pick(f.copy(dates = range)) } }
     }
     AlertDialog(

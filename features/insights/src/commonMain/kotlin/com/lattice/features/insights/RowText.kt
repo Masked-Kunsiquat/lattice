@@ -45,5 +45,6 @@ internal fun RowSubject.label(): String = when (this) {
             stringResource(Res.string.insights_value_label, amount, name)
         }
     }
+
     is RowSubject.Weekday -> stringArrayResource(Res.array.insights_weekdays)[day.ordinal]
 }

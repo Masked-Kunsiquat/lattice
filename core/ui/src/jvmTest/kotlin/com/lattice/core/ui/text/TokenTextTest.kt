@@ -1,11 +1,11 @@
 package com.lattice.core.ui.text
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.Color
 import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.ui.theme.LatticeTheme

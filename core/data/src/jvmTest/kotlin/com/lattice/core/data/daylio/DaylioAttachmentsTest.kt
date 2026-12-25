@@ -1,6 +1,5 @@
 package com.lattice.core.data.daylio
 
-import com.lattice.core.data.util.AppError
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.daylio.DaylioFixtures.JPEG
 import com.lattice.core.data.daylio.DaylioFixtures.checksum
@@ -9,13 +8,14 @@ import com.lattice.core.data.daylio.DaylioFixtures.entry
 import com.lattice.core.data.daylio.DaylioFixtures.ftyp
 import com.lattice.core.data.daylio.DaylioFixtures.zip
 import com.lattice.core.data.repository.ok
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
+import com.lattice.core.data.util.AppError
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 class DaylioAttachmentsTest {
     private val walker = JavaZipWalker()
@@ -25,7 +25,12 @@ class DaylioAttachmentsTest {
     private fun recorder(into: MutableMap<String, Saved>): CreateFile = { name, mime, write ->
         val saved = Saved(mime)
         into[name] = saved
-        write(BackupSink { b, off, len -> saved.largestWrite = maxOf(saved.largestWrite, len); saved.bytes.write(b, off, len) })
+        write(
+            BackupSink { b, off, len ->
+                saved.largestWrite = maxOf(saved.largestWrite, len)
+                saved.bytes.write(b, off, len)
+            },
+        )
     }
 
     @Test
@@ -129,7 +134,14 @@ class DaylioAttachmentsTest {
     private fun openSource(bytes: ByteArray): com.lattice.core.data.backup.BackupSource {
         var pos = 0
         return com.lattice.core.data.backup.BackupSource { buffer ->
-            if (pos >= bytes.size) -1 else minOf(buffer.size, bytes.size - pos).also { n -> bytes.copyInto(buffer, 0, pos, pos + n); pos += n }
+            if (pos >= bytes.size) {
+                -1
+            } else {
+                minOf(buffer.size, bytes.size - pos).also { n ->
+                    bytes.copyInto(buffer, 0, pos, pos + n)
+                    pos += n
+                }
+            }
         }
     }
 
@@ -156,6 +168,7 @@ class DaylioAttachmentsTest {
         val result = saveOtherAttachments(backup, openBytes(zip(doc)), walker, recorder(LinkedHashMap()))
         assertEquals(AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED), (result as com.lattice.core.data.util.DataResult.Error).throwable)
     }
+
     /** #102: what saveOtherAttachments would write, counted without the journal. */
     @Test
     fun otherAttachmentsAreCountedPerMember() = runTest {

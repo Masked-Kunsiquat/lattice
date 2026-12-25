@@ -1,7 +1,7 @@
 package com.lattice.core.ui.text
 
-import kotlinx.coroutines.runBlocking
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 
 private val localeLock = Any()
 

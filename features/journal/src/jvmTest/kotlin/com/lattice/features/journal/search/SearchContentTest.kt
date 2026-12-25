@@ -8,17 +8,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performTextInput
-import kotlin.test.assertEquals
-import kotlinx.serialization.json.Json
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.PersonSummary
@@ -27,9 +25,11 @@ import com.lattice.core.data.search.Highlighted
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalTestApi::class)
 class SearchContentTest {
@@ -57,7 +57,10 @@ class SearchContentTest {
                     onBack = {},
                     onOpen = { opened += it },
                     onText = { calls += "text:$it" },
-                    onFilter = { filters += it; calls += "filter" },
+                    onFilter = {
+                        filters += it
+                        calls += "filter"
+                    },
                     onLoadMore = { loadMores++ },
                     onMoreFilters = { moreFilters++ },
                     onRetry = { retries++ },
@@ -81,7 +84,9 @@ class SearchContentTest {
     @Test fun aResultOpensItsEntry() = runComposeUiTest {
         show(
             SearchUiState(
-                filter = SearchFilter(text = "dog"), phase = SearchUiState.Phase.DONE, endReached = true,
+                filter = SearchFilter(text = "dog"),
+                phase = SearchUiState.Phase.DONE,
+                endReached = true,
                 results = listOf(SearchResult(item, Highlighted("Walked the dog", listOf(11..13)))),
             ),
         )
@@ -132,7 +137,10 @@ class SearchContentTest {
 
     @Test fun suggestionsShowingLoadNoMorePages() = runComposeUiTest {
         val results = (1L..3L).map { SearchResult(item.copy(id = it), Highlighted("Walked the dog", emptyList())) }
-        show(SearchUiState(filter = SearchFilter(text = "@m"), phase = SearchUiState.Phase.DONE, results = results, people = listOf(sam, mira)), TextFieldState("@m"))
+        show(
+            SearchUiState(filter = SearchFilter(text = "@m"), phase = SearchUiState.Phase.DONE, results = results, people = listOf(sam, mira)),
+            TextFieldState("@m"),
+        )
         waitForIdle()
         assertEquals(0, loadMores)
     }
@@ -210,4 +218,3 @@ class SearchContentTest {
         assertEquals(2, cleared)
     }
 }
-

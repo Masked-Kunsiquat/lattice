@@ -1,41 +1,41 @@
 package com.lattice.di
 
-import com.lattice.core.data.di.dataModule
-import com.lattice.core.ui.di.uiModule
-import com.lattice.features.insights.di.insightsModule
-import com.lattice.features.journal.di.journalModule
-import com.lattice.features.people.di.peopleModule
-import com.lattice.features.settings.di.settingsModule
+import com.lattice.BuildConfig
+import com.lattice.ai.MlKitDetailSuggester
+import com.lattice.ai.MlKitNanoInitializer
+import com.lattice.appearance.AppearanceStore
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupWorker
-import com.lattice.core.data.time.AppClock
-import com.lattice.BuildConfig
-import com.lattice.features.settings.AppInfo
-import com.lattice.features.settings.AutoBackupSettings
-import com.lattice.features.settings.PhotoRecoveryStatus
-import com.lattice.data.DocumentCallbacks
-import com.lattice.data.RawLicenceSource
-import com.lattice.features.settings.licences.LicenceSource
-import com.lattice.core.ui.photos.PickedPhotoInbox
-import com.lattice.core.data.photos.PhotoMaintenance
-import com.lattice.ai.MlKitDetailSuggester
-import com.lattice.ai.MlKitNanoInitializer
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.NanoInitializer
-import com.lattice.appearance.AppearanceStore
+import com.lattice.core.data.di.dataModule
+import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.ui.di.uiModule
+import com.lattice.core.ui.photos.PickedPhotoInbox
+import com.lattice.data.DocumentCallbacks
+import com.lattice.data.RawLicenceSource
+import com.lattice.features.insights.di.insightsModule
+import com.lattice.features.journal.di.journalModule
+import com.lattice.features.people.di.peopleModule
+import com.lattice.features.settings.AppInfo
+import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.features.settings.PhotoRecoveryStatus
+import com.lattice.features.settings.di.settingsModule
+import com.lattice.features.settings.licences.LicenceSource
 import com.lattice.reminders.CheckInReminderWorker
 import com.lattice.reminders.DigestWorker
 import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
 import org.koin.android.ext.koin.androidContext
-import org.koin.core.module.dsl.withOptions
 import org.koin.androidx.workmanager.dsl.workerOf
-import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.bind
+import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.withOptions
 import org.koin.dsl.module
 
 /**
@@ -72,7 +72,11 @@ val appModule = module {
     // The open-source licences page (#134) reads the list the build generated.
     single<LicenceSource> { RawLicenceSource(androidContext()) }
     // The Settings home's footer (#168) shows the package's version.
-    single<AppInfo> { object : AppInfo { override val versionName: String = BuildConfig.VERSION_NAME } }
+    single<AppInfo> {
+        object : AppInfo {
+            override val versionName: String = BuildConfig.VERSION_NAME
+        }
+    }
     // Gemini Nano via ML Kit (AICore). The client is created on first use, not here.
     single<NanoInitializer> { MlKitNanoInitializer() }
     single<DetailSuggester> { MlKitDetailSuggester() }

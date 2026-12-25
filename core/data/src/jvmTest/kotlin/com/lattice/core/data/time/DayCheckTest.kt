@@ -1,11 +1,11 @@
 package com.lattice.core.data.time
 
-import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 class DayCheckTest {
     /** The day is looked at again at least every minute, so a clock or zone jump shows while the screen stays open. */

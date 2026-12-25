@@ -3,9 +3,6 @@ package com.lattice.features.people.page
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
@@ -28,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -124,7 +124,12 @@ internal fun ProfileHeader(
                 SuggestionChip(
                     onClick = onLabels,
                     label = { Text(label.name) },
-                    modifier = Modifier.testTag("person-label-${label.id}").semantics { onClick(label = editLabels) { onLabels(); true } },
+                    modifier = Modifier.testTag("person-label-${label.id}").semantics {
+                        onClick(label = editLabels) {
+                            onLabels()
+                            true
+                        }
+                    },
                 )
             }
             if (labels.isEmpty()) AddLabelChip(onLabels)
@@ -170,19 +175,28 @@ private fun ProfileFace(name: String, personId: Long, actions: FaceActions) {
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(
                 text = { Text(view) },
-                onClick = { menu = false; actions.onView() },
+                onClick = {
+                    menu = false
+                    actions.onView()
+                },
                 modifier = Modifier.testTag("face-view"),
             )
             if (actions.canPick) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.photo_replace)) },
-                    onClick = { menu = false; actions.onPick() },
+                    onClick = {
+                        menu = false
+                        actions.onPick()
+                    },
                     modifier = Modifier.testTag("face-replace"),
                 )
             }
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.photo_remove)) },
-                onClick = { menu = false; actions.onRemove() },
+                onClick = {
+                    menu = false
+                    actions.onRemove()
+                },
                 modifier = Modifier.testTag("face-remove"),
             )
         }
@@ -233,17 +247,26 @@ private fun LinkChip(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.link_open, link.otherName)) },
-                onClick = { open = false; onOpenPerson(link.otherId) },
+                onClick = {
+                    open = false
+                    onOpenPerson(link.otherId)
+                },
                 modifier = Modifier.testTag("link-open-${link.linkId}"),
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.link_edit)) },
-                onClick = { open = false; onEdit(link) },
+                onClick = {
+                    open = false
+                    onEdit(link)
+                },
                 modifier = Modifier.testTag("link-edit-${link.linkId}"),
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.unlink)) },
-                onClick = { open = false; onUnlink(link) },
+                onClick = {
+                    open = false
+                    onUnlink(link)
+                },
                 modifier = Modifier.testTag("link-unlink-${link.linkId}"),
             )
         }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
@@ -16,7 +17,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -24,11 +24,11 @@ import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.settings.BackupSummary
 import com.lattice.features.settings.SettingsContent
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 
 /** The Settings home (#168): three cards, live subtitles, a status line for backups, and the footer. */
 @OptIn(ExperimentalTestApi::class)
@@ -77,7 +77,16 @@ class SettingsContentTest {
         )) {
             onNodeWithText(text).assertExists()
         }
-        for (title in listOf("Your journal", "Reminders & suggestions", "Data", "Tracker board", "Labels & categories", "Reminders", "Suggestions", "Backup & restore")) {
+        for (title in listOf(
+            "Your journal",
+            "Reminders & suggestions",
+            "Data",
+            "Tracker board",
+            "Labels & categories",
+            "Reminders",
+            "Suggestions",
+            "Backup & restore",
+        )) {
             onNodeWithText(title).assertExists()
         }
     }
@@ -111,7 +120,9 @@ class SettingsContentTest {
 
     @Test fun reminderWordings() = runComposeUiTest {
         var reminders by mutableStateOf(RemindersSummary(null, null, null))
-        show({ SettingsHomeUiState(today, reminders = reminders, suggestionsOn = false, categoryCount = 1, labels = LabelsSummary(listOf("Family"), more = false)) })
+        show({
+            SettingsHomeUiState(today, reminders = reminders, suggestionsOn = false, categoryCount = 1, labels = LabelsSummary(listOf("Family"), more = false))
+        })
         onNodeWithTag("settings-row-reminders").assert(hasText("Off"))
         onNodeWithTag("settings-row-suggestions").assert(hasText("Off"))
         onNodeWithText("Family · 1 category").assertExists()

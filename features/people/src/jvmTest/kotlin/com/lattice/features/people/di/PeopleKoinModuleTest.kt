@@ -9,13 +9,14 @@ import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.time.AppClock
+import kotlin.test.Test
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
-import kotlin.test.Test
 
 class PeopleKoinModuleTest {
     @OptIn(KoinExperimentalAPI::class)
-    @Test fun peopleModuleVerifies() {
+    @Test
+    fun peopleModuleVerifies() {
         peopleModule.verify(
             extraTypes = listOf(
                 PeopleRepository::class,

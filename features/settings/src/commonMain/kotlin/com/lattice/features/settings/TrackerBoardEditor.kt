@@ -69,9 +69,9 @@ import com.lattice.features.settings.resources.tracker_archived_count
 import com.lattice.features.settings.resources.tracker_archived_message
 import com.lattice.features.settings.resources.tracker_board_empty
 import com.lattice.features.settings.resources.tracker_board_empty_none
-import com.lattice.features.settings.resources.tracker_edit_action
 import com.lattice.features.settings.resources.tracker_board_hint
 import com.lattice.features.settings.resources.tracker_board_title
+import com.lattice.features.settings.resources.tracker_edit_action
 import com.lattice.features.settings.resources.tracker_kind_count
 import com.lattice.features.settings.resources.tracker_kind_toggle
 import com.lattice.features.settings.resources.tracker_kind_value
@@ -147,7 +147,10 @@ internal fun TrackerBoardContent(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { actions.clearError(); adding = true },
+                onClick = {
+                    actions.clearError()
+                    adding = true
+                },
                 text = { Text(stringResource(Res.string.tracker_add)) },
                 icon = { Icon(LatticeIcons.Add, contentDescription = null) },
                 modifier = Modifier.testTag("tracker-add"),
@@ -197,10 +200,27 @@ internal fun TrackerBoardContent(
                     TrackerRow(
                         tracker = t,
                         modifier = reorderItem(reorder, t.id),
-                        onClick = { actions.clearError(); editingId = t.id },
+                        onClick = {
+                            actions.clearError()
+                            editingId = t.id
+                        },
                         moves = listOfNotNull(
-                            if (index > 0) CustomAccessibilityAction(moveUp) { actions.moveUp(t.id); true } else null,
-                            if (index < board.lastIndex) CustomAccessibilityAction(moveDown) { actions.moveDown(t.id); true } else null,
+                            if (index > 0) {
+                                CustomAccessibilityAction(moveUp) {
+                                    actions.moveUp(t.id)
+                                    true
+                                }
+                            } else {
+                                null
+                            },
+                            if (index < board.lastIndex) {
+                                CustomAccessibilityAction(moveDown) {
+                                    actions.moveDown(t.id)
+                                    true
+                                }
+                            } else {
+                                null
+                            },
                         ),
                     ) {
                         IconButton(onClick = { actions.setOnBoard(t.id, false) }) {
@@ -242,7 +262,10 @@ internal fun TrackerBoardContent(
                 item(key = "off-top") { CardTop(title = stringResource(Res.string.tracker_off_board_title), modifier = Modifier.padding(top = Spacing.screen)) }
                 state.offBoard.forEach { t ->
                     item(key = "off-${t.id}") {
-                        TrackerRow(tracker = t, onClick = { actions.clearError(); editingId = t.id }) {
+                        TrackerRow(tracker = t, onClick = {
+                            actions.clearError()
+                            editingId = t.id
+                        }) {
                             IconButton(onClick = { actions.setOnBoard(t.id, true) }) {
                                 Icon(
                                     LatticeIcons.CirclePlus,
@@ -255,7 +278,11 @@ internal fun TrackerBoardContent(
                 }
                 item(key = "off-bottom") { CardBottom() }
             }
-            archivedSection(state.archived, archivedOpen, onToggle = { archivedOpen = !archivedOpen }, actions = actions, onEdit = { actions.clearError(); editingId = it })
+            archivedSection(state.archived, archivedOpen, onToggle = { archivedOpen = !archivedOpen }, actions = actions, onEdit = {
+                actions.clearError()
+                editingId =
+                    it
+            })
         }
     }
 

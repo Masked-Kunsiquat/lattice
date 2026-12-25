@@ -1,13 +1,13 @@
 package com.lattice.features.settings
 
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
 
 /** How long automatic backup may go without a success before Lattice says it has stopped. */
 val STALE_BACKUP_AFTER: Duration = 3.days

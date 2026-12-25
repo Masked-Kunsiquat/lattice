@@ -106,7 +106,12 @@ internal fun ComposerMoment(
             )
         }
         if (offerOpen) {
-            val answer = { block: () -> Unit -> if (offerOpen) { offerOpen = false; block() } }
+            val answer = { block: () -> Unit ->
+                if (offerOpen) {
+                    offerOpen = false
+                    block()
+                }
+            }
             val dismiss = rememberSwipeToDismissBoxState()
             // Swiping the card away either way is "Not now", and it never asks again.
             LaunchedEffect(dismiss.settledValue) {

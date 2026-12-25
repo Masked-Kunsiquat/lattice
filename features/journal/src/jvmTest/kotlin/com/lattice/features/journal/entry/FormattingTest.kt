@@ -1,8 +1,8 @@
 package com.lattice.features.journal.entry
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class FormattingTest {
     @Test fun entryDateLeavesOutThisYear() {

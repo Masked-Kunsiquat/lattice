@@ -25,7 +25,9 @@ internal class ScriptedSuggester(
 internal class FakeSuggestionSettings(on: Boolean) : SuggestionSettings {
     private val flow = MutableStateFlow(on)
     override val enabled: Flow<Boolean> = flow
-    override suspend fun setEnabled(enabled: Boolean) { flow.value = enabled }
+    override suspend fun setEnabled(enabled: Boolean) {
+        flow.value = enabled
+    }
 }
 
 /** Nano that is ready at once. */

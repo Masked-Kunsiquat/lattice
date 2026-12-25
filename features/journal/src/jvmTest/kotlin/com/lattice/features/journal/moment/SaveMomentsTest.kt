@@ -15,17 +15,17 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
-import kotlin.test.assertFailsWith
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDateTime
 
 /** The save moment's data side (#125): the line, the once-only offer and its answers. */
 class SaveMomentsTest {

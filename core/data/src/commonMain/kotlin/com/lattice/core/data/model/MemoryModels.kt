@@ -1,8 +1,8 @@
 package com.lattice.core.data.model
 
 import com.lattice.core.data.db.GiftStatus
-import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 data class DetailCategory(
     val id: Long,

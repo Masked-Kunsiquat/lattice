@@ -1,7 +1,7 @@
 package com.lattice.features.settings
 
-import kotlinx.coroutines.flow.Flow
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The automatic backup's settings: the folder the daily backup is written to and when it last

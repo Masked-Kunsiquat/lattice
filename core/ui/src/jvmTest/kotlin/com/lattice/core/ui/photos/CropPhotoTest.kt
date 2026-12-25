@@ -41,7 +41,9 @@ class CropPhotoTest {
         val state = CropState(400, 300)
         show(state)
         // Zoomed in, there is something to move to.
-        onNodeWithTag("crop").performTouchInput { pinch(center - Offset(20f, 0f), center - Offset(80f, 0f), center + Offset(20f, 0f), center + Offset(80f, 0f)) }
+        onNodeWithTag("crop").performTouchInput {
+            pinch(center - Offset(20f, 0f), center - Offset(80f, 0f), center + Offset(20f, 0f), center + Offset(80f, 0f))
+        }
         waitForIdle()
         assertTrue(state.zoom > 1f, "zoom ${state.zoom}")
         val before = state.crop

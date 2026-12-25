@@ -29,7 +29,9 @@ fun trend(data: InsightsData, span: Span, today: LocalDate): List<TrendPoint> {
             val start = today.minus(DatePeriod(days = 6 + 7 * k))
             start to start.plus(DatePeriod(days = 6))
         }
+
         Span.YEAR -> months(firstOfMonth(today.minus(DatePeriod(days = 364))), today)
+
         Span.ALL -> data.days.firstOrNull()?.let { months(firstOfMonth(it.date), today) }.orEmpty()
     }
     return starts.map { (start, end) ->

@@ -1,11 +1,5 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.util.InputProblem
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.days
-import com.lattice.core.data.model.TrackerDay
-import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
@@ -13,15 +7,15 @@ import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.TrackerDay
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import com.lattice.core.data.util.InputProblem
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -30,8 +24,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 class JournalRepositoryTest {
 
@@ -65,7 +65,9 @@ class JournalRepositoryTest {
     @Test fun mentionIsNeverContact() = runTest {
         journal.saveEntry(null, EntryDraft("Thinking about @sam", null, clock.now()))
         val page = people.page(samId).first()!!
-        assertEquals(1, page.mentionedIn.size); assertTrue(page.withHistory.isEmpty()); assertNull(page.lastWith)
+        assertEquals(1, page.mentionedIn.size)
+        assertTrue(page.withHistory.isEmpty())
+        assertNull(page.lastWith)
     }
 
     @Test fun withTapIsContact() = runTest {
@@ -111,7 +113,8 @@ class JournalRepositoryTest {
 
         journal.saveEntry(id, EntryDraft("just tired", Mood(0.0, 0.0), clock.now()))
         val item = journal.item(id).first()!!
-        assertEquals(listOf("walk"), item.trackers.map { it.tag }); assertTrue(item.mentioned.isEmpty())
+        assertEquals(listOf("walk"), item.trackers.map { it.tag })
+        assertTrue(item.mentioned.isEmpty())
         assertEquals(listOf(samId), item.withPeople.map { it.id })
         assertEquals(EventSource.TAP, item.trackers.single().source)
         assertTrue(contextRows(id).isEmpty())
@@ -120,7 +123,8 @@ class JournalRepositoryTest {
     @Test fun unknownTrackerTagIsCreatedOffBoard() = runTest {
         journal.saveEntry(null, EntryDraft("#sauna(20)", null, clock.now()))
         val sauna = trackers.all().first().single { it.tag == "sauna" }
-        assertFalse(sauna.onBoard); assertEquals(TrackerKind.VALUE, sauna.kind)
+        assertFalse(sauna.onBoard)
+        assertEquals(TrackerKind.VALUE, sauna.kind)
     }
 
     // --- Additional coverage ---
@@ -128,7 +132,8 @@ class JournalRepositoryTest {
     @Test fun unknownTagWithoutValueIsToggle() = runTest {
         val id = ok(journal.saveEntry(null, EntryDraft("#sauna", null, clock.now())))
         val sauna = trackers.all().first().single { it.tag == "sauna" }
-        assertEquals(TrackerKind.TOGGLE, sauna.kind); assertFalse(sauna.onBoard)
+        assertEquals(TrackerKind.TOGGLE, sauna.kind)
+        assertFalse(sauna.onBoard)
         assertEquals(listOf("sauna"), journal.item(id).first()!!.trackers.map { it.tag })
         assertFalse(trackers.board().first().any { it.tag == "sauna" })
     }
@@ -136,7 +141,9 @@ class JournalRepositoryTest {
     @Test fun textTrackerValueIsStored() = runTest {
         val id = ok(journal.saveEntry(null, EntryDraft("#coffee(2)", null, clock.now())))
         val use = journal.item(id).first()!!.trackers.single()
-        assertEquals("coffee", use.tag); assertEquals(2.0, use.value); assertEquals(EventSource.TEXT, use.source)
+        assertEquals("coffee", use.tag)
+        assertEquals(2.0, use.value)
+        assertEquals(EventSource.TEXT, use.source)
     }
 
     @Test fun editingCheckInKeepsKindMoodAndContacts() = runTest {
@@ -181,7 +188,8 @@ class JournalRepositoryTest {
     @Test fun newEntryUsesDraftOccurredAtForLocalDate() = runTest {
         val id = ok(journal.saveEntry(null, EntryDraft("x", null, NOON - 24.hours)))
         val item = journal.item(id).first()!!
-        assertEquals(EntryKind.ENTRY, item.kind); assertNull(item.mood)
+        assertEquals(EntryKind.ENTRY, item.kind)
+        assertNull(item.mood)
         assertEquals(LocalDate(2026, 12, 3), item.localDate)
     }
 

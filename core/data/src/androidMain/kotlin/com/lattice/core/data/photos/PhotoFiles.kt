@@ -30,10 +30,14 @@ class PhotoFiles(val root: File, private val clock: AppClock) {
     }
 
     fun readBlob(name: String, variant: PhotoVariant): ByteArray? =
-        if (!isPhotoName(name)) null else try {
-            File(dir, fileName(name, variant)).takeIf { it.isFile }?.readBytes()
-        } catch (e: java.io.IOException) {
+        if (!isPhotoName(name)) {
             null
+        } else {
+            try {
+                File(dir, fileName(name, variant)).takeIf { it.isFile }?.readBytes()
+            } catch (e: java.io.IOException) {
+                null
+            }
         }
 
     /** True when either file of photo [name] is in [dir]. */

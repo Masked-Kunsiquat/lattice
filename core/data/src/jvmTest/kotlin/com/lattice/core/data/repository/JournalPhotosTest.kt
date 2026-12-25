@@ -8,18 +8,18 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 
 class JournalPhotosTest {
     private val store = InMemoryPhotoStore()
@@ -67,7 +67,10 @@ class JournalPhotosTest {
         val first = ok(journal.saveEntry(null, draft("p")))
         val entered = CompletableDeferred<Unit>()
         val gate = CompletableDeferred<Unit>()
-        store.deleteHook = { entered.complete(Unit); gate.await() }
+        store.deleteHook = {
+            entered.complete(Unit)
+            gate.await()
+        }
         // A removes p: after its commit it looks p up and deletes it; that delete is held.
         val a = async(Dispatchers.Default) { journal.saveEntry(first, draft()) }
         entered.await()

@@ -107,7 +107,9 @@ private const val MOUTH_MS = 400
 @Composable
 fun momentLineText(line: MomentLine): String = when (line) {
     is MomentLine.WelcomeBack -> pluralStringResource(Res.plurals.moment_welcome_back, line.days, line.days)
+
     is MomentLine.Running -> pluralStringResource(Res.plurals.moment_running, line.days, line.emoji, line.label, line.days)
+
     is MomentLine.ThisWeek -> when (line.kind) {
         EntryKind.CHECKIN -> pluralStringResource(Res.plurals.moment_checkins_week, line.count, line.count)
         EntryKind.ENTRY -> pluralStringResource(Res.plurals.moment_entries_week, line.count, line.count)
@@ -135,7 +137,12 @@ fun SaveMoment(
 ) {
     val finish by rememberUpdatedState(onFinished)
     var ended by remember { mutableStateOf(false) }
-    val end = { if (!ended) { ended = true; finish() } }
+    val end = {
+        if (!ended) {
+            ended = true
+            finish()
+        }
+    }
     val scale = remember { Animatable(if (still) 1f else 0.6f) }
     val sweep = remember { Animatable(if (still) 1f else 0f) }
     val mouth = remember { Animatable(if (still) 1f else 0f) }
@@ -215,15 +222,23 @@ fun SaveMoment(
                         drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
                         drawArc(ringColor, -90f, 360f * sweep.value, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
                     }
-                    Box(Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }, contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.graphicsLayer {
+                            scaleX = scale.value
+                            scaleY = scale.value
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         when {
                             moment.face != null -> MoodFace(moment.face, 64.dp, progress = mouth.value)
+
                             moment.photo != null -> PhotoImage(
                                 moment.photo,
                                 PhotoVariant.THUMB,
                                 contentDescription = null,
                                 modifier = Modifier.size(112.dp).clip(CircleShape),
                             )
+
                             else -> Text(NOTEBOOK, fontSize = 56.sp)
                         }
                     }
@@ -240,8 +255,18 @@ fun SaveMoment(
             }
             if (moment.offer) {
                 MomentOfferCard(
-                    onRemindMe = { if (!ended) { onRemindMe(); end() } },
-                    onNotNow = { if (!ended) { onNotNow(); end() } },
+                    onRemindMe = {
+                        if (!ended) {
+                            onRemindMe()
+                            end()
+                        }
+                    },
+                    onNotNow = {
+                        if (!ended) {
+                            onNotNow()
+                            end()
+                        }
+                    },
                 )
             }
         }

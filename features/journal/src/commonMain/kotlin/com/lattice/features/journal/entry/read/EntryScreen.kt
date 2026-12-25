@@ -1,23 +1,23 @@
 package com.lattice.features.journal.entry.read
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBar
@@ -48,28 +48,26 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
+import com.lattice.core.data.model.PersonRef
+import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.model.PersonRef
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
-import com.lattice.core.data.db.EventSource
 import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.TagChip
+import com.lattice.core.ui.components.face.MoodFace
+import com.lattice.core.ui.components.face.carriesColour
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.loggedWhen
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.text.tokenText
-import com.lattice.core.ui.components.face.MoodFace
-import com.lattice.core.ui.components.face.carriesColour
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.LocalMoodFaceStyle
 import com.lattice.core.ui.theme.Spacing
@@ -79,9 +77,6 @@ import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.photos.PhotoGrid
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
-import kotlinx.coroutines.flow.first
-import kotlinx.datetime.toLocalDateTime
-import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.edit
@@ -102,7 +97,12 @@ import com.lattice.features.journal.resources.entry_title
 import com.lattice.features.journal.resources.find_details
 import com.lattice.features.journal.resources.save_to
 import com.lattice.features.journal.resources.sentence_select
+import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The read view of entry [id]. [suggest] comes from the route; [suggestAgain] is set by the editor
@@ -214,7 +214,10 @@ internal fun EntryContent(
                 BottomAppBar(windowInsets = WindowInsets(0)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { selected = null }) { Text(stringResource(Res.string.cancel)) }
-                        TextButton(onClick = { sheet++; saving = state.sentences[index] }) { Text(stringResource(Res.string.save_to)) }
+                        TextButton(onClick = {
+                            sheet++
+                            saving = state.sentences[index]
+                        }) { Text(stringResource(Res.string.save_to)) }
                     }
                 }
             }
@@ -254,8 +257,11 @@ internal fun EntryContent(
                             .fillMaxWidth()
                             .testTag("sentence-$i")
                             .then(
-                                if (isSelected) Modifier.background(scheme.secondaryContainer, RoundedCornerShape(Spacing.tight))
-                                else Modifier,
+                                if (isSelected) {
+                                    Modifier.background(scheme.secondaryContainer, RoundedCornerShape(Spacing.tight))
+                                } else {
+                                    Modifier
+                                },
                             )
                             .combinedClickable(
                                 onClick = { if (selected != null) selected = if (isSelected) null else i },
@@ -271,7 +277,12 @@ internal fun EntryContent(
             if (tapped.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.tight), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                     tapped.forEach { t ->
-                        TagChip(buildString { append(t.emoji).append(' ').append(spaced(t.tag)); t.value?.let { append(' ').append(formatValue(it)) } })
+                        TagChip(
+                            buildString {
+                                append(t.emoji).append(' ').append(spaced(t.tag))
+                                t.value?.let { append(' ').append(formatValue(it)) }
+                            },
+                        )
                     }
                 }
             }
@@ -348,7 +359,11 @@ private fun EntryHeader(kind: EntryKind, mood: Mood?, local: LocalDateTime, toda
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                     Text(whenLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(Res.string.entry_no_mood), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(Res.string.entry_no_mood),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

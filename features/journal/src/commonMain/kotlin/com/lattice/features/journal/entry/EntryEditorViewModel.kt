@@ -1,22 +1,22 @@
 package com.lattice.features.journal.entry
 
-import com.lattice.core.data.mood.Face
-import com.lattice.core.ui.components.MomentUi
-import com.lattice.core.ui.text.UiText
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import co.touchlab.kermit.Logger
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.lattice.core.data.db.EntryKind
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.MomentUi
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
@@ -29,22 +29,22 @@ import com.lattice.features.journal.photos.toSaved
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
+import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlin.time.Instant
 
 data class EntryEditorUiState(
     val loaded: Boolean = false,
@@ -86,7 +86,7 @@ data class EntryEditorUiState(
     val canSave: Boolean
         get() = loaded && !saving && (
             settling || (!saved && !addingPhotos && !restoringPhotos && (text.isNotBlank() || mood != null || photos.isNotEmpty()))
-        )
+            )
 
     /** Photos can be added or removed: the draft is complete and no save is running. */
     val photosEditable: Boolean
@@ -383,8 +383,11 @@ class EntryEditorViewModel(
                 null
             }
             _state.update {
-                if (unknown.isEmpty()) it.copy(saving = false, saved = true, savedId = result.data, baseline = savedAs, moment = moment)
-                else it.copy(saving = false, savedId = result.data, peoplePrompt = PeoplePrompt(pending = unknown), baseline = savedAs, moment = moment)
+                if (unknown.isEmpty()) {
+                    it.copy(saving = false, saved = true, savedId = result.data, baseline = savedAs, moment = moment)
+                } else {
+                    it.copy(saving = false, savedId = result.data, peoplePrompt = PeoplePrompt(pending = unknown), baseline = savedAs, moment = moment)
+                }
             }
         }
     }

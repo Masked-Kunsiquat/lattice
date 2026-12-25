@@ -1,8 +1,8 @@
 package com.lattice.core.sample
 
 import com.lattice.core.data.time.AppClock
-import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 /**
  * The seeder's clock: the repositories read "now" from it, and the seeder moves it to each moment it

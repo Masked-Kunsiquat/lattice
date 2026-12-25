@@ -13,9 +13,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.settings.SettingsContent
 import com.lattice.features.settings.home.SettingsHomeUiState
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class LicencesContentTest {
@@ -52,7 +52,11 @@ class LicencesContentTest {
 
     @Test fun tappingTheTermsOpensTheirLink() = runComposeUiTest {
         val opened = mutableListOf<String>()
-        val uris = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        val uris = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        }
         setContent {
             CompositionLocalProvider(LocalUriHandler provides uris) {
                 LatticeTheme { LicenceContent(libraries.single { it.id == "a:alpha" }, onBack = {}) }

@@ -1,14 +1,14 @@
 package com.lattice.backup
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.OutputStream
 
 /** The no-rename fallback: the completed .tmp is copied into the final file, never exported twice. */
 class CopyCompletedBackupTest {
@@ -25,7 +25,10 @@ class CopyCompletedBackupTest {
         var tmpDeleted = false
         copyCompletedBackup(
             openSource = { ByteArrayInputStream(tmpBytes) },
-            createTarget = { target.created = true; target },
+            createTarget = {
+                target.created = true
+                target
+            },
             openTarget = { it.out },
             deleteTarget = { it.deleted = true },
             deleteSource = { tmpDeleted = true },
@@ -47,7 +50,10 @@ class CopyCompletedBackupTest {
         val error = runCatching {
             copyCompletedBackup(
                 openSource = { ByteArrayInputStream(tmpBytes) },
-                createTarget = { target.created = true; target },
+                createTarget = {
+                    target.created = true
+                    target
+                },
                 openTarget = { failing },
                 deleteTarget = { it.deleted = true },
                 deleteSource = { tmpDeleted = true },
@@ -64,7 +70,10 @@ class CopyCompletedBackupTest {
         val error = runCatching {
             copyCompletedBackup<Target>(
                 openSource = { throw IOException("gone") },
-                createTarget = { created++; Target() },
+                createTarget = {
+                    created++
+                    Target()
+                },
                 openTarget = { it.out },
                 deleteTarget = { it.deleted = true },
                 deleteSource = { tmpDeleted = true },

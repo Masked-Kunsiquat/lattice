@@ -67,7 +67,11 @@ internal fun TrackerConditionDialog(
                         Text(
                             "${t.emoji} ${t.label}",
                             style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { pickedId = t.id; negative = false; amount = "" }.padding(vertical = Spacing.item),
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                pickedId = t.id
+                                negative = false
+                                amount = ""
+                            }.padding(vertical = Spacing.item),
                         )
                     }
                 } else {
@@ -99,7 +103,13 @@ internal fun TrackerConditionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (picked != null && test != null) onAdd(TrackerCondition(picked.id, test)) }, enabled = test != null) { Text(stringResource(Res.string.add)) }
+            TextButton(onClick = {
+                if (picked != null &&
+                    test != null
+                ) {
+                    onAdd(TrackerCondition(picked.id, test))
+                }
+            }, enabled = test != null) { Text(stringResource(Res.string.add)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )

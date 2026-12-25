@@ -8,8 +8,6 @@ import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -17,6 +15,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 class TrackerRepositoryTest {
 
@@ -47,7 +47,8 @@ class TrackerRepositoryTest {
         assertFalse(trackers.board().first().any { it.id == walkId })
         assertTrue(trackers.all().first().single { it.id == walkId }.archived)
         val use = f.journal.timeline().first().single { it.id == entryId }.trackers.single()
-        assertEquals("walk", use.tag); assertEquals("🚶", use.emoji)
+        assertEquals("walk", use.tag)
+        assertEquals("🚶", use.emoji)
     }
 
     // --- Additional coverage ---
@@ -109,9 +110,12 @@ class TrackerRepositoryTest {
         val all = trackers.all().first()
         val sauna = all.single { it.tag == "sauna" }
         val plunge = all.single { it.tag == "plunge" }
-        assertEquals(sauna.id, map["sauna"]); assertEquals(plunge.id, map["plunge"])
-        assertEquals(TrackerKind.TOGGLE, sauna.kind); assertEquals(TrackerKind.VALUE, plunge.kind)
-        assertFalse(sauna.onBoard); assertFalse(plunge.onBoard)
+        assertEquals(sauna.id, map["sauna"])
+        assertEquals(plunge.id, map["plunge"])
+        assertEquals(TrackerKind.TOGGLE, sauna.kind)
+        assertEquals(TrackerKind.VALUE, plunge.kind)
+        assertFalse(sauna.onBoard)
+        assertFalse(plunge.onBoard)
         // Idempotent.
         assertEquals(map, trackers.ensureTags(listOf("walk", "sauna", "plunge")))
         assertEquals(14, trackers.all().first().size)

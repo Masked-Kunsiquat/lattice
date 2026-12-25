@@ -1,51 +1,51 @@
 package com.lattice.features.journal.entry
 
+import androidx.lifecycle.SavedStateHandle
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.testing.InMemoryReminderSettings
+import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
 import com.lattice.features.journal.TestViewModels
-import androidx.lifecycle.SavedStateHandle
-import com.lattice.core.data.testing.InMemoryPhotoStore
-import com.lattice.core.data.db.LatticeDatabase
-import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
-import com.lattice.core.data.mood.Face
-import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.repository.JournalRepository
-import com.lattice.core.data.repository.PeopleRepository
-import com.lattice.core.data.repository.TrackerRepository
-import com.lattice.core.data.time.FixedAppClock
 import com.lattice.features.journal.english
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.timeline.composer.composerTextCut
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.launch
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
@@ -70,7 +70,10 @@ class EntryEditorViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         trackers = TrackerRepository(db)
-        vm = vms.track(EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle(), SaveMoments(journal, InMemoryReminderSettings(), clock)))
+        vm =
+            vms.track(
+                EntryEditorViewModel(journal, people, clock, InMemoryPhotoStore(), SavedStateHandle(), SaveMoments(journal, InMemoryReminderSettings(), clock)),
+            )
         vm.state.onEach { }.launchIn(scope)
     }
 
@@ -97,7 +100,10 @@ class EntryEditorViewModelTest {
     // The form is mirrored into the saved state by its own coroutine, which can still be running on a
     // database thread when a state the test waited for arrives: wait for the mirror, never read it once.
     private fun awaitSaved(handle: SavedStateHandle, key: String, ready: (String?) -> Boolean): String? =
-        await { while (!ready(handle.get<String>(key))) delay(5); handle.get<String>(key) }
+        await {
+            while (!ready(handle.get<String>(key))) delay(5)
+            handle.get<String>(key)
+        }
 
     @Test fun cannotSaveEmpty() {
         vm.load(null)
@@ -195,7 +201,11 @@ class EntryEditorViewModelTest {
         openWith("met @jo", 1)
         val gate = CompletableDeferred<Unit>()
         var calls = 0
-        vm.createPerson = { name, handle -> calls++; gate.await(); people.create(name, handle) }
+        vm.createPerson = { name, handle ->
+            calls++
+            gate.await()
+            people.create(name, handle)
+        }
         vm.addPerson("jo", "Jo")
         vm.addPerson("jo", "Jo")
         assertEquals(setOf("jo"), vm.state.value.peoplePrompt.adding)
@@ -228,7 +238,10 @@ class EntryEditorViewModelTest {
     @Test fun dismissIgnoredWhileAddInFlight() {
         openWith("met @jo and @al", 2)
         val gate = CompletableDeferred<Unit>()
-        vm.createPerson = { name, handle -> gate.await(); people.create(name, handle) }
+        vm.createPerson = { name, handle ->
+            gate.await()
+            people.create(name, handle)
+        }
         vm.addPerson("jo", "Jo")
         assertEquals(setOf("jo"), vm.state.value.peoplePrompt.adding)
         vm.dismissPending()
@@ -338,7 +351,16 @@ class EntryEditorViewModelTest {
         assertEquals(id, s.savedId)
         assertTrue(s.isNew)
 
-        val edit = vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), SavedStateHandle(), SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(now))))
+        val edit = vms.track(
+            EntryEditorViewModel(
+                journal,
+                people,
+                FixedAppClock(now),
+                InMemoryPhotoStore(),
+                SavedStateHandle(),
+                SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(now)),
+            ),
+        )
         edit.load(id)
         await { edit.state.first { it.loaded } }
         edit.setText("second")
@@ -349,7 +371,16 @@ class EntryEditorViewModelTest {
     }
 
     private fun editor(handle: SavedStateHandle) =
-        vms.track(EntryEditorViewModel(journal, people, FixedAppClock(now), InMemoryPhotoStore(), handle, SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(now))))
+        vms.track(
+            EntryEditorViewModel(
+                journal,
+                people,
+                FixedAppClock(now),
+                InMemoryPhotoStore(),
+                handle,
+                SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(now)),
+            ),
+        )
 
     private fun EntryEditorViewModel.loaded(): EntryEditorUiState = await { state.first { it.loaded } }
 
@@ -593,7 +624,12 @@ class EntryEditorViewModelTest {
         val gate = CompletableDeferred<Unit>()
         val held = CompletableDeferred<Unit>()
         // Hold the writer so the save waits mid-way.
-        val holder = CoroutineScope(Dispatchers.IO).launch { db.useWriterConnection { held.complete(Unit); gate.await() } }
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            db.useWriterConnection {
+                held.complete(Unit)
+                gate.await()
+            }
+        }
         try {
             await { held.await() }
             edit.save()
@@ -628,7 +664,16 @@ class EntryEditorViewModelTest {
         val draft = EditorDraft.of("   ", null, now).encode()
         val marker = SaveMarker(now.toEpochMilliseconds(), "before home".hashCode(), null, now.toEpochMilliseconds()).encode()
         val stale = SavedStateHandle(mapOf("editor_draft" to draft, "editor_saving" to marker))
-        val second = vms.track(EntryEditorViewModel(brokenJournal, people, FixedAppClock(now), InMemoryPhotoStore(), stale, SaveMoments(brokenJournal, InMemoryReminderSettings(), FixedAppClock(now))))
+        val second = vms.track(
+            EntryEditorViewModel(
+                brokenJournal,
+                people,
+                FixedAppClock(now),
+                InMemoryPhotoStore(),
+                stale,
+                SaveMoments(brokenJournal, InMemoryReminderSettings(), FixedAppClock(now)),
+            ),
+        )
         second.load(null)
         val s = await { second.state.first { it.error != null } }
         assertEquals(SETTLE, s.error.english())

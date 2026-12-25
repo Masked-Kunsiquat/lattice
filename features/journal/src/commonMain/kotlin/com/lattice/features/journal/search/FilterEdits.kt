@@ -18,8 +18,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Adds [id] as "either", or removes them if already there. */
 internal fun SearchFilter.togglePerson(id: Long): SearchFilter =
-    if (people.any { it.personId == id }) copy(people = people.filterNot { it.personId == id })
-    else copy(people = people + PersonFilter(id, PersonFilter.How.EITHER))
+    if (people.any { it.personId == id }) {
+        copy(people = people.filterNot { it.personId == id })
+    } else {
+        copy(people = people + PersonFilter(id, PersonFilter.How.EITHER))
+    }
 
 internal fun SearchFilter.withHow(id: Long, how: PersonFilter.How): SearchFilter =
     copy(people = people.map { if (it.personId == id) it.copy(how = how) else it })

@@ -3,20 +3,8 @@ package com.lattice.features.settings
 import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.ai.NanoSetupProblem
-import com.lattice.core.data.testing.InMemorySuggestionSettings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import com.lattice.core.data.settings.SuggestionSettings
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
+import com.lattice.core.data.testing.InMemorySuggestionSettings
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -24,11 +12,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 
 private class ScriptedNano : NanoInitializer {
     var calls = 0
     val results = MutableSharedFlow<NanoInitResult>(extraBufferCapacity = 16)
-    override fun initNanoFlow(): Flow<NanoInitResult> { calls++; return results }
+    override fun initNanoFlow(): Flow<NanoInitResult> {
+        calls++
+        return results
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,7 +41,9 @@ class SuggestionsViewModelTest {
     private val scope = CoroutineScope(SupervisorJob())
     private val vms = TestViewModels()
 
-    @BeforeTest fun setUp() { Dispatchers.setMain(Dispatchers.Unconfined) }
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+    }
 
     @AfterTest fun tearDown() {
         vms.clear(scope)
@@ -162,6 +167,7 @@ class SuggestionsViewModelTest {
 private class FlakySuggestionSettings(private val inner: SuggestionSettings) : SuggestionSettings {
     var failReads = false
     var writeFailure: Exception? = null
+
     /** Fails only the read with this number (1-based), counting every subscription. */
     var failRead: Int? = null
     private var reads = 0

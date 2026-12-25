@@ -271,8 +271,22 @@ fun CategoriesContent(
             val id = category.id
             val index = shownIds.indexOf(id)
             val talkBackMoves = listOfNotNull(
-                if (index > 0) CustomAccessibilityAction(moveUp) { saveOrder(baseline.moved(index, index - 1), id); true } else null,
-                if (index < shownIds.lastIndex) CustomAccessibilityAction(moveDown) { saveOrder(baseline.moved(index, index + 1), id); true } else null,
+                if (index > 0) {
+                    CustomAccessibilityAction(moveUp) {
+                        saveOrder(baseline.moved(index, index - 1), id)
+                        true
+                    }
+                } else {
+                    null
+                },
+                if (index < shownIds.lastIndex) {
+                    CustomAccessibilityAction(moveDown) {
+                        saveOrder(baseline.moved(index, index + 1), id)
+                        true
+                    }
+                } else {
+                    null
+                },
             )
             OrganizeRow(
                 category.name,
@@ -283,7 +297,11 @@ fun CategoriesContent(
                 actions = talkBackMoves,
             ) {
                 IconButton(onClick = { actions.setHidden(id, true) }, modifier = Modifier.testTag("category-hide-$id")) {
-                    Icon(LatticeIcons.CircleMinus, contentDescription = stringResource(Res.string.categories_hide_action, category.name), tint = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        LatticeIcons.CircleMinus,
+                        contentDescription = stringResource(Res.string.categories_hide_action, category.name),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 Box(
                     Modifier.size(HandleSize).testTag("category-handle-$id").reorderHandle(reorder, id, baseline, ::onDrop),
@@ -298,9 +316,15 @@ fun CategoriesContent(
             item(key = "hidden-gap") { Spacer(Modifier.height(Spacing.screen)) }
             item(key = "hidden-top") { CardTop(stringResource(Res.string.categories_hidden_title), stringResource(Res.string.categories_hidden_hint)) }
             items(hidden, key = { it.id }) { category ->
-                OrganizeRow(category.name, builtIn = category.builtinKey != null, tag = "category-${category.id}", onEdit = { open(CategoryDialog.Rename(category)) }) {
+                OrganizeRow(category.name, builtIn = category.builtinKey != null, tag = "category-${category.id}", onEdit = {
+                    open(CategoryDialog.Rename(category))
+                }) {
                     IconButton(onClick = { actions.setHidden(category.id, false) }, modifier = Modifier.testTag("category-hide-${category.id}")) {
-                        Icon(LatticeIcons.CirclePlus, contentDescription = stringResource(Res.string.categories_show_action, category.name), tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            LatticeIcons.CirclePlus,
+                            contentDescription = stringResource(Res.string.categories_show_action, category.name),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
@@ -317,6 +341,7 @@ fun CategoriesContent(
 
     when (val d = dialog) {
         null -> Unit
+
         CategoryDialog.Add -> NameDialog(
             title = stringResource(Res.string.categories_add),
             initial = "",
@@ -324,6 +349,7 @@ fun CategoriesContent(
             onSave = { name -> actions.add(name, closer()) },
             onDismiss = ::close,
         )
+
         is CategoryDialog.Rename -> {
             val own = d.category.builtinKey == null
             NameDialog(
@@ -333,10 +359,20 @@ fun CategoriesContent(
                 onSave = { name -> actions.rename(d.category.id, name, closer()) },
                 onDismiss = ::close,
                 builtInNote = if (own) null else stringResource(Res.string.categories_builtin_note),
-                onDelete = if (own) ({ close(); requestDelete(d.category) }) else null,
+                onDelete = if (own) {
+                    (
+                        {
+                            close()
+                            requestDelete(d.category)
+                        }
+                        )
+                } else {
+                    null
+                },
                 deleteTag = "category-delete-${d.category.id}",
             )
         }
+
         is CategoryDialog.Delete -> ConfirmDialog(
             title = deleteCategoryTitle(d.category.name, d.details),
             text = if (d.details > 0) {
@@ -345,7 +381,10 @@ fun CategoriesContent(
                 stringResource(Res.string.categories_delete_empty)
             },
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { actions.delete(d.category.id); close() },
+            onConfirm = {
+                actions.delete(d.category.id)
+                close()
+            },
             onDismiss = ::close,
         )
     }

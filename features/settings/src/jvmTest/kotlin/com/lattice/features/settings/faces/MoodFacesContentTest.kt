@@ -3,6 +3,7 @@ package com.lattice.features.settings.faces
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -12,7 +13,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.graphics.toPixelMap
 import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
@@ -23,7 +23,9 @@ import kotlin.test.assertNotEquals
 class MoodFacesContentTest {
     private class Recorder : MoodFacesActions {
         val chosen = mutableListOf<MoodFaceStyle>()
-        override fun choose(style: MoodFaceStyle) { chosen += style }
+        override fun choose(style: MoodFaceStyle) {
+            chosen += style
+        }
     }
 
     private fun tag(style: MoodFaceStyle) = "mood-faces-${style.name.lowercase()}"
@@ -33,13 +35,17 @@ class MoodFacesContentTest {
         // Emoji is left out of the pixel check: a headless test has no emoji font to compare.
         val images = MoodFaceStyle.entries.filter { it != MoodFaceStyle.EMOJI }.associateWith { onNodeWithTag(tag(it)).captureToImage().toPixelMap() }
         val keys = images.keys.toList()
-        for (a in keys) for (b in keys) if (a < b) {
-            // Same size, same name column: only the drawn faces make two rows differ (the names differ too, so compare the faces' half).
-            val ia = images.getValue(a)
-            val ib = images.getValue(b)
-            var differing = 0
-            for (x in ia.width / 2 until ia.width) for (y in 0 until ia.height) if (ia[x, y] != ib[x, y]) differing++
-            assertNotEquals(0, differing, "$a and $b draw the same faces")
+        for (a in keys) {
+            for (b in keys) {
+                if (a < b) {
+                    // Same size, same name column: only the drawn faces make two rows differ (the names differ too, so compare the faces' half).
+                    val ia = images.getValue(a)
+                    val ib = images.getValue(b)
+                    var differing = 0
+                    for (x in ia.width / 2 until ia.width) for (y in 0 until ia.height) if (ia[x, y] != ib[x, y]) differing++
+                    assertNotEquals(0, differing, "$a and $b draw the same faces")
+                }
+            }
         }
     }
 

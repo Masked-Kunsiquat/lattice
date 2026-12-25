@@ -7,15 +7,18 @@ import androidx.room.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import kotlinx.coroutines.runBlocking
-import org.junit.Rule
 import java.io.File
 import kotlin.io.path.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
 
 class MigrationTest {
-    private val file: File = File.createTempFile("lattice-migration", ".db").also { it.delete(); it.deleteOnExit() }
+    private val file: File = File.createTempFile("lattice-migration", ".db").also {
+        it.delete()
+        it.deleteOnExit()
+    }
 
     @get:Rule
     val helper = MigrationTestHelper(
@@ -42,7 +45,10 @@ class MigrationTest {
         try {
             c.execSQL("CREATE VIRTUAL TABLE t USING fts4(x, tokenize=unicode61 \"remove_diacritics=2\")")
             c.execSQL("INSERT INTO t(x) VALUES ('Café')")
-            val n = c.prepare("SELECT count(*) FROM t WHERE t MATCH 'cafe'").use { it.step(); it.getLong(0) }
+            val n = c.prepare("SELECT count(*) FROM t WHERE t MATCH 'cafe'").use {
+                it.step()
+                it.getLong(0)
+            }
             assertEquals(1L, n)
         } finally {
             c.close()
@@ -69,11 +75,15 @@ class MigrationTest {
         try {
             db.useWriterConnection { t ->
                 t.execSQL("UPDATE entries SET text = 'Morning swim' WHERE id = 1")
-                t.execSQL("INSERT INTO entries (kind, occurred_at, local_date, text, created_at, updated_at) VALUES ('entry', 2, '2026-01-01', 'Another swim', 2, 2)")
+                t.execSQL(
+                    "INSERT INTO entries (kind, occurred_at, local_date, text, created_at, updated_at) VALUES ('entry', 2, '2026-01-01', 'Another swim', 2, 2)",
+                )
             }
             db.useReaderConnection { r ->
                 r.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'walk*'") { s -> assertEquals(false, s.step()) }
-                val swims = r.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'swim*' ORDER BY rowid") { s -> buildList { while (s.step()) add(s.getLong(0)) } }
+                val swims = r.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'swim*' ORDER BY rowid") { s ->
+                    buildList { while (s.step()) add(s.getLong(0)) }
+                }
                 assertEquals(listOf(1L, 2L), swims)
             }
             db.useWriterConnection { t -> t.execSQL("DELETE FROM entries WHERE id = 1") }
@@ -87,7 +97,10 @@ class MigrationTest {
     }
 
     private fun SQLiteConnection.count(table: String): Long =
-        prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
+        prepare("SELECT COUNT(*) FROM $table").use {
+            it.step()
+            it.getLong(0)
+        }
 
     @Test
     fun versionTwoBecomesThree() {
@@ -116,12 +129,22 @@ class MigrationTest {
         }
         val db = getDatabaseBuilder(file).build()
         try {
-            val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
+            val version = db.useReaderConnection { c ->
+                c.usePrepared("PRAGMA user_version") {
+                    it.step()
+                    it.getLong(0)
+                }
+            }
             assertEquals(3L, version)
             db.useWriterConnection { t ->
                 t.execSQL("INSERT INTO person_photos (person_id, file_name, width, height) VALUES (1, 'a-photo', 1024, 1024)")
             }
-            val photos = db.useReaderConnection { r -> r.usePrepared("SELECT COUNT(*) FROM person_photos") { it.step(); it.getLong(0) } }
+            val photos = db.useReaderConnection { r ->
+                r.usePrepared("SELECT COUNT(*) FROM person_photos") {
+                    it.step()
+                    it.getLong(0)
+                }
+            }
             assertEquals(1L, photos)
             val matches = db.useReaderConnection { r ->
                 r.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'walk*'") { s -> buildList { while (s.step()) add(s.getLong(0)) } }

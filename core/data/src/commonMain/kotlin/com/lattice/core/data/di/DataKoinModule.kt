@@ -3,18 +3,18 @@ package com.lattice.core.data.di
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.daylio.DaylioImporter
-import com.lattice.core.data.search.SearchRepository
+import com.lattice.core.data.insights.InsightsRepository
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
-import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
-import com.lattice.core.data.repository.ReminderRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
 import org.koin.core.module.dsl.bind
-import com.lattice.core.data.insights.InsightsRepository
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
 

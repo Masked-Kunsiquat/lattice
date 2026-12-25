@@ -8,39 +8,63 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class EntryKind {
-    @SerialName("checkin") CHECKIN,
-    @SerialName("entry") ENTRY,
+    @SerialName("checkin")
+    CHECKIN,
+
+    @SerialName("entry")
+    ENTRY,
 }
 
 @Serializable
 enum class TrackerKind {
-    @SerialName("toggle") TOGGLE,
-    @SerialName("count") COUNT,
-    @SerialName("value") VALUE,
+    @SerialName("toggle")
+    TOGGLE,
+
+    @SerialName("count")
+    COUNT,
+
+    @SerialName("value")
+    VALUE,
 }
 
 @Serializable
 enum class EventSource {
-    @SerialName("tap") TAP,
-    @SerialName("text") TEXT,
+    @SerialName("tap")
+    TAP,
+
+    @SerialName("text")
+    TEXT,
 }
 
 @Serializable
 enum class ContactMode {
-    @SerialName("in_person") IN_PERSON,
-    @SerialName("call") CALL,
-    @SerialName("messages") MESSAGES,
+    @SerialName("in_person")
+    IN_PERSON,
+
+    @SerialName("call")
+    CALL,
+
+    @SerialName("messages")
+    MESSAGES,
 }
 
 @Serializable
 enum class ContextKind {
-    @SerialName("context") CONTEXT,
-    @SerialName("place") PLACE,
+    @SerialName("context")
+    CONTEXT,
+
+    @SerialName("place")
+    PLACE,
 }
 
 @Serializable
 enum class GiftStatus {
-    @SerialName("idea") IDEA,
-    @SerialName("bought") BOUGHT,
-    @SerialName("given") GIVEN,
+    @SerialName("idea")
+    IDEA,
+
+    @SerialName("bought")
+    BOUGHT,
+
+    @SerialName("given")
+    GIVEN,
 }

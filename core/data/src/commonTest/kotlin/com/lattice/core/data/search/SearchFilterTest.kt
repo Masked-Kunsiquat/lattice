@@ -1,7 +1,5 @@
 package com.lattice.core.data.search
 
-import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.Json
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import kotlin.test.Test
@@ -9,6 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 
 class SearchFilterTest {
 
@@ -101,14 +101,16 @@ class SearchFilterTest {
     }
 
     @Test fun moodBoundsAgreeWithNearest() {
-        for (a in Face.entries) for (b in Face.entries) {
-            val bounds = MoodRange(a, b).valenceBounds()
-            val low = minOf(a, b)
-            val high = maxOf(a, b)
-            for (i in -100..100) {
-                val v = i / 100.0
-                val inBounds = (bounds.aboveExclusive == null || v > bounds.aboveExclusive) && v <= bounds.atMost
-                assertEquals(Face.nearest(v) in low..high, inBounds, "range $a..$b at $v")
+        for (a in Face.entries) {
+            for (b in Face.entries) {
+                val bounds = MoodRange(a, b).valenceBounds()
+                val low = minOf(a, b)
+                val high = maxOf(a, b)
+                for (i in -100..100) {
+                    val v = i / 100.0
+                    val inBounds = (bounds.aboveExclusive == null || v > bounds.aboveExclusive) && v <= bounds.atMost
+                    assertEquals(Face.nearest(v) in low..high, inBounds, "range $a..$b at $v")
+                }
             }
         }
     }

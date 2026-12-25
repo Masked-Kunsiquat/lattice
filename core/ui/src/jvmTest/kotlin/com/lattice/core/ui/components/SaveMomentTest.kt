@@ -2,20 +2,18 @@ package com.lattice.core.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
-import com.lattice.core.ui.components.face.MoodFace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
@@ -27,6 +25,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,13 +40,14 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.MomentLine
+import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 
 /** Wednesday Dec 16 2026, 20:15: "Wednesday evening". */
 private val TODAY = LocalDate(2026, 12, 16)
@@ -62,7 +62,11 @@ private fun moment(
 /** The save moment (#125): built from the entry, about a second, skippable, read as one line. */
 @OptIn(ExperimentalTestApi::class)
 class SaveMomentTest {
-    private class Calls { var finished = 0; var remind = 0; var notNow = 0 }
+    private class Calls {
+        var finished = 0
+        var remind = 0
+        var notNow = 0
+    }
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(m: MomentUi, calls: Calls) {
         mainClock.autoAdvance = false
@@ -152,8 +156,10 @@ class SaveMomentTest {
         val xml = File("src/commonMain/composeResources/values/strings.xml").readText()
         val moment = Regex("""<(?:string|plurals) name="(?:moment|day)_[^"]*"[\s\S]*?</(?:string|plurals)>""").findAll(xml).map { it.value }.toList()
         assertTrue(moment.size >= 8, "moment strings found: ${moment.size}")
-        for (s in moment) for (word in listOf("causes", "makes you", "streak", "missed", "broke", "great job")) {
-            assertTrue(word !in s.lowercase(), "\"$word\" in $s")
+        for (s in moment) {
+            for (word in listOf("causes", "makes you", "streak", "missed", "broke", "great job")) {
+                assertTrue(word !in s.lowercase(), "\"$word\" in $s")
+            }
         }
     }
 
@@ -190,7 +196,12 @@ class SaveMomentTest {
     @Test fun itWaitsForTheAccessibilityTimeout() = runComposeUiTest {
         val calls = Calls()
         val slow = object : AccessibilityManager {
-            override fun calculateRecommendedTimeoutMillis(originalTimeoutMillis: Long, containsIcons: Boolean, containsText: Boolean, containsControls: Boolean) = 5_000L
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long,
+                containsIcons: Boolean,
+                containsText: Boolean,
+                containsControls: Boolean,
+            ) = 5_000L
         }
         mainClock.autoAdvance = false
         setContent {
@@ -209,7 +220,11 @@ class SaveMomentTest {
         val calls = Calls()
         mainClock.autoAdvance = false
         setContent { LatticeTheme { SaveMoment(moment(offer = true), TODAY, onFinished = {}, onRemindMe = { calls.remind++ }, onNotNow = {}) } }
-        onNodeWithTag("moment-remind-me").performTouchInput { down(center); moveBy(Offset(6f, 3f)); up() }
+        onNodeWithTag("moment-remind-me").performTouchInput {
+            down(center)
+            moveBy(Offset(6f, 3f))
+            up()
+        }
         mainClock.advanceTimeBy(100)
         assertEquals(1, calls.remind)
     }
@@ -253,10 +268,12 @@ class SaveMomentTest {
         val p = part.toPixelMap()
         val samples = (p.height / 3 + 1) * (p.width / 3 + 1)
         var best = 0
-        for (ox in (w.width / 2 - 60)..(w.width / 2 - 10)) for (oy in 0..(w.height - p.height)) {
-            var n = 0
-            for (y in 0 until p.height step 3) for (x in 0 until p.width step 3) if (w[ox + x, oy + y] == p[x, y]) n++
-            best = maxOf(best, n)
+        for (ox in (w.width / 2 - 60)..(w.width / 2 - 10)) {
+            for (oy in 0..(w.height - p.height)) {
+                var n = 0
+                for (y in 0 until p.height step 3) for (x in 0 until p.width step 3) if (w[ox + x, oy + y] == p[x, y]) n++
+                best = maxOf(best, n)
+            }
         }
         return best.toDouble() / samples
     }

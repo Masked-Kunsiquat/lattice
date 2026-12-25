@@ -9,10 +9,10 @@ import com.lattice.core.ui.components.MOMENT_MS
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 
 /** The form closes exactly once after its save moment (#125); "Remind me" asks for notifications. */
 @OptIn(ExperimentalTestApi::class)
@@ -20,7 +20,10 @@ class MomentOverlayTest {
     private class Access : NotificationAccess {
         var requests = 0
         override fun isGranted() = false
-        override fun request(onResult: (Boolean) -> Unit) { requests++; onResult(false) }
+        override fun request(onResult: (Boolean) -> Unit) {
+            requests++
+            onResult(false)
+        }
         override fun openSystemSettings() = Unit
     }
 

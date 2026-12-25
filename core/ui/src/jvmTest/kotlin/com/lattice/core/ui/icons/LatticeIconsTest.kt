@@ -83,7 +83,9 @@ class LatticeIconsTest {
         val dataValues = setOf("–", "≈ 0")
         // Control symbols are flagged anywhere in a literal or a string, even beside words ("$label ▾"). "×3" (a count) is data.
         val controlGlyphs = listOf("▾", "▸", "▴", "◂", "↑", "↓", "⋮", "‹", "⌄", "✎", "✍", "ℹ", "\uD83D\uDD0D")
-        val controlEscapes = listOf("25BE", "25B8", "25B4", "25C2", "2191", "2193", "22EE", "2039", "2304", "270E", "270D", "2139", "D83D\\uDD0D").map { "\\u$it" }
+        val controlEscapes = listOf("25BE", "25B8", "25B4", "25C2", "2191", "2193", "22EE", "2039", "2304", "270E", "270D", "2139", "D83D\\uDD0D").map {
+            "\\u$it"
+        }
         fun isControl(s: String) = controlGlyphs.any { it in s } || controlEscapes.any { s.contains(it, ignoreCase = true) }
         val literal = Regex(""""((?:[^"\\]|\\.){1,12})"""")
         val root = File("../..")
@@ -96,8 +98,12 @@ class LatticeIconsTest {
         val inCode = code.flatMap { file ->
             file.readLines().withIndex().flatMap { (i, line) ->
                 val at = line.indexOf("Text(")
-                val bare = if (at < 0) emptySequence() else literal.findAll(line.substring(at)).map { it.groupValues[1] }
-                    .filter { s -> s.trim() !in allowed && ("\\u" in s || s.none { it.isLetterOrDigit() }) }
+                val bare = if (at < 0) {
+                    emptySequence()
+                } else {
+                    literal.findAll(line.substring(at)).map { it.groupValues[1] }
+                        .filter { s -> s.trim() !in allowed && ("\\u" in s || s.none { it.isLetterOrDigit() }) }
+                }
                 val anywhere = anyLiteral.findAll(line).map { it.groupValues[1] }.filter(::isControl)
                 (bare + anywhere).distinct().map { "${file.name}:${i + 1} $it" }.toList()
             }

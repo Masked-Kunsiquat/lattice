@@ -14,14 +14,14 @@ import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.data.openForWriting
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 private const val TAG = "BackupWorker"
 private const val MAX_ATTEMPTS = 3
@@ -169,7 +169,9 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
             resolver.query(
                 children,
                 arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
-                null, null, null,
+                null,
+                null,
+                null,
             )
         } catch (e: IllegalArgumentException) {
             throw FileNotFoundException("the backup folder could not be listed: ${e.message}")

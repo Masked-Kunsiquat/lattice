@@ -112,7 +112,11 @@ internal fun PhotoViewerContent(
                 photo = photos[page],
                 description = photoLabel(page, photos.size),
                 onZoomed = { isZoomed ->
-                    if (isZoomed) zoomedPage = page else if (zoomedPage == page) zoomedPage = null
+                    if (isZoomed) {
+                        zoomedPage = page
+                    } else if (zoomedPage == page) {
+                        zoomedPage = null
+                    }
                 },
                 image = image,
             )

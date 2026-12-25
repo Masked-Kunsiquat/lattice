@@ -3,10 +3,10 @@ package com.lattice.features.people
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -125,11 +125,17 @@ fun PeopleListScreen(
         state = state,
         search = search,
         today = today,
-        onSearch = { search = it; viewModel.setSearch(it) },
+        onSearch = {
+            search = it
+            viewModel.setSearch(it)
+        },
         onLabelFilter = viewModel::setLabelFilter,
         onOpenPerson = onOpenPerson,
         onOpenToday = onOpenToday,
-        onAdd = { viewModel.clearEditError(); adding = true },
+        onAdd = {
+            viewModel.clearEditError()
+            adding = true
+        },
         modifier = modifier,
         onSort = viewModel::setSort,
     )
@@ -274,7 +280,10 @@ private fun SortMenu(sort: PeopleSort, onSort: (PeopleSort) -> Unit) {
             PeopleSort.entries.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.label()) },
-                    onClick = { open = false; onSort(option) },
+                    onClick = {
+                        open = false
+                        onSort(option)
+                    },
                     // The row is the control: the radio button only shows which one is on.
                     leadingIcon = { RadioButton(selected = option == sort, onClick = null) },
                     modifier = Modifier.testTag("people-sort-${option.name}").semantics { selected = option == sort },
@@ -343,6 +352,7 @@ private fun summaryOf(items: List<TodayItem>, today: LocalDate): String = items.
             val icon = if (DateMath.isBirthday(item.label)) "🎂 " else "📅 "
             icon + stringResource(Res.string.people_today_date, item.label.trim(), item.personName, whenText)
         }
+
         is TouchItem -> "☎ " + stringResource(Res.string.people_today_touch, item.personName)
     }
 }.joinToString(" · ")
@@ -357,7 +367,10 @@ private fun TodayCard(items: List<TodayItem>, today: LocalDate, onClick: () -> U
         modifier = Modifier.testTag("people-today-card").clearAndSetSemantics {
             contentDescription = description
             role = Role.Button
-            onClick { onClick(); true }
+            onClick {
+                onClick()
+                true
+            }
         },
     ) {
         Text(pluralStringResource(Res.plurals.people_today_card, items.size, items.size), style = MaterialTheme.typography.titleSmall)
@@ -389,7 +402,10 @@ internal fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, 
                 contentDescription = description
                 role = if (checked == null) Role.Button else Role.Checkbox
                 if (checked != null) toggleableState = ToggleableState(checked)
-                onClick { onClick(); true }
+                onClick {
+                    onClick()
+                    true
+                }
             }
             .padding(vertical = Spacing.tight),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,15 +1,20 @@
 package com.lattice.core.data.reminders
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class ReminderPlannerTest {
     private fun birthday(month: Int, day: Int, headsUp: Int? = 3, year: Int? = 1990, ideas: List<String> = emptyList(), id: Long = 1) =
         DateInput(id, 1, "Sam", "Birthday", month, day, year, true, headsUp, ideas)
 
-    private fun plan(today: LocalDate, dates: List<DateInput> = emptyList(), touches: List<TouchInput> = emptyList(), snoozes: Map<String, LocalDate> = emptyMap()) =
+    private fun plan(
+        today: LocalDate,
+        dates: List<DateInput> = emptyList(),
+        touches: List<TouchInput> = emptyList(),
+        snoozes: Map<String, LocalDate> = emptyMap(),
+    ) =
         planToday(today, dates, touches, snoozes)
 
     private fun touch(lastWith: LocalDate?, enabledOn: LocalDate = LocalDate(2026, 1, 1), weeks: Int = 3) =

@@ -13,21 +13,21 @@ import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.toLocalDateTime
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 
 class SampleDataTest {
     private val now = Instant.parse("2026-12-11T06:00:00Z")
@@ -43,25 +43,45 @@ class SampleDataTest {
         seedSampleData(db, store, now, zone, image = { byteArrayOf(it.toByte(), 1, 2) })
     }
 
-    private data class Row(val id: Long, val kind: String, val occurredAt: Long, val localDate: String, val valence: Double?, val energy: Double?, val text: String)
+    private data class Row(
+        val id: Long,
+        val kind: String,
+        val occurredAt: Long,
+        val localDate: String,
+        val valence: Double?,
+        val energy: Double?,
+        val text: String,
+    )
 
     private fun entries(db: LatticeDatabase): List<Row> = runBlocking {
         db.useReaderConnection { c ->
             c.usePrepared("SELECT id, kind, occurred_at, local_date, valence, energy, text FROM entries ORDER BY occurred_at, id") { s ->
                 buildList {
-                    while (s.step()) add(
-                        Row(
-                            s.getLong(0), s.getText(1), s.getLong(2), s.getText(3),
-                            if (s.isNull(4)) null else s.getDouble(4), if (s.isNull(5)) null else s.getDouble(5), s.getText(6),
-                        ),
-                    )
+                    while (s.step()) {
+                        add(
+                            Row(
+                                s.getLong(0),
+                                s.getText(1),
+                                s.getLong(2),
+                                s.getText(3),
+                                if (s.isNull(4)) null else s.getDouble(4),
+                                if (s.isNull(5)) null else s.getDouble(5),
+                                s.getText(6),
+                            ),
+                        )
+                    }
                 }
             }
         }
     }
 
     private fun count(db: LatticeDatabase, sql: String): Long = runBlocking {
-        db.useReaderConnection { c -> c.usePrepared(sql) { it.step(); it.getLong(0) } }
+        db.useReaderConnection { c ->
+            c.usePrepared(sql) {
+                it.step()
+                it.getLong(0)
+            }
+        }
     }
 
     @Test fun fillsEightWeeks() {
@@ -85,7 +105,12 @@ class SampleDataTest {
     /** A longer journal (`--ei sample_days`, for Insights' speed) keeps photos to the last 8 weeks. */
     @Test fun aLongerJournalKeepsPhotosToTheLastEightWeeks() {
         val db = db()
-        val added = assertIs<SampleDataResult.Added>(runBlocking { seedSampleData(db, InMemoryPhotoStore(), now, zone, image = { byteArrayOf(it.toByte(), 1, 2) }, days = 200) })
+        val added =
+            assertIs<SampleDataResult.Added>(
+                runBlocking {
+                    seedSampleData(db, InMemoryPhotoStore(), now, zone, image = { byteArrayOf(it.toByte(), 1, 2) }, days = 200)
+                },
+            )
         assertEquals(today.minus(DatePeriod(days = 199)), entries(db).minOf { LocalDate.parse(it.localDate) })
         assertTrue(added.photos >= 12, "photos ${added.photos}")
         val oldest = today.minus(DatePeriod(days = 55)).toString()

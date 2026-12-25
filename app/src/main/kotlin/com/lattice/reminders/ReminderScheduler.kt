@@ -5,16 +5,16 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import androidx.work.await
+import androidx.work.workDataOf
 import com.lattice.core.data.reminders.DigestRules
 import com.lattice.core.data.time.AppClock
+import java.util.concurrent.TimeUnit
+import kotlin.reflect.KClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
-import java.util.concurrent.TimeUnit
-import kotlin.reflect.KClass
 
 /**
  * Queues each enabled reminder as unique one-time work at its next slot
@@ -70,14 +70,18 @@ class ReminderScheduler(
     }
 
     private suspend fun scheduleDigest(policy: ExistingWorkPolicy) = schedule(
-        DIGEST_WORK, DigestWorker::class, policy,
+        DIGEST_WORK,
+        DigestWorker::class,
+        policy,
         enabled = settings.digestEnabled.first(),
         minute = settings.digestMinute.first(),
         lastRunOn = settings.lastDigestOn.first(),
     )
 
     private suspend fun scheduleCheckIn(policy: ExistingWorkPolicy) = schedule(
-        CHECK_IN_WORK, CheckInReminderWorker::class, policy,
+        CHECK_IN_WORK,
+        CheckInReminderWorker::class,
+        policy,
         enabled = settings.checkInEnabled.first(),
         minute = settings.checkInMinute.first(),
         lastRunOn = settings.lastCheckInReminderOn.first(),

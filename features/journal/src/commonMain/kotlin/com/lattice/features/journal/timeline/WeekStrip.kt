@@ -30,8 +30,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.lattice.core.ui.components.label
 import com.lattice.core.ui.components.face.MoodFace
+import com.lattice.core.ui.components.label
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
@@ -82,7 +82,9 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
                 append(", ").append(face)
                 if (range != null) append(", ").append(range)
             }
+
             DayMark.Plain -> append(", ").append(hasEntries)
+
             null -> Unit
         }
         if (isToday) append(", ").append(todayWord)
@@ -111,7 +113,9 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
                         MoodFace(mark.face, FACE_SIZE)
                     }
                 }
+
                 DayMark.Plain -> Box(Modifier.size(DOT).clip(CircleShape).background(muted))
+
                 null -> Unit
             }
         }

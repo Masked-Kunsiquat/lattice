@@ -5,6 +5,7 @@ import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.daylio.ActivityChoice
 import com.lattice.core.data.daylio.CreateFile
 import com.lattice.core.data.daylio.DaylioImporter
+import com.lattice.core.data.daylio.DaylioProblem
 import com.lattice.core.data.daylio.JavaZipWalker
 import com.lattice.core.data.daylio.OpenFile
 import com.lattice.core.data.db.LatticeDatabase
@@ -13,20 +14,13 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
+import com.lattice.features.settings.english
+import com.lattice.features.settings.text.text
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import com.lattice.core.data.daylio.DaylioProblem
-import com.lattice.core.data.util.AppError
-import com.lattice.features.settings.english
-import com.lattice.features.settings.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -34,6 +28,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 
 /** Invented Daylio data only. */
 class DaylioImportViewModelTest {
@@ -77,9 +77,17 @@ class DaylioImportViewModelTest {
         """.trimIndent()
         return ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { z ->
-                z.putNextEntry(ZipEntry("backup.daylio")); z.write(doc.encodeToByteArray()); z.closeEntry()
-                z.putNextEntry(ZipEntry("assets/photos/2022/4/${"a".repeat(32)}")); z.write(jpeg); z.closeEntry()
-                if (withOther) { z.putNextEntry(ZipEntry("assets/audio/2022/4/${"b".repeat(32)}")); z.write(m4a); z.closeEntry() }
+                z.putNextEntry(ZipEntry("backup.daylio"))
+                z.write(doc.encodeToByteArray())
+                z.closeEntry()
+                z.putNextEntry(ZipEntry("assets/photos/2022/4/${"a".repeat(32)}"))
+                z.write(jpeg)
+                z.closeEntry()
+                if (withOther) {
+                    z.putNextEntry(ZipEntry("assets/audio/2022/4/${"b".repeat(32)}"))
+                    z.write(m4a)
+                    z.closeEntry()
+                }
                 Unit
             }
         }.toByteArray()
@@ -87,9 +95,18 @@ class DaylioImportViewModelTest {
 
     private fun opener(bytes: ByteArray): OpenFile = { block ->
         var pos = 0
-        block(BackupSource { buffer ->
-            if (pos >= bytes.size) -1 else minOf(buffer.size, bytes.size - pos).also { n -> bytes.copyInto(buffer, 0, pos, pos + n); pos += n }
-        })
+        block(
+            BackupSource { buffer ->
+                if (pos >= bytes.size) {
+                    -1
+                } else {
+                    minOf(buffer.size, bytes.size - pos).also { n ->
+                        bytes.copyInto(buffer, 0, pos, pos + n)
+                        pos += n
+                    }
+                }
+            },
+        )
     }
 
     private fun mapping(): DaylioImportState.Mapping = await { vm.state.first { it is DaylioImportState.Mapping } } as DaylioImportState.Mapping
@@ -211,7 +228,10 @@ class DaylioImportViewModelTest {
         vm.startImport()
         await { vm.state.first { it is DaylioImportState.Attachments } }
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val create: CreateFile = { _, _, write -> gate.await(); write(BackupSink { _, _, _ -> }) }
+        val create: CreateFile = { _, _, write ->
+            gate.await()
+            write(BackupSink { _, _, _ -> })
+        }
         vm.saveAttachments(create)
         assertEquals(DaylioImportState.SavingAttachments, vm.state.value)
         gate.complete(Unit)
@@ -246,7 +266,11 @@ class DaylioImportViewModelTest {
         assertEquals(1, a.count)
         assertEquals(1, a.report.entries)
         val saved = mutableMapOf<String, Int>()
-        val create: CreateFile = { name, _, write -> var n = 0; write(BackupSink { _, _, len -> n += len }); saved[name] = n }
+        val create: CreateFile = { name, _, write ->
+            var n = 0
+            write(BackupSink { _, _, len -> n += len })
+            saved[name] = n
+        }
         vm.saveAttachments(create)
         val done = await { vm.state.first { it is DaylioImportState.Done } } as DaylioImportState.Done
         assertEquals(setOf("daylio-2022-04-15-1.m4a"), saved.keys)
@@ -301,7 +325,10 @@ class DaylioImportViewModelTest {
     @Test fun theBackupIsReadOffTheMainThread() {
         var thread = ""
         val open = opener(backupZip())
-        vm.onFilePicked { block -> thread = Thread.currentThread().name; open(block) }
+        vm.onFilePicked { block ->
+            thread = Thread.currentThread().name
+            open(block)
+        }
         mapping()
         assertTrue(thread.contains("DefaultDispatcher"), "read on $thread")
     }
@@ -378,7 +405,12 @@ class DaylioImportViewModelTest {
 
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val saved = mutableMapOf<String, Int>()
-        val create: CreateFile = { name, _, write -> gate.await(); var n = 0; write(BackupSink { _, _, len -> n += len }); saved[name] = n }
+        val create: CreateFile = { name, _, write ->
+            gate.await()
+            var n = 0
+            write(BackupSink { _, _, len -> n += len })
+            saved[name] = n
+        }
         again.saveRefusedAttachments("folder", create)
         val saving = again.state.value as DaylioImportState.Failed
         assertTrue(saving.savingOthers)
@@ -410,7 +442,10 @@ class DaylioImportViewModelTest {
         failed(again)
         val written = mutableListOf<String>()
         fun save(folder: String) {
-            again.saveRefusedAttachments(folder) { name, _, write -> write(BackupSink { _, _, _ -> }); written += "$folder/$name" }
+            again.saveRefusedAttachments(folder) { name, _, write ->
+                write(BackupSink { _, _, _ -> })
+                written += "$folder/$name"
+            }
             val done = await { again.state.first { it is DaylioImportState.Failed && !it.savingOthers && it.othersResult != null } } as DaylioImportState.Failed
             assertEquals("1 other attachment saved.", done.othersResult!!.text.english())
         }

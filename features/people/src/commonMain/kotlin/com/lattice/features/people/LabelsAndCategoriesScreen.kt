@@ -50,7 +50,14 @@ fun LabelsAndCategoriesScreen(
             LabelsContent(labels, labelsViewModel, labelsMessage, labelsViewModel::clearMessage, snackbar, dialogSaves = labelsViewModel.dialogSaves)
         },
         categories = { snackbar ->
-            CategoriesContent(categories, categoriesViewModel, categoriesMessage, categoriesViewModel::clearMessage, snackbar, dialogSaves = categoriesViewModel.dialogSaves)
+            CategoriesContent(
+                categories,
+                categoriesViewModel,
+                categoriesMessage,
+                categoriesViewModel::clearMessage,
+                snackbar,
+                dialogSaves = categoriesViewModel.dialogSaves,
+            )
         },
     )
 }

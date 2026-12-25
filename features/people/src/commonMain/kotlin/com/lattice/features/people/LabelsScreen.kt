@@ -72,7 +72,9 @@ class LabelsViewModel(private val relationships: RelationshipRepository) : ViewM
         _message.value = null
     }
 
-    override fun add(name: String, onDone: () -> Unit) = performStep(_message, uiText(Res.string.people_could_not_save), onDone) { relationships.addLabel(name) }
+    override fun add(name: String, onDone: () -> Unit) = performStep(_message, uiText(Res.string.people_could_not_save), onDone) {
+        relationships.addLabel(name)
+    }
 
     override fun rename(id: Long, name: String, onDone: () -> Unit) =
         performStep(_message, uiText(Res.string.people_could_not_save), onDone) { relationships.renameLabel(id, name) }
@@ -179,7 +181,11 @@ fun LabelsContent(
 
     when (val d = dialog) {
         null -> Unit
-        LabelDialog.Add -> NameDialog(stringResource(Res.string.labels_add), "", messageText, onSave = { name -> actions.add(name, closer()) }, onDismiss = ::close)
+
+        LabelDialog.Add -> NameDialog(stringResource(Res.string.labels_add), "", messageText, onSave = { name ->
+            actions.add(name, closer())
+        }, onDismiss = ::close)
+
         is LabelDialog.Rename -> {
             val own = d.label.builtinKey == null
             NameDialog(
@@ -189,15 +195,28 @@ fun LabelsContent(
                 onSave = { name -> actions.rename(d.label.id, name, closer()) },
                 onDismiss = ::close,
                 builtInNote = if (own) null else stringResource(Res.string.labels_builtin_note),
-                onDelete = if (own) ({ close(); open(LabelDialog.Delete(d.label)) }) else null,
+                onDelete = if (own) {
+                    (
+                        {
+                            close()
+                            open(LabelDialog.Delete(d.label))
+                        }
+                        )
+                } else {
+                    null
+                },
                 deleteTag = "label-delete-${d.label.id}",
             )
         }
+
         is LabelDialog.Delete -> ConfirmDialog(
             title = stringResource(Res.string.labels_delete_title, d.label.name),
             text = stringResource(Res.string.labels_delete_text),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { actions.delete(d.label.id); close() },
+            onConfirm = {
+                actions.delete(d.label.id)
+                close()
+            },
             onDismiss = ::close,
         )
     }

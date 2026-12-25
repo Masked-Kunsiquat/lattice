@@ -1,10 +1,10 @@
 package com.lattice.features.people.today
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -195,8 +195,12 @@ private fun DueCard(item: TodayItem, today: LocalDate, actions: TodayActions, on
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { actions.snooze(item.key, 1) }, modifier = Modifier.testTag("snooze-1-${item.key}")) { Text(stringResource(Res.string.today_snooze_tomorrow)) }
-                TextButton(onClick = { actions.snooze(item.key, 7) }, modifier = Modifier.testTag("snooze-7-${item.key}")) { Text(stringResource(Res.string.today_snooze_week)) }
+                TextButton(onClick = {
+                    actions.snooze(item.key, 1)
+                }, modifier = Modifier.testTag("snooze-1-${item.key}")) { Text(stringResource(Res.string.today_snooze_tomorrow)) }
+                TextButton(onClick = {
+                    actions.snooze(item.key, 7)
+                }, modifier = Modifier.testTag("snooze-7-${item.key}")) { Text(stringResource(Res.string.today_snooze_week)) }
             }
         }
     }
@@ -239,6 +243,7 @@ private fun TodayItem.headline(): String = when (this) {
         val prefix = if (DateMath.isBirthday(label)) "🎂 " else ""
         prefix + stringResource(Res.string.today_date_headline, personName, DigestText.labelInLine(label))
     }
+
     is TouchItem -> stringResource(Res.string.today_touch_headline, personName)
 }
 
@@ -259,6 +264,7 @@ private fun TodayItem.lines(today: LocalDate): List<String> = when (this) {
             giftIdeas.takeIf { it.isNotEmpty() }?.let { stringResource(Res.string.today_gift_ideas, it.joinToString(", ")) },
         )
     }
+
     is TouchItem -> {
         val every = if (everyWeeks == 1) {
             stringResource(Res.string.today_every_week)

@@ -26,10 +26,10 @@ import com.lattice.features.people.resources.cancel
 import com.lattice.features.people.resources.save
 import com.lattice.features.people.resources.stay_in_touch_every_n
 import com.lattice.features.people.resources.stay_in_touch_off_choice
-import com.lattice.features.people.resources.stay_in_touch_weeks
-import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.stay_in_touch_title
+import com.lattice.features.people.resources.stay_in_touch_weeks
 import com.lattice.features.people.resources.stay_in_touch_weeks_error
+import org.jetbrains.compose.resources.stringResource
 
 /** Used when stay in touch was off and the owner picks "Every N weeks". */
 private const val DEFAULT_WEEKS = 4
@@ -61,7 +61,10 @@ internal fun StayInTouchDialog(
                     FilterChip(
                         enabled = !saving,
                         selected = !on,
-                        onClick = { on = false; localError = null },
+                        onClick = {
+                            on = false
+                            localError = null
+                        },
                         label = { Text(stringResource(Res.string.stay_in_touch_off_choice)) },
                         modifier = Modifier.testTag("touch-off"),
                     )
@@ -76,7 +79,10 @@ internal fun StayInTouchDialog(
                 OutlinedTextField(
                     readOnly = saving,
                     value = weeks,
-                    onValueChange = { weeks = it; localError = null },
+                    onValueChange = {
+                        weeks = it
+                        localError = null
+                    },
                     enabled = on,
                     label = { Text(stringResource(Res.string.stay_in_touch_weeks)) },
                     singleLine = true,

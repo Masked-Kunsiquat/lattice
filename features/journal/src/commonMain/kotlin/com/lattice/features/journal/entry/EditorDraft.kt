@@ -5,9 +5,9 @@ import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_settle_failed
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlin.time.Instant
 
 /**
  * The longest draft, as its encoded JSON, kept in the saved state. Measured on the encoded form

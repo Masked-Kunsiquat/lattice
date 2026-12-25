@@ -48,27 +48,28 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
         // beside its first words instead of halfway down the text (at any font scale).
         // Through px: TextUnit.toDp() is restricted to Compose's own library (lint RestrictedApi).
         Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toPx().toDp() }), contentAlignment = Alignment.Center) {
-        when (kind) {
-            StatusKind.Working -> Box(tag.size(IconSize), contentAlignment = Alignment.Center) {
-                // Its progress semantics would be read beside the words; the words already say it's working.
-                val spinner = Modifier.size(16.dp).clearAndSetSemantics {}
-                if (reducedMotion()) {
-                    CircularProgressIndicator(progress = { 0.75f }, modifier = spinner, color = colour, strokeWidth = 2.dp)
-                } else {
-                    CircularProgressIndicator(modifier = spinner, color = colour, strokeWidth = 2.dp)
+            when (kind) {
+                StatusKind.Working -> Box(tag.size(IconSize), contentAlignment = Alignment.Center) {
+                    // Its progress semantics would be read beside the words; the words already say it's working.
+                    val spinner = Modifier.size(16.dp).clearAndSetSemantics {}
+                    if (reducedMotion()) {
+                        CircularProgressIndicator(progress = { 0.75f }, modifier = spinner, color = colour, strokeWidth = 2.dp)
+                    } else {
+                        CircularProgressIndicator(modifier = spinner, color = colour, strokeWidth = 2.dp)
+                    }
                 }
+
+                else -> Icon(
+                    when (kind) {
+                        StatusKind.Good -> LatticeIcons.CheckCircle
+                        StatusKind.Attention -> LatticeIcons.Warning
+                        else -> LatticeIcons.Error
+                    },
+                    contentDescription = null,
+                    tint = colour,
+                    modifier = tag.size(IconSize),
+                )
             }
-            else -> Icon(
-                when (kind) {
-                    StatusKind.Good -> LatticeIcons.CheckCircle
-                    StatusKind.Attention -> LatticeIcons.Warning
-                    else -> LatticeIcons.Error
-                },
-                contentDescription = null,
-                tint = colour,
-                modifier = tag.size(IconSize),
-            )
-        }
         }
         Text(text, color = colour, style = style, fontWeight = FontWeight.Medium)
     }

@@ -1,9 +1,9 @@
 package com.lattice.core.data.search
 
 import androidx.room.RoomRawQuery
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.Converters
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.TrackerKind
 
 /** How the database stores [TrackerKind.VALUE], bound into the tracker conditions. */
@@ -62,16 +62,31 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
         val with = "EXISTS (SELECT 1 FROM entry_contacts c WHERE c.entry_id = e.id AND c.person_id = ?)"
         val mentioned = "EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id AND m.person_id = ?)"
         when (p.how) {
-            PersonFilter.How.WITH -> { conditions += with; args += p.personId }
-            PersonFilter.How.MENTIONED -> { conditions += mentioned; args += p.personId }
-            PersonFilter.How.EITHER -> { conditions += "($with OR $mentioned)"; args += p.personId; args += p.personId }
+            PersonFilter.How.WITH -> {
+                conditions += with
+                args += p.personId
+            }
+
+            PersonFilter.How.MENTIONED -> {
+                conditions += mentioned
+                args += p.personId
+            }
+
+            PersonFilter.How.EITHER -> {
+                conditions += "($with OR $mentioned)"
+                args += p.personId
+                args += p.personId
+            }
         }
     }
 
     filter.mood?.valenceBounds()?.let { b ->
         conditions += "e.valence IS NOT NULL AND e.valence <= ?"
         args += b.atMost
-        b.aboveExclusive?.let { conditions += "e.valence > ?"; args += it }
+        b.aboveExclusive?.let {
+            conditions += "e.valence > ?"
+            args += it
+        }
     }
 
     for (t in filter.trackers) {
@@ -82,15 +97,28 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
         // hour, as in Insights, #124): `sum` skips nulls, and a day with none gives null, which matches neither test.
         val amount = "sum(CASE WHEN tr.kind = ? THEN te.value ELSE coalesce(te.value, 1) END)"
         when (val test = t.test) {
-            TrackerTest.Had -> { conditions += "e.local_date IN ($days)"; args += t.trackerId }
-            TrackerTest.DidNotHave -> { conditions += "e.local_date NOT IN ($days)"; args += t.trackerId }
+            TrackerTest.Had -> {
+                conditions += "e.local_date IN ($days)"
+                args += t.trackerId
+            }
+
+            TrackerTest.DidNotHave -> {
+                conditions += "e.local_date NOT IN ($days)"
+                args += t.trackerId
+            }
+
             is TrackerTest.AtLeast -> {
                 conditions += "e.local_date IN ($days HAVING $amount >= ?)"
-                args += t.trackerId; args += VALUE_KIND; args += test.n
+                args += t.trackerId
+                args += VALUE_KIND
+                args += test.n
             }
+
             is TrackerTest.Below -> {
                 conditions += "e.local_date IN ($days HAVING $amount < ?)"
-                args += t.trackerId; args += VALUE_KIND; args += test.n
+                args += t.trackerId
+                args += VALUE_KIND
+                args += test.n
             }
         }
     }
@@ -107,7 +135,10 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
         args += context.lowercase()
     }
 
-    filter.kind?.let { conditions += "e.kind = ?"; args += it.stored() }
+    filter.kind?.let {
+        conditions += "e.kind = ?"
+        args += it.stored()
+    }
     filter.dates?.let { d ->
         conditions += "e.local_date BETWEEN ? AND ?"
         args += minOf(d.from, d.to).toString()

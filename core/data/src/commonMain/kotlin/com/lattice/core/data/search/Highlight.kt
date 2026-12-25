@@ -91,6 +91,7 @@ private fun excerpt(text: String, ranges: List<IntRange>, tokens: List<RenderedT
     if (end < text.length && text[end - 1].isHighSurrogate()) end--
     val lead = if (start > 0) "…" else ""
     val tail = if (end < text.length) "…" else ""
+
     // A match running past either cut is clipped to what shows.
     fun fit(list: List<IntRange>) = list.filter { it.last >= start && it.first < end }
         .map { (maxOf(it.first, start) - start + lead.length)..(minOf(it.last, end - 1) - start + lead.length) }

@@ -10,21 +10,18 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
-import com.lattice.core.data.mood.Mood
-import com.lattice.core.ui.theme.LocalMoodColors
-import kotlin.math.abs
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isNotDisplayed
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -38,19 +35,22 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.features.journal.timeline.composer.Composer
 import com.lattice.features.journal.timeline.composer.ComposerUiState
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.minus
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 
 /** The flipped timeline (#129): opens at today, a month title that follows, a week strip. */
 @OptIn(ExperimentalTestApi::class)
@@ -75,7 +75,11 @@ class TimelineScreenTest {
             LatticeTheme {
                 Box(Modifier.size(400.dp, 700.dp)) {
                     TimelineContent(
-                        state, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> },
+                        state,
+                        today,
+                        onOpen = {},
+                        onSearch = {},
+                        photo = { _, _, _ -> },
                         composer = { Composer(ComposerUiState(), TextFieldState(), onFace = onFace, onSend = {}, onOpen = {}) },
                     )
                 }
@@ -95,7 +99,11 @@ class TimelineScreenTest {
 
     @Test fun headingsReadTodayYesterdayThenDates() = runComposeUiTest {
         val list = listOf(today, LocalDate(2026, 12, 15), LocalDate(2026, 12, 10), LocalDate(2025, 12, 15)).mapIndexed { i, d ->
-            DaySection(d, null, listOf(TimelineItem(i + 1L, EntryKind.ENTRY, d.atStartOfDayIn(TimeZone.UTC), d, null, "x$i", emptyList(), emptyList(), emptyList())))
+            DaySection(
+                d,
+                null,
+                listOf(TimelineItem(i + 1L, EntryKind.ENTRY, d.atStartOfDayIn(TimeZone.UTC), d, null, "x$i", emptyList(), emptyList(), emptyList())),
+            )
         }
         show(list)
         for (heading in listOf("TODAY", "YESTERDAY", "THU 10 DEC", "MON 15 DEC 2025")) onNodeWithText(heading).assertExists()
@@ -174,7 +182,14 @@ class TimelineScreenTest {
         waitForIdle()
         onNodeWithText("Entry for $today").assertIsDisplayed()
         // The saved entry arrives.
-        val fresh = TimelineItem(999, EntryKind.ENTRY, today.atStartOfDayIn(TimeZone.UTC) + 20.hours, today, null, "Just written", emptyList(), emptyList(), emptyList())
+        val fresh =
+            TimelineItem(
+                999, EntryKind.ENTRY,
+                today.atStartOfDayIn(
+                    TimeZone.UTC,
+                ) + 20.hours,
+                today, null, "Just written", emptyList(), emptyList(), emptyList(),
+            )
         runOnIdle {
             val days = state.value.days
             state.value = state.value.copy(days = listOf(days[0].copy(items = listOf(fresh) + days[0].items)) + days.drop(1))
@@ -266,9 +281,11 @@ class TimelineScreenTest {
         if (bars == 0) return 0
         val m = onAllNodes(hasTestTag("mood-bar"), useUnmergedTree = true).onFirst().captureToImage().toPixelMap()
         var n = 0
-        for (x in 0 until m.width) for (y in 0 until m.height) {
-            val p = m[x, y]
-            if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) n++
+        for (x in 0 until m.width) {
+            for (y in 0 until m.height) {
+                val p = m[x, y]
+                if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) n++
+            }
         }
         return n
     }
@@ -335,7 +352,10 @@ class TimelineScreenTest {
         setContent {
             LatticeTheme {
                 Box(Modifier.size(400.dp, 700.dp)) {
-                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest, onEntranceShown = { reported += it })
+                    TimelineContent(state.value, today, onOpen = {}, onSearch = {}, photo = { _, _, _ -> }, newestSaved = newest, onEntranceShown = {
+                        reported +=
+                            it
+                    })
                 }
             }
         }

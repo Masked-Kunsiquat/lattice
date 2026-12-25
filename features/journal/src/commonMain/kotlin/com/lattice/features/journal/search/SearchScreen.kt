@@ -44,17 +44,17 @@ import com.lattice.core.ui.components.atWord
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
-import com.lattice.features.journal.timeline.EntryRow
-import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.Json
-import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.search_failed
 import com.lattice.features.journal.resources.search_idle
 import com.lattice.features.journal.resources.search_more_failed
 import com.lattice.features.journal.resources.search_none
 import com.lattice.features.journal.resources.search_placeholder
+import com.lattice.features.journal.timeline.EntryRow
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Journal search (#39, screen A): a search box, filter chips and the matching entries. */
 @Composable
@@ -171,12 +171,17 @@ internal fun SearchContent(
                 }
             } else {
                 when {
-                    state.phase == SearchUiState.Phase.IDLE -> item(key = "idle") { EmptyState(stringResource(Res.string.search_idle), Modifier.padding(top = Spacing.screen)) }
+                    state.phase == SearchUiState.Phase.IDLE -> item(key = "idle") {
+                        EmptyState(stringResource(Res.string.search_idle), Modifier.padding(top = Spacing.screen))
+                    }
+
                     state.failed -> item(key = "failed") {
                         TextButton(onClick = onRetry, modifier = Modifier.padding(top = Spacing.screen)) { Text(stringResource(Res.string.search_failed)) }
                     }
+
                     state.phase == SearchUiState.Phase.DONE && state.results.isEmpty() ->
                         item(key = "none") { EmptyState(stringResource(Res.string.search_none), Modifier.padding(top = Spacing.screen)) }
+
                     else -> {
                         items(state.results, key = { it.item.id }) { r ->
                             // The excerpt is already rendered with names, so the row needs none of its own.
@@ -216,5 +221,10 @@ internal val CutToSearchCap = InputTransformation {
 internal fun FocusOnFirstOpening(focusOnOpen: Boolean, request: () -> Unit) {
     val atOpening = rememberSaveable { focusOnOpen }
     var done by rememberSaveable { mutableStateOf(false) }
-    if (atOpening && !done) LaunchedEffect(Unit) { request(); done = true }
+    if (atOpening && !done) {
+        LaunchedEffect(Unit) {
+            request()
+            done = true
+        }
+    }
 }

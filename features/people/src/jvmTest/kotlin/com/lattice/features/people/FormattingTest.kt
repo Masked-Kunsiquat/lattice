@@ -7,10 +7,10 @@ import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.repository.StayInTouchView
-import kotlinx.datetime.LocalDate
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 /** The person page's rows, read from the string resources as the screen reads them. */
 @OptIn(ExperimentalTestApi::class)
@@ -54,7 +54,12 @@ class FormattingTest {
     }
 
     @Test fun giftRow() {
-        assertEquals("Idea · That cookbook · Birthday", text { formatGiftRow(com.lattice.core.data.model.Gift(1, 1, "That cookbook", "Birthday", GiftStatus.IDEA, null, null)) })
+        assertEquals(
+            "Idea · That cookbook · Birthday",
+            text {
+                formatGiftRow(com.lattice.core.data.model.Gift(1, 1, "That cookbook", "Birthday", GiftStatus.IDEA, null, null))
+            },
+        )
     }
 
     /** A date in another year says so: every 52 weeks, "next by" may be almost a year away (#129 review). */
@@ -71,7 +76,12 @@ class FormattingTest {
             "Stay in touch: every 3 weeks · next by Dec 19",
             text { formatStayInTouch(TODAY_FOR_TOUCH, StayInTouchView(3, LocalDate(2026, 11, 28), LocalDate(2026, 12, 19), false)) },
         )
-        assertEquals("Stay in touch: every week · due now", text { formatStayInTouch(TODAY_FOR_TOUCH, StayInTouchView(1, null, LocalDate(2026, 12, 11), true)) })
+        assertEquals(
+            "Stay in touch: every week · due now",
+            text {
+                formatStayInTouch(TODAY_FOR_TOUCH, StayInTouchView(1, null, LocalDate(2026, 12, 11), true))
+            },
+        )
     }
 
     /** Russian counts 21 as "one": the line must still say 21, never "every week" (#112 review). With no Russian
@@ -80,7 +90,12 @@ class FormattingTest {
         val before = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag("ru"))
         try {
-            assertEquals("Stay in touch: every 21 week · next by Dec 11", text { formatStayInTouch(TODAY_FOR_TOUCH, StayInTouchView(21, null, LocalDate(2026, 12, 11), false)) })
+            assertEquals(
+                "Stay in touch: every 21 week · next by Dec 11",
+                text {
+                    formatStayInTouch(TODAY_FOR_TOUCH, StayInTouchView(21, null, LocalDate(2026, 12, 11), false))
+                },
+            )
         } finally {
             Locale.setDefault(before)
         }

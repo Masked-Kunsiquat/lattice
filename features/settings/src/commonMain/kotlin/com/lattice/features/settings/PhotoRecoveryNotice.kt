@@ -7,18 +7,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.ok
+import com.lattice.features.settings.resources.photo_recovery_text
+import com.lattice.features.settings.resources.photo_recovery_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.koin.compose.koinInject
-import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.ok
-import com.lattice.features.settings.resources.photo_recovery_text
-import com.lattice.features.settings.resources.photo_recovery_title
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /**
  * The app-wide notice that start-up recovery left an import's photos unrestored, so it is seen

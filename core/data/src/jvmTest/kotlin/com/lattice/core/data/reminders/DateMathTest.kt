@@ -1,22 +1,28 @@
 package com.lattice.core.data.reminders
 
 import com.lattice.core.data.util.InputProblem
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlinx.datetime.LocalDate
 
 class DateMathTest {
     private fun next(month: Int, day: Int, year: Int?, yearly: Boolean, today: String) =
         DateMath.nextOccurrence(month, day, year, yearly, LocalDate.parse(today))
 
     @Test fun yearlyLaterThisYear() = assertEquals(LocalDate(2027, 3, 14), next(3, 14, null, true, "2026-12-04"))
+
     @Test fun yearlyToday() = assertEquals(LocalDate(2026, 12, 4), next(12, 4, null, true, "2026-12-04"))
+
     @Test fun feb29InNonLeapYearIsFeb28() = assertEquals(LocalDate(2027, 2, 28), next(2, 29, null, true, "2027-01-10"))
+
     @Test fun feb29InLeapYear() = assertEquals(LocalDate(2028, 2, 29), next(2, 29, null, true, "2027-03-01"))
+
     @Test fun onceInPastIsNull() = assertNull(next(3, 14, 2020, false, "2026-12-04"))
+
     @Test fun onceInFutureIsThatDate() = assertEquals(LocalDate(2027, 5, 1), next(5, 1, 2027, false, "2026-12-04"))
+
     @Test fun acrossYearEnd() = assertEquals(LocalDate(2027, 1, 1), next(1, 1, null, true, "2026-12-30"))
 
     @Test fun defaultHeadsUpBirthdayIs3OthersZero() {

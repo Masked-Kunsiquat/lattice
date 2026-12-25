@@ -34,6 +34,8 @@ plugins {
     alias(libs.plugins.compose.multiplatform) apply false
     // Applied here for the merged report (koverHtmlReport, koverXmlReport, koverLog).
     alias(libs.plugins.kover)
+    // Formats every module's Kotlin from here (spotlessApply, spotlessCheck).
+    alias(libs.plugins.spotless)
 }
 
 // Aggregate iOS compile check for KMP modules (main sources for both iOS targets,
@@ -93,5 +95,19 @@ kover {
                 )
             }
         }
+    }
+}
+
+// One formatter for all Kotlin (#152): `./gradlew spotlessApply` formats, CI runs `spotlessCheck`.
+spotless {
+    kotlin {
+        target("*/src/**/*.kt", "*/*/src/**/*.kt")
+        // Written by tools/gen_index_chars.py, never by hand.
+        targetExclude("**/build/**", "**/IndexChars.kt")
+        ktlint(libs.versions.ktlint.get())
+    }
+    kotlinGradle {
+        target("*.gradle.kts", "*/*.gradle.kts", "*/*/*.gradle.kts")
+        ktlint(libs.versions.ktlint.get())
     }
 }

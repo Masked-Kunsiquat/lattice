@@ -11,9 +11,9 @@ import com.lattice.features.settings.resources.daylio_entries
 import com.lattice.features.settings.resources.daylio_others
 import com.lattice.features.settings.resources.daylio_photos
 import com.lattice.features.settings.resources.daylio_save_attachments
+import kotlin.test.Test
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.pluralStringResource
-import kotlin.test.Test
 
 /** The Daylio screen's counted text picks the singular for 1 and the plural otherwise. */
 @OptIn(ExperimentalTestApi::class)

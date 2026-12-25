@@ -1,22 +1,27 @@
 package com.lattice.features.people.today
 
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.reminders.DateItem
+import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.data.reminders.dateKey
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.ReminderRepository
-import com.lattice.core.data.time.FixedAppClock
-import kotlinx.datetime.TimeZone
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.AppClock
-import com.lattice.core.data.reminders.DateItem
-import com.lattice.core.data.reminders.TouchItem
+import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.TestViewModels
+import com.lattice.features.people.english
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,12 +33,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import com.lattice.features.people.english
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModelTest {

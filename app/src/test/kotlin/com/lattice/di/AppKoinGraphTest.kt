@@ -1,34 +1,34 @@
 package com.lattice.di
 
-import com.lattice.core.data.backup.BackupRows
-import com.lattice.core.data.backup.BackupTransfer
-import com.lattice.core.data.photos.PhotoMaintenance
-import com.lattice.core.data.photos.PhotoStore
-import com.lattice.core.data.time.AppClock
-import com.lattice.core.data.time.SystemAppClock
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.work.WorkerParameters
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
+import com.lattice.core.data.backup.BackupRows
+import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.photos.PhotoFiles
+import com.lattice.core.data.photos.PhotoKeyStore
+import com.lattice.core.data.photos.PhotoMaintenance
+import com.lattice.core.data.photos.PhotoStore
+import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.time.SystemAppClock
 import com.lattice.reminders.CheckInReminderWorker
 import com.lattice.reminders.DigestWorker
 import com.lattice.reminders.ReminderScheduler
 import com.lattice.reminders.ReminderStore
-import org.koin.core.annotation.KoinInternalApi
+import java.io.File
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.koin.core.annotation.KoinInternalApi
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.definition
 import org.koin.test.verify.injectedParameters
 import org.koin.test.verify.verify
-import com.lattice.core.data.backup.ZipBackupTransfer
-import com.lattice.core.data.photos.PhotoFiles
-import com.lattice.core.data.photos.PhotoKeyStore
-import com.lattice.core.data.photos.PhotoSwap
-import java.io.File
 
 class AppKoinGraphTest {
     /**
@@ -39,7 +39,8 @@ class AppKoinGraphTest {
      * (A suspend lambda compiles to Function1: it takes the continuation.)
      */
     @OptIn(org.koin.core.annotation.KoinExperimentalAPI::class)
-    @Test fun everyModuleVerifies() {
+    @Test
+    fun everyModuleVerifies() {
         module { includes(allModules) }.verify(
             extraTypes = listOf(Context::class, WorkerParameters::class, SavedStateHandle::class),
             injections = injectedParameters(
@@ -54,7 +55,8 @@ class AppKoinGraphTest {
 
     /** The photo and backup-transfer bindings are declared (verify() above checks their dependencies resolve). */
     @OptIn(KoinInternalApi::class)
-    @Test fun photoAndBackupTransferDefinitionsAreDeclared() {
+    @Test
+    fun photoAndBackupTransferDefinitionsAreDeclared() {
         val app = koinApplication { modules(allModules) }
         try {
             val defs = app.koin.instanceRegistry.instances.values.map { it.beanDefinition }
@@ -86,7 +88,8 @@ class AppKoinGraphTest {
 
     /** The reminder definitions are declared (verify() above checks their dependencies resolve). */
     @OptIn(KoinInternalApi::class)
-    @Test fun reminderDefinitionsAreDeclared() {
+    @Test
+    fun reminderDefinitionsAreDeclared() {
         val app = koinApplication { modules(allModules) }
         try {
             val defs = app.koin.instanceRegistry.instances.values.map { it.beanDefinition }

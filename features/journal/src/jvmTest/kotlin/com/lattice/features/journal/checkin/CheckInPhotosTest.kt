@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
@@ -14,9 +15,15 @@ import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.english
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
-import com.lattice.core.data.photos.PhotoStore
-import kotlinx.coroutines.CompletableDeferred
 import com.lattice.features.journal.photos.toSaved
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,13 +34,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckInPhotosTest {
@@ -62,7 +62,17 @@ class CheckInPhotosTest {
     }
 
     private fun checkIn(handle: SavedStateHandle = SavedStateHandle()): CheckInViewModel {
-        val vm = vms.track(CheckInViewModel(journal, trackers, people, store, handle, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")), SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))))
+        val vm = vms.track(
+            CheckInViewModel(
+                journal,
+                trackers,
+                people,
+                store,
+                handle,
+                FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")),
+                SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))),
+            ),
+        )
         vm.state.onEach { }.launchIn(scope)
         return vm
     }
@@ -137,7 +147,17 @@ class CheckInPhotosTest {
         val restored = await { first.state.first { it.photos.size == 1 && !it.addingPhotos } }.photos.single()
 
         val gated = GatedExists(store, CompletableDeferred())
-        val second = vms.track(CheckInViewModel(journal, trackers, people, gated, handle, FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")), SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")))))
+        val second = vms.track(
+            CheckInViewModel(
+                journal,
+                trackers,
+                people,
+                gated,
+                handle,
+                FixedAppClock(Instant.parse("2026-12-04T12:00:00Z")),
+                SaveMoments(journal, InMemoryReminderSettings(), FixedAppClock(Instant.parse("2026-12-04T12:00:00Z"))),
+            ),
+        )
         second.state.onEach { }.launchIn(scope)
         second.selectFace(Face.GOOD)
         second.addPhotos(listOf(source(2)))

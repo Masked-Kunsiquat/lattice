@@ -20,22 +20,32 @@ data class PeoplePrompt(
         else -> copy(adding = adding + handle, errors = errors - handle)
     }
 
-    fun createFailed(handle: String, error: UiText): PeoplePrompt = if (handle !in pending) this
-        else copy(adding = adding - handle, errors = errors + (handle to error))
+    fun createFailed(handle: String, error: UiText): PeoplePrompt = if (handle !in pending) {
+        this
+    } else {
+        copy(adding = adding - handle, errors = errors + (handle to error))
+    }
 
     fun createCancelled(handle: String): PeoplePrompt = copy(adding = adding - handle)
 
-    fun resolve(handle: String): PeoplePrompt = if (handle !in pending) this else copy(
-        pending = pending - handle,
-        adding = adding - handle,
-        errors = errors - handle,
-    )
+    fun resolve(handle: String): PeoplePrompt = if (handle !in pending) {
+        this
+    } else {
+        copy(
+            pending = pending - handle,
+            adding = adding - handle,
+            errors = errors - handle,
+        )
+    }
 
     fun skip(handle: String): PeoplePrompt = if (handle in adding) this else resolve(handle)
 
     /** Dismissing an empty or busy prompt is a no-op. */
-    fun dismiss(): PeoplePrompt = if (pending.isEmpty() || adding.isNotEmpty()) this
-        else copy(pending = emptySet(), errors = emptyMap())
+    fun dismiss(): PeoplePrompt = if (pending.isEmpty() || adding.isNotEmpty()) {
+        this
+    } else {
+        copy(pending = emptySet(), errors = emptyMap())
+    }
 }
 
 /** Shared prompt transitions and person creation. [change] applies atomically and returns the prior state. */

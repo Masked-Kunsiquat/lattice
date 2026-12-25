@@ -1,18 +1,10 @@
 package com.lattice.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.AssistChip
-import com.lattice.core.ui.components.SectionCard
-import com.lattice.core.ui.components.StatusKind
-import com.lattice.core.ui.components.StatusCard
-import com.lattice.core.ui.text.formatShortDate
-import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.settings.resources.reminders_checkin_note
-import com.lattice.features.settings.resources.reminders_digest_note
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -49,31 +42,38 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.StatusCard
+import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.platform.AlwaysGrantedNotifications
 import com.lattice.core.ui.platform.NotificationAccess
-import kotlinx.datetime.LocalDate
-import org.koin.compose.viewmodel.koinViewModel
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.text.resolve
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.cancel
 import com.lattice.features.settings.resources.ok
 import com.lattice.features.settings.resources.reminders_checkin
+import com.lattice.features.settings.resources.reminders_checkin_note
 import com.lattice.features.settings.resources.reminders_checkin_time
 import com.lattice.features.settings.resources.reminders_digest
+import com.lattice.features.settings.resources.reminders_digest_note
 import com.lattice.features.settings.resources.reminders_digest_time
 import com.lattice.features.settings.resources.reminders_load_error
 import com.lattice.features.settings.resources.reminders_notifications_off
 import com.lattice.features.settings.resources.reminders_open_settings
 import com.lattice.features.settings.resources.reminders_pause
-import com.lattice.features.settings.resources.reminders_paused_until
 import com.lattice.features.settings.resources.reminders_pause_day
 import com.lattice.features.settings.resources.reminders_pause_week
+import com.lattice.features.settings.resources.reminders_paused_until
 import com.lattice.features.settings.resources.reminders_resume
 import com.lattice.features.settings.resources.reminders_time
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_reminders
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** 1140 -> "7:00 PM". */
 internal fun formatMinute(minute: Int): String {
@@ -236,9 +236,9 @@ private fun SwitchRow(label: String, tag: String, checked: Boolean, onChange: (B
     }
 }
 
+/** [name] tells the two time rows apart for a screen reader ("Digest time, 7:00 PM") and titles the picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-/** [name] tells the two time rows apart for a screen reader ("Digest time, 7:00 PM") and titles the picker. */
 private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val time = formatMinute(minute)
@@ -260,7 +260,10 @@ private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Uni
             title = { Text(name) },
             text = { TimePicker(state = picker) },
             confirmButton = {
-                TextButton(onClick = { onPick(picker.hour * 60 + picker.minute); open = false }) { Text(stringResource(Res.string.ok)) }
+                TextButton(onClick = {
+                    onPick(picker.hour * 60 + picker.minute)
+                    open = false
+                }) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(Res.string.cancel)) } },
         )

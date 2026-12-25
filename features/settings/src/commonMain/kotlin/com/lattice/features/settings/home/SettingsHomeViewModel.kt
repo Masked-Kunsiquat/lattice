@@ -2,10 +2,10 @@ package com.lattice.features.settings.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.TrackerRepository
-import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings

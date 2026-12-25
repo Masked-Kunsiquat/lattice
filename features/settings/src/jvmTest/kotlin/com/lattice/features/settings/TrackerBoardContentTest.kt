@@ -38,18 +38,38 @@ import kotlin.test.assertTrue
 internal class RecordingBoardActions : TrackerBoardActions {
     val calls = mutableListOf<String>()
     val reorders = mutableListOf<List<Long>>()
-    override fun clearError() { calls += "clear" }
-    override fun add(draft: TrackerDraft, onDone: () -> Unit) { calls += "add" }
-    override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) { calls += "edit $id" }
+    override fun clearError() {
+        calls += "clear"
+    }
+    override fun add(draft: TrackerDraft, onDone: () -> Unit) {
+        calls += "add"
+    }
+    override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) {
+        calls += "edit $id"
+    }
+
     /** Each reorder's callback, for a test to say whether it was saved. */
     val reorderSettled = mutableListOf<(Boolean) -> Unit>()
-    override fun reorder(ids: List<Long>, onSettled: (saved: Boolean) -> Unit) { reorders += ids; reorderSettled += onSettled }
+    override fun reorder(ids: List<Long>, onSettled: (saved: Boolean) -> Unit) {
+        reorders += ids
+        reorderSettled += onSettled
+    }
+
     /** False makes every archive and restore fail: its callback never runs. */
     var archiveSaves = true
-    override fun moveUp(id: Long) { calls += "up $id" }
-    override fun moveDown(id: Long) { calls += "down $id" }
-    override fun setOnBoard(id: Long, onBoard: Boolean) { calls += "onBoard $id $onBoard" }
-    override fun archive(id: Long, archived: Boolean, onDone: () -> Unit) { calls += "archive $id $archived"; if (archiveSaves) onDone() }
+    override fun moveUp(id: Long) {
+        calls += "up $id"
+    }
+    override fun moveDown(id: Long) {
+        calls += "down $id"
+    }
+    override fun setOnBoard(id: Long, onBoard: Boolean) {
+        calls += "onBoard $id $onBoard"
+    }
+    override fun archive(id: Long, archived: Boolean, onDone: () -> Unit) {
+        calls += "archive $id $archived"
+        if (archiveSaves) onDone()
+    }
 }
 
 private const val DRAG_STEPS = 10
@@ -64,7 +84,16 @@ class TrackerBoardContentTest {
         fun t(onBoard: Boolean, isArchived: Boolean): TrackerEntity {
             id++
             val name = names[((id - 1) % names.size).toInt()] + if (id > names.size) " $id" else ""
-            return TrackerEntity(id = id, tag = "t$id", label = name, emoji = "⭐", kind = TrackerKind.TOGGLE, onBoard = onBoard, archived = isArchived, boardOrder = id.toInt())
+            return TrackerEntity(
+                id = id,
+                tag = "t$id",
+                label = name,
+                emoji = "⭐",
+                kind = TrackerKind.TOGGLE,
+                onBoard = onBoard,
+                archived = isArchived,
+                boardOrder = id.toInt(),
+            )
         }
         return TrackerBoardUiState(
             board = List(board) { t(true, false) },
@@ -265,7 +294,9 @@ class TrackerBoardContentTest {
     @Test fun moveActionsExceptAtTheEnds() = runComposeUiTest {
         val actions = RecordingBoardActions()
         board(state(board = 3), actions)
-        fun labels(id: Long) = row(id).fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { emptyList() }.map { it.label }
+        fun labels(
+            id: Long,
+        ) = row(id).fetchSemanticsNode().config.getOrElse(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { emptyList() }.map { it.label }
         assertEquals(listOf("Move down"), labels(1))
         assertEquals(listOf("Move up", "Move down"), labels(2))
         assertEquals(listOf("Move up"), labels(3))

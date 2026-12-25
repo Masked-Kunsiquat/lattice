@@ -136,6 +136,7 @@ fun planToday(
         items += item
         when (item) {
             is DateItem -> notify += item
+
             is TouchItem ->
                 if (item.dueOn.daysUntil(today) % 7 == 0 || until == today) notify += item
         }

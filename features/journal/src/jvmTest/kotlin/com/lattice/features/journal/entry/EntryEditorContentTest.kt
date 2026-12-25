@@ -6,44 +6,45 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.performTextInputSelection
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.text.TextRange
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.ui.text.UiText
-import kotlinx.datetime.LocalDate
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 /** The editor's frame: its back guard, its Close, and check-in mode (#165). */
 @OptIn(ExperimentalTestApi::class)
 class EntryEditorContentTest {
     private var closed = 0
     private var deleted = 0
+
     /** System Back the editor didn't take: the screen under it would handle it. */
     private var unhandledBacks = 0
     private val back = DirectNavigationEventInput()
@@ -78,23 +79,27 @@ class EntryEditorContentTest {
             CompositionLocalProvider(
                 LocalNavigationEventDispatcherOwner provides backOwner,
                 LocalDensity provides if (fontScale == null) density else Density(density.density, fontScale),
-            ) { LatticeTheme { Box(if (fontScale == null) Modifier else Modifier.width(360.dp)) {
-                EntryEditorContent(
-                    state = state,
-                    onClose = { closed++ },
-                    onText = { t -> state = state.copy(text = t) },
-                    onMood = {},
-                    onClearMood = {},
-                    onOccurredAt = {},
-                    onAddPhotos = null,
-                    onRemovePhoto = {},
-                    onSave = {},
-                    onDelete = { deleted++ },
-                    onAddPerson = { _, _ -> },
-                    onSkipPerson = {},
-                    onDismissPending = {},
-                )
-            } } }
+            ) {
+                LatticeTheme {
+                    Box(if (fontScale == null) Modifier else Modifier.width(360.dp)) {
+                        EntryEditorContent(
+                            state = state,
+                            onClose = { closed++ },
+                            onText = { t -> state = state.copy(text = t) },
+                            onMood = {},
+                            onClearMood = {},
+                            onOccurredAt = {},
+                            onAddPhotos = null,
+                            onRemovePhoto = {},
+                            onSave = {},
+                            onDelete = { deleted++ },
+                            onAddPerson = { _, _ -> },
+                            onSkipPerson = {},
+                            onDismissPending = {},
+                        )
+                    }
+                }
+            }
         }
         return { state = it }
     }

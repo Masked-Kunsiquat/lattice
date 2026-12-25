@@ -1,13 +1,13 @@
 package com.lattice.core.data.insights
 
 import com.lattice.core.data.mood.Face
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class CalendarTrendTest {
     private fun data(days: List<DayFacts>) = InsightsData(days, emptyList(), emptyMap(), null, emptyMap())

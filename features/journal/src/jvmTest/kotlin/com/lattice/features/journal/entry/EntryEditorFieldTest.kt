@@ -3,26 +3,26 @@ package com.lattice.features.journal.entry
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
@@ -44,7 +44,10 @@ class EntryEditorFieldTest {
                     state = state,
                     onClose = {},
                     // Like the view model: an edit during a save is ignored.
-                    onText = { t -> texts += t; if (!state.saving) state = state.copy(text = t) },
+                    onText = { t ->
+                        texts += t
+                        if (!state.saving) state = state.copy(text = t)
+                    },
                     onMood = {},
                     onClearMood = {},
                     onOccurredAt = {},

@@ -4,6 +4,11 @@ import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.testing.InMemoryAppearanceSettings
 import com.lattice.features.settings.TestViewModels
 import com.lattice.features.settings.english
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,11 +19,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MoodFacesViewModelTest {
@@ -26,7 +26,9 @@ class MoodFacesViewModelTest {
     private val scope = CoroutineScope(SupervisorJob())
     private val vms = TestViewModels()
 
-    @BeforeTest fun setUp() { Dispatchers.setMain(Dispatchers.Unconfined) }
+    @BeforeTest fun setUp() {
+        Dispatchers.setMain(Dispatchers.Unconfined)
+    }
 
     @AfterTest fun tearDown() {
         vms.clear(scope)

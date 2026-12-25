@@ -1,31 +1,22 @@
 package com.lattice.features.people.page
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.Role
-import com.lattice.core.data.insights.PersonLine
-import com.lattice.core.data.search.PersonFilter
-import com.lattice.core.data.search.SearchFilter
-import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.text
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
@@ -37,60 +28,69 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.GiftStatus
+import com.lattice.core.data.insights.PersonLine
 import com.lattice.core.data.model.Detail
 import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
+import com.lattice.core.data.search.PersonFilter
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.LocalPersonPhotos
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.photos.LocalPhotoPicker
+import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.CloseOnSave
 import com.lattice.features.people.DialogSaves
 import com.lattice.features.people.EditError
 import com.lattice.features.people.PersonEditDialog
 import com.lattice.features.people.PersonUiState
-import com.lattice.features.people.resources.menu_add_gift
-import com.lattice.features.people.resources.menu_add_link
-import com.lattice.features.people.resources.menu_stay_in_touch
-import com.lattice.features.people.resources.person_more
-import com.lattice.features.people.resources.person_see_all
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.delete
 import com.lattice.features.people.resources.detail_add_to
 import com.lattice.features.people.resources.detail_edit
 import com.lattice.features.people.resources.edit
+import com.lattice.features.people.resources.menu_add_gift
+import com.lattice.features.people.resources.menu_add_link
+import com.lattice.features.people.resources.menu_stay_in_touch
 import com.lattice.features.people.resources.person_archive
 import com.lattice.features.people.resources.person_delete_text
 import com.lattice.features.people.resources.person_delete_title
 import com.lattice.features.people.resources.person_edit
+import com.lattice.features.people.resources.person_mentioned_empty
+import com.lattice.features.people.resources.person_more
+import com.lattice.features.people.resources.person_see_all
+import com.lattice.features.people.resources.person_tab_mentioned
+import com.lattice.features.people.resources.person_tab_with
+import com.lattice.features.people.resources.person_unarchive
+import com.lattice.features.people.resources.person_with_empty
 import com.lattice.features.people.resources.photo_add
 import com.lattice.features.people.resources.photo_remove
 import com.lattice.features.people.resources.photo_remove_confirm
 import com.lattice.features.people.resources.photo_remove_text
 import com.lattice.features.people.resources.photo_remove_title
 import com.lattice.features.people.resources.photo_replace
-import com.lattice.features.people.resources.person_mentioned_empty
-import com.lattice.features.people.resources.person_unarchive
-import com.lattice.features.people.resources.person_with_empty
+import com.lattice.features.people.resources.photo_view
 import com.lattice.features.people.resources.unlink
 import com.lattice.features.people.resources.unlink_text
 import com.lattice.features.people.resources.unlink_title
-import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.person_tab_mentioned
-import com.lattice.features.people.resources.person_tab_with
-import com.lattice.features.people.resources.photo_view
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * What the person page can do. [PersonViewModel][com.lattice.features.people.PersonViewModel]
@@ -340,51 +340,76 @@ fun PersonContent(
                 IconButton(onClick = { menuOpen = true }) { Icon(LatticeIcons.More, contentDescription = stringResource(Res.string.person_more)) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text(stringResource(Res.string.edit)) }, onClick = {
-                        menuOpen = false; openRename()
+                        menuOpen = false
+                        openRename()
                     })
                     DropdownMenuItem(
                         text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
-                        onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
+                        onClick = {
+                            menuOpen = false
+                            actions.setArchived(!page.person.archived)
+                        },
                     )
                     if (hasPhoto) {
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.photo_view)) },
-                            onClick = { menuOpen = false; onViewPhoto() },
+                            onClick = {
+                                menuOpen = false
+                                onViewPhoto()
+                            },
                             modifier = Modifier.testTag("menu-photo-view"),
                         )
                     }
                     if (picker != null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (hasPhoto) Res.string.photo_replace else Res.string.photo_add)) },
-                            onClick = { menuOpen = false; picker.pickOne() },
+                            onClick = {
+                                menuOpen = false
+                                picker.pickOne()
+                            },
                             modifier = Modifier.testTag("menu-photo-pick"),
                         )
                     }
                     if (hasPhoto) {
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.photo_remove)) },
-                            onClick = { menuOpen = false; confirmRemovePhoto = true },
+                            onClick = {
+                                menuOpen = false
+                                confirmRemovePhoto = true
+                            },
                             modifier = Modifier.testTag("menu-photo-remove"),
                         )
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.menu_add_gift)) },
-                        onClick = { menuOpen = false; openDialog(MemoryDialog.AddGift) },
+                        onClick = {
+                            menuOpen = false
+                            openDialog(MemoryDialog.AddGift)
+                        },
                         modifier = Modifier.testTag("menu-add-gift"),
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.menu_add_link)) },
-                        onClick = { menuOpen = false; openDialog(MemoryDialog.AddLink) },
+                        onClick = {
+                            menuOpen = false
+                            openDialog(MemoryDialog.AddLink)
+                        },
                         modifier = Modifier.testTag("menu-add-link"),
                     )
                     if (state.stayInTouch == null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.menu_stay_in_touch)) },
-                            onClick = { menuOpen = false; openDialog(MemoryDialog.StayInTouch) },
+                            onClick = {
+                                menuOpen = false
+                                openDialog(MemoryDialog.StayInTouch)
+                            },
                             modifier = Modifier.testTag("menu-stay-in-touch"),
                         )
                     }
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = { menuOpen = false; confirmDelete = true })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.delete)) }, onClick = {
+                        menuOpen = false
+                        confirmDelete = true
+                    })
                 }
             }
         },
@@ -457,8 +482,12 @@ fun PersonContent(
                 }
                 item(key = "tabs") {
                     SecondaryTabRow(selectedTabIndex = tab, modifier = Modifier.testTag("section-tabs")) {
-                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })
-                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(pluralStringResource(Res.plurals.person_tab_mentioned, page.mentionedIn.size, page.mentionedIn.size)) })
+                        Tab(selected = tab == 0, onClick = {
+                            tab = 0
+                        }, text = { Text(pluralStringResource(Res.plurals.person_tab_with, page.withHistory.size, page.withHistory.size)) })
+                        Tab(selected = tab == 1, onClick = {
+                            tab = 1
+                        }, text = { Text(pluralStringResource(Res.plurals.person_tab_mentioned, page.mentionedIn.size, page.mentionedIn.size)) })
                     }
                 }
                 if (items.isEmpty()) {
@@ -471,7 +500,7 @@ fun PersonContent(
                         )
                     }
                 }
-                items(items.take(PREVIEW), key = { "${tab}-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+                items(items.take(PREVIEW), key = { "$tab-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
                 if (items.size > PREVIEW) {
                     item(key = "see-all-$tab") {
                         val how = if (tab == 0) PersonFilter.How.WITH else PersonFilter.How.MENTIONED
@@ -490,6 +519,7 @@ fun PersonContent(
     val visibleCategories = memory?.categories?.map { it.category }.orEmpty()
     when (val d = dialog) {
         null -> Unit
+
         is MemoryDialog.AddDetail -> DetailDialog(
             title = stringResource(Res.string.detail_add_to, visibleCategories.firstOrNull { it.id == d.categoryId }?.name.orEmpty()),
             categories = visibleCategories,
@@ -501,6 +531,7 @@ fun PersonContent(
             onDelete = null,
             onDismiss = ::closeDialog,
         )
+
         is MemoryDialog.EditDetail -> DetailDialog(
             title = stringResource(Res.string.detail_edit),
             categories = visibleCategories,
@@ -509,10 +540,19 @@ fun PersonContent(
             error = messageText,
             saving = saving,
             onSave = { categoryId, text -> save { done -> actions.editDetail(d.detail.id, text, categoryId, done) } },
-            onDelete = { actions.deleteDetail(d.detail.id); closeDialog() },
+            onDelete = {
+                actions.deleteDetail(d.detail.id)
+                closeDialog()
+            },
             onDismiss = ::closeDialog,
-            onOpenEntry = d.detail.sourceEntryId?.let { entryId -> { closeDialog(); onOpenEntry(entryId) } },
+            onOpenEntry = d.detail.sourceEntryId?.let { entryId ->
+                {
+                    closeDialog()
+                    onOpenEntry(entryId)
+                }
+            },
         )
+
         MemoryDialog.AddDate -> DateDialog(
             initial = null,
             defaultMonth = today.month.ordinal + 1,
@@ -524,6 +564,7 @@ fun PersonContent(
             onDelete = null,
             onDismiss = ::closeDialog,
         )
+
         is MemoryDialog.EditDate -> DateDialog(
             initial = d.date,
             defaultMonth = d.date.month,
@@ -532,9 +573,13 @@ fun PersonContent(
             onSave = { label, month, day, year, yearly, headsUp ->
                 save { done -> actions.editDate(d.date.id, label, month, day, year, yearly, headsUp, done) }
             },
-            onDelete = { actions.deleteDate(d.date.id); closeDialog() },
+            onDelete = {
+                actions.deleteDate(d.date.id)
+                closeDialog()
+            },
             onDismiss = ::closeDialog,
         )
+
         MemoryDialog.AddGift -> GiftDialog(
             personName = name,
             initial = null,
@@ -546,6 +591,7 @@ fun PersonContent(
             onDelete = null,
             onDismiss = ::closeDialog,
         )
+
         is MemoryDialog.EditGift -> GiftDialog(
             personName = name,
             initial = d.gift,
@@ -556,18 +602,26 @@ fun PersonContent(
             onSave = { text, occasion, status, bought, given ->
                 save { done -> actions.editGift(d.gift.id, text, occasion, status, bought, given, done) }
             },
-            onDelete = { actions.deleteGift(d.gift.id); closeDialog() },
+            onDelete = {
+                actions.deleteGift(d.gift.id)
+                closeDialog()
+            },
             onDismiss = ::closeDialog,
         )
+
         MemoryDialog.Labels -> LabelsDialog(
             all = state.allLabels,
             initial = relationships?.labels.orEmpty().mapTo(HashSet()) { it.id },
             error = messageText,
             saving = saving,
             onSave = { ids -> save { done -> actions.setLabels(ids, done) } },
-            onManage = { closeDialog(); onManageLabels() },
+            onManage = {
+                closeDialog()
+                onManageLabels()
+            },
             onDismiss = ::closeDialog,
         )
+
         MemoryDialog.AddLink -> {
             val linked = relationships?.links.orEmpty().mapTo(HashSet()) { it.otherId }
             LinkDialog(
@@ -580,6 +634,7 @@ fun PersonContent(
                 onDismiss = ::closeDialog,
             )
         }
+
         is MemoryDialog.EditLink -> LinkDialog(
             personName = name,
             candidates = emptyList(),
@@ -589,13 +644,18 @@ fun PersonContent(
             onSave = { _, otherIs, personIs -> save { done -> actions.editLink(d.link.linkId, otherIs, personIs, done) } },
             onDismiss = ::closeDialog,
         )
+
         is MemoryDialog.Unlink -> ConfirmDialog(
             title = stringResource(Res.string.unlink_title, d.link.otherName),
             text = stringResource(Res.string.unlink_text, name, d.link.otherName),
-            onConfirm = { actions.unlink(d.link.linkId); closeDialog() },
+            onConfirm = {
+                actions.unlink(d.link.linkId)
+                closeDialog()
+            },
             onDismiss = ::closeDialog,
             confirmText = stringResource(Res.string.unlink),
         )
+
         MemoryDialog.StayInTouch -> StayInTouchDialog(
             personName = name,
             current = state.stayInTouch,
@@ -623,7 +683,10 @@ fun PersonContent(
             title = stringResource(Res.string.person_delete_title, name),
             text = stringResource(Res.string.person_delete_text),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { confirmDelete = false; actions.delete() },
+            onConfirm = {
+                confirmDelete = false
+                actions.delete()
+            },
             onDismiss = { confirmDelete = false },
         )
     }
@@ -632,7 +695,10 @@ fun PersonContent(
             title = stringResource(Res.string.photo_remove_title, name),
             text = stringResource(Res.string.photo_remove_text),
             confirmText = stringResource(Res.string.photo_remove_confirm),
-            onConfirm = { confirmRemovePhoto = false; onRemovePhoto() },
+            onConfirm = {
+                confirmRemovePhoto = false
+                onRemovePhoto()
+            },
             onDismiss = { confirmRemovePhoto = false },
         )
     }

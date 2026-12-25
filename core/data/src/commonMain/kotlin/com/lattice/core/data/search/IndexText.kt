@@ -72,7 +72,10 @@ internal fun words(s: String): List<Word> {
     val out = mutableListOf<Word>()
     var i = 0
     while (i < s.length) {
-        if (isIndexSeparator(codePointAt(s, i))) { i += codePointLength(s, i); continue }
+        if (isIndexSeparator(codePointAt(s, i))) {
+            i += codePointLength(s, i)
+            continue
+        }
         val folded = StringBuilder()
         val ends = mutableListOf<Int>()
         var end = i

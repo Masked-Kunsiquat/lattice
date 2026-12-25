@@ -94,13 +94,16 @@ fun TimelineScreen(
         onEntranceShown = composerViewModel::entranceShown,
         moment = {
             // Only once the new row is in the list, so the line never comes before the entry it is about.
-            if (momentReady) composer.moment?.let { m ->
-                ComposerMoment(
-                    m, notifications,
-                    onShown = { composerViewModel.momentShown(m) },
-                    onRemindMe = composerViewModel::remindMe,
-                    onNotNow = composerViewModel::notNow,
-                )
+            if (momentReady) {
+                composer.moment?.let { m ->
+                    ComposerMoment(
+                        m,
+                        notifications,
+                        onShown = { composerViewModel.momentShown(m) },
+                        onRemindMe = composerViewModel::remindMe,
+                        onNotNow = composerViewModel::notNow,
+                    )
+                }
             }
         },
         composer = {
@@ -214,7 +217,11 @@ internal fun TimelineContent(
             state.days.forEach { day ->
                 items(day.items, key = { it.id }, contentType = { "row" }) { item ->
                     EntryRow(
-                        item, state.zone, photo, onClick = { onOpen(item.id) }, names = state.names,
+                        item,
+                        state.zone,
+                        photo,
+                        onClick = { onOpen(item.id) },
+                        names = state.names,
                         modifier = if (still) Modifier else Modifier.animateItem(),
                         barGrows = !still && item.id == newestSaved,
                     )

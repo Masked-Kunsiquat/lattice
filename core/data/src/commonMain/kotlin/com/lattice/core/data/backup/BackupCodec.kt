@@ -1,8 +1,8 @@
 package com.lattice.core.data.backup
 
-import com.lattice.core.data.repository.isTokenName
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.reminders.DateMath
+import com.lattice.core.data.repository.isTokenName
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -18,10 +18,23 @@ import kotlinx.serialization.json.intOrNull
  */
 enum class BackupProblem {
     // BackupCodec.decode
-    NOT_TEXT, NOT_JSON, NOT_LATTICE, NO_VERSION, NEWER_VERSION, DAMAGED,
+    NOT_TEXT,
+    NOT_JSON,
+    NOT_LATTICE,
+    NO_VERSION,
+    NEWER_VERSION,
+    DAMAGED,
 
     // ZipBackupTransfer
-    NOT_A_ZIP, TOO_BIG, DAMAGED_ZIP, NO_JSON, UNEXPECTED_ENTRY, MISSING_IMAGE, IMAGE_TOO_LARGE, BAD_IMAGE, KEY_FAILED,
+    NOT_A_ZIP,
+    TOO_BIG,
+    DAMAGED_ZIP,
+    NO_JSON,
+    UNEXPECTED_ENTRY,
+    MISSING_IMAGE,
+    IMAGE_TOO_LARGE,
+    BAD_IMAGE,
+    KEY_FAILED,
 
     /** Photos from an earlier import are still being put in place. */
     SWAP_PENDING,
@@ -40,17 +53,17 @@ class BackupFormatException(
 ) : Exception(problem.name + (detail?.let { ": $it" } ?: ""), cause)
 
 /**
- * Reads and writes [BackupDocument] as UTF-8 JSON. [decode] is the gate in front of an import: a
- * file it returns is structurally sound; the database is still the final check (foreign keys,
- * unique tags) inside `BackupRepository.replaceAll`'s one transaction.
- */
-/**
  * The largest id a backup may hold (2^53). Lattice's own ids are nowhere near it; an id near
  * Long.MAX_VALUE would push SQLite's AUTOINCREMENT counter to its end, and every later insert into
  * that table would fail (code scanning alert #2).
  */
 const val MAX_BACKUP_ID: Long = 1L shl 53
 
+/**
+ * Reads and writes [BackupDocument] as UTF-8 JSON. [decode] is the gate in front of an import: a
+ * file it returns is structurally sound; the database is still the final check (foreign keys,
+ * unique tags) inside `BackupRepository.replaceAll`'s one transaction.
+ */
 object BackupCodec {
     private val json = Json {
         encodeDefaults = true

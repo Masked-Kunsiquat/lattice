@@ -34,13 +34,13 @@ import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.photo
+import com.lattice.features.journal.resources.photo_remove_n_of
 import com.lattice.features.journal.resources.photo_remove_title
 import com.lattice.features.journal.resources.photos
 import com.lattice.features.journal.resources.photos_add
 import com.lattice.features.journal.resources.remove
-import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.journal.resources.photo_remove_n_of
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val ThumbSize = 96.dp
 
@@ -99,8 +99,11 @@ internal fun PhotoRow(
                     modifier = Modifier.size(ThumbSize).semantics { contentDescription = addLabel },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        if (adding) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        else Icon(LatticeIcons.Add, contentDescription = null)
+                        if (adding) {
+                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(LatticeIcons.Add, contentDescription = null)
+                        }
                     }
                 }
             }
@@ -112,7 +115,10 @@ internal fun PhotoRow(
             title = stringResource(Res.string.photo_remove_title),
             text = null,
             confirmText = stringResource(Res.string.remove),
-            onConfirm = { confirming = null; onRemove(name) },
+            onConfirm = {
+                confirming = null
+                onRemove(name)
+            },
             onDismiss = { confirming = null },
         )
     }

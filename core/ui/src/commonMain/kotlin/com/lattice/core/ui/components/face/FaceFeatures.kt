@@ -54,7 +54,9 @@ internal fun DrawScope.drawEyes(face: Face, ink: Color, w: Float) {
     val sw = max(w, units(MIN_FEATURE_DP))
     when (face) {
         Face.AWFUL -> drawPath(awfulEyes, ink, style = strokeOf(sw))
+
         Face.GREAT -> drawPath(greatEyes, ink, style = strokeOf(sw))
+
         else -> {
             val y = if (face == Face.BAD) 47f else 43f
             val k = max(1f, units(MIN_EYE_RADIUS_DP) / 5.2f)

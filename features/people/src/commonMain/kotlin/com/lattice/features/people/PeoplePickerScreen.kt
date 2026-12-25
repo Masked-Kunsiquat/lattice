@@ -78,7 +78,10 @@ internal fun PeoplePickerScreen(
         onSort = viewModel::setSort,
         onLabelFilter = viewModel::setLabelFilter,
         onToggle = { ticked = if (it in ticked) ticked - it else ticked + it },
-        onAdd = { viewModel.clearEditError(); adding = true },
+        onAdd = {
+            viewModel.clearEditError()
+            adding = true
+        },
         onDone = { onDone(ticked.toList()) },
         onBack = onBack,
     )
@@ -149,7 +152,13 @@ internal fun PeoplePickerContent(
                     )
                 }
                 PinnedSaveBar(
-                    saveText = if (ticked.isEmpty()) stringResource(Res.string.picker_done) else pluralStringResource(Res.plurals.picker_done_count, ticked.size, ticked.size),
+                    saveText = if (ticked.isEmpty()) {
+                        stringResource(
+                            Res.string.picker_done,
+                        )
+                    } else {
+                        pluralStringResource(Res.plurals.picker_done_count, ticked.size, ticked.size)
+                    },
                     enabled = state.loaded,
                     onSave = onDone,
                     saveModifier = Modifier.testTag("picker-done"),

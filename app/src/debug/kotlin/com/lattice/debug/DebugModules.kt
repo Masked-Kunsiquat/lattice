@@ -1,21 +1,21 @@
 package com.lattice.debug
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
-import android.content.Context
 import android.util.Log
 import android.widget.Toast
-import com.lattice.restartProcess
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.closeAndReset
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.sample.SampleDataResult
 import com.lattice.core.sample.seedSampleData
+import com.lattice.restartProcess
 import java.io.ByteArrayOutputStream
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
@@ -64,6 +64,7 @@ private class AndroidSampleDataHook(
                     Log.i(TAG, "sample data: ${r.entries} entries, ${r.checkIns} check-ins, ${r.people} people, ${r.photos} photos")
                     Outcome("Sample data added: ${r.entries} entries, ${r.checkIns} check-ins", added = true)
                 }
+
                 SampleDataResult.Refused ->
                     Outcome("Sample data needs an empty journal: clear the app's data first", added = false)
             }

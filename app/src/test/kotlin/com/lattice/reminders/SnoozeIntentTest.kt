@@ -2,8 +2,8 @@ package com.lattice.reminders
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -13,6 +13,7 @@ import org.junit.Test
 class SnoozeIntentTest {
     @Test fun roundTripsKeysAndDays() {
         val extras = snoozeExtras(listOf("date:4", "touch:9"), 7)
+
         @Suppress("UNCHECKED_CAST")
         val parsed = parseSnooze(extras[EXTRA_SNOOZE_KEYS] as Array<String>?, extras[EXTRA_SNOOZE_DAYS] as Int?)
         assertEquals(SnoozeRequest(listOf("date:4", "touch:9"), 7), parsed)

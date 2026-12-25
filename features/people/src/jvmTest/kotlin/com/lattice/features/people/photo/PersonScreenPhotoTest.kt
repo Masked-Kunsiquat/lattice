@@ -28,6 +28,10 @@ import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.PersonScreen
 import com.lattice.features.people.PersonViewModel
 import com.lattice.features.people.TestViewModels
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,10 +39,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class PersonScreenPhotoTest {
@@ -65,7 +65,14 @@ class PersonScreenPhotoTest {
         val people = PeopleRepository(db, journal, clock)
         val sam = runBlocking { withTimeout(10_000) { (people.create("Sam", "sam") as DataResult.Success).data } }
         val person = viewModels.track(
-            PersonViewModel(people, PersonMemoryRepository(db, clock), RelationshipRepository(db), ReminderRepository(db, clock), InsightsRepository(db), clock),
+            PersonViewModel(
+                people,
+                PersonMemoryRepository(db, clock),
+                RelationshipRepository(db),
+                ReminderRepository(db, clock),
+                InsightsRepository(db),
+                clock,
+            ),
         )
         val photo = viewModels.track(PersonPhotoViewModel(PersonPhotoRepository(db, journal, store)))
 

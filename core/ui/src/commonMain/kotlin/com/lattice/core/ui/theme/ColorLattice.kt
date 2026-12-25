@@ -77,4 +77,3 @@ val latticeSurfaceContainerLowDark = Color(0xFF221A12)
 val latticeSurfaceContainerDark = Color(0xFF261E15)
 val latticeSurfaceContainerHighDark = Color(0xFF31281F)
 val latticeSurfaceContainerHighestDark = Color(0xFF3C3329)
-

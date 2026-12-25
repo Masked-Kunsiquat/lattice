@@ -32,9 +32,9 @@ import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.formatDateRow
-import com.lattice.core.ui.text.formatShortDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.about_add_date
 import com.lattice.features.people.resources.about_add_gift
@@ -80,12 +80,24 @@ internal fun AboutCard(
         addModifier = Modifier.testTag("about-add"),
         addMenu = {
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                MenuItem(stringResource(Res.string.about_add_date), "about-add-date") { menuOpen = false; onAddDate() }
-                categories.forEach { group ->
-                    MenuItem(group.category.name, "about-add-category-${group.category.id}") { menuOpen = false; onAddDetail(group.category.id) }
+                MenuItem(stringResource(Res.string.about_add_date), "about-add-date") {
+                    menuOpen = false
+                    onAddDate()
                 }
-                MenuItem(stringResource(Res.string.about_add_gift), "about-add-gift") { menuOpen = false; onAddGift() }
-                MenuItem(stringResource(Res.string.manage_categories), "about-manage-categories") { menuOpen = false; onManageCategories() }
+                categories.forEach { group ->
+                    MenuItem(group.category.name, "about-add-category-${group.category.id}") {
+                        menuOpen = false
+                        onAddDetail(group.category.id)
+                    }
+                }
+                MenuItem(stringResource(Res.string.about_add_gift), "about-add-gift") {
+                    menuOpen = false
+                    onAddGift()
+                }
+                MenuItem(stringResource(Res.string.manage_categories), "about-manage-categories") {
+                    menuOpen = false
+                    onManageCategories()
+                }
             }
         },
     ) {

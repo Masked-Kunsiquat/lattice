@@ -1,11 +1,11 @@
 package com.lattice.features.settings.licences
 
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class LicencesViewModelTest {
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(5_000) { block() } }

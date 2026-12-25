@@ -22,11 +22,20 @@ class ReplaceBackupTest {
         copy: () -> Unit = {},
     ): Int = runBlocking {
         replaceBackup(
-            writeTmp = { steps += "write"; write() },
+            writeTmp = {
+                steps += "write"
+                write()
+            },
             deleteTmp = { steps += "delete tmp" },
             deleteOld = { steps += "delete old" },
-            rename = { steps += "rename"; rename() },
-            copy = { steps += "copy"; copy() },
+            rename = {
+                steps += "rename"
+                rename()
+            },
+            copy = {
+                steps += "copy"
+                copy()
+            },
         )
     }
 
@@ -75,7 +84,13 @@ class ReplaceBackupTest {
         val out = ByteArrayOutputStream()
         for (refusal in listOf(FileNotFoundException("wt"), IllegalArgumentException("wt"))) {
             val modes = mutableListOf<String>()
-            assertSame(out, openTruncating { mode -> modes += mode; if (mode == "wt") throw refusal else out })
+            assertSame(
+                out,
+                openTruncating { mode ->
+                    modes += mode
+                    if (mode == "wt") throw refusal else out
+                },
+            )
             assertEquals(listOf("wt", "w"), modes)
         }
         assertSame(out, openTruncating { out })

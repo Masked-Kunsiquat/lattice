@@ -42,7 +42,6 @@ class SearchRepository(
 
     /** The [kind] tokens (places or contexts) used in entries, most used first: the quick pickers' choices. */
     suspend fun usedTokens(kind: ContextKind): DataResult<List<String>> = dataCall { dao.usedTokens(kind) }
-
 }
 
 /** The most rows one [SearchRepository.search] call returns. */

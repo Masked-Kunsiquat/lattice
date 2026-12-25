@@ -32,7 +32,8 @@ jobs:
             tasks: test :core:data:jvmTest :koverXmlReport :koverHtmlReport
             reports: '**/build/reports/tests/'
           - name: lint
-            tasks: lint
+            # The formatter check rides along (#152): run `./gradlew spotlessApply` to fix it.
+            tasks: spotlessCheck lint
             reports: '**/build/reports/lint-results-*.html'
           - name: build
             tasks: assembleDebug

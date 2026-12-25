@@ -4,34 +4,34 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.requestFocus
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.EditorDraft
-import com.lattice.core.data.mood.Mood
-import kotlin.time.Instant
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
+import com.lattice.features.journal.entry.EditorDraft
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class ComposerTest {
@@ -151,7 +151,6 @@ class ComposerTest {
         onNode(field).assertIsFocused()
     }
 
-    /** The longest the saved draft can be for [text], over every face. */
     /** What the composer measures: its own draft or the editor's after a hand-off, whichever is longer. */
     private fun encodedLength(text: String) = maxOf(
         Face.entries.maxOf { ComposerDraft.of(text, it).encode().length },

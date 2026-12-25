@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -22,11 +20,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
@@ -39,27 +39,27 @@ import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.entry.formatDate
-import kotlinx.datetime.LocalDate
 import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.chip_add_filter
 import com.lattice.features.journal.resources.chip_mentioned
 import com.lattice.features.journal.resources.chip_mood_range
 import com.lattice.features.journal.resources.chip_mood_to
+import com.lattice.features.journal.resources.chip_remove
 import com.lattice.features.journal.resources.chip_someone
 import com.lattice.features.journal.resources.chip_with
 import com.lattice.features.journal.resources.dates_last_30
 import com.lattice.features.journal.resources.dates_last_7
 import com.lattice.features.journal.resources.dates_this_year
-import com.lattice.features.journal.resources.kind_check_ins
-import com.lattice.features.journal.resources.kind_entries
-import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.journal.resources.chip_add_filter
-import com.lattice.features.journal.resources.chip_remove
 import com.lattice.features.journal.resources.filter_dates
 import com.lattice.features.journal.resources.filter_kind
 import com.lattice.features.journal.resources.filter_mood
 import com.lattice.features.journal.resources.filter_person
 import com.lattice.features.journal.resources.filter_place
+import com.lattice.features.journal.resources.kind_check_ins
+import com.lattice.features.journal.resources.kind_entries
 import com.lattice.features.journal.resources.more_filters
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /** One active filter as a chip: its label, and the filter without it. */
 internal data class FilterChip(val label: String, val without: SearchFilter, val mood: MoodRange? = null)
@@ -88,7 +88,20 @@ internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, tracker
     }
     filter.places.sorted().forEach { add(FilterChip("~$it", filter.copy(places = filter.places - it))) }
     filter.contexts.sorted().forEach { add(FilterChip("+$it", filter.copy(contexts = filter.contexts - it))) }
-    filter.kind?.let { add(FilterChip(if (it == EntryKind.CHECKIN) stringResource(Res.string.kind_check_ins) else stringResource(Res.string.kind_entries), filter.copy(kind = null))) }
+    filter.kind?.let {
+        add(
+            FilterChip(
+                if (it ==
+                    EntryKind.CHECKIN
+                ) {
+                    stringResource(Res.string.kind_check_ins)
+                } else {
+                    stringResource(Res.string.kind_entries)
+                },
+                filter.copy(kind = null),
+            ),
+        )
+    }
     filter.dates?.let { add(FilterChip(dateLabel(it, today), filter.copy(dates = null))) }
 }
 
@@ -131,7 +144,12 @@ internal fun SearchChips(
                 label = { chip.mood?.let { MoodChipLabel(it, chip.label) } ?: Text(chip.label) },
                 // Read as "Remove …", not "times".
                 trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
-                modifier = Modifier.semantics { onClick(label = remove) { onFilter(chip.without); true } },
+                modifier = Modifier.semantics {
+                    onClick(label = remove) {
+                        onFilter(chip.without)
+                        true
+                    }
+                },
             )
         }
         Box {
@@ -141,8 +159,19 @@ internal fun SearchChips(
                 leadingIcon = { Icon(LatticeIcons.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
             )
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                listOf(stringResource(Res.string.filter_person) to Picker.PERSON, stringResource(Res.string.filter_mood) to Picker.MOOD, stringResource(Res.string.filter_place) to Picker.PLACE, stringResource(Res.string.filter_kind) to Picker.KIND, stringResource(Res.string.filter_dates) to Picker.DATES)
-                    .forEach { (label, picker) -> DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onPick(picker) }) }
+                listOf(
+                    stringResource(Res.string.filter_person) to Picker.PERSON,
+                    stringResource(Res.string.filter_mood) to Picker.MOOD,
+                    stringResource(Res.string.filter_place) to Picker.PLACE,
+                    stringResource(Res.string.filter_kind) to Picker.KIND,
+                    stringResource(Res.string.filter_dates) to Picker.DATES,
+                )
+                    .forEach { (label, picker) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            menu = false
+                            onPick(picker)
+                        })
+                    }
             }
         }
         AssistChip(onClick = onMoreFilters, label = { Text(stringResource(Res.string.more_filters)) })

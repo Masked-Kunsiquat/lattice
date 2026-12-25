@@ -45,17 +45,23 @@ data class AutoBackupUiState(
     val status: AutoBackupStatus?
         get() = when (summary) {
             null, BackupSummary.Off -> null
+
             BackupSummary.FolderLost -> AutoBackupStatus(StatusKind.Problem, uiText(Res.string.data_folder_lost))
+
             is BackupSummary.Stopped -> AutoBackupStatus(StatusKind.Problem, stoppedText(summary))
+
             is BackupSummary.LastTryFailed -> AutoBackupStatus(
                 StatusKind.Attention,
                 uiText(Res.string.data_backup_failed_since, lastText(summary.lastBackup), summary.failure.date.toString()),
             )
+
             is BackupSummary.PhotosLeftOut -> AutoBackupStatus(
                 StatusKind.Attention,
                 uiText(Res.string.settings_two_parts, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)), photosLeftOutText(summary.count)),
             )
+
             is BackupSummary.Ok -> AutoBackupStatus(StatusKind.Good, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)))
+
             BackupSummary.FirstSoon -> AutoBackupStatus(null, uiText(Res.string.data_last_backup, lastText(null)))
         }
 }

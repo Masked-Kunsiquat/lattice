@@ -32,13 +32,13 @@ import com.lattice.core.data.tokens.RenderedToken
 import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.ui.theme.LocalMoodColors
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalTestApi::class)
 class EntryRowTest {
@@ -110,10 +110,12 @@ class EntryRowTest {
         val m = onNodeWithTag("mood-bar", useUnmergedTree = true).captureToImage().toPixelMap()
         var left = 0
         var right = 0
-        for (x in 0 until m.width) for (y in 0 until m.height) {
-            val p = m[x, y]
-            if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) {
-                if (x < m.width / 2) left++ else right++
+        for (x in 0 until m.width) {
+            for (y in 0 until m.height) {
+                val p = m[x, y]
+                if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) {
+                    if (x < m.width / 2) left++ else right++
+                }
             }
         }
         assertEquals(0, left, "bar pixels on the left")
@@ -124,9 +126,11 @@ class EntryRowTest {
     private fun androidx.compose.ui.test.ComposeUiTest.barPixels(bar: Color): Int {
         val m = onNodeWithTag("mood-bar", useUnmergedTree = true).captureToImage().toPixelMap()
         var n = 0
-        for (x in 0 until m.width) for (y in 0 until m.height) {
-            val p = m[x, y]
-            if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) n++
+        for (x in 0 until m.width) {
+            for (y in 0 until m.height) {
+                val p = m[x, y]
+                if (abs(p.red - bar.red) < 0.02f && abs(p.green - bar.green) < 0.02f && abs(p.blue - bar.blue) < 0.02f) n++
+            }
         }
         return n
     }

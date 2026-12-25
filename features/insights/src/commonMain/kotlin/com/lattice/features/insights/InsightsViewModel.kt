@@ -16,6 +16,7 @@ import com.lattice.core.data.insights.trend
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
-import kotlin.coroutines.CoroutineContext
 
 private const val SPAN_KEY = "insights_span"
 private const val METRIC_KEY = "insights_metric"

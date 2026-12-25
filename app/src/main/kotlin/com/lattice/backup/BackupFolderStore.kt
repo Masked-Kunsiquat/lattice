@@ -13,7 +13,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lattice.core.data.time.AppClock
 import com.lattice.features.settings.AutoBackupSettings
+import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,8 +23,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import com.lattice.core.data.time.AppClock
-import kotlin.time.Instant
 
 private val Context.autoBackupStore by preferencesDataStore(
     name = "auto_backup",
@@ -93,9 +93,12 @@ class BackupFolderStore internal constructor(
             var previous: String? = null
             store.edit {
                 previous = it[FOLDER]
-                it.remove(LOST); it.remove(LEFT_OUT); it.remove(LAST_FAILURE)
+                it.remove(LOST)
+                it.remove(LEFT_OUT)
+                it.remove(LAST_FAILURE)
                 if (uri == null) {
-                    it.remove(FOLDER); it.remove(FOLDER_SET)
+                    it.remove(FOLDER)
+                    it.remove(FOLDER_SET)
                 } else {
                     it[FOLDER] = uri
                     // A new choice restarts the "backups stopped" clock.
@@ -143,7 +146,10 @@ class BackupFolderStore internal constructor(
             store.edit {
                 cleared = it[FOLDER] == folder
                 if (!cleared) return@edit
-                it.remove(FOLDER); it[LOST] = true; it.remove(LEFT_OUT); it.remove(FOLDER_SET)
+                it.remove(FOLDER)
+                it[LOST] = true
+                it.remove(LEFT_OUT)
+                it.remove(FOLDER_SET)
             }
             if (cleared) {
                 system.releaseAccess(folder)

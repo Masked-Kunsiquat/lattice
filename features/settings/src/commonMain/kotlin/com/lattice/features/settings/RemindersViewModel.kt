@@ -58,6 +58,7 @@ interface RemindersActions {
     fun resume()
     fun setCheckInEnabled(enabled: Boolean)
     fun setCheckInMinute(minute: Int)
+
     /** Reads the preferences again after [RemindersUiState.loadError]. */
     fun retryLoad()
 }
@@ -72,6 +73,7 @@ class RemindersViewModel(
     private val granted = MutableStateFlow<Boolean?>(null)
     private val requestPermission = MutableStateFlow(false)
     private val message = MutableStateFlow<UiText?>(null)
+
     // Bumped on resume, so the day is read again then (and the midnight wait restarts).
     private val dayCheck = MutableStateFlow(0)
 
@@ -83,6 +85,7 @@ class RemindersViewModel(
             delay(untilDayCheck(clock.now(), clock.timeZone()))
         }
     }.distinctUntilChanged()
+
     // Each Retry re-subscribes to the preferences.
     private val attempt = MutableStateFlow(0)
 

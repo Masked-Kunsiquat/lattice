@@ -1,6 +1,5 @@
 package com.lattice.features.people
 
-import com.lattice.core.ui.text.UiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,22 +19,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import com.lattice.core.ui.theme.Spacing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.refusalText
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.people.resources.Res
+import com.lattice.features.people.resources.cancel
+import com.lattice.features.people.resources.delete
+import com.lattice.features.people.resources.name
+import com.lattice.features.people.resources.save
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import com.lattice.features.people.resources.Res
-import com.lattice.features.people.resources.cancel
-import com.lattice.features.people.resources.delete
-import com.lattice.features.people.resources.name
 import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.save
 
 /**
  * Runs [step]; a failure becomes [message] (a validation error's own words, else [fallback]).

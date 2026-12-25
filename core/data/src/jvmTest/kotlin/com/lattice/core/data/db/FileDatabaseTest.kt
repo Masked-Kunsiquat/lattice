@@ -3,23 +3,29 @@ package com.lattice.core.data.db
 import androidx.room.execSQL
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 
 class FileDatabaseTest {
 
-    private fun tempFile(): File = File.createTempFile("lattice", ".db").also { it.delete(); it.deleteOnExit() }
+    private fun tempFile(): File = File.createTempFile("lattice", ".db").also {
+        it.delete()
+        it.deleteOnExit()
+    }
 
     private suspend fun LatticeDatabase.trackerCount(): Long = useReaderConnection { c ->
-        c.usePrepared("SELECT COUNT(*) FROM trackers") { it.step(); it.getLong(0) }
+        c.usePrepared("SELECT COUNT(*) FROM trackers") {
+            it.step()
+            it.getLong(0)
+        }
     }
 
     @Test
@@ -27,14 +33,20 @@ class FileDatabaseTest {
         val db = getDatabaseBuilder(tempFile()).build()
         try {
             val writer = db.useWriterConnection { c ->
-                c.usePrepared("PRAGMA foreign_keys") { it.step(); it.getLong(0) }
+                c.usePrepared("PRAGMA foreign_keys") {
+                    it.step()
+                    it.getLong(0)
+                }
             }
             assertEquals(1L, writer)
             // Overlapping readers force the pool to open more than one reader connection.
             val readers = (1..8).map {
                 async(Dispatchers.Default) {
                     db.useReaderConnection { c ->
-                        val v = c.usePrepared("PRAGMA foreign_keys") { s -> s.step(); s.getLong(0) }
+                        val v = c.usePrepared("PRAGMA foreign_keys") { s ->
+                            s.step()
+                            s.getLong(0)
+                        }
                         delay(100)
                         v
                     }

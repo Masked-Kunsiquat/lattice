@@ -38,12 +38,14 @@ fun renderTokens(raw: String, names: Map<String, String>): RenderedText {
         val shown = when (span.kind) {
             // A blank name (a hand-edited backup can carry one) shows the handle instead.
             TokenKind.PERSON -> names[body.lowercase()]?.takeIf { it.isNotBlank() } ?: body
+
             TokenKind.TRACKER -> {
                 val open = body.indexOf('(')
                 val value = if (open < 0) "" else body.substring(open + 1, body.length - 1).trim()
                 val tag = spaced(if (open < 0) body else body.substring(0, open))
                 if (value.isEmpty()) tag else "$tag $value"
             }
+
             TokenKind.CONTEXT, TokenKind.PLACE -> spaced(body)
         }
         val start = out.length

@@ -1,11 +1,11 @@
 package com.lattice.core.data.insights
 
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 class PersonLineTest {
     private val start = LocalDate(2026, 1, 1)
@@ -30,7 +30,18 @@ class PersonLineTest {
         val unclear = personLine(data(40, { it % 2 == 0 }, { cycle[(it / 2) % 4] }), sam)
         assertEquals(PersonLine.Unclear(20), unclear)
 
-        val holds = personLine(data(40, { it % 2 == 0 }, { i -> if (i % 2 == 0) (if ((i / 2) % 2 == 0) 0.5 else 1.0) else (if ((i / 2) % 2 == 0) -0.5 else 0.0) }), sam)
+        val holds = personLine(
+            data(40, { it % 2 == 0 }, { i ->
+                if (i % 2 ==
+                    0
+                ) {
+                    (if ((i / 2) % 2 == 0) 0.5 else 1.0)
+                } else {
+                    (if ((i / 2) % 2 == 0) -0.5 else 0.0)
+                }
+            }),
+            sam,
+        )
         assertIs<PersonLine.Holds>(holds)
         assertEquals(20, holds.withDays)
         assertEquals(2.0, holds.estimate, 1e-9)

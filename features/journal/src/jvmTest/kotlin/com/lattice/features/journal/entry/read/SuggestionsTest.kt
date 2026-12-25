@@ -1,8 +1,9 @@
 package com.lattice.features.journal.entry.read
 
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.ai.GIFT_IDEA
 import com.lattice.core.ai.GroundedSuggestion
 import com.lattice.core.ai.MAX_PEOPLE
@@ -11,24 +12,33 @@ import com.lattice.core.ai.NanoInitResult
 import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.ai.OnDeviceAiException
 import com.lattice.core.ai.RawSuggestion
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.getDatabaseBuilder
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.db.testing.withWriterHeld
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
+import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.settings.SuggestionSettings
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.english
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,16 +56,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SuggestionsTest {
@@ -499,7 +499,10 @@ class SuggestionsTest {
         val sam = create("Sam", "sam")
         val id = entry("@sam loves figs.")
         val gate = CompletableDeferred<Unit>()
-        suggester.answer = { gate.await(); listOf(RawSuggestion(0, "loves figs", "Likes")) }
+        suggester.answer = {
+            gate.await()
+            listOf(RawSuggestion(0, "loves figs", "Likes"))
+        }
         val vm = newVm()
         vm.openReady(id)
         vm.findDetails()
@@ -528,7 +531,9 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val item = vm.ready().perPerson.single().items.single()
-        await { first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") } }
+        await {
+            first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") }
+        }
 
         first.withWriterHeld {
             vm.saveSuggestion(sam, item, item.text, vm.target(item.category))
@@ -643,9 +648,11 @@ class SuggestionsTest {
         off.findDetails()
         assertEquals(SuggestionCardState.Hidden, off.state.value.card)
 
-        val unsupported = newVm(nano = object : NanoInitializer {
-            override fun initNanoFlow() = flowOf(NanoInitResult.NotSupported)
-        })
+        val unsupported = newVm(
+            nano = object : NanoInitializer {
+                override fun initNanoFlow() = flowOf(NanoInitResult.NotSupported)
+            },
+        )
         assertEquals(NanoReadiness.UNAVAILABLE, unsupported.openReady(id).nano)
         unsupported.findDetails()
         assertEquals(SuggestionCardState.Hidden, unsupported.state.value.card)
@@ -684,9 +691,11 @@ class SuggestionsTest {
         val id = entry("@sam loves figs.")
         suggester.answer = { listOf(RawSuggestion(0, "loves figs", "Likes")) }
         val nanoResults = MutableStateFlow<NanoInitResult>(NanoInitResult.Downloading(0))
-        val vm = newVm(nano = object : NanoInitializer {
-            override fun initNanoFlow() = nanoResults
-        })
+        val vm = newVm(
+            nano = object : NanoInitializer {
+                override fun initNanoFlow() = nanoResults
+            },
+        )
         vm.open(id, suggest = true)
         vm.until { it.loaded && it.suggestionsEnabled != null && it.nano == NanoReadiness.CHECKING }
         vm.stopSuggestions()
@@ -788,7 +797,9 @@ class SuggestionsTest {
         vm.openReady(id)
         vm.findDetails()
         val item = vm.ready().perPerson.single().items.single()
-        await { first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") } }
+        await {
+            first.useWriterConnection { c -> c.execSQL("CREATE TRIGGER fail_details BEFORE INSERT ON person_details BEGIN SELECT RAISE(ABORT, 'no'); END") }
+        }
 
         first.withWriterHeld {
             vm.saveSuggestion(sam, item, item.text, vm.target(item.category))

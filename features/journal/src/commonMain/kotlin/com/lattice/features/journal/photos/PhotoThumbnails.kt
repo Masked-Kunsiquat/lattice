@@ -26,10 +26,10 @@ import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.photo_count
+import com.lattice.features.journal.resources.photo_n_of
 import com.lattice.features.journal.resources.photo_open
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.journal.resources.photo_n_of
 
 /** Draws one photo with its content description (null: none of its own); a seam so tests need neither Koin nor Coil. */
 internal typealias PhotoSlot = @Composable (photo: PhotoRef, contentDescription: String?, modifier: Modifier) -> Unit

@@ -33,6 +33,9 @@ class IndexCharsAgreeTest {
     }
 
     private fun codePointString(cp: Int): String =
-        if (cp < 0x10000) cp.toChar().toString()
-        else charArrayOf((0xD800 + ((cp - 0x10000) shr 10)).toChar(), (0xDC00 + ((cp - 0x10000) and 0x3FF)).toChar()).concatToString()
+        if (cp < 0x10000) {
+            cp.toChar().toString()
+        } else {
+            charArrayOf((0xD800 + ((cp - 0x10000) shr 10)).toChar(), (0xDC00 + ((cp - 0x10000) and 0x3FF)).toChar()).concatToString()
+        }
 }

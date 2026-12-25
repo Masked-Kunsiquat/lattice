@@ -1,9 +1,9 @@
 package com.lattice.core.data.db
 
-import net.zetetic.database.sqlcipher.SQLiteDatabase
-import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import java.io.File
 import java.io.FileOutputStream
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 
 /** The suffix of the copy of the database kept while [RawKeyMigration] rekeys it (`.tmp` while written). */
 internal const val PRE_RAW_KEY_SUFFIX = ".pre-rawkey"

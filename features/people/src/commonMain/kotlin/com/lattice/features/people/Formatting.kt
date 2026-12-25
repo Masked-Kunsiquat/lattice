@@ -7,22 +7,22 @@ import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.text.formatShortDate
-import com.lattice.features.people.resources.stay_in_touch_due_now
-import com.lattice.features.people.resources.stay_in_touch_next_by
-import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
-import com.lattice.features.people.resources.date_today
 import com.lattice.features.people.resources.date_in_days
+import com.lattice.features.people.resources.date_today
+import com.lattice.features.people.resources.date_turns
 import com.lattice.features.people.resources.date_years
-import com.lattice.features.people.resources.gift_idea
 import com.lattice.features.people.resources.gift_bought
 import com.lattice.features.people.resources.gift_given
+import com.lattice.features.people.resources.gift_idea
+import com.lattice.features.people.resources.stay_in_touch_due_now
 import com.lattice.features.people.resources.stay_in_touch_every
 import com.lattice.features.people.resources.stay_in_touch_every_week
 import com.lattice.features.people.resources.stay_in_touch_line
+import com.lattice.features.people.resources.stay_in_touch_next_by
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.date_turns
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -89,6 +89,12 @@ internal fun formatStayInTouch(today: LocalDate, view: StayInTouchView): String 
     } else {
         pluralStringResource(Res.plurals.stay_in_touch_every, view.everyWeeks, view.everyWeeks)
     }
-    val next = if (view.due) stringResource(Res.string.stay_in_touch_due_now) else stringResource(Res.string.stay_in_touch_next_by, formatShortDate(view.dueOn, today))
+    val next = if (view.due) {
+        stringResource(
+            Res.string.stay_in_touch_due_now,
+        )
+    } else {
+        stringResource(Res.string.stay_in_touch_next_by, formatShortDate(view.dueOn, today))
+    }
     return stringResource(Res.string.stay_in_touch_line, "$every · $next")
 }

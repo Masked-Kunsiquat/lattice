@@ -35,10 +35,12 @@ fun trackerTileLabel(label: String, kind: TrackerKind, unit: String?, value: Dou
 @Composable
 fun trackerTileDetail(kind: TrackerKind, active: Boolean, count: Int, value: Double?, today: Boolean = true): String? = when (kind) {
     TrackerKind.TOGGLE -> if (active) stringResource(if (today) Res.string.tracker_added else Res.string.tracker_added_that_day) else null
+
     TrackerKind.COUNT -> if (count > 0) {
         pluralStringResource(if (today) Res.plurals.tracker_count_today else Res.plurals.tracker_count_that_day, count, count)
     } else {
         null
     }
+
     TrackerKind.VALUE -> if (value != null) stringResource(if (today) Res.string.tracker_value_today else Res.string.tracker_value_that_day) else null
 }

@@ -18,10 +18,20 @@ private class RecordingLabels : LabelsActions {
     val calls = mutableListOf<String>()
     var parkSaves = false
     val parked = mutableListOf<() -> Unit>()
-    private fun finish(onDone: () -> Unit) { if (parkSaves) parked += onDone else onDone() }
-    override fun add(name: String, onDone: () -> Unit) { calls += "add($name)"; finish(onDone) }
-    override fun rename(id: Long, name: String, onDone: () -> Unit) { calls += "rename($id,$name)"; finish(onDone) }
-    override fun delete(id: Long) { calls += "delete($id)" }
+    private fun finish(onDone: () -> Unit) {
+        if (parkSaves) parked += onDone else onDone()
+    }
+    override fun add(name: String, onDone: () -> Unit) {
+        calls += "add($name)"
+        finish(onDone)
+    }
+    override fun rename(id: Long, name: String, onDone: () -> Unit) {
+        calls += "rename($id,$name)"
+        finish(onDone)
+    }
+    override fun delete(id: Long) {
+        calls += "delete($id)"
+    }
 }
 
 /** The labels tab (#170): one card, a tap to rename, Delete in the dialog for your own. */

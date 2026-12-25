@@ -56,7 +56,11 @@ private fun codePoint(cp: Int): String? {
 fun tokenName(name: String): String {
     val out = StringBuilder()
     for (c in name.lowercase()) {
-        if (c.isLetterOrDigit() || c == '_') out.append(c) else if (out.lastOrNull() != '_') out.append('_')
+        if (c.isLetterOrDigit() || c == '_') {
+            out.append(c)
+        } else if (out.lastOrNull() != '_') {
+            out.append('_')
+        }
     }
     return out.toString().trim('_').ifEmpty { "activity" }
 }

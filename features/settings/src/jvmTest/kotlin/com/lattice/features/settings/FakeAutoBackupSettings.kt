@@ -1,10 +1,10 @@
 package com.lattice.features.settings
 
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlin.time.Instant
 
 /** In-memory [AutoBackupSettings]. [simulateLost] does what the worker does when the folder is gone. */
 class FakeAutoBackupSettings : AutoBackupSettings {
@@ -34,15 +34,30 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     override val lastFailure: Flow<Instant?> get() = read(failure)
 
     override suspend fun setFolder(uri: String?) {
-        failNextSet?.let { failNextSet = null; throw it }
+        failNextSet?.let {
+            failNextSet = null
+            throw it
+        }
         setCalls += uri
         folder.value = uri
         lost.value = false
     }
 
-    fun simulateLost() { folder.value = null; lost.value = true }
-    fun simulateLeftOut(count: Int) { leftOut.value = count }
-    fun simulateBackup(at: Instant) { last.value = at }
-    fun simulateFolder(uri: String, setAtTime: Instant) { folder.value = uri; setAt.value = setAtTime }
-    fun simulateFailure(at: Instant) { failure.value = at }
+    fun simulateLost() {
+        folder.value = null
+        lost.value = true
+    }
+    fun simulateLeftOut(count: Int) {
+        leftOut.value = count
+    }
+    fun simulateBackup(at: Instant) {
+        last.value = at
+    }
+    fun simulateFolder(uri: String, setAtTime: Instant) {
+        folder.value = uri
+        setAt.value = setAtTime
+    }
+    fun simulateFailure(at: Instant) {
+        failure.value = at
+    }
 }

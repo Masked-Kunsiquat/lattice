@@ -1,16 +1,15 @@
 package com.lattice.features.settings.home
 
-import kotlinx.coroutines.awaitCancellation
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.TrackerRepository
-import com.lattice.core.data.settings.ReminderSettings
-import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.settings.AppearanceSettings
+import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.testing.InMemoryAppearanceSettings
 import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.testing.InMemorySuggestionSettings
@@ -20,10 +19,18 @@ import com.lattice.features.settings.BackupSummary
 import com.lattice.features.settings.FakeAutoBackupSettings
 import com.lattice.features.settings.MovableClock
 import com.lattice.features.settings.TestViewModels
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -34,13 +41,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Instant
 
 /** The Settings home's live subtitles (#168): each part on its own, read again on resume. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -222,7 +222,11 @@ class SettingsHomeViewModelTest {
     }
 
     @Test fun theVersionComesFromAppInfo() {
-        val bound = vm(appInfo = object : AppInfo { override val versionName = "0.4.0-test" })
+        val bound = vm(
+            appInfo = object : AppInfo {
+                override val versionName = "0.4.0-test"
+            },
+        )
         assertEquals("0.4.0-test", bound.state.value.version)
         assertNull(vm(appInfo = null).state.value.version)
     }

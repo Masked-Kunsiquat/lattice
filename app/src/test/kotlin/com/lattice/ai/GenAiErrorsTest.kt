@@ -1,10 +1,10 @@
 // Copied from hangr (closet/app-android/platform/gms/src/test/kotlin/com/closet/platform/gms/GenAiErrorsTest.kt) on 2026-12-04; merge into a shared core/ai in Phase 5.
 package com.lattice.ai
 
-import com.lattice.core.ai.OnDeviceAiException
-import com.lattice.core.ai.OnDeviceAiException.Reason
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.GenAiException.ErrorCode
+import com.lattice.core.ai.OnDeviceAiException
+import com.lattice.core.ai.OnDeviceAiException.Reason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame

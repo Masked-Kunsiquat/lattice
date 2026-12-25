@@ -7,6 +7,13 @@ import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,13 +25,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackerBoardViewModelTest {
@@ -90,7 +90,10 @@ class TrackerBoardViewModelTest {
         vm.edit(sleep, label = "Rest", emoji = "🛌", kind = TrackerKind.COUNT, unit = null, onBoard = false)
         val t = await { trackers.all().first { all -> all.single { it.id == sleep }.label == "Rest" } }.single { it.id == sleep }
         assertEquals("sleep", t.tag)
-        assertEquals("🛌", t.emoji); assertEquals(TrackerKind.COUNT, t.kind); assertNull(t.unit); assertFalse(t.onBoard)
+        assertEquals("🛌", t.emoji)
+        assertEquals(TrackerKind.COUNT, t.kind)
+        assertNull(t.unit)
+        assertFalse(t.onBoard)
         assertFalse(await { trackers.board().first() }.any { it.id == sleep })
     }
 

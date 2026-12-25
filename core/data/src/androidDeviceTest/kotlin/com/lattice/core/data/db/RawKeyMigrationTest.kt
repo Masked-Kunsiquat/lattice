@@ -3,10 +3,6 @@ package com.lattice.core.data.db
 import android.content.Context
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
-import net.zetetic.database.sqlcipher.SQLiteDatabase
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import java.io.File
 import java.security.SecureRandom
 import kotlin.test.assertContentEquals
@@ -14,6 +10,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
 
 class RawKeyMigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -184,7 +184,12 @@ class RawKeyMigrationTest {
         file.setReadable(false, false)
         try {
             val e = assertFailsWith<Exception> { RawKeyMigration.ensure(file, key) }
-            assertFalse(generateSequence<Throwable>(e) { it.cause }.any { it.message?.contains("file is not a database", ignoreCase = true) == true }, e.toString())
+            assertFalse(
+                generateSequence<Throwable>(e) {
+                    it.cause
+                }.any { it.message?.contains("file is not a database", ignoreCase = true) == true },
+                e.toString(),
+            )
         } finally {
             file.setReadable(true, false)
         }

@@ -1,13 +1,13 @@
 package com.lattice.core.data.photos
 
 import com.lattice.core.data.time.AppClock
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Moves an import's staged photo folder into place, and finishes or undoes a move that a crash
@@ -251,6 +251,7 @@ class PhotoSwap internal constructor(
             if (!dir.isDirectory) continue
             when {
                 dir.name.endsWith(DISCARD) -> if (!dir.deleteRecursively()) throw IOException("Could not delete a folder")
+
                 isStagingName(dir.name) -> {
                     // Adopt only what a commit marked and wrote completely, and the rows name.
                     val names = stagedNames(dir)

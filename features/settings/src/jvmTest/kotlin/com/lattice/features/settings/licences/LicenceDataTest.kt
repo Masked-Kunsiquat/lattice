@@ -19,7 +19,10 @@ class LicenceDataTest {
 
     @Test fun termsWithoutTextKeepTheirLinkAndOrder() {
         val alpha = libraries.single { it.id == "a:alpha" }
-        assertEquals(listOf(LicenceText("Some Terms", "https://terms.example", null), LicenceText("Apache 2.0", "https://apache.example", "APACHE TEXT")), alpha.licences)
+        assertEquals(
+            listOf(LicenceText("Some Terms", "https://terms.example", null), LicenceText("Apache 2.0", "https://apache.example", "APACHE TEXT")),
+            alpha.licences,
+        )
     }
 
     @Test fun aLicenceWithNoEntryShowsItsId() {

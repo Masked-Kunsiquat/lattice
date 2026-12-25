@@ -14,6 +14,15 @@ import com.lattice.core.data.util.DataResult
 import com.lattice.features.people.TestViewModels
 import com.lattice.features.people.english
 import java.io.IOException
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,15 +34,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PersonPhotoViewModelTest {
@@ -126,10 +126,12 @@ class PersonPhotoViewModelTest {
     /** A blocking read that fails only after Back must not close the crop of the next pick. */
     @Test fun aReadThatFailsAfterBackSaysNothing() {
         val fail = CompletableDeferred<Unit>()
-        vm.onPicked(listOf({
-            withContext(NonCancellable) { fail.await() }
-            throw IOException("late")
-        }))
+        vm.onPicked(
+            listOf({
+                withContext(NonCancellable) { fail.await() }
+                throw IOException("late")
+            }),
+        )
         assertEquals(Stage.Reading, vm.state.value.stage)
         vm.cancel()
         vm.onPicked(pick())

@@ -3,12 +3,12 @@ package com.lattice.core.data.backup
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 /** The photo-free commit check against the real [BackupRepository] (built-ins restored by replaceAll). */
 class ImportAppliedTest {

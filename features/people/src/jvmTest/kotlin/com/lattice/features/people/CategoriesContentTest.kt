@@ -49,14 +49,30 @@ private class RecordingCategories(
 ) : CategoriesActions {
     val calls = mutableListOf<String>()
     val parked = mutableListOf<() -> Unit>()
-    private fun finish(onDone: () -> Unit) { if (parkSaves) parked += onDone else onDone() }
-    override fun add(name: String, onDone: () -> Unit) { calls += "add($name)"; finish(onDone) }
-    override fun rename(id: Long, name: String, onDone: () -> Unit) { calls += "rename($id,$name)"; finish(onDone) }
-    override fun setHidden(id: Long, hidden: Boolean) { calls += "setHidden($id,$hidden)" }
+    private fun finish(onDone: () -> Unit) {
+        if (parkSaves) parked += onDone else onDone()
+    }
+    override fun add(name: String, onDone: () -> Unit) {
+        calls += "add($name)"
+        finish(onDone)
+    }
+    override fun rename(id: Long, name: String, onDone: () -> Unit) {
+        calls += "rename($id,$name)"
+        finish(onDone)
+    }
+    override fun setHidden(id: Long, hidden: Boolean) {
+        calls += "setHidden($id,$hidden)"
+    }
+
     /** Each move's failure callback, for a test to fail it. */
     val moveFailures = mutableListOf<() -> Unit>()
-    override fun move(id: Long, toIndex: Int, onFailed: () -> Unit) { calls += "move($id,$toIndex)"; moveFailures += onFailed }
-    override fun delete(id: Long) { calls += "delete($id)" }
+    override fun move(id: Long, toIndex: Int, onFailed: () -> Unit) {
+        calls += "move($id,$toIndex)"
+        moveFailures += onFailed
+    }
+    override fun delete(id: Long) {
+        calls += "delete($id)"
+    }
     override suspend fun detailCount(id: Long): DataResult<Int> =
         if (id in failingCounts) DataResult.Error(IllegalStateException("boom")) else DataResult.Success(counts[id] ?: 0)
 }

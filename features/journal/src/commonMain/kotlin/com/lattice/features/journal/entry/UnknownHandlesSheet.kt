@@ -58,7 +58,10 @@ internal fun UnknownHandlesSheet(
     ) {
         Column(
             // Scrolls, so many handles with the keyboard up never push the buttons off screen.
-            modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen).padding(bottom = Spacing.screen + Spacing.item),
+            modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen).padding(
+                bottom =
+                    Spacing.screen + Spacing.item,
+            ),
             verticalArrangement = Arrangement.spacedBy(Spacing.screen),
         ) {
             Text(stringResource(Res.string.add_people_title), style = MaterialTheme.typography.titleLarge)

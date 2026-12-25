@@ -6,10 +6,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import com.lattice.core.ui.photos.PhotoPicker
 import com.lattice.core.ui.photos.PickedPhotoInbox
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** One byte past the photo store's 50 MB cap: enough for the store to refuse an oversize photo without reading all of it. */
 private const val READ_LIMIT = 50L * 1024 * 1024 + 1

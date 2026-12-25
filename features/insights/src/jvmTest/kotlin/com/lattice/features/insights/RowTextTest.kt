@@ -8,17 +8,18 @@ import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 
 class RowTextTest {
     private val from = LocalDate(2026, 1, 1)
     private val to = LocalDate(2026, 12, 17)
     private val exercise = TrackerEntity(id = 3, tag = "exercise", label = "exercise", emoji = "🏃", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 0)
-    private val sleep = TrackerEntity(id = 4, tag = "sleep", label = "sleep", emoji = "😴", kind = TrackerKind.VALUE, unit = "h", onBoard = true, boardOrder = 1)
+    private val sleep =
+        TrackerEntity(id = 4, tag = "sleep", label = "sleep", emoji = "😴", kind = TrackerKind.VALUE, unit = "h", onBoard = true, boardOrder = 1)
 
     private fun row(subject: RowSubject) = InsightRow(subject, withDays = 118, withoutDays = 232, estimate = 0.6, low = 0.3, high = 0.9)
 

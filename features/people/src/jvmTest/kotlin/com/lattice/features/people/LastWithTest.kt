@@ -2,11 +2,11 @@ package com.lattice.features.people
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class LastWithTest {
@@ -23,7 +23,10 @@ class LastWithTest {
         }
         waitForIdle()
         assertEquals(
-            listOf("Today", "Yesterday", "3 days ago", "13 days ago", "2 weeks ago", "8 weeks ago", "2 months ago", "12 months ago", "Dec 4, 2025", "Never", "Today"),
+            listOf(
+                "Today", "Yesterday", "3 days ago", "13 days ago", "2 weeks ago", "8 weeks ago",
+                "2 months ago", "12 months ago", "Dec 4, 2025", "Never", "Today",
+            ),
             shown,
         )
     }

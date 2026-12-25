@@ -69,27 +69,18 @@ import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.trackerTileDetail
 import com.lattice.core.ui.components.trackerTileLabel
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.photos.LocalPhotoPicker
+import com.lattice.core.ui.photos.ReceivePickedPhotos
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.moment.MomentOverlay
-import com.lattice.core.ui.photos.LocalPhotoPicker
-import com.lattice.features.journal.photos.PhotoRow
-import com.lattice.core.ui.photos.ReceivePickedPhotos
-import org.koin.compose.viewmodel.koinViewModel
-import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.checkin_close
-import com.lattice.features.journal.resources.cant_be_undone
-import com.lattice.features.journal.resources.delete
-import com.lattice.features.journal.resources.delete_check_in_title
-import com.lattice.features.journal.resources.discard
-import com.lattice.features.journal.resources.discard_text
-import com.lattice.features.journal.resources.discard_title
-import com.lattice.features.journal.resources.keep_editing
 import com.lattice.features.journal.entry.EntryFormHeader
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
+import com.lattice.features.journal.moment.MomentOverlay
+import com.lattice.features.journal.photos.PhotoRow
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.cant_be_undone
+import com.lattice.features.journal.resources.checkin_close
 import com.lattice.features.journal.resources.checkin_discard
 import com.lattice.features.journal.resources.checkin_discard_text
 import com.lattice.features.journal.resources.checkin_discard_title
@@ -106,16 +97,25 @@ import com.lattice.features.journal.resources.contact_call
 import com.lattice.features.journal.resources.contact_in_person
 import com.lattice.features.journal.resources.contact_messages
 import com.lattice.features.journal.resources.contact_mode_description
+import com.lattice.features.journal.resources.delete
+import com.lattice.features.journal.resources.delete_check_in_title
+import com.lattice.features.journal.resources.discard
+import com.lattice.features.journal.resources.discard_text
+import com.lattice.features.journal.resources.discard_title
 import com.lattice.features.journal.resources.energy_high
 import com.lattice.features.journal.resources.energy_low
 import com.lattice.features.journal.resources.energy_ok
+import com.lattice.features.journal.resources.keep_editing
 import com.lattice.features.journal.resources.note
 import com.lattice.features.journal.resources.save
 import com.lattice.features.journal.resources.timeline_how_are_you
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The check-in screen. A face from the timeline or shortcut opens the full form immediately; a
@@ -271,9 +271,12 @@ internal fun CheckInContent(
             targetState = state.face != null || state.editing,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             transitionSpec = {
-                if (reduced) EnterTransition.None togetherWith ExitTransition.None
-                else (fadeIn() + slideInVertically { it / 12 }) togetherWith
-                    (fadeOut() + slideOutVertically { -it / 12 })
+                if (reduced) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    (fadeIn() + slideInVertically { it / 12 }) togetherWith
+                        (fadeOut() + slideOutVertically { -it / 12 })
+                }
             },
             label = "check-in-mood-step",
         ) { hasFace ->
@@ -331,7 +334,10 @@ internal fun CheckInContent(
                 text = stringResource(Res.string.discard_text),
                 confirmText = stringResource(Res.string.discard),
                 dismissText = stringResource(Res.string.keep_editing),
-                onConfirm = { showDiscard = false; onClose() },
+                onConfirm = {
+                    showDiscard = false
+                    onClose()
+                },
                 onDismiss = { showDiscard = false },
             )
         } else {
@@ -340,7 +346,10 @@ internal fun CheckInContent(
                 text = stringResource(Res.string.checkin_discard_text),
                 confirmText = stringResource(Res.string.checkin_discard),
                 dismissText = stringResource(Res.string.checkin_keep_editing),
-                onConfirm = { showDiscard = false; onClose() },
+                onConfirm = {
+                    showDiscard = false
+                    onClose()
+                },
                 onDismiss = { showDiscard = false },
             )
         }
@@ -351,11 +360,13 @@ internal fun CheckInContent(
             title = stringResource(Res.string.delete_check_in_title),
             text = stringResource(Res.string.cant_be_undone),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { confirmDelete = false; onDelete() },
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
             onDismiss = { confirmDelete = false },
         )
     }
-
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -431,7 +442,9 @@ private fun CheckInForm(
                                     onClick = {
                                         if (tracker.kind == TrackerKind.VALUE) {
                                             onValueTrackerOpen(if (valueTrackerOpen == tracker.id) null else tracker.id)
-                                        } else onTapTracker(tracker.id)
+                                        } else {
+                                            onTapTracker(tracker.id)
+                                        }
                                     },
                                     // A long press drops this check-in's tap, as before the redesign.
                                     onLongClick = {
@@ -549,7 +562,12 @@ internal fun EarlierTracker.describe(): String = buildString {
     append(emoji).append(' ').append(label)
     when (kind) {
         TrackerKind.COUNT -> amount?.let { append(" ×").append(formatValue(it)) }
-        TrackerKind.VALUE -> amount?.let { append(' ').append(formatValue(it)); unit?.let { u -> append(' ').append(u) } }
+
+        TrackerKind.VALUE -> amount?.let {
+            append(' ').append(formatValue(it))
+            unit?.let { u -> append(' ').append(u) }
+        }
+
         TrackerKind.TOGGLE -> Unit
     }
 }

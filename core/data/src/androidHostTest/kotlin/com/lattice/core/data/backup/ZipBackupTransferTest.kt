@@ -61,6 +61,7 @@ class ZipBackupTransferTest {
 
     /** When true, moving a folder onto `photos/` fails (a rename the file system refuses). */
     private var blockPhotosMove = false
+
     /** Far after every file these tests write: no file counts as recently added (see PhotoSwapTest for that rule). */
     private val swapClock = FixedAppClock(Instant.parse("2100-01-01T00:00:00Z"))
     private val swap = PhotoSwap(root, swapClock, { rows.photoFileNames() }) { from, to ->
@@ -80,7 +81,10 @@ class ZipBackupTransferTest {
         renewKeyIfUnusable = { renewCalls++ },
         swap = swap,
         clock = clock,
-        awaitReady = { readyCalls++; readyHook() },
+        awaitReady = {
+            readyCalls++
+            readyHook()
+        },
         zipCap = zipCap,
         jsonCap = jsonCap,
         imageCap = imageCap,
@@ -326,7 +330,16 @@ class ZipBackupTransferTest {
         // Also when the other image comes before backup.json in the archive.
         assertRefused(transfer().prepareImport(source(zip("photos/$A.jpg" to image(A), "backup.json" to json(doc)))))
         // And a person's image the processor refuses.
-        assertRefused(transfer().prepareImport(source(zip("backup.json" to json(document(emptyList(), listOf(personRow(1, B)))), "photos/$B.jpg" to byteArrayOf()))))
+        assertRefused(
+            transfer().prepareImport(
+                source(
+                    zip(
+                        "backup.json" to json(document(emptyList(), listOf(personRow(1, B)))),
+                        "photos/$B.jpg" to byteArrayOf(),
+                    ),
+                ),
+            ),
+        )
     }
 
     @Test
@@ -366,7 +379,10 @@ class ZipBackupTransferTest {
         // Prepare is held at the gate: nothing is staged yet.
         var reached = kotlinx.coroutines.CompletableDeferred<Unit>()
         var gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        readyHook = { reached.complete(Unit); gate.await() }
+        readyHook = {
+            reached.complete(Unit)
+            gate.await()
+        }
         val preparing = async(kotlinx.coroutines.Dispatchers.Default) { t.prepareImport(source(bytes)) }
         reached.await()
         assertNoStaging()
@@ -425,7 +441,16 @@ class ZipBackupTransferTest {
         // Code scanning alert #1: a skipped entry was inflated in full by the next nextEntry, with
         // no cap: it is now read with the image cap, and over it the import is refused.
         val cap = image(A).size.toLong()
-        assertRefused(transfer(imageCap = cap).prepareImport(source(zip("backup.json" to json(document(emptyList())), "photos/$C.jpg" to ByteArray(cap.toInt() + 1)))))
+        assertRefused(
+            transfer(imageCap = cap).prepareImport(
+                source(
+                    zip(
+                        "backup.json" to json(document(emptyList())),
+                        "photos/$C.jpg" to ByteArray(cap.toInt() + 1),
+                    ),
+                ),
+            ),
+        )
     }
 
     @Test

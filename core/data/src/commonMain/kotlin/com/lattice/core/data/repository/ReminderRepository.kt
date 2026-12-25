@@ -14,6 +14,7 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -23,7 +24,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 data class StayInTouchView(val everyWeeks: Int, val lastWith: LocalDate?, val dueOn: LocalDate, val due: Boolean)
 
@@ -52,17 +52,20 @@ class ReminderRepository(
     fun datedToday(): Flow<DatedPlan> = combine(dao.dateRows(), dao.ideas(), dao.touchRows(), dao.snoozes()) { dates, ideas, touches, snoozes ->
         val ideasByPerson = ideas.groupBy({ it.personId }, { it.text })
         val day = clock.today()
-        DatedPlan(day, planToday(
-            today = day,
-            dates = dates.map {
-                DateInput(
-                    it.dateId, it.personId, it.name, it.label, it.month, it.day, it.year, it.repeatsYearly,
-                    it.headsUpDays, ideasByPerson[it.personId].orEmpty(),
-                )
-            },
-            touches = touches.map { it.toInput(clock.timeZone()) },
-            snoozes = snoozes.associate { it.itemKey to LocalDate.parse(it.until) },
-        ))
+        DatedPlan(
+            day,
+            planToday(
+                today = day,
+                dates = dates.map {
+                    DateInput(
+                        it.dateId, it.personId, it.name, it.label, it.month, it.day, it.year, it.repeatsYearly,
+                        it.headsUpDays, ideasByPerson[it.personId].orEmpty(),
+                    )
+                },
+                touches = touches.map { it.toInput(clock.timeZone()) },
+                snoozes = snoozes.associate { it.itemKey to LocalDate.parse(it.until) },
+            ),
+        )
     }
 
     suspend fun planNow(): DataResult<TodayPlan> = dataCall { today().first() }

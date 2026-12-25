@@ -4,14 +4,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalTestApi::class)
 class PhotoRecoveryNoticeTest {
@@ -27,7 +27,10 @@ class PhotoRecoveryNoticeTest {
 
     @Test fun aPendingRecoveryIsShownOnceAndThenDismissed() = runTest {
         var asks = 0
-        val notice = PhotoRecoveryNotice { asks++; true }
+        val notice = PhotoRecoveryNotice {
+            asks++
+            true
+        }
         assertFalse(notice.visible.value)
         notice.check()
         assertTrue(notice.visible.value)
@@ -54,7 +57,10 @@ class PhotoRecoveryNoticeTest {
     @Test fun aCheckCancelledBeforeItAnsweredIsAskedAgain() = runTest {
         val gate = CompletableDeferred<Boolean>()
         var asks = 0
-        val notice = PhotoRecoveryNotice { asks++; gate.await() }
+        val notice = PhotoRecoveryNotice {
+            asks++
+            gate.await()
+        }
         val first = launch(start = CoroutineStart.UNDISPATCHED) { notice.check() }
         first.cancel()
         gate.complete(true)

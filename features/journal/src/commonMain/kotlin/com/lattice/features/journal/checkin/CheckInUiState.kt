@@ -2,13 +2,13 @@ package com.lattice.features.journal.checkin
 
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
-import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
-import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 
 /**
  * One tracker tile (the board's, then an edit's off-board ones) with its current tap state. [count] is meaningful for COUNT,

@@ -12,8 +12,6 @@ import com.lattice.core.data.repository.NOON
 import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -23,6 +21,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 class BackupCodecTest {
     private lateinit var f: RepoFixture
@@ -321,7 +321,21 @@ class BackupCodecTest {
         }
         val sam = doc.personHandles.first()
         assertFailsWith<BackupFormatException> {
-            BackupCodec.decode(BackupCodec.encode(doc.copy(personHandles = doc.personHandles.map { if (it.handle == sam.handle) it.copy(handle = "sam smith") else it })))
+            BackupCodec.decode(
+                BackupCodec.encode(
+                    doc.copy(
+                        personHandles = doc.personHandles.map {
+                            if (it.handle ==
+                                sam.handle
+                            ) {
+                                it.copy(handle = "sam smith")
+                            } else {
+                                it
+                            }
+                        },
+                    ),
+                ),
+            )
         }
     }
 

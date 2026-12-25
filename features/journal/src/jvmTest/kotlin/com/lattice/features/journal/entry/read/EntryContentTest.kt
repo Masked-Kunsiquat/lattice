@@ -1,46 +1,46 @@
 package com.lattice.features.journal.entry.read
 
-import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
-import com.lattice.core.data.model.TrackerUse
-import com.lattice.core.ui.text.loggedWhen
-import kotlinx.datetime.LocalDateTime
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.model.TrackerUse
+import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.text.loggedWhen
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalTestApi::class)
 class EntryContentTest {
@@ -89,7 +89,11 @@ class EntryContentTest {
                     onBack = {},
                     onEdit = { r.edits += Unit },
                     onOpenPerson = { r.people += it },
-                    onSaveTo = { sentence, person, target, text, done -> r.sentences += sentence; r.saves += Triple(person, target, text); done(saveSucceeds) },
+                    onSaveTo = { sentence, person, target, text, done ->
+                        r.sentences += sentence
+                        r.saves += Triple(person, target, text)
+                        done(saveSucceeds)
+                    },
                     onFindDetails = {},
                     onMessageShown = {},
                 )
@@ -145,7 +149,8 @@ class EntryContentTest {
         var state by mutableStateOf(entryOf(mood = Mood(-0.5, -1.0)))
         setContent {
             LatticeTheme {
-                EntryContent(state = state, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
+                EntryContent(state = state, onBack = {
+                }, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
             }
         }
         onNodeWithText("Bad · Low energy").assertExists()
@@ -165,7 +170,8 @@ class EntryContentTest {
         setContent {
             expected = loggedWhen(LocalDateTime(2026, 12, 4, 9, 5), LocalDate(2026, 12, 22))
             LatticeTheme {
-                EntryContent(state = state, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
+                EntryContent(state = state, onBack = {
+                }, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> }, onFindDetails = {}, onMessageShown = {})
             }
         }
         onNodeWithText(expected).assertExists()
@@ -226,8 +232,13 @@ class EntryContentTest {
         setContent {
             LatticeTheme {
                 EntryContent(
-                    state = s, onBack = {}, onEdit = {}, onOpenPerson = {}, onSaveTo = { _, _, _, _, _ -> },
-                    onFindDetails = { taps++ }, onMessageShown = {},
+                    state = s,
+                    onBack = {},
+                    onEdit = {},
+                    onOpenPerson = {},
+                    onSaveTo = { _, _, _, _, _ -> },
+                    onFindDetails = { taps++ },
+                    onMessageShown = {},
                 )
             }
         }
@@ -340,9 +351,13 @@ class EntryContentTest {
         setContent {
             LatticeTheme {
                 EntryContent(
-                    state = state, onBack = {}, onEdit = {}, onOpenPerson = {},
+                    state = state,
+                    onBack = {},
+                    onEdit = {},
+                    onOpenPerson = {},
                     onSaveTo = { _, _, _, _, done -> finish = done },
-                    onFindDetails = {}, onMessageShown = {},
+                    onFindDetails = {},
+                    onMessageShown = {},
                 )
             }
         }

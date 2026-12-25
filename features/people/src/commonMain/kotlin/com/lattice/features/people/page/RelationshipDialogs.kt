@@ -38,9 +38,9 @@ import com.lattice.features.people.resources.link_edit
 import com.lattice.features.people.resources.link_is
 import com.lattice.features.people.resources.link_nobody
 import com.lattice.features.people.resources.link_title
-import org.jetbrains.compose.resources.stringResource
 import com.lattice.features.people.resources.manage_labels
 import com.lattice.features.people.resources.save
+import org.jetbrains.compose.resources.stringResource
 
 /** A multi-select of every label; "Manage labels" leaves for the labels screen. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -76,7 +76,9 @@ internal fun LabelsDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(selected) }, enabled = !saving, modifier = Modifier.testTag("labels-save")) { Text(stringResource(Res.string.save)) } },
+        confirmButton = {
+            TextButton(onClick = { onSave(selected) }, enabled = !saving, modifier = Modifier.testTag("labels-save")) { Text(stringResource(Res.string.save)) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
@@ -140,7 +142,10 @@ internal fun LinkDialog(
                     LINK_SUGGESTIONS.forEach { (o, p) ->
                         SuggestionChip(
                             enabled = !saving,
-                            onClick = { otherIs = o; personIs = p },
+                            onClick = {
+                                otherIs = o
+                                personIs = p
+                            },
                             label = { Text("$o / $p") },
                             modifier = Modifier.testTag("link-suggestion-$o-$p"),
                         )
@@ -166,7 +171,9 @@ internal fun LinkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(otherId, otherIs, personIs) }, enabled = !saving, modifier = Modifier.testTag("link-save")) { Text(stringResource(Res.string.save)) }
+            TextButton(onClick = {
+                onSave(otherId, otherIs, personIs)
+            }, enabled = !saving, modifier = Modifier.testTag("link-save")) { Text(stringResource(Res.string.save)) }
         },
         dismissButton = {
             Row { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }

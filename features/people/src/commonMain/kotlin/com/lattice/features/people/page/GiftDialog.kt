@@ -27,7 +27,6 @@ import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.model.Gift
 import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.features.people.label
-import kotlinx.datetime.LocalDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.cancel
 import com.lattice.features.people.resources.date_optional_hint
@@ -44,6 +43,7 @@ import com.lattice.features.people.resources.gift_given_before
 import com.lattice.features.people.resources.gift_given_on
 import com.lattice.features.people.resources.gift_occasion
 import com.lattice.features.people.resources.save
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 private val OCCASIONS = listOf("Birthday", "Anniversary", "Christmas", "Just because")
@@ -83,8 +83,16 @@ internal fun GiftDialog(
 
     fun pickStatus(next: GiftStatus) {
         when (next) {
-            GiftStatus.IDEA -> { bought = ""; given = "" }
-            GiftStatus.BOUGHT -> { if (bought.isBlank()) bought = today.toString(); given = "" }
+            GiftStatus.IDEA -> {
+                bought = ""
+                given = ""
+            }
+
+            GiftStatus.BOUGHT -> {
+                if (bought.isBlank()) bought = today.toString()
+                given = ""
+            }
+
             GiftStatus.GIVEN -> if (given.isBlank()) given = today.toString()
         }
         status = next
@@ -95,7 +103,10 @@ internal fun GiftDialog(
             title = stringResource(Res.string.gift_delete_title),
             text = stringResource(Res.string.gift_delete_text, initial?.text.orEmpty()),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { confirming = false; onDelete() },
+            onConfirm = {
+                confirming = false
+                onDelete()
+            },
             onDismiss = { confirming = false },
         )
         return
@@ -141,10 +152,16 @@ internal fun GiftDialog(
                         }
                     }
                     if (status != GiftStatus.IDEA) {
-                        DateField(stringResource(Res.string.gift_bought_on), bought, "gift-bought", saving) { bought = it; dateError = null }
+                        DateField(stringResource(Res.string.gift_bought_on), bought, "gift-bought", saving) {
+                            bought = it
+                            dateError = null
+                        }
                     }
                     if (status == GiftStatus.GIVEN) {
-                        DateField(stringResource(Res.string.gift_given_on), given, "gift-given", saving) { given = it; dateError = null }
+                        DateField(stringResource(Res.string.gift_given_on), given, "gift-given", saving) {
+                            given = it
+                            dateError = null
+                        }
                     }
                 }
                 (dateError ?: error)?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -164,7 +181,9 @@ internal fun GiftDialog(
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, enabled = !saving, modifier = Modifier.testTag("gift-delete")) { Text(stringResource(Res.string.delete)) }
+                    TextButton(onClick = {
+                        confirming = true
+                    }, enabled = !saving, modifier = Modifier.testTag("gift-delete")) { Text(stringResource(Res.string.delete)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }

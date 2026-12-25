@@ -7,7 +7,24 @@ import com.lattice.core.data.daylio.ActivityRow
 import com.lattice.core.data.daylio.CreateFile
 import com.lattice.core.data.daylio.DaylioBackup
 import com.lattice.core.data.daylio.DaylioFormatException
+import com.lattice.core.data.daylio.DaylioImportReport
+import com.lattice.core.data.daylio.DaylioImporter
 import com.lattice.core.data.daylio.DaylioProblem
+import com.lattice.core.data.daylio.DaylioSummary
+import com.lattice.core.data.daylio.DaylioTagGroup
+import com.lattice.core.data.daylio.OpenFile
+import com.lattice.core.data.daylio.ZipWalker
+import com.lattice.core.data.daylio.defaultRows
+import com.lattice.core.data.daylio.otherAttachmentCount
+import com.lattice.core.data.daylio.readDaylio
+import com.lattice.core.data.daylio.saveOtherAttachments
+import com.lattice.core.data.daylio.sleepHours
+import com.lattice.core.data.daylio.sleepTracker
+import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.db.entities.TrackerEntity
+import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
@@ -27,31 +44,14 @@ import com.lattice.features.settings.resources.daylio_other_attachments
 import com.lattice.features.settings.resources.daylio_photos
 import com.lattice.features.settings.resources.daylio_read_failed
 import com.lattice.features.settings.text.text
-import com.lattice.core.data.daylio.DaylioImportReport
-import com.lattice.core.data.daylio.DaylioImporter
-import com.lattice.core.data.daylio.DaylioSummary
-import com.lattice.core.data.daylio.DaylioTagGroup
-import com.lattice.core.data.daylio.OpenFile
-import com.lattice.core.data.daylio.ZipWalker
-import com.lattice.core.data.daylio.defaultRows
-import com.lattice.core.data.daylio.otherAttachmentCount
-import com.lattice.core.data.daylio.readDaylio
-import com.lattice.core.data.daylio.saveOtherAttachments
-import com.lattice.core.data.daylio.sleepHours
-import com.lattice.core.data.daylio.sleepTracker
-import com.lattice.core.data.db.entities.TrackerEntity
-import com.lattice.core.data.db.TrackerKind
-import com.lattice.core.data.repository.TrackerRepository
-import com.lattice.core.data.util.AppError
-import com.lattice.core.data.util.DataResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The Daylio import screen's steps. */
 sealed interface DaylioImportState {
@@ -192,7 +192,9 @@ class DaylioImportViewModel(
                                 .sortedBy { it.archived },
                         )
                     }
+
                     is DataResult.Error -> refused(read, open, summary.throwable)
+
                     DataResult.Loading -> error("summarize returned Loading")
                 }
             } catch (e: CancellationException) {
@@ -264,7 +266,9 @@ class DaylioImportViewModel(
                     } else {
                         DaylioImportState.Done(result.data)
                     }
+
                 is DataResult.Error -> importFailed(mapping, result.throwable)
+
                 DataResult.Loading -> error("import returned Loading")
             }
         }
@@ -280,8 +284,10 @@ class DaylioImportViewModel(
         viewModelScope.launch {
             val message = when (val saved = saveOtherAttachments(backup, open, zip, create)) {
                 is DataResult.Success -> uiText(Res.string.daylio_attachments_saved, uiPlural(Res.plurals.daylio_other_attachments, saved.data, saved.data))
+
                 // The import is already written: never reuse the import's "nothing was added" text here.
                 is DataResult.Error -> saved.throwable.attachmentsFailed()
+
                 DataResult.Loading -> null
             }
             _state.value = DaylioImportState.Done(current.report, message)
@@ -302,8 +308,13 @@ class DaylioImportViewModel(
         _state.value = current.copy(savingOthers = true, othersResult = null)
         viewModelScope.launch {
             val result = when (val saved = saveOtherAttachments(backup, open, zip, create, savedIn.getOrPut(folder) { mutableSetOf() })) {
-                is DataResult.Success -> OthersResult(uiText(Res.string.daylio_attachments_saved, uiPlural(Res.plurals.daylio_other_attachments, saved.data, saved.data)), saved = true)
+                is DataResult.Success -> OthersResult(
+                    uiText(Res.string.daylio_attachments_saved, uiPlural(Res.plurals.daylio_other_attachments, saved.data, saved.data)),
+                    saved = true,
+                )
+
                 is DataResult.Error -> OthersResult(saved.throwable.attachmentsFailed(), saved = false)
+
                 DataResult.Loading -> null
             }
             _state.value = current.copy(savingOthers = false, othersResult = result)

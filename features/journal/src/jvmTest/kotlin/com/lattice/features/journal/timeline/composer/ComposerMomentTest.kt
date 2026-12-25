@@ -19,9 +19,9 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.MomentLine
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDateTime
 
 /** The lighter save moment above the composer: a short true line, and the once-only reminder offer as a card (#129). */
 @OptIn(ExperimentalTestApi::class)
@@ -138,7 +138,10 @@ class ComposerMomentTest {
                 ComposerMoment(moment(null, true), null, onShown = { calls += "shown" }, onRemindMe = { calls += "remind" }, onNotNow = { calls += "not now" })
             }
         }
-        onNodeWithTag("moment-offer").performTouchInput { down(center); moveBy(Offset(width * 0.7f, 0f)) }
+        onNodeWithTag("moment-offer").performTouchInput {
+            down(center)
+            moveBy(Offset(width * 0.7f, 0f))
+        }
         mainClock.advanceTimeBy(1_000)
         assertEquals(emptyList(), calls)
         onNodeWithTag("moment-offer").assertExists()

@@ -33,11 +33,11 @@ fun signingProp(envKey: String, propKey: String): String? =
     System.getenv(envKey)?.takeIf { it.isNotBlank() }
         ?: keystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
 
-val signingStoreFile   = signingProp("KEYSTORE_FILE_PATH", "storeFile")
-val signingStorePass   = signingProp("KEYSTORE_PASSWORD",  "storePassword")
-val signingKeyAlias    = signingProp("KEY_ALIAS",          "keyAlias")
-val signingKeyPass     = signingProp("KEY_PASSWORD",       "keyPassword")
-val canSign            = listOf(signingStoreFile, signingStorePass, signingKeyAlias, signingKeyPass).all { it != null }
+val signingStoreFile = signingProp("KEYSTORE_FILE_PATH", "storeFile")
+val signingStorePass = signingProp("KEYSTORE_PASSWORD", "storePassword")
+val signingKeyAlias = signingProp("KEY_ALIAS", "keyAlias")
+val signingKeyPass = signingProp("KEY_PASSWORD", "keyPassword")
+val canSign = listOf(signingStoreFile, signingStorePass, signingKeyAlias, signingKeyPass).all { it != null }
 
 android {
     namespace = "com.lattice"
@@ -75,7 +75,7 @@ android {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
             if (canSign) {
                 signingConfig = signingConfigs.getByName("release")
@@ -95,7 +95,6 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
-
 }
 
 // Release APKs are also copied to build/outputs/lattice/lattice-<versionName>.apk (release.yml and

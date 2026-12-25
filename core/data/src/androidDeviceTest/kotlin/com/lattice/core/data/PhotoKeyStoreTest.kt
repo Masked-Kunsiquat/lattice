@@ -1,10 +1,10 @@
 package com.lattice.core.data
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import android.graphics.Bitmap
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.test.core.app.ApplicationProvider
 import com.lattice.core.data.backup.BackupCodec
 import com.lattice.core.data.backup.BackupDocument
 import com.lattice.core.data.backup.BackupRows
@@ -16,35 +16,35 @@ import com.lattice.core.data.backup.ZipBackupTransfer
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.WrappedKeyFile
 import com.lattice.core.data.photos.BitmapPhotoProcessor
+import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoFiles
+import com.lattice.core.data.photos.PhotoKeyLostException
+import com.lattice.core.data.photos.PhotoKeyStore
 import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import javax.crypto.KeyGenerator
-import kotlin.test.assertIs
-import kotlin.time.Instant
-import com.lattice.core.data.photos.PhotoCipher
-import com.lattice.core.data.photos.PhotoKeyLostException
-import com.lattice.core.data.photos.PhotoKeyStore
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import java.io.File
 import java.security.KeyStore
 import java.security.KeyStoreException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.crypto.KeyGenerator
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
 
 /** Uses a test-only alias and file; the app's real `photo.key`, `db.key` and `lattice.db` are untouched. */
 class PhotoKeyStoreTest {
@@ -351,7 +351,10 @@ class PhotoKeyStoreTest {
 
     @Test
     fun aRefusedAndADiscardedZipImportLeaveThePhotoKeyAlone() = runBlocking {
-        val root = File(context.cacheDir, "photo-key-import-test").apply { deleteRecursively(); mkdirs() }
+        val root = File(context.cacheDir, "photo-key-import-test").apply {
+            deleteRecursively()
+            mkdirs()
+        }
         try {
             val clock = FixedAppClock(Instant.parse("2026-12-09T12:00:00Z"))
             val keys = store()

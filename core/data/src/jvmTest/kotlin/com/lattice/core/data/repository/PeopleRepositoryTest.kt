@@ -1,17 +1,14 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.util.InputProblem
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
+import com.lattice.core.data.util.InputProblem
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -21,6 +18,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 class PeopleRepositoryTest {
 
@@ -76,7 +76,8 @@ class PeopleRepositoryTest {
         assertIs<DataResult.Success<Unit>>(people.delete(samId))
         val item = journal.item(id).first()!!
         assertEquals("@sam was here", item.text)
-        assertTrue(item.mentioned.isEmpty()); assertTrue(item.withPeople.isEmpty())
+        assertTrue(item.mentioned.isEmpty())
+        assertTrue(item.withPeople.isEmpty())
         assertNull(people.page(samId).first())
         assertEquals(setOf("sam"), journal.unknownHandles(item.text))
     }
@@ -124,7 +125,8 @@ class PeopleRepositoryTest {
         ok(journal.saveEntry(null, EntryDraft("@jo", null, NOON)))
         val joId = ok(people.create("Jo", "jo"))
         val page = people.page(joId).first()!!
-        assertTrue(page.withHistory.isEmpty()); assertNull(page.lastWith)
+        assertTrue(page.withHistory.isEmpty())
+        assertNull(page.lastWith)
         assertTrue(page.mentionedIn.single().withPeople.isEmpty())
     }
 

@@ -24,6 +24,7 @@ import com.lattice.core.data.db.entities.RelationshipLabelEntity
 import com.lattice.core.data.db.entities.StayInTouchEntity
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.db.entities.TrackerEventEntity
+import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
@@ -32,7 +33,6 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import kotlin.time.Instant
 
 /** The value of [BackupDocument.app] in every Lattice export. */
 const val BACKUP_APP = "lattice"

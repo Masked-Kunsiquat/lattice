@@ -32,12 +32,12 @@ import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.components.StatusLine
 import com.lattice.core.ui.components.SubPageScaffold
-import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.settings.resources.suggestions_about
 import com.lattice.core.ui.text.resolve
 import com.lattice.core.ui.text.text
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.retry
+import com.lattice.features.settings.resources.suggestions_about
 import com.lattice.features.settings.resources.suggestions_load_error
 import com.lattice.features.settings.resources.suggestions_switch
 import com.lattice.features.settings.resources.suggestions_title

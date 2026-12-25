@@ -1,9 +1,5 @@
 package com.lattice.features.settings.daylio
 
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,8 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -141,10 +141,14 @@ class DaylioImportContentTest {
     }
 
     @Test fun theGroupCardHoldsItsRows() = runComposeUiTest {
-        show(mapping(rows = listOf(
-            ActivityRow(10, "park", 1, 4, false, ActivityChoice.Place, null),
-            ActivityRow(11, "bench", 1, 1, true, ActivityChoice.Skip, null),
-        )))
+        show(
+            mapping(
+                rows = listOf(
+                    ActivityRow(10, "park", 1, 4, false, ActivityChoice.Place, null),
+                    ActivityRow(11, "bench", 1, 1, true, ActivityChoice.Skip, null),
+                ),
+            ),
+        )
         onNodeWithText("1 entry · 2 photos").assertExists()
         onNodeWithText("Choose what each activity becomes. Places and contexts are added to the entry's note.").assertExists()
         onNode(hasText("Spots") and hasAnyAncestor(hasTestTag("daylio-group-1"))).assertExists()
@@ -249,7 +253,12 @@ class DaylioImportContentTest {
         val set = show(mapping())
         runOnIdle { back.backCompleted() }
         assertEquals(1, unhandledBacks)
-        for (state in listOf(DaylioImportState.Importing(0, 2), DaylioImportState.SavingAttachments, DaylioImportState.Attachments(report, 1), DaylioImportState.Done(report))) {
+        for (state in listOf(
+            DaylioImportState.Importing(0, 2),
+            DaylioImportState.SavingAttachments,
+            DaylioImportState.Attachments(report, 1),
+            DaylioImportState.Done(report),
+        )) {
             set(state)
             runOnIdle { back.backCompleted() }
             assertEquals(1, unhandledBacks, state.toString())
@@ -269,7 +278,16 @@ class DaylioImportContentTest {
     }
 
     @Test fun aLongActivityKeepsItsNameAndMenuWithLargeText() = runComposeUiTest {
-        val tracker = TrackerEntity(id = 5, tag = "walks", label = "Long walks along the river with friends", emoji = "🚶", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 0)
+        val tracker =
+            TrackerEntity(
+                id = 5,
+                tag = "walks",
+                label = "Long walks along the river with friends",
+                emoji = "🚶",
+                kind = TrackerKind.TOGGLE,
+                onBoard = true,
+                boardOrder = 0,
+            )
         show(
             mapping(
                 rows = listOf(ActivityRow(10, "A very long activity name from Daylio indeed", 1, 9, false, ActivityChoice.ExistingTracker(5), null)),

@@ -79,9 +79,15 @@ class CropStateTest {
     }
 
     @Test fun aPanMeansTheSameWhateverTheWindowSize() {
-        val a = CropState(400, 300).also { it.transform(2f, Offset.Zero, 300f); it.transform(1f, Offset(20f, 10f), 300f) }
+        val a = CropState(400, 300).also {
+            it.transform(2f, Offset.Zero, 300f)
+            it.transform(1f, Offset(20f, 10f), 300f)
+        }
         // Twice the window shows each photo px twice as big: twice the finger travel, the same move.
-        val b = CropState(400, 300).also { it.transform(2f, Offset.Zero, 600f); it.transform(1f, Offset(40f, 20f), 600f) }
+        val b = CropState(400, 300).also {
+            it.transform(2f, Offset.Zero, 600f)
+            it.transform(1f, Offset(40f, 20f), 600f)
+        }
         assertCrop(a.crop.left, a.crop.top, a.crop.side, b.crop)
     }
 

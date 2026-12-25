@@ -70,11 +70,14 @@ sealed interface TrackerTest {
     /** Logged at least once that day. */
     @Serializable
     data object Had : TrackerTest
+
     /** Not logged that day (a day with nothing logged counts). */
     @Serializable
     data object DidNotHave : TrackerTest
+
     @Serializable
     data class AtLeast(val n: Double) : TrackerTest
+
     /** Under [n]; a day with nothing logged does not count. */
     @Serializable
     data class Below(val n: Double) : TrackerTest
@@ -139,12 +142,14 @@ internal fun searchTerms(text: String): List<SearchTerm> {
         val c = text[i]
         when {
             c.isWhitespace() -> i++
+
             c == '"' -> {
                 val end = text.indexOf('"', i + 1).let { if (it < 0) text.length else it }
                 val phrase = text.substring(i + 1, end)
                 if (hasIndexWord(phrase)) terms += SearchTerm(clean(phrase), prefix = false)
                 i = end + 1
             }
+
             else -> {
                 var end = i
                 while (end < text.length && !text[end].isWhitespace()) end++
