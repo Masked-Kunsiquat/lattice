@@ -6,6 +6,7 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.inMemoryTestDb
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
@@ -37,6 +38,7 @@ class DataKoinModuleTest {
             assertNotNull(app.koin.get<JournalRepository>())
             assertNotNull(app.koin.get<PeopleRepository>())
             assertNotNull(app.koin.get<TrackerRepository>())
+            assertNotNull(app.koin.get<PersonPhotoRepository>())
             assertNotNull(app.koin.get<BackupRepository>())
             assertSame(app.koin.get<BackupRepository>(), app.koin.get<BackupRows>())
             assertNotNull(app.koin.get<PhotoStore>())

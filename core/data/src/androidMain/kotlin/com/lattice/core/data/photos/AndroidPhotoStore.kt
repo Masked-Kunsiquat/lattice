@@ -67,6 +67,13 @@ class AndroidPhotoStore(
             }
         }
 
+    // Cropping arrives in the next commit; until then a square is refused as a photo it cannot take.
+    override suspend fun preview(bytes: ByteArray): DataResult<PhotoPreview> =
+        DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD))
+
+    override suspend fun addSquare(bytes: ByteArray, crop: SquareCrop): DataResult<StoredPhoto> =
+        DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD))
+
     override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? =
         withContext(Dispatchers.IO) {
             // After an interrupted swap, photos/ may be missing until start-up recovery puts it back.

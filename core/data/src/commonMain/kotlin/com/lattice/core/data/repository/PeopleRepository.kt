@@ -13,6 +13,7 @@ import com.lattice.core.data.util.InputProblem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 
 /**
@@ -72,11 +73,20 @@ class PeopleRepository(
     }
 
     /**
-     * Deletes the person, their handles, contacts and mention rows. Entry text is untouched, so
-     * their `@handle` stays in it as an unknown handle.
+     * Deletes the person, their handles, contacts, mention rows and photo (row and file). Entry
+     * text is untouched, so their `@handle` stays in it as an unknown handle.
      */
     suspend fun delete(id: Long): DataResult<Unit> = dataCall {
-        if (dao.deletePerson(id) == 0) throw AppError.DatabaseError.NotFound()
+        // The photo's name is read in the same locked transaction as the delete; its file goes
+        // after the commit, and only if no row names it by then.
+        val names = journalPhotoLock.withLock {
+            db.writeTransaction {
+                val names = listOfNotNull(db.photoDao().personPhoto(id)?.fileName)
+                if (dao.deletePerson(id) == 0) throw AppError.DatabaseError.NotFound()
+                names
+            }
+        }
+        journal.deleteFilesQuietly(names)
     }
 
     /** The person's page, or null once they are deleted. */

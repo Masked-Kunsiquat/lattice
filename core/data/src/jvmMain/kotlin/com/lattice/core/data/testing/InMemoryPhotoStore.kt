@@ -1,7 +1,9 @@
 package com.lattice.core.data.testing
 
+import com.lattice.core.data.photos.PhotoPreview
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.photos.StoredPhoto
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
@@ -26,6 +28,18 @@ class InMemoryPhotoStore : PhotoStore {
         val name = UUID.randomUUID().toString()
         files[name] = bytes
         return DataResult.Success(StoredPhoto(name, 100, 80, bytes.size.toLong()))
+    }
+
+    override suspend fun preview(bytes: ByteArray): DataResult<PhotoPreview> {
+        if (fail) return DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD))
+        return DataResult.Success(PhotoPreview(bytes, 100, 80))
+    }
+
+    override suspend fun addSquare(bytes: ByteArray, crop: SquareCrop): DataResult<StoredPhoto> {
+        if (fail) return DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD))
+        val name = UUID.randomUUID().toString()
+        files[name] = bytes
+        return DataResult.Success(StoredPhoto(name, 64, 64, bytes.size.toLong()))
     }
 
     override suspend fun read(fileName: String, variant: PhotoVariant): ByteArray? = files[fileName]
