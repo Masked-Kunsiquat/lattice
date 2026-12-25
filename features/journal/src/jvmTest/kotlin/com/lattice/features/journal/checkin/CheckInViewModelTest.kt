@@ -702,9 +702,9 @@ class CheckInViewModelTest {
         await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
         until { it.earlierToday.isNotEmpty() }
         vm.setOccurredAt(clock.now() - kotlin.time.Duration.parse("1d"))
-        until { it.occurredAt != null && it.earlierToday.isEmpty() }
+        assertFalse(until { it.occurredAt != null && it.earlierToday.isEmpty() }.isToday)
         // Still today, three hours earlier: the line comes back.
         vm.setOccurredAt(clock.now() - kotlin.time.Duration.parse("3h"))
-        until { it.earlierToday.isNotEmpty() }
+        assertTrue(until { it.earlierToday.isNotEmpty() }.isToday)
     }
 }

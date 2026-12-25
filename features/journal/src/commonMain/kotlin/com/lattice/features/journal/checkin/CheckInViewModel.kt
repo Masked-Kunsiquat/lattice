@@ -372,7 +372,8 @@ class CheckInViewModel(
         val tiles = board + allTrackers.filter { it.id in tapped && it.id !in boardIds }
         val loading = entryId != null && f.loaded == null
         // "Today so far" is for a new check-in on today only.
-        val onToday = entryId == null && (f.occurredAt == null || f.occurredAt.toLocalDateTime(zone).date == day)
+        val isToday = f.occurredAt == null || f.occurredAt.toLocalDateTime(zone).date == day
+        val onToday = entryId == null && isToday
         CheckInUiState(
             face = f.face,
             energy = f.energy,
@@ -414,6 +415,7 @@ class CheckInViewModel(
             editing = entryId != null,
             changed = f.changed,
             occurredAt = f.occurredAt,
+            isToday = isToday,
             zone = zone,
             timeEditable = !f.saving && !f.saved && !f.settling && !f.deleted && !loading,
             deleted = f.deleted,

@@ -201,7 +201,9 @@ class CheckInEditTest {
         vm.loaded()
         val yesterday = clock.now() - 24.hours
         vm.setOccurredAt(yesterday)
-        assertTrue(vm.until { it.occurredAt == yesterday }.changed)
+        val moved = vm.until { it.occurredAt == yesterday }
+        assertTrue(moved.changed)
+        assertFalse(moved.isToday)
         vm.save()
         vm.until { it.saved }
         assertEquals(yesterday, item(id).occurredAt)

@@ -162,12 +162,16 @@ class DaylioImportViewModel(
     private var backup: DaylioBackup? = null
     private var open: OpenFile? = null
 
+    /** What each picked folder already holds of this backup's other attachments: a retry skips them (#186). */
+    private val savedIn = HashMap<String, MutableSet<String>>()
+
     fun onFilePicked(open: OpenFile) {
         val zip = zip ?: return
         if (_state.value is DaylioImportState.Importing) return
         if ((_state.value as? DaylioImportState.Failed)?.savingOthers == true) return
         backup = null
         this.open = null
+        savedIn.clear()
         _state.value = DaylioImportState.Reading
         viewModelScope.launch {
             _state.value = try {
@@ -286,9 +290,10 @@ class DaylioImportViewModel(
 
     /**
      * Saves the other attachments of a backup refused as already imported, through [create] (a
-     * folder the owner picked). Writes nothing to the journal; the screen stays on the refusal.
+     * folder the owner picked, [folder] its id). Writes nothing to the journal; the screen stays on
+     * the refusal, and a retry into the same folder saves only what is missing.
      */
-    fun saveRefusedAttachments(create: CreateFile) {
+    fun saveRefusedAttachments(folder: String, create: CreateFile) {
         val current = _state.value as? DaylioImportState.Failed ?: return
         if (current.others == 0 || current.savingOthers) return
         val backup = backup ?: return
@@ -296,7 +301,7 @@ class DaylioImportViewModel(
         val zip = zip ?: return
         _state.value = current.copy(savingOthers = true, othersResult = null)
         viewModelScope.launch {
-            val result = when (val saved = saveOtherAttachments(backup, open, zip, create)) {
+            val result = when (val saved = saveOtherAttachments(backup, open, zip, create, savedIn.getOrPut(folder) { mutableSetOf() })) {
                 is DataResult.Success -> OthersResult(uiText(Res.string.daylio_attachments_saved, uiPlural(Res.plurals.daylio_other_attachments, saved.data, saved.data)), saved = true)
                 is DataResult.Error -> OthersResult(saved.throwable.attachmentsFailed(), saved = false)
                 DataResult.Loading -> null

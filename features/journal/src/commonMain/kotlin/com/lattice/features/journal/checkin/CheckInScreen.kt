@@ -439,7 +439,7 @@ private fun CheckInForm(
                                 TrackerTile(
                                     emoji = tracker.emoji,
                                     label = trackerTileLabel(tracker.label, tracker.kind, tracker.unit, tracker.value),
-                                    detail = trackerTileDetail(tracker.kind, tracker.active, tracker.count, tracker.value),
+                                    detail = trackerTileDetail(tracker.kind, tracker.active, tracker.count, tracker.value, today = state.isToday),
                                     selected = tracker.active || tracker.count > 0 || tracker.value != null,
                                     onClick = {
                                         if (tracker.kind == TrackerKind.VALUE) {

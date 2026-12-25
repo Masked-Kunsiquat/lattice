@@ -63,7 +63,7 @@ class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCal
         },
         // The Daylio import's other attachments: one-off writes, so no persistable permission.
         createInFolder = { onPicked ->
-            callbacks.folder.expect { tree -> onPicked { name, mime, block -> createIn(tree, name, mime, block) } }
+            callbacks.folder.expect { tree -> onPicked(tree.toString()) { name, mime, block -> createIn(tree, name, mime, block) } }
             folderLauncher.launch(null)
         },
     )
