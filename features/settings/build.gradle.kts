@@ -66,6 +66,11 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.coroutines.core)
         }
+        androidMain.dependencies {
+            // The tracker emoji picker (#37) and the AppCompat theme it needs.
+            implementation(libs.androidx.emoji2.emojipicker)
+            implementation(libs.androidx.appcompat)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
