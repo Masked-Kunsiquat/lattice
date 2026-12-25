@@ -47,7 +47,7 @@ class SaveMoments(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.w(e) { "stored time unreadable: the save's own time is used" }
+            log.w { "stored time unreadable: the save's own time is used (${e::class.simpleName})" }
             null
         }
         val line = (journal.momentLine(entryId) as? DataResult.Success)?.data
@@ -56,7 +56,7 @@ class SaveMoments(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.w(e) { "reminder settings unreadable: no offer" }
+            log.w { "reminder settings unreadable: no offer (${e::class.simpleName})" }
             false
         }
         val zone = clock.timeZone()
@@ -83,10 +83,10 @@ class SaveMoments(
     } catch (e: CancellationException) {
         throw e
     } catch (e: ReminderScheduleException) {
-        log.e(e) { "reminder offer: $what kept, the reschedule failed" }
+        log.e { "reminder offer: $what kept, the reschedule failed (${e::class.simpleName})" }
         true
     } catch (e: Exception) {
-        log.e(e) { "reminder offer: $what failed" }
+        log.e { "reminder offer: $what failed (${e::class.simpleName})" }
         false
     }
 
@@ -99,7 +99,7 @@ class SaveMoments(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.e(e) { "reminder offer: the answer could not be kept" }
+            log.e { "reminder offer: the answer could not be kept (${e::class.simpleName})" }
         }
     }
 }

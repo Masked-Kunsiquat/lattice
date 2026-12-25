@@ -31,6 +31,7 @@ import kotlinx.datetime.daysUntil
  * one transaction; bad input is an [AppError.ValidationError.Refused] carrying an [InputProblem]
  * code, which core/ui words (`InputProblem.text()`). Text is stored trimmed.
  */
+@MustUseReturnValues
 class PersonMemoryRepository(
     private val db: LatticeDatabase,
     private val clock: AppClock,

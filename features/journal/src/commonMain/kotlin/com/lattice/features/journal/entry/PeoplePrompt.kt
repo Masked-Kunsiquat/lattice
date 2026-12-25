@@ -70,7 +70,7 @@ internal class PeoplePromptActions(
                     DataResult.Loading -> GENERIC_ADD_ERROR
                 }
             } catch (e: CancellationException) {
-                change { it.createCancelled(handle) }
+                val _ = change { it.createCancelled(handle) }
                 throw e
             } catch (e: Exception) {
                 GENERIC_ADD_ERROR
@@ -80,7 +80,7 @@ internal class PeoplePromptActions(
                 val beforeResolve = change { it.resolve(handle) }
                 if (handle in beforeResolve.pending && beforeResolve.pending.size == 1) onFinished()
             } else {
-                change { it.createFailed(handle, failure) }
+                val _ = change { it.createFailed(handle, failure) }
             }
         }
     }

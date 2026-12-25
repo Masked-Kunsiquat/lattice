@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
  * The one writer of `person_photos`: one photo per person. It shares the journal's photo lock and
  * clean-up, so a file is deleted only once no row (an entry's or a person's) names it.
  */
+@MustUseReturnValues
 class PersonPhotoRepository(
     private val db: LatticeDatabase,
     private val journal: JournalRepository,

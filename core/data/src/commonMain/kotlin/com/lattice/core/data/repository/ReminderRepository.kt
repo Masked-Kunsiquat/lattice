@@ -35,6 +35,7 @@ data class DatedPlan(val day: LocalDate, val plan: TodayPlan)
  * the newest stored `local_date` of an entry that has the person in `entry_contacts`; a mention
  * never counts.
  */
+@MustUseReturnValues
 class ReminderRepository(
     private val db: LatticeDatabase,
     private val clock: AppClock,

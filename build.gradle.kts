@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 buildscript {
     dependencies {
@@ -57,6 +59,16 @@ subprojects {
                 because("AGP 9.5.3's 1.80.2 has open advisories")
             }
         }
+    }
+    // Ignoring the answer of a function in a class marked @MustUseReturnValues is an error (#151): the
+    // repositories report a failed save through theirs. `val _ = ...` says it is on purpose. Kotlin 2.5
+    // has the check on by default. Not in tests, whose set-up may ignore an id.
+    tasks.withType<KotlinCompilationTask<*>>().matching { "Test" !in it.name }.configureEach {
+        compilerOptions.freeCompilerArgs.addAll(
+            "-Xreturn-value-checker=check",
+            "-Xwarning-level=RETURN_VALUE_NOT_USED:error",
+            "-Xwarning-level=RETURN_VALUE_NOT_USED_COERCION:error",
+        )
     }
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
         iosCompileCheck.configure {

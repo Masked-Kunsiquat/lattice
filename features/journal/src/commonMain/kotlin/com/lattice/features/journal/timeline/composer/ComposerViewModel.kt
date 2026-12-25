@@ -124,7 +124,7 @@ class ComposerViewModel(
         }
         viewModelScope.launch {
             people.people()
-                .catch { e -> if (e is CancellationException) throw e else log.e(e) { "people list unreadable: no suggestions" } }
+                .catch { e -> if (e is CancellationException) throw e else log.e { "people list unreadable (no suggestions): ${e::class.simpleName}" } }
                 .collect { list -> _state.update { it.copy(people = list) } }
         }
         settleInterruptedSave()
@@ -198,7 +198,7 @@ class ComposerViewModel(
             is DataResult.Success -> found.data
 
             is DataResult.Error -> {
-                log.e(found.throwable) { "unknown-handle lookup failed after save" }
+                log.e { "unknown-handle lookup failed after save: ${found.throwable::class.simpleName}" }
                 emptySet()
             }
 
