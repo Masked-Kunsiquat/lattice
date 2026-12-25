@@ -58,7 +58,9 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
 
     override suspend fun setUp(password: String, recoveryCode: String): DataResult<Unit> = change {
         val now = clock.now()
-        write(Stored.of(lock.make(password, recoveryCode), since = now, checked = now))
+        // A new code is not a new start: it has been on since then.
+        val since = (readState() as? EncryptionState.On)?.since ?: now
+        write(Stored.of(lock.make(password, recoveryCode), since = since, checked = now))
     }
 
     override suspend fun check(secret: String): DataResult<SecretCheck> = opening(secret) { stored, _ -> write(stored.checked(clock.now())) }

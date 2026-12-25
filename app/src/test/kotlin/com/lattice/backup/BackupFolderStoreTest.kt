@@ -50,6 +50,12 @@ class BackupFolderStoreTest {
         override fun setDailyJob(on: Boolean) {
             jobQueued = on
         }
+
+        var runs = 0
+
+        override fun runNow() {
+            runs++
+        }
     }
 
     private val system = FakeSystem()
@@ -72,6 +78,14 @@ class BackupFolderStoreTest {
         assertNull(store.folderUri.first())
         assertEquals(emptySet<String>(), system.held)
         assertFalse(system.jobQueued)
+    }
+
+    @Test fun aBackupNowNeedsAFolder() = runBlocking {
+        store.backUpNow()
+        assertEquals(0, system.runs)
+        store.setFolder("a")
+        store.backUpNow()
+        assertEquals(1, system.runs)
     }
 
     @Test fun choosingTheSameFolderAgainKeepsItsAccess() = runBlocking {

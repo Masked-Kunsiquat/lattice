@@ -3,6 +3,7 @@ package com.lattice.backup
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -21,9 +22,9 @@ class BackupScheduler(context: Context) {
             .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    /** Debug only (see MainActivity): runs the worker once, now. A periodic job cannot be forced early. */
+    /** Runs the worker once, now, beside the daily job: a periodic one cannot be forced early. */
     fun runOnceNow() {
-        WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<BackupWorker>().build())
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<BackupWorker>().build())
     }
 
     fun cancel() {
@@ -32,5 +33,6 @@ class BackupScheduler(context: Context) {
 
     companion object {
         const val WORK_NAME = "lattice-auto-backup"
+        private const val NOW = "lattice-backup-now"
     }
 }

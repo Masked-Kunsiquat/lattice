@@ -24,10 +24,14 @@ import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val TAG = "BackupWorker"
 private const val MAX_ATTEMPTS = 3
+
+private val oneAtATime = Mutex()
 
 /**
  * The daily backup. Writes `lattice-backup-<yyyy-MM-dd>.zip`, or `…-encrypted.zip` when backups are
@@ -58,7 +62,10 @@ class BackupWorker(
     private val clock: AppClock,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    // The daily run and one asked for now may meet: each would delete the other's half-written file.
+    override suspend fun doWork(): Result = oneAtATime.withLock { backUp() }
+
+    private suspend fun backUp(): Result {
         // The folder was cleared while this run was queued: nothing to back up.
         val folder = store.folderUri.first()?.let(Uri::parse) ?: return Result.success()
         if (!hasPermission(folder)) return lost(folder)

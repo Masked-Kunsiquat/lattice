@@ -32,4 +32,7 @@ interface AutoBackupSettings {
 
     /** Turns automatic backup on for [uri], or off for null. Throws if the folder cannot be used. */
     suspend fun setFolder(uri: String?)
+
+    /** Has a backup made now, in the background, beside the daily ones. Does nothing without a folder. */
+    suspend fun backUpNow()
 }

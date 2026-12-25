@@ -1,8 +1,10 @@
 package com.lattice.features.settings
 
 import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.backup.EncryptionState
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.ui.components.StatusKind
+import com.lattice.features.settings.encryption.FakeBackupEncryption
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -23,11 +25,12 @@ class AutoBackupViewModelTest {
     private val clock = FixedAppClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
     private lateinit var settings: FakeAutoBackupSettings
     private lateinit var vm: AutoBackupViewModel
+    private val encryption = FakeBackupEncryption()
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         settings = FakeAutoBackupSettings()
-        vm = AutoBackupViewModel(settings, clock)
+        vm = AutoBackupViewModel(settings, clock, encryption)
     }
 
     @AfterTest fun tearDown() {
@@ -69,7 +72,7 @@ class AutoBackupViewModelTest {
 
     @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
         settings.failReads = true
-        val flaky = AutoBackupViewModel(settings, clock)
+        val flaky = AutoBackupViewModel(settings, clock, encryption)
         assertEquals(AutoBackupUiState(loadError = true), flaky.state.value)
         settings.failReads = false
         flaky.retryLoad()
@@ -79,7 +82,7 @@ class AutoBackupViewModelTest {
 
     @Test fun resumingAfterDaysShowsThatBackupsStopped() {
         val moving = MovableClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
-        val model = AutoBackupViewModel(settings, moving)
+        val model = AutoBackupViewModel(settings, moving, encryption)
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-12-04T03:30:00Z"))
         assertEquals(BackupSummary.FirstSoon, model.state.value.summary)
         moving.instant = Instant.parse("2026-12-09T03:30:00Z")
@@ -90,8 +93,24 @@ class AutoBackupViewModelTest {
 
     private fun statusFor(setup: FakeAutoBackupSettings.() -> Unit): Pair<StatusKind?, String?>? {
         val stored = FakeAutoBackupSettings().apply(setup)
-        val model = AutoBackupViewModel(stored, clock)
+        val model = AutoBackupViewModel(stored, clock, encryption)
         return model.state.value.status?.let { it.kind to it.text.english() }.also { model.viewModelScope.cancel() }
+    }
+
+    /** Only a backup made since then: one from before encryption was turned on is not encrypted. */
+    @Test fun theLastBackupSaysEncryptedOnlyIfItIs() {
+        val on = Instant.parse("2026-12-04T12:00:00Z")
+        encryption.state.value = EncryptionState.On(on, on)
+        val before = statusFor {
+            simulateFolder("content://tree/b", Instant.parse("2026-12-01T03:30:00Z"))
+            simulateBackup(Instant.parse("2026-12-04T03:30:00Z"))
+        }
+        assertEquals(StatusKind.Good to "Last backup: 2026-12-03 21:30", before)
+        val after = statusFor {
+            simulateFolder("content://tree/b", Instant.parse("2026-12-01T03:30:00Z"))
+            simulateBackup(Instant.parse("2026-12-05T03:20:00Z"))
+        }
+        assertEquals(StatusKind.Good to "Last backup: 2026-12-04 21:20 \u00b7 encrypted", after)
     }
 
     /** #171: the card's words for each state, with times in the clock's zone (03:30 UTC is 21:30 the day before in Chicago). */

@@ -2,10 +2,14 @@ package com.lattice.features.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.backup.BackupEncryption
 import com.lattice.core.data.backup.BackupFormatException
+import com.lattice.core.data.backup.BackupProblem
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.backup.EncryptionState
+import com.lattice.core.data.backup.ExportForm
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PersonPhotoRepository
@@ -13,9 +17,12 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.findCause
 import com.lattice.core.ui.components.StatusKind
+import com.lattice.core.ui.photos.PhotoMemory
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
+import com.lattice.features.settings.encryption.EncryptionResult
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_database_error
 import com.lattice.features.settings.resources.data_entries_count
@@ -38,19 +45,31 @@ import com.lattice.features.settings.resources.data_refused
 import com.lattice.features.settings.resources.data_replace_question
 import com.lattice.features.settings.resources.data_trackers_count
 import com.lattice.features.settings.resources.data_unknown_error
+import com.lattice.features.settings.resources.encryption_off_failed
+import com.lattice.features.settings.resources.encryption_result_changed
+import com.lattice.features.settings.resources.encryption_result_checked
+import com.lattice.features.settings.resources.encryption_result_new_code
+import com.lattice.features.settings.resources.encryption_result_off
 import com.lattice.features.settings.text.reasonText
 import com.lattice.features.settings.text.text
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.toLocalDateTime
 
 /** Which photos a file lacks altogether, so an import would remove what is here now. */
 enum class PhotoLoss {
@@ -121,7 +140,25 @@ private fun importProblem(text: UiText) = DataMessage(text, DataCard.Import, Sta
 internal fun photosLeftOutText(count: Int): UiText = uiPlural(Res.plurals.data_photos_left_out, count, count)
 
 /** The Data screen's cards whose action can run and report (#171). */
-enum class DataCard { Export, Import }
+enum class DataCard { Export, Import, Encryption }
+
+/** What the encryption card says (#195). The dates are worded. */
+sealed interface EncryptionCard {
+    data object Off : EncryptionCard
+
+    /** [overdue]: whether the password still works was last seen long ago ([CHECK_AGAIN_AFTER]). */
+    data class On(val since: String, val checked: String, val overdue: Boolean) : EncryptionCard
+
+    data object Unreadable : EncryptionCard
+}
+
+/** How long a password may go unchecked before the encryption card says so. */
+val CHECK_AGAIN_AFTER: Duration = 180.days
+
+/** Asking for the password of the encrypted backup that was picked. [secret] is held only here, never in a saved state. */
+data class UnlockUiState(val secret: String = "", val problem: UiText? = null) {
+    override fun toString() = "UnlockUiState"
+}
 
 /** An outcome to show: its [text], the [card] it came from (it shows there), and its [kind]. */
 data class DataMessage(val text: UiText, val card: DataCard, val kind: StatusKind)
@@ -143,6 +180,14 @@ data class DataUiState(
     val photoRecoveryMessage: UiText? = null,
     /** A confirmed import is being written: the rows may be replaced at any moment (#28). */
     val committing: Boolean = false,
+    /** Null until it is read. */
+    val encryption: EncryptionCard? = null,
+    /** Set while an encrypted backup waits for its password. */
+    val unlock: UnlockUiState? = null,
+    /** Encryption was just set up, with or without a folder for a daily backup: said once, in a dialog. */
+    val turnedOn: EncryptionResult? = null,
+    /** Once [imported] is set: this phone took over the backup's password and code. */
+    val importTurnedEncryptionOn: Boolean = false,
 ) {
     /**
      * Back stays on the screen while an import is written and after it: leaving would cancel the
@@ -154,19 +199,80 @@ data class DataUiState(
     val busy: Boolean get() = working != null
 }
 
-/** Export and import of the whole journal. Automatic backup is [AutoBackupViewModel]'s. */
+/** Opens the picked file and runs the block with its source; can be called again. */
+private typealias ReadFile = suspend (suspend (BackupSource) -> Unit) -> Unit
+
+/** Export and import of the whole journal, and whether they are encrypted. Automatic backup is [AutoBackupViewModel]'s. */
 class DataViewModel(
     private val transfer: BackupTransfer,
     private val journal: JournalRepository,
     private val personPhotos: PersonPhotoRepository,
     private val clock: AppClock,
     private val photoRecovery: PhotoRecoveryStatus,
+    private val encryption: BackupEncryption,
+    private val photos: PhotoMemory,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DataUiState())
     val state: StateFlow<DataUiState> = _state.asStateFlow()
 
+    /** Bumped on resume: "today" and "it's been a while" depend on the time, which passes without a change. */
+    private val again = MutableStateFlow(0)
+
     init {
         refreshPhotoRecovery()
+        viewModelScope.launch {
+            combine(encryption.state, again) { state, _ -> state.card() }.collect { card -> _state.update { it.copy(encryption = card) } }
+        }
+    }
+
+    private fun EncryptionState.card(): EncryptionCard = when (this) {
+        EncryptionState.Off -> EncryptionCard.Off
+        is EncryptionState.On -> EncryptionCard.On(day(since), day(checkedAt), overdue = clock.now() - checkedAt > CHECK_AGAIN_AFTER)
+        EncryptionState.Unreadable -> EncryptionCard.Unreadable
+    }
+
+    private fun day(at: Instant): String = formatShortDate(at.toLocalDateTime(clock.timeZone()).date, clock.today())
+
+    fun refreshEncryption() {
+        again.update { it + 1 }
+    }
+
+    /** What the encryption pages came to. */
+    fun encryptionDone(result: EncryptionResult) {
+        val text = when (result) {
+            EncryptionResult.TURNED_ON, EncryptionResult.TURNED_ON_NO_FOLDER -> {
+                _state.update { it.copy(turnedOn = result, message = null) }
+                return
+            }
+
+            EncryptionResult.NEW_CODE -> Res.string.encryption_result_new_code
+
+            EncryptionResult.PASSWORD_CHANGED -> Res.string.encryption_result_changed
+
+            EncryptionResult.CHECKED -> Res.string.encryption_result_checked
+        }
+        _state.update { it.copy(message = DataMessage(uiText(text), DataCard.Encryption, StatusKind.Good)) }
+    }
+
+    fun clearTurnedOn() {
+        _state.update { it.copy(turnedOn = null) }
+    }
+
+    fun turnOffEncryption() {
+        viewModelScope.launch {
+            val message = when (val done = encryption.turnOff()) {
+                is DataResult.Success -> DataMessage(uiText(Res.string.encryption_result_off), DataCard.Encryption, StatusKind.Attention)
+
+                is DataResult.Error -> DataMessage(
+                    uiText(Res.string.encryption_off_failed, done.throwable.reasonText(uiText(Res.string.data_unknown_error))),
+                    DataCard.Encryption,
+                    StatusKind.Problem,
+                )
+
+                DataResult.Loading -> return@launch
+            }
+            _state.update { it.copy(message = message) }
+        }
     }
 
     /**
@@ -190,8 +296,11 @@ class DataViewModel(
     /** The staged import behind [DataUiState.pendingImport]; discarded unless it is committed. */
     private var pending: PreparedImport? = null
 
-    /** `lattice-export-<yyyy-MM-dd>.zip`, dated by [AppClock.today]. */
-    fun exportFileName(): String = "lattice-export-${clock.today()}.zip"
+    /** `lattice-export-<yyyy-MM-dd>.zip`, dated by [AppClock.today]; `…-encrypted.zip` when it will be. */
+    fun exportFileName(form: ExportForm): String {
+        val encrypted = form == ExportForm.AS_SET && _state.value.encryption != EncryptionCard.Off
+        return "lattice-export-${clock.today()}${if (encrypted) "-encrypted" else ""}.zip"
+    }
 
     fun clearMessage() {
         _state.update { it.copy(message = null) }
@@ -201,14 +310,14 @@ class DataViewModel(
      * Streams the export into the chosen file: [write] opens it and runs the block with its sink.
      * Photos that could not be read are left out and reported.
      */
-    fun export(write: suspend (suspend (BackupSink) -> Unit) -> Unit) {
+    fun export(form: ExportForm = ExportForm.AS_SET, write: suspend (suspend (BackupSink) -> Unit) -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(working = DataCard.Export, message = null) }
         viewModelScope.launch {
             val message = try {
                 var leftOut = 0
                 write { sink ->
-                    when (val result = transfer.export(sink = sink)) {
+                    when (val result = transfer.export(form, sink)) {
                         is DataResult.Success -> leftOut = result.data.photosLeftOut
                         is DataResult.Error -> throw result.throwable
                         DataResult.Loading -> Unit
@@ -228,47 +337,74 @@ class DataViewModel(
         }
     }
 
+    /** The encrypted file that waits for its password; opened anew for each try. */
+    private var locked: ReadFile? = null
+
+    /** The import being read, which leaving the password page stops. */
+    private var reading: Job? = null
+
     /**
      * Reads and checks the picked file ([read] opens it and runs the block with its source),
      * staging any photos. A refused file sets [DataUiState.message] to the reason and changes
-     * nothing; a good one sets [DataUiState.pendingImport] and waits for [confirmImport].
+     * nothing; a good one sets [DataUiState.pendingImport] and waits for [confirmImport]. An
+     * encrypted one sets [DataUiState.unlock] and waits for [unlock].
      */
-    fun importFrom(read: suspend (suspend (BackupSource) -> Unit) -> Unit) {
+    fun importFrom(read: ReadFile) = importFrom(read, secret = null)
+
+    fun onUnlockSecret(text: String) {
+        _state.update { if (it.busy || it.unlock == null) it else it.copy(unlock = UnlockUiState(text)) }
+    }
+
+    /** Tries what was typed on the encrypted file. */
+    fun unlock() {
+        val read = locked ?: return
+        val secret = _state.value.unlock?.secret?.takeIf { it.isNotBlank() } ?: return
+        importFrom(read, secret)
+    }
+
+    /** Leaves the password page, stopping a try under way. */
+    fun cancelUnlock() {
+        reading?.cancel()
+        reading = null
+        locked = null
+        _state.update { it.copy(unlock = null, working = null) }
+        cancelImport()
+    }
+
+    /** A refusal shows where the owner is: on the password page once there is one, else on the card. */
+    private fun refused(text: UiText) = _state.update {
+        if (it.unlock != null) {
+            it.copy(working = null, unlock = it.unlock.copy(problem = text))
+        } else {
+            it.copy(working = null, pendingImport = null, message = importProblem(text))
+        }
+    }
+
+    private fun importFrom(read: ReadFile, secret: String?) {
         if (_state.value.busy) return
-        _state.update { it.copy(working = DataCard.Import, message = null) }
-        viewModelScope.launch {
+        _state.update { it.copy(working = DataCard.Import, message = null, unlock = it.unlock?.copy(problem = null)) }
+        reading = viewModelScope.launch {
+            if (secret != null) photos.free()
             val previous = pending
             pending = null
             if (previous != null) discardQuietly(previous)
             var result: DataResult<PreparedImport>? = null
             try {
-                read { source -> result = transfer.prepareImport(source) }
+                read { source -> result = transfer.prepareImport(source, secret) }
             } catch (e: CancellationException) {
                 discardStaged(result)
                 throw e
             } catch (e: Exception) {
                 // The file was staged but closing or reading it failed afterwards: nothing may keep it.
                 discardStaged(result)
-                _state.update {
-                    it.copy(
-                        working = null,
-                        message = importProblem(
-                            uiText(
-                                Res.string.data_read_failed_reason,
-                                (
-                                    e.message?.let(UiText::Raw)
-                                        ?: uiText(Res.string.data_unknown_error)
-                                    ),
-                            ),
-                        ),
-                    )
-                }
+                refused(uiText(Res.string.data_read_failed_reason, e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)))
                 return@launch
             }
             when (val r = result) {
                 is DataResult.Success -> {
                     val prepared = r.data
                     pending = prepared
+                    locked = null
                     val doc = prepared.document
                     // Any kind of photo the file lacks is one the import removes: never unsaid.
                     val loss = when {
@@ -293,6 +429,7 @@ class DataViewModel(
                     _state.update {
                         it.copy(
                             working = null,
+                            unlock = null,
                             pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, loss.takeIf { lost != 0 }, lost),
                         )
                     }
@@ -301,16 +438,23 @@ class DataViewModel(
                 is DataResult.Error -> {
                     val e = r.throwable
                     // Found wrapped too (#116): data_refused adds its own sentence, so it never ends "..".
-                    val refused = e.findCause<BackupFormatException>()
-                    val message = if (refused != null) {
-                        uiText(Res.string.data_refused, refused.text())
-                    } else {
-                        uiText(Res.string.data_read_failed_reason, e.reasonText(uiText(Res.string.data_database_error)))
+                    val refusal = e.findCause<BackupFormatException>()
+                    when (refusal?.problem) {
+                        BackupProblem.LOCKED -> {
+                            locked = read
+                            _state.update { it.copy(working = null, pendingImport = null, unlock = UnlockUiState()) }
+                        }
+
+                        // Said to someone who is about to try again: that nothing changed goes without saying.
+                        BackupProblem.WRONG_SECRET, BackupProblem.NOT_ENOUGH_MEMORY -> refused(refusal.text())
+
+                        null -> refused(uiText(Res.string.data_read_failed_reason, e.reasonText(uiText(Res.string.data_database_error))))
+
+                        else -> refused(uiText(Res.string.data_refused, refusal.text()))
                     }
-                    _state.update { it.copy(working = null, pendingImport = null, message = importProblem(message)) }
                 }
 
-                else -> _state.update { it.copy(working = null, message = importProblem(uiText(Res.string.data_read_failed))) }
+                else -> refused(uiText(Res.string.data_read_failed))
             }
         }
     }
@@ -344,6 +488,7 @@ class DataViewModel(
         pending = null
         _state.update { it.copy(working = DataCard.Import, committing = true, pendingImport = null, message = null) }
         viewModelScope.launch {
+            val before = _state.value.encryption
             // From here the transfer owns the staging: a failed commit cleans up after itself.
             when (val result = transfer.commitImport(prepared)) {
                 is DataResult.Success -> {
@@ -355,7 +500,16 @@ class DataViewModel(
                     } catch (e: Exception) {
                         false
                     }
-                    _state.update { it.copy(working = null, committing = false, imported = true, importPhotosPending = photosPending) }
+                    val turnedOn = prepared.locks != null && before !is EncryptionCard.On && encryption.state.first() is EncryptionState.On
+                    _state.update {
+                        it.copy(
+                            working = null,
+                            committing = false,
+                            imported = true,
+                            importPhotosPending = photosPending,
+                            importTurnedEncryptionOn = turnedOn,
+                        )
+                    }
                 }
 
                 is DataResult.Error -> _state.update {

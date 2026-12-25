@@ -43,6 +43,13 @@ class FakeAutoBackupSettings : AutoBackupSettings {
         lost.value = false
     }
 
+    var backUpNowCalls = 0
+        private set
+
+    override suspend fun backUpNow() {
+        backUpNowCalls++
+    }
+
     fun simulateLost() {
         folder.value = null
         lost.value = true

@@ -54,6 +54,9 @@ internal interface BackupFolderSystem {
 
     /** Queues the daily job, or cancels it. */
     fun setDailyJob(on: Boolean)
+
+    /** Runs the backup once, now. */
+    fun runNow()
 }
 
 /**
@@ -108,6 +111,10 @@ class BackupFolderStore internal constructor(
             previous?.takeIf { it != uri }?.let(system::releaseAccess)
             system.setDailyJob(uri != null)
         }
+    }
+
+    override suspend fun backUpNow() {
+        if (data.first()[FOLDER] != null) system.runNow()
     }
 
     /**
@@ -171,6 +178,8 @@ internal class AndroidBackupFolderSystem(private val context: Context, private v
     }
 
     override fun setDailyJob(on: Boolean) = if (on) scheduler.schedule() else scheduler.cancel()
+
+    override fun runNow() = scheduler.runOnceNow()
 
     private companion object {
         const val READ_AND_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

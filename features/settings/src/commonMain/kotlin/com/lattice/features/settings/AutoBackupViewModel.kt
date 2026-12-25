@@ -2,6 +2,8 @@ package com.lattice.features.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lattice.core.data.backup.BackupEncryption
+import com.lattice.core.data.backup.EncryptionState
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.text.UiText
@@ -11,6 +13,7 @@ import com.lattice.features.settings.resources.data_backup_failed_since
 import com.lattice.features.settings.resources.data_backup_last_try
 import com.lattice.features.settings.resources.data_backup_none_yet
 import com.lattice.features.settings.resources.data_backup_stopped
+import com.lattice.features.settings.resources.data_encrypted
 import com.lattice.features.settings.resources.data_folder_failed
 import com.lattice.features.settings.resources.data_folder_lost
 import com.lattice.features.settings.resources.data_last_backup
@@ -40,6 +43,8 @@ data class AutoBackupUiState(
     val error: UiText? = null,
     /** The settings could not be read: the card shows a message and Retry, not the folder buttons. */
     val loadError: Boolean = false,
+    /** The last backup was made with encryption on. */
+    val encrypted: Boolean = false,
 ) {
     /** The card's state line (#171); null when backups are off or the settings aren't read. */
     val status: AutoBackupStatus?
@@ -60,7 +65,12 @@ data class AutoBackupUiState(
                 uiText(Res.string.settings_two_parts, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)), photosLeftOutText(summary.count)),
             )
 
-            is BackupSummary.Ok -> AutoBackupStatus(StatusKind.Good, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)))
+            is BackupSummary.Ok -> AutoBackupStatus(
+                StatusKind.Good,
+                uiText(Res.string.data_last_backup, lastText(summary.lastBackup)).let { last ->
+                    if (encrypted) uiText(Res.string.settings_two_parts, last, uiText(Res.string.data_encrypted)) else last
+                },
+            )
 
             BackupSummary.FirstSoon -> AutoBackupStatus(null, uiText(Res.string.data_last_backup, lastText(null)))
         }
@@ -87,6 +97,7 @@ private fun dateAndTime(at: LocalDateTime): String =
 class AutoBackupViewModel(
     private val settings: AutoBackupSettings,
     private val clock: AppClock,
+    private val encryption: BackupEncryption,
 ) : ViewModel() {
     private val error = MutableStateFlow<UiText?>(null)
 
@@ -104,11 +115,17 @@ class AutoBackupViewModel(
     /** Bumped on resume: whether backups have stopped depends on the time, which passes without a settings change. */
     private val healthCheck = MutableStateFlow(0)
 
-    val state: StateFlow<AutoBackupUiState> = combine(stored, error, healthCheck) { stored, error, _ ->
+    val state: StateFlow<AutoBackupUiState> = combine(stored, error, encryption.state, healthCheck) { stored, error, encryption, _ ->
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
-            AutoBackupUiState(stored.folderUri, backupSummary(stored, clock.now(), clock.timeZone()), error)
+            val last = stored.lastBackup
+            AutoBackupUiState(
+                stored.folderUri,
+                backupSummary(stored, clock.now(), clock.timeZone()),
+                error,
+                encrypted = encryption is EncryptionState.On && last != null && last >= encryption.since,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
 
