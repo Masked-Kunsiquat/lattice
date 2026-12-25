@@ -25,7 +25,7 @@ The rules for using these (sub-pages, confirmations, colours, icons, text) are i
 - `personMatches` is `peopleMatching`'s test, shared with the people list: a prefix of the handle or of a word of the name.
 
 ## Cards, rows and lists
-- `SectionCard`: an outlined card with a heading and an optional "+" with a menu slot. `GroupedCard` (#170: `CardTop(title, hint)`, `Modifier.cardPart(CardEdge)` rows, `CardBottom()`) is lazy items that read as one.
+- `SectionCard`: an outlined card with a heading and an optional "+" with a menu slot, or any `trailing` control. `GroupedCard` (#170: `CardTop(title, hint)`, `Modifier.cardPart(CardEdge)` rows, `CardBottom()`) is lazy items that read as one.
 - `FoldButton` and `FoldedSection` read as "Expanded" or "Collapsed".
 - `TagChip`: a small non-clickable pill for a row's trackers and people. `StatTile`: a value over a caption, one clickable item.
 - `Reorder` (#170), one section of a `LazyColumn`: `ReorderState<K>` holds the dragged key, its offset and the live `order`. `Modifier.reorderHandle(state, key, keys, onMove)` reports one `ReorderMove(key, from, to)` on release, none when it ended where it started. `reorderItem` lifts the dragged row and animates the rest (still under reduced motion). A drag held near an edge auto-scrolls, asking for frames only then.
@@ -50,4 +50,4 @@ The rules for using these (sub-pages, confirmations, colours, icons, text) are i
 - `formatShortDate(date, today)`: "Dec 4" in today's year, "Dec 4, 2025" in any other.
 - `loggedWhen` (`text/DayPart`): "Saturday evening"; 00–05 is that day's early morning, never its night.
 - `tokenText`: the token colours and search marks of a rendered text, for the timeline row and the read view.
-- `platform/`: `NotificationAccess`, `reducedMotion`.
+- `platform/`: `NotificationAccess`, `reducedMotion`, `PrivateScreen` (no screenshots while it is composed), `rememberSecretCopy` (a copy Android's preview hides).

@@ -15,12 +15,13 @@ Your journal leaves the app only when you export it, choose a backup folder, or 
 | Journal | An encrypted database (SQLCipher) |
 | Photos | Each file encrypted with AES-256-GCM. Location and camera details are removed. |
 | Keys | Random, made on your phone, and locked with a key in Android's Keystore |
+| Backups, if you [encrypt them](guide/backups.md#encrypt-your-backups) | The [age](https://github.com/FiloSottile/age) format, opened by your password or recovery code. The phone keeps neither, only what it needs to encrypt |
 | Lock screen | The daily digest shows a count, not names, if your phone hides sensitive notifications |
 
 ## What it doesn't protect against
 
 - **Someone using your unlocked phone.** Lattice has no lock of its own, so anyone who can open your apps can open it. Your phone's screen lock is what protects it.
-- **Backup files.** They are [not encrypted](guide/backups.md).
+- **Backup files you didn't encrypt.** Anyone who has one can read it. [Encrypting them](guide/backups.md#encrypt-your-backups) is off until you turn it on.
 - **A phone that's been tampered with.** An app can't protect itself from an attacker who controls the whole phone.
 
 ## Why Android's backup leaves it out

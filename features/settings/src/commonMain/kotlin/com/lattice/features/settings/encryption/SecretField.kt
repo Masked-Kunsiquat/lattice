@@ -40,7 +40,8 @@ internal enum class SecretKind {
 
 /**
  * A box for a password or a code: hidden until Show, kept from the keyboard's memory and spelling. The
- * text is the caller's to hold, never in a saved state.
+ * text is the caller's to hold, never in a saved state. The caller also ignores typing while it checks one:
+ * a disabled box would lose its focus, and a typo could not be put right without tapping it again.
  */
 @Composable
 internal fun SecretField(
@@ -50,7 +51,6 @@ internal fun SecretField(
     kind: SecretKind,
     tag: String,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     onDone: (() -> Unit)? = null,
 ) {
     var shown by remember { mutableStateOf(false) }
@@ -65,7 +65,6 @@ internal fun SecretField(
         onValueChange = onValue,
         label = { Text(label) },
         singleLine = true,
-        enabled = enabled,
         visualTransformation = if (hides && !shown) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             capitalization = if (hides) KeyboardCapitalization.None else KeyboardCapitalization.Characters,

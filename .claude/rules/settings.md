@@ -23,6 +23,8 @@ A radio row per `MoodFaceStyle`, with its five faces drawn in that style. A tap 
 - `DataScreen` is a thin route over `DataContent`, which holds the back guard, the cards and the dialogs. `DataViewModel` does export and import; `AutoBackupViewModel` does the automatic backup card.
 - **How automatic backup is doing** is decided only by `backupSummary` (`BackupHealth.kt`): the first that applies of folder lost, off, stopped, last try failed, photos left out, ok, first soon. The Settings row and `AutoBackupUiState.status` only word it.
 - A result is a `DataMessage(text, card, kind)` shown in its own card; the progress bar sits in `DataUiState.working`'s card.
+- **Encryption (#195):** `encryption/` holds the pages behind the Encryption card (`EncryptionDestination(purpose)`: set up, new code, change password, check). They hand an `EncryptionResult` back through the backup page's saved state, never anything typed. Restoring an encrypted backup asks with the same `SecretPage`, in place of the backup page.
+- A box for a secret is `SecretField`, and is never disabled while a secret is checked: it would lose its focus.
 
 ## The rest
 Reminders and Suggestions (`reminders.md`, `suggestions.md`), the Daylio import (`daylio.md`) and the licences (`licences.md`).

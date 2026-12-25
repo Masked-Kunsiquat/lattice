@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -87,11 +88,21 @@ class EncryptionContentTest {
         assertEquals("go on", calls.last())
     }
 
-    @Test fun nothingCanBeTouchedWhileItLocks() = runComposeUiTest {
+    /** A box that lost its focus would have to be tapped again to put a typo right. */
+    @Test fun aRefusalLeavesTheBoxReadyToType() = runComposeUiTest {
+        val checking = EncryptionUiState(EncryptionPurpose.CHECK, EncryptionStep.SECRET, secret = "x")
+        val set = show(checking)
+        onNodeWithTag("secret").performClick().assertIsFocused()
+        set(checking.copy(busy = true))
+        waitForIdle()
+        set(checking.copy(problem = UiText.Raw("Not it.")))
+        onNodeWithTag("secret").assertIsFocused()
+    }
+
+    @Test fun nothingCanBeDoneWhileItLocks() = runComposeUiTest {
         show(settingUp.copy(step = EncryptionStep.CODE, code = code, typedBack = "P4GF", busy = true))
         onNodeWithText("Locking, and checking that both open it…").assertExists()
         onNodeWithTag("encryption-go-on").assertIsNotEnabled()
-        onNodeWithTag("typed-back").assertIsNotEnabled()
         onNodeWithContentDescription("Back").assertIsNotEnabled()
     }
 

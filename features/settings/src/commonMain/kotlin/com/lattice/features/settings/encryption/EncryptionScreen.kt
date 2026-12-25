@@ -185,7 +185,7 @@ internal fun SecretPage(
 ) {
     Page(title, button, enabled = secret.isNotBlank() && !busy, onGoOn, onBack, backEnabled, modifier) {
         Muted(explainer)
-        SecretField(secret, onSecret, label, SecretKind.Current, enabled = !busy, onDone = onGoOn, tag = "secret")
+        SecretField(secret, onSecret, label, SecretKind.Current, onDone = onGoOn, tag = "secret")
         Problem(problem)
         if (hint != null) Muted(hint)
         if (busy) Working(stringResource(Res.string.encryption_checking))
@@ -205,13 +205,12 @@ private fun PasswordPage(state: EncryptionUiState, actions: EncryptionActions, m
         modifier = modifier,
     ) {
         if (!changing) Muted(stringResource(Res.string.encryption_step, 1, 2))
-        SecretField(state.password, actions.onPassword, stringResource(Res.string.encryption_password), SecretKind.New, enabled = !state.busy, tag = "password")
+        SecretField(state.password, actions.onPassword, stringResource(Res.string.encryption_password), SecretKind.New, tag = "password")
         SecretField(
             state.again,
             actions.onAgain,
             stringResource(Res.string.encryption_again),
             SecretKind.New,
-            enabled = !state.busy,
             onDone = actions.onGoOn,
             tag = "password-again",
         )
@@ -274,7 +273,6 @@ private fun CodePage(state: EncryptionUiState, actions: EncryptionActions, modif
             actions.onTypedBack,
             stringResource(Res.string.encryption_type_back, TYPED_BACK),
             SecretKind.Code,
-            enabled = !state.busy,
             onDone = actions.onGoOn,
             tag = "typed-back",
         )

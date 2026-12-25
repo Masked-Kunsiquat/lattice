@@ -118,6 +118,9 @@ class EncryptionViewModelTest {
         assertTrue(vm.back())
         assertEquals(EncryptionStep.CODE, vm.state.value.step)
         vm.goOn() // a second tap does nothing
+        val typed = vm.state.value.typedBack
+        vm.onTypedBack("other")
+        assertEquals(typed, vm.state.value.typedBack)
         gate.complete(Unit)
         assertEquals(EncryptionResult.TURNED_ON_NO_FOLDER, vm.state.value.result)
     }

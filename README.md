@@ -19,7 +19,7 @@ A local-first Android journal: mood check-ins, free-text entries, people and tra
 - **Insights**: what tends to go with better or worse days, worked out on the phone.
 - **Photos**: stripped of metadata and stored encrypted.
 - **Suggestions**: optional, on supported phones; Gemini Nano runs on the device and suggests details about people from an entry.
-- **Backups**: zip export and import, daily automatic backups to a folder you choose, and import from Daylio.
+- **Backups**: zip export and import, daily automatic backups to a folder you choose, encrypted with a password if you like, and import from Daylio.
 
 ## Privacy
 
