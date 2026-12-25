@@ -3,11 +3,13 @@ package com.lattice.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lattice.features.settings.AutoBackupSettings
@@ -17,7 +19,10 @@ import kotlinx.coroutines.flow.map
 import com.lattice.core.data.time.AppClock
 import kotlin.time.Instant
 
-private val Context.autoBackupStore by preferencesDataStore(name = "auto_backup")
+private val Context.autoBackupStore by preferencesDataStore(
+    name = "auto_backup",
+    corruptionHandler = ReplaceFileCorruptionHandler { damagedAutoBackupSettings() },
+)
 
 private val FOLDER = stringPreferencesKey("folder_uri")
 private val LAST_BACKUP = longPreferencesKey("last_backup_ms")
@@ -25,6 +30,13 @@ private val LOST = booleanPreferencesKey("folder_lost")
 private val LEFT_OUT = intPreferencesKey("last_photos_left_out")
 private val FOLDER_SET = longPreferencesKey("folder_set_ms")
 private val LAST_FAILURE = longPreferencesKey("last_failure_ms")
+
+/**
+ * What replaces a damaged settings file. The folder in it can't be known any more, so it counts as
+ * lost: the Data screen asks for it again. Empty settings would look like backups switched off, and
+ * without a replacement every read and write would fail, choosing a folder included.
+ */
+internal fun damagedAutoBackupSettings(): Preferences = preferencesOf(LOST to true)
 
 /**
  * [AutoBackupSettings] on Android: the folder, the last success and the "lost" flag live in a small

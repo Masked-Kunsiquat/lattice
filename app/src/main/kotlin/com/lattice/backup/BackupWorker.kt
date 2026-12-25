@@ -13,6 +13,7 @@ import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
+import com.lattice.data.openForWriting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -147,11 +148,11 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
      * Writes [finalName] (via a .tmp name) by running [export] against the file's stream, then
      * applies retention. Returns what [export] returned (the photos left out). A failure before the
      * file is in place throws; retention is best-effort and only logged, since the backup itself
-     * succeeded. For a provider that cannot rename, the completed `.tmp` is copied into the final
-     * file ([copyCompletedBackup]); [export] runs once.
+     * succeeded. If the rename fails, the completed `.tmp` is copied into the final file
+     * ([copyCompletedBackup]); [export] runs once. A `.tmp` is deleted on a failure only while it is
+     * incomplete: from then on it may be the only full backup.
      */
     suspend fun writeBackup(finalName: String, export: suspend (BackupSink) -> Int): Int {
-        var leftOut = 0
         val tmpName = "$finalName.tmp"
         val existing = list() // the only listing of this run: retention reuses it
         // A leftover .tmp from an earlier failed run.
@@ -161,62 +162,40 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         // rename "x.json.tmp" to "x.json.tmp.json".
         val tmp = DocumentsContract.createDocument(resolver, parent, "application/octet-stream", tmpName)
             ?: throw IOException("could not create the backup file")
-        var tmpComplete = false
-        try {
-            leftOut = write(tmp, export)
-            // Replace the same day's file: remove it only now that the new one is complete.
-            existing.filter { it.name == finalName }.forEach(::delete)
-            val renamed = try {
-                DocumentsContract.renameDocument(resolver, tmp, finalName)
-            } catch (e: UnsupportedOperationException) {
-                null
-            } catch (e: IllegalStateException) {
-                null
-            }
-            if (renamed == null) {
-                // The provider cannot rename: copy the completed .tmp into the final file (never a
-                // second export: its left-out count and contents stay this run's). The .tmp is
-                // deleted only after the copy succeeded.
-                tmpComplete = true
+        val leftOut = replaceBackup(
+            writeTmp = { write(tmp, export) },
+            deleteTmp = { deleteQuietly(resolver, tmp) },
+            deleteOld = { existing.filter { it.name == finalName }.forEach(::delete) },
+            rename = { DocumentsContract.renameDocument(resolver, tmp, finalName) != null },
+            copy = {
                 copyCompletedBackup(
                     openSource = { resolver.openInputStream(tmp) ?: throw IOException("the backup file could not be read") },
                     createTarget = {
                         DocumentsContract.createDocument(resolver, parent, "application/zip", finalName)
                             ?: throw IOException("could not create the backup file")
                     },
-                    openTarget = ::openForWriting,
+                    openTarget = { resolver.openForWriting(it) },
                     // A failed delete only leaves an old backup in the folder: the next run tries again.
                     deleteTarget = { deleteQuietly(resolver, it) },
                     deleteSource = { delete(tmp) },
                 )
-            }
-        } catch (e: Exception) {
-            // A completed .tmp the copy could not replace is kept: it may be the only full backup
-            // (the next run deletes it before writing a new one).
-            if (!tmpComplete) deleteQuietly(resolver, tmp)
-            throw e
-        }
+            },
+        )
 
         try {
             // `existing` never holds the new file's final name once replaced; protect it anyway
             // (a name list that includes it would otherwise let a skewed clock delete today's file).
             val names = existing.map { it.name }.filter { it != finalName } + finalName
             val doomed = filesToDelete(names, protect = finalName).toSet()
-            existing.filter { it.name in doomed }.forEach(::delete)
+            existing.filter { it.name in doomed || isLeftoverTmp(it.name) }.forEach(::delete)
         } catch (e: Exception) {
             Log.w(TAG, "retention failed; the backup was written", e)
         }
         return leftOut
     }
 
-    private fun openForWriting(uri: Uri): OutputStream = try {
-        resolver.openOutputStream(uri, "wt")
-    } catch (e: IllegalArgumentException) {
-        resolver.openOutputStream(uri, "w")
-    } ?: throw IOException("the backup file could not be opened for writing")
-
     private suspend fun write(uri: Uri, export: suspend (BackupSink) -> Int): Int {
-        val stream = openForWriting(uri)
+        val stream = resolver.openForWriting(uri)
         return stream.use { out ->
             val result = export(BackupSink { bytes, offset, length -> out.write(bytes, offset, length) })
             out.flush()
@@ -253,6 +232,35 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
             }
         }
     }
+}
+
+/**
+ * Puts a new backup in place of the same day's old one and returns what [writeTmp] returned. The
+ * old one goes only once the new `.tmp` is complete, and from then on nothing here deletes the
+ * `.tmp`: it may be the only full backup. [rename] says whether it worked; one that throws, however
+ * it does, counts as not, and the `.tmp` is then copied instead ([copy], never a second export).
+ */
+internal suspend fun <R> replaceBackup(
+    writeTmp: suspend () -> R,
+    deleteTmp: () -> Unit,
+    deleteOld: () -> Unit,
+    rename: () -> Boolean,
+    copy: () -> Unit,
+): R {
+    val written = try {
+        writeTmp()
+    } catch (e: Exception) {
+        deleteTmp()
+        throw e
+    }
+    deleteOld()
+    val renamed = try {
+        rename()
+    } catch (e: Exception) {
+        false
+    }
+    if (!renamed) copy()
+    return written
 }
 
 /**
