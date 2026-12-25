@@ -41,8 +41,15 @@ class LatticeApp : Application() {
         ReminderNotifications.ensureChannels(this)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         // If a backup folder is set, make sure the daily job is queued (a no-op when it already is).
+        // An unreadable settings file must not kill the process: it would do so at every start.
         scope.launch {
-            if (folderStore.folderUri.first() != null) scheduler.schedule()
+            try {
+                if (folderStore.folderUri.first() != null) scheduler.schedule()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("LatticeApp", "backup schedule failed", e)
+            }
         }
         // Finish or undo an interrupted import, then sweep photo files no row names. Imports wait
         // for this (PhotoMaintenance.awaitReady); a failure is logged inside and releases them.

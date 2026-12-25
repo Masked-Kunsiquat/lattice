@@ -11,6 +11,17 @@ private const val SUFFIX = ".zip"
  */
 private val BACKUP_NAME = Regex("""lattice-backup-(\d{4}-\d{2}-\d{2})\.(?:zip|json)""")
 
+private const val TMP = ".tmp"
+private const val SECOND_TMP = ".2.tmp"
+
+/** The name [finalName] is written under first: a second one while a finished backup still holds the first. */
+internal fun tmpNameFor(finalName: String, finishedTmp: String?): String =
+    if (finishedTmp == finalName + TMP) finalName + SECOND_TMP else finalName + TMP
+
+/** Whether [name] is a `.tmp` that an earlier run of the daily backup left behind. */
+internal fun isLeftoverTmp(name: String): Boolean =
+    name.endsWith(TMP) && BACKUP_NAME.matches(name.removeSuffix(TMP).removeSuffix(SECOND_TMP.removeSuffix(TMP)))
+
 /** The file the backup for [date] is written to. */
 fun backupFileName(date: LocalDate): String = "$PREFIX$date$SUFFIX"
 

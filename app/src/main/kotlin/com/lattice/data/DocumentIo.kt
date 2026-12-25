@@ -1,5 +1,6 @@
 package com.lattice.data
 
+import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
@@ -11,7 +12,9 @@ import com.lattice.features.settings.DocumentActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.OutputStream
 
 private const val ZIP_MIME = "application/zip"
 
@@ -96,14 +99,7 @@ class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCal
     }
 
     private suspend fun writeTo(uri: Uri, block: suspend (BackupSink) -> Unit) {
-        // "wt" truncates; a provider that rejects it gets "w" (CreateDocument made the file empty).
-        val stream = try {
-            resolver.openOutputStream(uri, "wt")
-        } catch (e: IllegalArgumentException) {
-            resolver.openOutputStream(uri, "w")
-        } catch (e: java.io.FileNotFoundException) {
-            resolver.openOutputStream(uri, "w")
-        } ?: throw IOException("the file could not be opened for writing")
+        val stream = resolver.openForWriting(uri)
         stream.use { out ->
             block(BackupSink { bytes, offset, length -> out.write(bytes, offset, length) })
             out.flush()
@@ -117,3 +113,15 @@ class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCal
         stream.use { input -> block(BackupSource { buffer -> input.read(buffer) }) }
     }
 }
+
+/** Opens a file this app has just created for writing; see [openTruncating]. */
+internal fun ContentResolver.openForWriting(uri: Uri): OutputStream = openTruncating { mode -> openOutputStream(uri, mode) }
+
+/** "wt" truncates; a provider that rejects it gets "w", which is the same for a new, empty file. */
+internal fun openTruncating(open: (mode: String) -> OutputStream?): OutputStream = try {
+    open("wt")
+} catch (e: IllegalArgumentException) {
+    open("w")
+} catch (e: FileNotFoundException) {
+    open("w")
+} ?: throw IOException("the file could not be opened for writing")
