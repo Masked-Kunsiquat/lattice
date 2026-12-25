@@ -29,6 +29,7 @@ fun PersonScreen(
     onManageLabels: () -> Unit,
     onManageCategories: () -> Unit,
     onSearch: (SearchFilter) -> Unit,
+    onViewPhoto: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PersonViewModel = koinViewModel(key = "person-$id"),
     photoViewModel: PersonPhotoViewModel = koinViewModel(key = "person-photo-$id"),
@@ -74,6 +75,8 @@ fun PersonScreen(
             photoViewModel.messageShown()
             viewModel.clearMessage()
         },
+        onViewPhoto = onViewPhoto,
+        onRemovePhoto = photoViewModel::remove,
         onOpenEntry = onOpenEntry,
         onOpenPerson = onOpenPerson,
         onBack = onBack,

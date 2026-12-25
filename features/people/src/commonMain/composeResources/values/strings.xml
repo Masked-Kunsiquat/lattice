@@ -270,6 +270,7 @@
     <string name="photo_could_not_remove">Could not remove the photo.</string>
     <string name="photo_add">Add photo</string>
     <string name="photo_view">View photo</string>
+    <string name="photo_large">Photo</string>
     <string name="photo_replace">Replace photo</string>
     <string name="photo_remove">Remove photo</string>
     <string name="photo_options">Photo options</string>

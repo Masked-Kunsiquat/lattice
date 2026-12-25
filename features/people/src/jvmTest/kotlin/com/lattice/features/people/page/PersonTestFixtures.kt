@@ -36,6 +36,17 @@ import com.lattice.core.data.model.Relationships
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.data.search.SearchFilter
+import coil3.ImageLoader
+import coil3.PlatformContext
+import androidx.compose.runtime.remember
+import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.testing.InMemoryPhotoStore
+import com.lattice.core.ui.components.LocalPersonPhotos
+import com.lattice.core.ui.photos.LocalPhotoPicker
+import com.lattice.core.ui.photos.PhotoPicker
+import com.lattice.core.ui.photos.createPhotoImageLoader
+import org.koin.compose.KoinApplication
+import org.koin.dsl.module
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.DialogSaves
@@ -158,12 +169,19 @@ internal fun ComposeUiTest.showPerson(
     searched: MutableList<SearchFilter> = mutableListOf(),
     // The ViewModel's message, as state a test can set (a failed save) and the page clears.
     message: MutableState<UiText?> = mutableStateOf(null),
+    // The person's photo (#128), the platform picker (null: none) and what the page did with them.
+    photo: MutableState<PhotoRef?> = mutableStateOf(null),
+    picker: PhotoPicker? = null,
+    photoEvents: MutableList<String> = mutableListOf(),
 ) {
     setContent {
-        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message) }
-            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message)
+        val photos = PhotoSetup(photo, picker, photoEvents)
+        recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message, photos) }
+            ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message, photos)
     }
 }
+
+internal class PhotoSetup(val photo: MutableState<PhotoRef?>, val picker: PhotoPicker?, val events: MutableList<String>)
 
 /**
  * Saves and restores saveable state as an Activity recreation (rotation) does.
@@ -205,7 +223,14 @@ private fun PersonPage(
     moodLine: PersonLine,
     searched: MutableList<SearchFilter>,
     message: MutableState<UiText?>,
+    photos: PhotoSetup,
 ) {
+    val loader = remember { createPhotoImageLoader(PlatformContext.INSTANCE, InMemoryPhotoStore()) }
+    KoinApplication(application = { modules(module { single<ImageLoader> { loader } }) }) {
+    CompositionLocalProvider(
+        LocalPersonPhotos provides (photos.photo.value?.let { mapOf(1L to it) } ?: emptyMap()),
+        LocalPhotoPicker provides photos.picker,
+    ) {
     LatticeTheme {
         Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
             PersonContent(
@@ -223,7 +248,11 @@ private fun PersonPage(
                 dialogSaves = dialogSaves,
                 moodLine = moodLine,
                 onSearch = { searched += it },
+                onViewPhoto = { photos.events += "view" },
+                onRemovePhoto = { photos.events += "remove" },
             )
         }
+    }
+    }
     }
 }

@@ -49,7 +49,9 @@ import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.components.LocalPersonPhotos
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.photos.LocalPhotoPicker
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.CloseOnSave
 import com.lattice.features.people.DialogSaves
@@ -72,6 +74,12 @@ import com.lattice.features.people.resources.person_archive
 import com.lattice.features.people.resources.person_delete_text
 import com.lattice.features.people.resources.person_delete_title
 import com.lattice.features.people.resources.person_edit
+import com.lattice.features.people.resources.photo_add
+import com.lattice.features.people.resources.photo_remove
+import com.lattice.features.people.resources.photo_remove_confirm
+import com.lattice.features.people.resources.photo_remove_text
+import com.lattice.features.people.resources.photo_remove_title
+import com.lattice.features.people.resources.photo_replace
 import com.lattice.features.people.resources.person_mentioned_empty
 import com.lattice.features.people.resources.person_unarchive
 import com.lattice.features.people.resources.person_with_empty
@@ -243,6 +251,8 @@ fun PersonContent(
     dialogSaves: DialogSaves = remember { DialogSaves() },
     moodLine: PersonLine = PersonLine.None,
     onSearch: (SearchFilter) -> Unit = {},
+    onViewPhoto: () -> Unit = {},
+    onRemovePhoto: () -> Unit = {},
 ) {
     val messageText = message?.text()
     val page = state.page
@@ -253,6 +263,10 @@ fun PersonContent(
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var confirmRemovePhoto by rememberSaveable { mutableStateOf(false) }
+    // The person's photo and the platform's picker (#128): both come from the app, so no screen's own state carries them.
+    val picker = LocalPhotoPicker.current
+    val hasPhoto = page != null && LocalPersonPhotos.current.containsKey(page.person.id)
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -331,6 +345,20 @@ fun PersonContent(
                         text = { Text(if (page.person.archived) stringResource(Res.string.person_unarchive) else stringResource(Res.string.person_archive)) },
                         onClick = { menuOpen = false; actions.setArchived(!page.person.archived) },
                     )
+                    if (picker != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(if (hasPhoto) Res.string.photo_replace else Res.string.photo_add)) },
+                            onClick = { menuOpen = false; picker.pickOne() },
+                            modifier = Modifier.testTag("menu-photo-pick"),
+                        )
+                    }
+                    if (hasPhoto) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.photo_remove)) },
+                            onClick = { menuOpen = false; confirmRemovePhoto = true },
+                            modifier = Modifier.testTag("menu-photo-remove"),
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.menu_add_gift)) },
                         onClick = { menuOpen = false; openDialog(MemoryDialog.AddGift) },
@@ -377,6 +405,13 @@ fun PersonContent(
                         onOpenPerson = onOpenPerson,
                         onEditLink = { openDialog(MemoryDialog.EditLink(it)) },
                         onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
+                        face = FaceActions(
+                            hasPhoto = hasPhoto,
+                            canPick = picker != null,
+                            onPick = { picker?.pickOne() },
+                            onView = onViewPhoto,
+                            onRemove = { confirmRemovePhoto = true },
+                        ),
                     )
                 }
                 item(key = "tiles") { StatTiles(page, today, moodLine, onWith = showWith) }
@@ -582,6 +617,15 @@ fun PersonContent(
             confirmText = stringResource(Res.string.delete),
             onConfirm = { confirmDelete = false; actions.delete() },
             onDismiss = { confirmDelete = false },
+        )
+    }
+    if (confirmRemovePhoto) {
+        ConfirmDialog(
+            title = stringResource(Res.string.photo_remove_title, name),
+            text = stringResource(Res.string.photo_remove_text),
+            confirmText = stringResource(Res.string.photo_remove_confirm),
+            onConfirm = { confirmRemovePhoto = false; onRemovePhoto() },
+            onDismiss = { confirmRemovePhoto = false },
         )
     }
 }
