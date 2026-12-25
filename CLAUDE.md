@@ -87,7 +87,7 @@ Settings → "Open-source licences" (#134) lists every library the build packs. 
 
 ## Docs site
 
-The user guide (#80) is Markdown in `docs/site`, built by Zensical (`zensical.toml`, pinned in `docs/requirements.txt`); `docs/superpowers` is never part of it. It describes the latest release: a change to what the app does or says updates its page in the same PR. Preview with `zensical serve`. `docs.yml` builds it with `--strict` and publishes to GitHub Pages only from `main` and only while the repository variable `DOCS_PUBLISH` is `true`. The site loads nothing from other servers (no web fonts, no `repo_url`, whose star count asks api.github.com). Screenshots show only the sample journal.
+The user guide (#80) is Markdown in `docs/site`, built by Zensical (`zensical.toml`, pinned in `docs/requirements.txt`); `docs/superpowers` is never part of it. It describes the latest release: a change to what the app does or says updates its page in the same PR. Preview with `zensical serve`. `docs.yml` builds it with `--strict` and publishes to GitHub Pages only from `main` and only while the repository variable `DOCS_PUBLISH` is `true`. The site loads no web fonts; its one outside request is the header's GitHub box (`repo_url`: stars, forks and the latest release from api.github.com). Screenshots show only the sample journal.
 
 ## Release builds
 
