@@ -14,10 +14,6 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,6 +24,10 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 /** `JournalRepository.updateCheckIn` (#162): only tap events and contacts are replaced, text rows rebuilt. */
 class CheckInUpdateTest {

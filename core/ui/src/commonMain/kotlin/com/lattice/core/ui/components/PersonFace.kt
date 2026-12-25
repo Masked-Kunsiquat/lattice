@@ -16,14 +16,14 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
-import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.ui.photos.PhotoImage
-import org.koin.compose.koinInject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.retryWhen
+import org.koin.compose.koinInject
 
 /** Every person's photo by id, provided by `App()`; empty until read, and if it can't be read. */
 val LocalPersonPhotos = compositionLocalOf<Map<Long, PhotoRef>> { emptyMap() }

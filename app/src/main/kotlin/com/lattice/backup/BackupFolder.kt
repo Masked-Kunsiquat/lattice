@@ -2,9 +2,9 @@ package com.lattice.backup
 
 import android.util.Log
 import com.lattice.core.data.backup.BackupSink
-import kotlinx.coroutines.CancellationException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
 
 private const val TAG = "BackupFolder"
 

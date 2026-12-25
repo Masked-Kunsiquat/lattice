@@ -1,21 +1,21 @@
 package com.lattice.features.settings.di
 
-import com.lattice.features.settings.AppInfo
+import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.core.data.settings.AppearanceSettings
-import com.lattice.features.settings.faces.MoodFacesViewModel
+import com.lattice.features.settings.AppInfo
 import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.AutoBackupViewModel
 import com.lattice.features.settings.DataViewModel
-import com.lattice.features.settings.home.SettingsHomeViewModel
-import com.lattice.features.settings.licences.LicencesViewModel
 import com.lattice.features.settings.NoPhotoRecoveryPending
 import com.lattice.features.settings.PhotoRecoveryNotice
 import com.lattice.features.settings.PhotoRecoveryStatus
-import com.lattice.features.settings.TrackerBoardViewModel
 import com.lattice.features.settings.RemindersViewModel
 import com.lattice.features.settings.SuggestionsViewModel
-import com.lattice.core.data.daylio.ZipWalker
+import com.lattice.features.settings.TrackerBoardViewModel
 import com.lattice.features.settings.daylio.DaylioImportViewModel
+import com.lattice.features.settings.faces.MoodFacesViewModel
+import com.lattice.features.settings.home.SettingsHomeViewModel
+import com.lattice.features.settings.licences.LicencesViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -30,7 +30,9 @@ val settingsModule = module {
     viewModelOf(::MoodFacesViewModel)
     // AutoBackupSettings and AppInfo are bound on Android only; elsewhere those rows keep their
     // static subtitle and the footer has no version line.
-    viewModel { SettingsHomeViewModel(get(), get(), get(), get(), get(), getOrNull<AutoBackupSettings>(), getOrNull<AppInfo>(), getOrNull<AppearanceSettings>(), get()) }
+    viewModel {
+        SettingsHomeViewModel(get(), get(), get(), get(), get(), getOrNull<AutoBackupSettings>(), getOrNull<AppInfo>(), getOrNull<AppearanceSettings>(), get())
+    }
     // LicenceSource is bound on Android only; the licence pages are reachable only there.
     viewModelOf(::LicencesViewModel)
     // ZipWalker is bound on Android only; elsewhere the Daylio import is hidden.

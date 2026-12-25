@@ -85,7 +85,10 @@ class ComposerViewModelTest {
     private fun entries() = await { journal.timeline().first() }
 
     private fun awaitSaved(handle: SavedStateHandle, key: String, ready: (String?) -> Boolean): String? =
-        await { while (!ready(handle.get<String>(key))) delay(5); handle.get<String>(key) }
+        await {
+            while (!ready(handle.get<String>(key))) delay(5)
+            handle.get<String>(key)
+        }
 
     @Test fun sendSavesAnEntryNow() {
         val c = composer()
@@ -140,7 +143,12 @@ class ComposerViewModelTest {
     private fun whileTheSaveWaits(block: () -> Unit) {
         val gate = CompletableDeferred<Unit>()
         val held = CompletableDeferred<Unit>()
-        val holder = CoroutineScope(Dispatchers.IO).launch { db.useWriterConnection { held.complete(Unit); gate.await() } }
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            db.useWriterConnection {
+                held.complete(Unit)
+                gate.await()
+            }
+        }
         try {
             await { held.await() }
             block()

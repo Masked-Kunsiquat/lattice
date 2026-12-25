@@ -1,8 +1,8 @@
 package com.lattice.core.data.model
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class PeopleSortTest {
     private fun person(id: Long, name: String, day: Int? = null) =

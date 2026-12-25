@@ -1,16 +1,23 @@
 package com.lattice.features.people
 
 import androidx.lifecycle.SavedStateHandle
-import com.lattice.core.data.model.PeopleSort
-import com.lattice.core.data.testing.InMemoryAppearanceSettings
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.model.PeopleSort
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.RelationshipRepository
+import com.lattice.core.data.testing.InMemoryAppearanceSettings
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,14 +28,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PeopleListViewModelTest {

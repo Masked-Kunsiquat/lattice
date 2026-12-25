@@ -20,8 +20,8 @@ import com.lattice.core.data.db.dao.TrackerDao
 import com.lattice.core.data.db.entities.DetailCategoryEntity
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
-import com.lattice.core.data.db.entities.EntryFtsEntity
 import com.lattice.core.data.db.entities.EntryEntity
+import com.lattice.core.data.db.entities.EntryFtsEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
 import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.GiftEntity
@@ -30,8 +30,8 @@ import com.lattice.core.data.db.entities.PersonDetailEntity
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
 import com.lattice.core.data.db.entities.PersonLabelEntity
-import com.lattice.core.data.db.entities.PersonPhotoEntity
 import com.lattice.core.data.db.entities.PersonLinkEntity
+import com.lattice.core.data.db.entities.PersonPhotoEntity
 import com.lattice.core.data.db.entities.RelationshipLabelEntity
 import com.lattice.core.data.db.entities.SnoozeEntity
 import com.lattice.core.data.db.entities.StayInTouchEntity

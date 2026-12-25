@@ -5,17 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
-import com.lattice.core.ui.text.UiText
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
@@ -24,9 +24,15 @@ class SuggestionsContentTest {
         val calls = mutableListOf<Boolean>()
         var retries = 0
         var setupRetries = 0
-        override fun setEnabled(enabled: Boolean) { calls += enabled }
-        override fun retryLoad() { retries++ }
-        override fun retrySetup() { setupRetries++ }
+        override fun setEnabled(enabled: Boolean) {
+            calls += enabled
+        }
+        override fun retryLoad() {
+            retries++
+        }
+        override fun retrySetup() {
+            setupRetries++
+        }
     }
 
     @Test fun switchAndStatusText() = runComposeUiTest {
@@ -62,13 +68,19 @@ class SuggestionsContentTest {
 
     @Test fun theSentenceShows() = runComposeUiTest {
         setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(loaded = true), Recorder(), {}) } }
-        onNodeWithText("Finds likes, dates and other details in an entry, to save to a person's page. It runs on this phone with Gemini Nano; nothing leaves it.").assertExists()
+        onNodeWithText(
+            "Finds likes, dates and other details in an entry, to save to a person's page. It runs on this phone with Gemini Nano; nothing leaves it.",
+        ).assertExists()
         onNodeWithTag("suggestions-switch").assertIsOff()
     }
 
     @Test fun aFailedSetupOffersTryAgain() = runComposeUiTest {
         val actions = Recorder()
-        setContent { LatticeTheme { SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Failed(UiText.Raw("no space")), loaded = true), actions, {}) } }
+        setContent {
+            LatticeTheme {
+                SuggestionsContent(SuggestionsUiState(enabled = true, status = NanoStatus.Failed(UiText.Raw("no space")), loaded = true), actions, {})
+            }
+        }
         onNodeWithTag("nano-retry").performClick()
         assertEquals(1, actions.setupRetries)
     }

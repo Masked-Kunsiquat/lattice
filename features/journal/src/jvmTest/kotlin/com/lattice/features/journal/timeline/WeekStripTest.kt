@@ -12,12 +12,12 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.ui.theme.LocalMoodColors
-import kotlin.test.assertEquals
-import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 /** A strip day's face wears its mood colour (#129), the same colour as the rows' bars. */
 @OptIn(ExperimentalTestApi::class)
@@ -37,9 +37,11 @@ class WeekStripTest {
         val m = onNodeWithTag("strip-day-$day").captureToImage().toPixelMap()
         return colours.map { c ->
             var n = 0
-            for (x in 0 until m.width) for (y in 0 until m.height) {
-                val p = m[x, y]
-                if (abs(p.red - c.red) < 0.02f && abs(p.green - c.green) < 0.02f && abs(p.blue - c.blue) < 0.02f) n++
+            for (x in 0 until m.width) {
+                for (y in 0 until m.height) {
+                    val p = m[x, y]
+                    if (abs(p.red - c.red) < 0.02f && abs(p.green - c.green) < 0.02f && abs(p.blue - c.blue) < 0.02f) n++
+                }
             }
             n
         }

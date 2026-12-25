@@ -47,17 +47,9 @@ import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.resources.chip_remove
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
-import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
+import com.lattice.features.journal.resources.chip_remove
 import com.lattice.features.journal.resources.chip_someone
 import com.lattice.features.journal.resources.clear
 import com.lattice.features.journal.resources.contexts_none
@@ -90,8 +82,16 @@ import com.lattice.features.journal.resources.show_done
 import com.lattice.features.journal.resources.show_entries
 import com.lattice.features.journal.resources.show_n_entries
 import com.lattice.features.journal.resources.tracker_add_button
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Screen B, "More filters" (#39): every filter at once; [onShow] hands the draft back to screen A. */
 @Composable
@@ -167,7 +167,11 @@ internal fun MoreFiltersContent(
             f.people.forEach { pf ->
                 val name = state.people.firstOrNull { it.id == pf.personId }?.displayName ?: stringResource(Res.string.chip_someone)
                 Text(name, style = MaterialTheme.typography.labelLarge)
-                val options = listOf(PersonFilter.How.WITH to stringResource(Res.string.how_with), PersonFilter.How.MENTIONED to stringResource(Res.string.how_mentioned), PersonFilter.How.EITHER to stringResource(Res.string.how_either))
+                val options = listOf(
+                    PersonFilter.How.WITH to stringResource(Res.string.how_with),
+                    PersonFilter.How.MENTIONED to stringResource(Res.string.how_mentioned),
+                    PersonFilter.How.EITHER to stringResource(Res.string.how_either),
+                )
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     options.forEachIndexed { i, (how, label) ->
                         SegmentedButton(
@@ -183,9 +187,13 @@ internal fun MoreFiltersContent(
 
             Section(stringResource(Res.string.filter_mood))
             Text(stringResource(Res.string.mood_from), style = MaterialTheme.typography.labelLarge)
-            MoodFaces(selected = f.mood?.from, label = stringResource(Res.string.mood_from_label), onSelect = { face -> onEdit { it.withMoodEnd(face, it.mood?.to) } })
+            MoodFaces(selected = f.mood?.from, label = stringResource(Res.string.mood_from_label), onSelect = { face ->
+                onEdit { it.withMoodEnd(face, it.mood?.to) }
+            })
             Text(stringResource(Res.string.mood_to), style = MaterialTheme.typography.labelLarge)
-            MoodFaces(selected = f.mood?.to, label = stringResource(Res.string.mood_to_label), onSelect = { face -> onEdit { it.withMoodEnd(it.mood?.from, face) } })
+            MoodFaces(selected = f.mood?.to, label = stringResource(Res.string.mood_to_label), onSelect = { face ->
+                onEdit { it.withMoodEnd(it.mood?.from, face) }
+            })
             FilterChip(selected = f.mood == null, onClick = { onEdit { it.withMoodEnd(null, null) } }, label = { Text(stringResource(Res.string.mood_any)) })
 
             Section(stringResource(Res.string.section_trackers))
@@ -199,7 +207,12 @@ internal fun MoreFiltersContent(
                         label = { Text(label) },
                         trailingIcon = { Icon(LatticeIcons.Close, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
                         // Read as "Remove …", like the search chips.
-                        modifier = Modifier.semantics { onClick(label = remove) { onEdit { it.minusTracker(c.trackerId) }; true } },
+                        modifier = Modifier.semantics {
+                            onClick(label = remove) {
+                                onEdit { it.minusTracker(c.trackerId) }
+                                true
+                            }
+                        },
                     )
                 }
                 AssistChip(
@@ -226,7 +239,11 @@ internal fun MoreFiltersContent(
 
             Section(stringResource(Res.string.filter_kind))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                listOf(null to stringResource(Res.string.kind_any), EntryKind.ENTRY to stringResource(Res.string.kind_entries), EntryKind.CHECKIN to stringResource(Res.string.kind_check_ins)).forEach { (kind, label) ->
+                listOf(
+                    null to stringResource(Res.string.kind_any),
+                    EntryKind.ENTRY to stringResource(Res.string.kind_entries),
+                    EntryKind.CHECKIN to stringResource(Res.string.kind_check_ins),
+                ).forEach { (kind, label) ->
                     FilterChip(selected = f.kind == kind, onClick = { onEdit { it.copy(kind = kind) } }, label = { Text(label) })
                 }
             }
@@ -239,7 +256,9 @@ internal fun MoreFiltersContent(
                 else -> DateChoice.CUSTOM
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                FilterChip(selected = choice == DateChoice.ANY, onClick = { onEdit { it.copy(dates = null) } }, label = { Text(stringResource(Res.string.dates_any)) })
+                FilterChip(selected = choice == DateChoice.ANY, onClick = {
+                    onEdit { it.copy(dates = null) }
+                }, label = { Text(stringResource(Res.string.dates_any)) })
                 presets.forEach { (label, range) ->
                     FilterChip(selected = f.dates == range, onClick = { onEdit { it.copy(dates = range) } }, label = { Text(label) })
                 }
@@ -255,7 +274,10 @@ internal fun MoreFiltersContent(
     if (addingTracker) {
         TrackerConditionDialog(
             trackers = state.trackers,
-            onAdd = { c -> onEdit { it.plusTracker(c) }; addingTracker = false },
+            onAdd = { c ->
+                onEdit { it.plusTracker(c) }
+                addingTracker = false
+            },
             onDismiss = { addingTracker = false },
         )
     }

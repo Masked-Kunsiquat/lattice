@@ -18,15 +18,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import coil3.ImageLoader
-import kotlinx.coroutines.delay
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.photos.PhotoVariant
-import org.koin.compose.koinInject
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.photo_unavailable
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /** How many times a failed photo is loaded again before it stays failed. */
 internal const val PHOTO_RETRIES = 3

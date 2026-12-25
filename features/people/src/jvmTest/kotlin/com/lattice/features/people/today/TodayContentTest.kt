@@ -6,32 +6,36 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.reminders.DateItem
 import com.lattice.core.data.reminders.TodayPlan
 import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 private val BIRTHDAY = DateItem(1, 7, "Sam", "Birthday", LocalDate(2026, 12, 4), 0, 36, emptyList())
 private val TOUCH = TouchItem(8, "Alex", 2, LocalDate(2026, 11, 1), LocalDate(2026, 11, 15), null)
 
 private class Recording : TodayActions {
     val calls = mutableListOf<String>()
-    override fun snooze(key: String, days: Int) { calls += "snooze($key,$days)" }
-    override fun unsnooze(key: String) { calls += "unsnooze($key)" }
+    override fun snooze(key: String, days: Int) {
+        calls += "snooze($key,$days)"
+    }
+    override fun unsnooze(key: String) {
+        calls += "unsnooze($key)"
+    }
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -50,8 +54,14 @@ class TodayContentTest {
                 LatticeTheme {
                     Box(if (fontScale == null) Modifier else Modifier.width(360.dp)) {
                         TodayContent(
-                            plan, today, actions, message = null, onMessageShown = {},
-                            onOpenPerson = { opened += it }, onCheckIn = { checkIns += it }, onBack = {},
+                            plan,
+                            today,
+                            actions,
+                            message = null,
+                            onMessageShown = {},
+                            onOpenPerson = { opened += it },
+                            onCheckIn = { checkIns += it },
+                            onBack = {},
                         )
                     }
                 }

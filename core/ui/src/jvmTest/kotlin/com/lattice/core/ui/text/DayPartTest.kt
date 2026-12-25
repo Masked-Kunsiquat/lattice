@@ -1,8 +1,8 @@
 package com.lattice.core.ui.text
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 /** "Logged · Tuesday evening" (#125): the part of the day, and the day itself. */
 class DayPartTest {

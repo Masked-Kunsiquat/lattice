@@ -1,7 +1,5 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.util.InputProblem
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -9,11 +7,10 @@ import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.reminders.dateKey
 import com.lattice.core.data.reminders.touchKey
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
+import com.lattice.core.data.util.InputProblem
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -21,6 +18,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 class ReminderRepositoryTest {
     private lateinit var f: RepoFixture
@@ -70,7 +70,10 @@ class ReminderRepositoryTest {
 
     @Test fun snoozeNeedsAtLeastOneDay() = runTest {
         ok(repo.setStayInTouch(sam, 1))
-        assertEquals(InputProblem.SNOOZE_TOO_SHORT, assertIs<AppError.ValidationError.Refused>(assertIs<DataResult.Error>(repo.snooze(touchKey(sam), 0)).throwable).problem)
+        assertEquals(
+            InputProblem.SNOOZE_TOO_SHORT,
+            assertIs<AppError.ValidationError.Refused>(assertIs<DataResult.Error>(repo.snooze(touchKey(sam), 0)).throwable).problem,
+        )
         assertIs<DataResult.Error>(repo.snooze(touchKey(sam), -3))
         assertEquals(0, f.db.reminderDao().snoozesNow().size)
     }

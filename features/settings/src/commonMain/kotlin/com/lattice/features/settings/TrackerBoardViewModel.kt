@@ -54,13 +54,16 @@ data class TrackerBoardUiState(
 interface TrackerBoardActions {
     fun clearError()
     fun add(draft: TrackerDraft, onDone: () -> Unit = {})
+
     /** Saves the sheet's [draft] over tracker [id] (its tag is ignored). */
     fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit = {})
+
     /** Saves [ids] as the board's order; [onSettled] says whether it was saved, before any later write starts. */
     fun reorder(ids: List<Long>, onSettled: (saved: Boolean) -> Unit = {})
     fun moveUp(id: Long)
     fun moveDown(id: Long)
     fun setOnBoard(id: Long, onBoard: Boolean)
+
     /** Archives or restores tracker [id]; [onDone] runs only once it is saved. */
     fun archive(id: Long, archived: Boolean = true, onDone: () -> Unit = {})
 }
@@ -249,13 +252,16 @@ private fun String?.normalizedUnit(kind: TrackerKind): String? =
 
 internal fun DataResult<*>.trackerErrorOrNull(): TrackerError? = when (this) {
     is DataResult.Success, DataResult.Loading -> null
+
     is DataResult.Error -> when (val e = throwable) {
         is AppError.ValidationError.TagTaken -> TrackerError.TagTaken
+
         is AppError.ValidationError.Refused -> when (e.problem) {
             InputProblem.TRACKER_TAG_INVALID -> TrackerError.InvalidTag
             InputProblem.TRACKER_LABEL_BLANK -> TrackerError.BlankLabel
             else -> TrackerError.Other
         }
+
         else -> TrackerError.Other
     }
 }

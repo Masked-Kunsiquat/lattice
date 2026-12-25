@@ -1,35 +1,35 @@
 package com.lattice.features.journal.checkin
 
-import com.lattice.core.ui.components.MomentUi
-import com.lattice.features.journal.moment.SaveMoments
-import com.lattice.core.data.db.EntryKind
-import com.lattice.core.data.db.EventSource
-import com.lattice.core.data.model.TrackerUse
-import com.lattice.features.journal.resources.message_could_not_delete
-import kotlinx.coroutines.flow.filter
-import kotlin.time.Instant
-import com.lattice.core.data.time.AppClock
-import com.lattice.core.data.time.untilDayCheck
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.EntryKind
+import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.TrackerKind
+import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.model.TrackerTap
+import com.lattice.core.data.model.TrackerUse
+import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.model.CheckInDraft
-import com.lattice.core.data.model.PhotoRef
-import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.photos.PhotoStore
-import com.lattice.core.data.model.TrackerTap
-import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.time.AppClock
+import com.lattice.core.data.time.untilDayCheck
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
+import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
+import com.lattice.features.journal.entry.SETTLE_ERROR
+import com.lattice.features.journal.entry.SaveMarker
+import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
@@ -37,32 +37,32 @@ import com.lattice.features.journal.photos.mergeRestored
 import com.lattice.features.journal.photos.restoreStaged
 import com.lattice.features.journal.photos.stagePhotos
 import com.lattice.features.journal.photos.toSaved
-import kotlinx.coroutines.CoroutineStart
+import com.lattice.features.journal.resources.Res
+import com.lattice.features.journal.resources.message_could_not_delete
+import com.lattice.features.journal.resources.message_could_not_save
+import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.SETTLE_ERROR
-import com.lattice.features.journal.entry.SaveMarker
-import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.message_could_not_save
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.delay
 
 /** What the user has entered so far; the screen state is this joined with the board and people. */
 private data class Form(
@@ -272,6 +272,7 @@ class CheckInViewModel(
             }
         }
     }
+
     /** Every tracker's kind (off-board and archived too: an edit shows the trackers it tapped). */
     private val trackerKinds = MutableStateFlow<Map<Long, TrackerKind>>(emptyMap())
 
@@ -307,14 +308,18 @@ class CheckInViewModel(
                     kept = item.photos.mapTo(HashSet()) { it.fileName },
                 )
                 form.update { f ->
-                    val base = if (restoredDraft) f else f.copy(
-                        face = loaded.face,
-                        energy = loaded.energy,
-                        taps = loaded.taps,
-                        with = loaded.with,
-                        note = loaded.note,
-                        occurredAt = loaded.occurredAt,
-                    )
+                    val base = if (restoredDraft) {
+                        f
+                    } else {
+                        f.copy(
+                            face = loaded.face,
+                            energy = loaded.energy,
+                            taps = loaded.taps,
+                            with = loaded.with,
+                            note = loaded.note,
+                            occurredAt = loaded.occurredAt,
+                        )
+                    }
                     base.copy(loaded = loaded, photos = staged ?: loaded.photos)
                 }
             } finally {
@@ -391,15 +396,21 @@ class CheckInViewModel(
                     value = if (t.kind == TrackerKind.VALUE) v else null,
                 )
             },
-            earlierToday = if (!onToday) emptyList() else board.mapNotNull { t ->
-                val day = today[t.id] ?: return@mapNotNull null
-                val amount = when (t.kind) {
-                    // The day so far: earlier events plus this check-in's taps (which are saved on their own).
-                    TrackerKind.COUNT -> day.total + (f.taps[t.id] ?: 0.0)
-                    TrackerKind.VALUE -> day.last
-                    TrackerKind.TOGGLE -> null
+            earlierToday = if (!onToday) {
+                emptyList()
+            } else {
+                board.mapNotNull { t ->
+                    val day = today[t.id] ?: return@mapNotNull null
+                    val amount = when (t.kind) {
+                        // The day so far: earlier events plus this check-in's taps (which are saved on their own).
+                        TrackerKind.COUNT -> day.total + (f.taps[t.id] ?: 0.0)
+
+                        TrackerKind.VALUE -> day.last
+
+                        TrackerKind.TOGGLE -> null
+                    }
+                    EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
                 }
-                EarlierTracker(t.id, t.emoji, t.label, t.kind, t.unit, amount)
             },
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected || it.id in f.picked } + archivedWith,
             seededWith = f.seededWith,
@@ -420,8 +431,8 @@ class CheckInViewModel(
             deleted = f.deleted,
             notFound = f.notFound,
         )
-    // The clock's zone from the start: the date and time chips are live before the first emission,
-    // and a time picked then must be read in the device's zone, not the state's default (CodeRabbit, #181).
+        // The clock's zone from the start: the date and time chips are live before the first emission,
+        // and a time picked then must be read in the device's zone, not the state's default (CodeRabbit, #181).
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CheckInUiState(zone = clock.timeZone()))
 
     /** Reads today's date again (the screen calls it on resume): the day may have changed. */
@@ -486,9 +497,11 @@ class CheckInViewModel(
             TrackerKind.TOGGLE -> edit { f ->
                 f.copy(taps = if (id in f.taps) f.taps - id else f.taps + (id to null))
             }
+
             TrackerKind.COUNT -> edit { f ->
                 f.copy(taps = f.taps + (id to ((f.taps[id] ?: 0.0) + 1.0)))
             }
+
             TrackerKind.VALUE, null -> Unit
         }
     }
@@ -655,8 +668,11 @@ class CheckInViewModel(
             )
             val result = journal.updateCheckIn(id, draft)
             form.update {
-                if (result is DataResult.Success) it.copy(saving = false, saved = true)
-                else it.copy(saving = false, error = uiText(Res.string.message_could_not_save))
+                if (result is DataResult.Success) {
+                    it.copy(saving = false, saved = true)
+                } else {
+                    it.copy(saving = false, error = uiText(Res.string.message_could_not_save))
+                }
             }
         }
     }
@@ -670,8 +686,11 @@ class CheckInViewModel(
         viewModelScope.launch {
             val result = journal.delete(id)
             form.update {
-                if (result is DataResult.Success) it.copy(saving = false, deleted = true)
-                else it.copy(saving = false, error = uiText(Res.string.message_could_not_delete))
+                if (result is DataResult.Success) {
+                    it.copy(saving = false, deleted = true)
+                } else {
+                    it.copy(saving = false, error = uiText(Res.string.message_could_not_delete))
+                }
             }
         }
     }

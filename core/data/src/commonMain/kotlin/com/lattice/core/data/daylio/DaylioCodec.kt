@@ -1,9 +1,9 @@
 package com.lattice.core.data.daylio
 
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /**
  * Why a Daylio import refuses (#110): a code, never copy. The settings screen words each one.

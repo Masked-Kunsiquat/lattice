@@ -21,14 +21,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.mood.Face
+import com.lattice.core.ui.components.face.MoodFace
+import com.lattice.core.ui.components.face.carriesColour
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.face_awful
 import com.lattice.core.ui.resources.face_bad
 import com.lattice.core.ui.resources.face_good
 import com.lattice.core.ui.resources.face_great
 import com.lattice.core.ui.resources.face_meh
-import com.lattice.core.ui.components.face.MoodFace
-import com.lattice.core.ui.components.face.carriesColour
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.LocalMoodFaceStyle
 import org.jetbrains.compose.resources.stringResource

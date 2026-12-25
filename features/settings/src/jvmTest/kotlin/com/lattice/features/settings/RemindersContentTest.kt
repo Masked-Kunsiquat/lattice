@@ -5,20 +5,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.time.FixedAppClock
+import com.lattice.core.ui.theme.LatticeTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,19 +30,30 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlin.time.Instant
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 private class RecordingReminders : RemindersActions {
     val calls = mutableListOf<String>()
-    override fun setDigestEnabled(enabled: Boolean) { calls += "digest=$enabled" }
-    override fun setDigestMinute(minute: Int) { calls += "digestAt=$minute" }
-    override fun pauseDays(days: Int) { calls += "pause=$days" }
-    override fun resume() { calls += "resume" }
-    override fun setCheckInEnabled(enabled: Boolean) { calls += "checkin=$enabled" }
-    override fun setCheckInMinute(minute: Int) { calls += "checkinAt=$minute" }
-    override fun retryLoad() { calls += "retry" }
+    override fun setDigestEnabled(enabled: Boolean) {
+        calls += "digest=$enabled"
+    }
+    override fun setDigestMinute(minute: Int) {
+        calls += "digestAt=$minute"
+    }
+    override fun pauseDays(days: Int) {
+        calls += "pause=$days"
+    }
+    override fun resume() {
+        calls += "resume"
+    }
+    override fun setCheckInEnabled(enabled: Boolean) {
+        calls += "checkin=$enabled"
+    }
+    override fun setCheckInMinute(minute: Int) {
+        calls += "checkinAt=$minute"
+    }
+    override fun retryLoad() {
+        calls += "retry"
+    }
 }
 
 @OptIn(ExperimentalTestApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -74,7 +88,9 @@ class RemindersContentTest {
         val actions = RecordingReminders()
         var paused by mutableStateOf<LocalDate?>(null)
         setContent {
-            LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, pausedUntil = paused, loaded = true, today = LocalDate(2026, 12, 24)), actions, {}) }
+            LatticeTheme {
+                RemindersContent(RemindersUiState(digestEnabled = true, pausedUntil = paused, loaded = true, today = LocalDate(2026, 12, 24)), actions, {})
+            }
         }
         onNodeWithText("Pause").assertExists()
         onNodeWithText("1 day").assertExists()
@@ -120,14 +136,23 @@ class RemindersContentTest {
     }
 
     @Test fun theNotificationsBannerIsAStatusLine() = runComposeUiTest {
-        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true, loaded = true), RecordingReminders(), {}) } }
+        setContent {
+            LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true, loaded = true), RecordingReminders(), {}) }
+        }
         onNode(hasTestTag("status-icon-attention") and hasAnyAncestor(hasTestTag("notifications-off")), useUnmergedTree = true).assertExists()
         onNode(hasText("Notifications are off for Lattice") and hasAnyAncestor(hasTestTag("notifications-off"))).assertExists()
     }
 
     @Test fun offRowOpensSettings() = runComposeUiTest {
         val actions = RecordingReminders()
-        setContent { LatticeTheme { RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true, loaded = true), actions, {}, onOpenSettings = { actions.calls += "open" }) } }
+        setContent {
+            LatticeTheme {
+                RemindersContent(RemindersUiState(digestEnabled = true, notificationsOff = true, loaded = true), actions, {}, onOpenSettings = {
+                    actions.calls +=
+                        "open"
+                })
+            }
+        }
         onNodeWithText("Notifications are off for Lattice").assertExists()
         onNodeWithText("Open settings").performClick()
         assertEquals(listOf("open"), actions.calls)

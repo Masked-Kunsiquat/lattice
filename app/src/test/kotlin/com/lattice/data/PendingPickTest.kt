@@ -1,7 +1,7 @@
 package com.lattice.data
 
-import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Test
 
 class PendingPickTest {
     @Test fun deliversOnce() {

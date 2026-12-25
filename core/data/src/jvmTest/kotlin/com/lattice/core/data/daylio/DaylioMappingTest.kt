@@ -27,7 +27,11 @@ class DaylioMappingTest {
     @Test
     fun existingToggleMatchedByName() {
         val walk = tracker(5, "walk", TrackerKind.TOGGLE)
-        val rows = defaultRows(docUsing(tag(10, "Walk"), tag(11, "Morning Walk")), listOf(sleep, walk, tracker(6, "morning_walk", TrackerKind.TOGGLE, label = "Stroll")))
+        val rows =
+            defaultRows(
+                docUsing(tag(10, "Walk"), tag(11, "Morning Walk")),
+                listOf(sleep, walk, tracker(6, "morning_walk", TrackerKind.TOGGLE, label = "Stroll")),
+            )
         assertEquals(ActivityChoice.ExistingTracker(5), rows[0].choice)
         assertEquals(ActivityChoice.ExistingTracker(6), rows[1].choice)
     }

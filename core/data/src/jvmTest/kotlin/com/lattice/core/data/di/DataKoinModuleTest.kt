@@ -4,24 +4,25 @@ import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.inMemoryTestDb
+import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonPhotoRepository
-import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
+import kotlin.test.Test
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
-import kotlin.test.Test
-import kotlin.test.assertNotNull
-import kotlin.test.assertSame
 
 class DataKoinModuleTest {
 
     @OptIn(KoinExperimentalAPI::class)
-    @Test fun commonDataModuleVerifies() {
+    @Test
+    fun commonDataModuleVerifies() {
         // LatticeDatabase and PhotoStore are bound per platform (androidDataModule on Android).
         commonDataModule.verify(extraTypes = listOf(LatticeDatabase::class, PhotoStore::class))
     }
@@ -29,10 +30,13 @@ class DataKoinModuleTest {
     @Test fun repositoriesResolveWithADatabase() {
         val db = inMemoryTestDb()
         val app = koinApplication {
-            modules(commonDataModule, module {
-                single<LatticeDatabase> { db }
-                single<PhotoStore> { InMemoryPhotoStore() }
-            })
+            modules(
+                commonDataModule,
+                module {
+                    single<LatticeDatabase> { db }
+                    single<PhotoStore> { InMemoryPhotoStore() }
+                },
+            )
         }
         try {
             assertNotNull(app.koin.get<JournalRepository>())

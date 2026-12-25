@@ -1,9 +1,5 @@
 package com.lattice.features.settings
 
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,8 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getBoundsInRoot
@@ -156,8 +156,11 @@ class DataContentTest {
                     val icon = iconInside("auto-backup-status", k)
                     if (k == kind) icon.assertExists() else icon.assertDoesNotExist()
                 }
-                if (summary is BackupSummary.Stopped) inside("auto-backup-stopped", text).assertExists()
-                else onNodeWithTag("auto-backup-stopped").assertDoesNotExist()
+                if (summary is BackupSummary.Stopped) {
+                    inside("auto-backup-stopped", text).assertExists()
+                } else {
+                    onNodeWithTag("auto-backup-stopped").assertDoesNotExist()
+                }
             }
         }
         // No folder: nothing beyond the explainer and "Choose backup folder".
@@ -287,7 +290,13 @@ class DataContentTest {
 
     @Test fun theDismissKeepsItsWidthWithLargeText() = runComposeUiTest {
         show(
-            DataUiState(message = message("Import failed: the database could not be written to, so nothing changed at all. Nothing was changed.", DataCard.Import, StatusKind.Problem)),
+            DataUiState(
+                message = message(
+                    "Import failed: the database could not be written to, so nothing changed at all. Nothing was changed.",
+                    DataCard.Import,
+                    StatusKind.Problem,
+                ),
+            ),
             fontScale = 2f,
         )
         onNodeWithTag("data-dismiss").performScrollTo()

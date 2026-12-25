@@ -1,42 +1,33 @@
 package com.lattice.features.settings
 
-import com.lattice.core.data.testing.InMemoryPhotoStore
+import androidx.lifecycle.viewModelScope
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.backup.BackupFormatException
 import com.lattice.core.data.backup.BackupPart
 import com.lattice.core.data.backup.BackupProblem
-import com.lattice.core.data.backup.BackupTooLargeException
+import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
+import com.lattice.core.data.backup.BackupTooLargeException
 import com.lattice.core.data.backup.ExportReport
 import com.lattice.core.data.backup.PreparedImport
-import com.lattice.core.data.model.EntryDraft
-import com.lattice.core.data.model.PhotoRef
-import com.lattice.core.data.photos.SquareCrop
-import com.lattice.core.data.testing.FakeBackupTransfer
-import com.lattice.core.data.util.AppError
-import com.lattice.core.data.util.DataResult
-import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.repository.JournalRepository
-import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
+import com.lattice.core.data.testing.FakeBackupTransfer
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
-import androidx.room.execSQL
-import androidx.room.useWriterConnection
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
+import com.lattice.core.data.util.AppError
+import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.components.StatusKind
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
-import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -46,6 +37,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DataViewModelTest {
@@ -104,7 +104,12 @@ class DataViewModelTest {
         assertNull(model.state.value.photoRecoveryMessage.english())
         pending = true
         model.refreshPhotoRecovery()
-        assertEquals("Some photos are still being restored. Restart Lattice to try again.", await { model.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage.english())
+        assertEquals(
+            "Some photos are still being restored. Restart Lattice to try again.",
+            await {
+                model.state.first { it.photoRecoveryMessage != null }
+            }.photoRecoveryMessage.english(),
+        )
         pending = false
         model.refreshPhotoRecovery()
         assertNull(await { model.state.first { it.photoRecoveryMessage == null } }.photoRecoveryMessage.english())
@@ -130,7 +135,12 @@ class DataViewModelTest {
 
         transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 1))
         vm.export { block -> block(nullSink()) }
-        assertEquals("Export saved. 1 photo couldn't be included.", await { vm.state.first { !it.busy && it.message.english()?.contains("1 photo") == true } }.message.english())
+        assertEquals(
+            "Export saved. 1 photo couldn't be included.",
+            await {
+                vm.state.first { !it.busy && it.message.english()?.contains("1 photo") == true }
+            }.message.english(),
+        )
     }
 
     @Test fun exportFailureIsReported() {
@@ -273,7 +283,10 @@ class DataViewModelTest {
     @Test fun readFailureAfterPrepareDiscardsTheStaging() {
         val p = prepared()
         transfer.prepareResult = DataResult.Success(p)
-        vm.importFrom { block -> block(BackupSource { -1 }); throw java.io.IOException("close failed") }
+        vm.importFrom { block ->
+            block(BackupSource { -1 })
+            throw java.io.IOException("close failed")
+        }
         val s = await { vm.state.first { !it.busy && it.message != null } }
         assertTrue(s.message.english()!!.startsWith("Could not read"), s.message.english())
         assertNull(s.pendingImport)
@@ -424,7 +437,10 @@ class DataViewModelTest {
 
         // A read that fails after staging discards what it staged; that discard fails too.
         vm.cancelImport()
-        vm.importFrom { block -> block(BackupSource { -1 }); throw java.io.IOException("close failed") }
+        vm.importFrom { block ->
+            block(BackupSource { -1 })
+            throw java.io.IOException("close failed")
+        }
         val after = await { vm.state.first { !it.busy && it.message != null } }
         assertTrue(after.message.english()!!.startsWith("Could not read the file"), after.message.english())
     }
@@ -543,14 +559,20 @@ class DataViewModelTest {
     /** #171: the progress bar sits in the card whose action runs. */
     @Test fun theWorkingCardFollowsTheAction() {
         val written = CompletableDeferred<Unit>()
-        vm.export { block -> written.await(); block(nullSink()) }
+        vm.export { block ->
+            written.await()
+            block(nullSink())
+        }
         assertEquals(DataCard.Export, vm.state.value.working)
         assertTrue(vm.state.value.busy)
         written.complete(Unit)
         assertNull(await { vm.state.first { !it.busy } }.working)
 
         val read = CompletableDeferred<Unit>()
-        vm.importFrom { block -> read.await(); block(BackupSource { -1 }) }
+        vm.importFrom { block ->
+            read.await()
+            block(BackupSource { -1 })
+        }
         assertEquals(DataCard.Import, vm.state.value.working)
         transfer.prepareResult = DataResult.Success(prepared())
         read.complete(Unit)

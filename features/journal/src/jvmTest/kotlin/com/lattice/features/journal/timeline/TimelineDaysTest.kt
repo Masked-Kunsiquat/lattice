@@ -2,11 +2,11 @@ package com.lattice.features.journal.timeline
 
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.TimelineItem
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 /** The flipped timeline's pure parts (#129): heading dates, strip weeks and where a strip tap goes. */
 class TimelineDaysTest {

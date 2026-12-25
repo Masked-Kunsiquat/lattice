@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,9 +15,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.ui.text.UiText
-import androidx.compose.ui.test.hasText
-import kotlin.test.Test
 import com.lattice.features.people.page.Recreation
+import kotlin.test.Test
 
 private val LABELS = listOf(RelationshipLabel(1, "Family", "family", 0), RelationshipLabel(4, "Neighbour", null, 3))
 private val CATEGORIES = listOf(DetailCategory(1, "Notes", "notes", 0, false), DetailCategory(4, "Hobbies", null, 1, false))

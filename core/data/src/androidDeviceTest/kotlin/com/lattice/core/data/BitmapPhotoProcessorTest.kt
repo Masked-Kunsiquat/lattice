@@ -8,8 +8,6 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import com.lattice.core.data.photos.BitmapPhotoProcessor
 import com.lattice.core.data.photos.SquareCrop
-import org.junit.After
-import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -19,6 +17,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.After
+import org.junit.Test
 
 class BitmapPhotoProcessorTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -130,16 +130,19 @@ class BitmapPhotoProcessorTest {
     /** 80x40 with quadrants red (top-left), green (top-right), blue (bottom-left), yellow (bottom-right). */
     private fun quadrants(): ByteArray {
         val bitmap = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888)
-        for (x in 0 until 80) for (y in 0 until 40) {
-            bitmap.setPixel(
-                x, y,
-                when {
-                    x < 40 && y < 20 -> Color.RED
-                    x >= 40 && y < 20 -> Color.GREEN
-                    x < 40 -> Color.BLUE
-                    else -> Color.YELLOW
-                },
-            )
+        for (x in 0 until 80) {
+            for (y in 0 until 40) {
+                bitmap.setPixel(
+                    x,
+                    y,
+                    when {
+                        x < 40 && y < 20 -> Color.RED
+                        x >= 40 && y < 20 -> Color.GREEN
+                        x < 40 -> Color.BLUE
+                        else -> Color.YELLOW
+                    },
+                )
+            }
         }
         val out = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -227,18 +230,20 @@ class BitmapPhotoProcessorTest {
         val rawWidth = if (turned) uprightHeight else uprightWidth
         val rawHeight = if (turned) uprightWidth else uprightHeight
         val raw = Bitmap.createBitmap(rawWidth, rawHeight, Bitmap.Config.ARGB_8888)
-        for (ry in 0 until rawHeight) for (rx in 0 until rawWidth) {
-            val (ux, uy) = when (orientation) {
-                1 -> rx to ry
-                2 -> (rawWidth - 1 - rx) to ry
-                3 -> (rawWidth - 1 - rx) to (rawHeight - 1 - ry)
-                4 -> rx to (rawHeight - 1 - ry)
-                5 -> ry to rx
-                6 -> (rawHeight - 1 - ry) to rx
-                7 -> (rawHeight - 1 - ry) to (rawWidth - 1 - rx)
-                else -> ry to (rawWidth - 1 - rx)
+        for (ry in 0 until rawHeight) {
+            for (rx in 0 until rawWidth) {
+                val (ux, uy) = when (orientation) {
+                    1 -> rx to ry
+                    2 -> (rawWidth - 1 - rx) to ry
+                    3 -> (rawWidth - 1 - rx) to (rawHeight - 1 - ry)
+                    4 -> rx to (rawHeight - 1 - ry)
+                    5 -> ry to rx
+                    6 -> (rawHeight - 1 - ry) to rx
+                    7 -> (rawHeight - 1 - ry) to (rawWidth - 1 - rx)
+                    else -> ry to (rawWidth - 1 - rx)
+                }
+                raw.setPixel(rx, ry, quadrantColors[quadrantOf(ux, uy, uprightWidth, uprightHeight)])
             }
-            raw.setPixel(rx, ry, quadrantColors[quadrantOf(ux, uy, uprightWidth, uprightHeight)])
         }
         val out = ByteArrayOutputStream()
         raw.compress(Bitmap.CompressFormat.JPEG, 100, out)
@@ -305,6 +310,7 @@ class BitmapPhotoProcessorTest {
             it.setAttribute(ExifInterface.TAG_MAKE, "Invented")
             it.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
         }
+
         // A JPEG's metadata block starts with "Exif"; ExifInterface reports defaults even without one.
         fun hasExif(bytes: ByteArray) = "Exif" in String(bytes, Charsets.ISO_8859_1)
         assertTrue(hasExif(source))

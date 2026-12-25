@@ -117,7 +117,10 @@ internal fun SettingsContent(
         Text(stringResource(Res.string.settings_title), style = MaterialTheme.typography.headlineSmall)
         SectionCard(stringResource(Res.string.settings_card_journal)) {
             SettingsRow(stringResource(Res.string.settings_tracker_board), "board", onTrackerBoard) {
-                Muted(state.boardCount?.let { pluralStringResource(Res.plurals.settings_board_count, it, it) } ?: stringResource(Res.string.settings_tracker_board_summary))
+                Muted(
+                    state.boardCount?.let { pluralStringResource(Res.plurals.settings_board_count, it, it) }
+                        ?: stringResource(Res.string.settings_tracker_board_summary),
+                )
             }
             SettingsRow(stringResource(Res.string.settings_labels_categories), "labels", onLabelsAndCategories) {
                 Muted(labelsAndCategoriesText(state.labels, state.categoryCount))
@@ -184,19 +187,26 @@ private fun remindersText(r: RemindersSummary, today: LocalDate): String {
 private fun BackupSubtitle(backup: BackupSummary?, today: LocalDate) {
     when (backup) {
         null -> Muted(stringResource(Res.string.settings_data_summary))
+
         BackupSummary.FolderLost -> StatusLine(StatusKind.Problem, stringResource(Res.string.settings_backup_folder_lost))
+
         is BackupSummary.Stopped -> StatusLine(StatusKind.Problem, stringResource(Res.string.settings_backups_stopped))
+
         is BackupSummary.LastTryFailed -> StatusLine(
             StatusKind.Attention,
             backup.lastBackup?.let { stringResource(Res.string.settings_backup_try_failed, formatShortDate(it.date, today)) }
                 ?: stringResource(Res.string.settings_backup_try_failed_never),
         )
+
         is BackupSummary.PhotosLeftOut -> StatusLine(
             StatusKind.Attention,
             pluralStringResource(Res.plurals.settings_backup_left_out, backup.count, formatShortDate(backup.lastBackup.date, today), backup.count),
         )
+
         is BackupSummary.Ok -> StatusLine(StatusKind.Good, stringResource(Res.string.settings_backup_ok, formatShortDate(backup.lastBackup.date, today)))
+
         BackupSummary.FirstSoon -> Muted(stringResource(Res.string.settings_backup_first_soon))
+
         BackupSummary.Off -> Muted(stringResource(Res.string.settings_backup_off))
     }
 }
@@ -236,7 +246,13 @@ private fun Footer(version: String?) {
         val style = MaterialTheme.typography.bodySmall
         val colour = MaterialTheme.colorScheme.onSurfaceVariant
         version?.let {
-            Text(stringResource(Res.string.settings_version, it), style = style, color = colour, textAlign = TextAlign.Center, modifier = Modifier.testTag("settings-version"))
+            Text(
+                stringResource(Res.string.settings_version, it),
+                style = style,
+                color = colour,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("settings-version"),
+            )
         }
         Text(stringResource(Res.string.settings_stays_local), style = style, color = colour, textAlign = TextAlign.Center)
     }

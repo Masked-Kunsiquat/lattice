@@ -7,26 +7,26 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.performScrollTo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 
 @OptIn(ExperimentalTestApi::class)
 class CheckInContentTest {
@@ -114,7 +114,10 @@ class CheckInContentTest {
         var dana by mutableStateOf(PersonChip(4, "Dana Lee", selected = true, mode = null))
         show(
             { CheckInUiState(face = Face.GOOD, people = listOf(dana, PersonChip(5, "Ari", selected = false, mode = null))) },
-            onMode = { id, mode -> assertEquals(4L, id); dana = dana.copy(mode = mode) },
+            onMode = { id, mode ->
+                assertEquals(4L, id)
+                dana = dana.copy(mode = mode)
+            },
         )
         onNodeWithTag("with-5").assertDoesNotExist()
         onNodeWithText("Call").assertDoesNotExist()

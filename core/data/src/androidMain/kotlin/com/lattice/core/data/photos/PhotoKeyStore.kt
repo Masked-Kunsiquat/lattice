@@ -29,6 +29,7 @@ class PhotoKeyStore internal constructor(
     } else {
         WrappedKeyFile(file, alias, move = move, recoverTmp = true, keyLookup = keyLookup)
     }
+
     // Cached so every thumbnail decrypt does not unwrap through the Keystore; bytes() hands out copies.
     private var cached: ByteArray? = null
 

@@ -1,8 +1,8 @@
 package com.lattice.features.insights
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class CalendarDaysTest {
     private val today = LocalDate(2026, 12, 17)

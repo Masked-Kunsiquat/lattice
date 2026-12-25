@@ -5,9 +5,6 @@ import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -15,6 +12,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 class PersonMemoryRepositoryTest {
     private lateinit var f: RepoFixture

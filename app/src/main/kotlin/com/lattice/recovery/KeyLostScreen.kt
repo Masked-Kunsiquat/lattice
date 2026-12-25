@@ -21,8 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.lattice.R
 import androidx.compose.ui.unit.dp
+import com.lattice.R
 import com.lattice.core.ui.theme.LatticeTheme
 
 /**

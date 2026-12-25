@@ -77,14 +77,17 @@ internal fun SuggestionCard(
             }
             when (state) {
                 SuggestionCardState.Hidden -> Unit
+
                 SuggestionCardState.Loading -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp))
                     Text(stringResource(Res.string.suggestions_loading))
                 }
+
                 is SuggestionCardState.Failed -> {
                     Text(state.message.text(), modifier = Modifier.testTag("suggestion-error"))
                     TextButton(onClick = actions.onTryAgain) { Text(stringResource(Res.string.try_again)) }
                 }
+
                 is SuggestionCardState.Ready -> state.perPerson.forEach { group ->
                     key(group.person.id) {
                         Text(stringResource(Res.string.suggestions_for, group.person.displayName), style = MaterialTheme.typography.labelLarge)
@@ -142,7 +145,10 @@ private fun SuggestionRow(
                 )
                 DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                     targets.forEach { t ->
-                        DropdownMenuItem(text = { Text(t.label) }, onClick = { targetKey = t.saveKey; choosing = false })
+                        DropdownMenuItem(text = { Text(t.label) }, onClick = {
+                            targetKey = t.saveKey
+                            choosing = false
+                        })
                     }
                 }
             }

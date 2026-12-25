@@ -1,12 +1,12 @@
 package com.lattice.core.data.daylio
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
 /** Invented Daylio data only: no real names, notes or photos. */
 internal object DaylioFixtures {

@@ -33,8 +33,8 @@ import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.label
-import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.text.tokenText
+import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
@@ -112,7 +112,12 @@ internal fun EntryRow(
             if (tapped.isNotEmpty() || item.withPeople.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.tight), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                     tapped.forEach { t ->
-                        TagChip(buildString { append(t.emoji).append(' ').append(spaced(t.tag)); t.value?.let { append(' ').append(formatValue(it)) } })
+                        TagChip(
+                            buildString {
+                                append(t.emoji).append(' ').append(spaced(t.tag))
+                                t.value?.let { append(' ').append(formatValue(it)) }
+                            },
+                        )
                     }
                     item.withPeople.forEach { TagChip(it.displayName) }
                 }

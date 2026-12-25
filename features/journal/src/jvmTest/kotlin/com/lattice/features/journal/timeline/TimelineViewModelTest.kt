@@ -1,15 +1,21 @@
 package com.lattice.features.journal.timeline
 
-import com.lattice.features.journal.TestViewModels
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.FixedAppClock
+import com.lattice.features.journal.TestViewModels
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,12 +29,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimelineViewModelTest {

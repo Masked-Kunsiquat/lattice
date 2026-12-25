@@ -1,9 +1,9 @@
 package com.lattice.core.data.insights
 
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
-import kotlin.math.PI
 import kotlin.math.sin
 
 /** Student's t distribution for a real-valued [df] > 0 (Welch's df is fractional). No dependency: written here. */
@@ -41,8 +41,11 @@ object StudentT {
         if (x >= 1) return 1.0
         val front = exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * ln(x) + b * ln(1 - x))
         // The fraction converges fast for x < (a + 1) / (a + b + 2); use the symmetry otherwise.
-        return if (x < (a + 1) / (a + b + 2)) front * betaFraction(x, a, b) / a
-        else 1 - front * betaFraction(1 - x, b, a) / b
+        return if (x < (a + 1) / (a + b + 2)) {
+            front * betaFraction(x, a, b) / a
+        } else {
+            1 - front * betaFraction(1 - x, b, a) / b
+        }
     }
 
     /** Lentz's method for the incomplete beta continued fraction. */

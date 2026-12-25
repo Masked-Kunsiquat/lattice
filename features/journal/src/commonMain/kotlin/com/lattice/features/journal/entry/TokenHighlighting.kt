@@ -7,8 +7,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.data.tokens.TokenParser
 import com.lattice.core.data.tokens.TokenSpan

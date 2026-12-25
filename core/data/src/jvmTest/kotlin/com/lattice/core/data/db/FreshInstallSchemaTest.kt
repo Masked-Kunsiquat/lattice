@@ -1,17 +1,17 @@
 package com.lattice.core.data.db
 
+import androidx.room.execSQL
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
-import androidx.room.execSQL
 import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.PersonPhotoEntity
-import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class FreshInstallSchemaTest {
 
@@ -30,7 +30,10 @@ class FreshInstallSchemaTest {
     @Test
     fun foreignKeysAreOn() = runBlocking {
         val value = db.useReaderConnection { c ->
-            c.usePrepared("PRAGMA foreign_keys") { it.step(); it.getLong(0) }
+            c.usePrepared("PRAGMA foreign_keys") {
+                it.step()
+                it.getLong(0)
+            }
         }
         assertEquals(1L, value)
     }
@@ -90,7 +93,12 @@ class FreshInstallSchemaTest {
         db.useReaderConnection { c -> c.usePrepared(sql) { s -> buildList { while (s.step()) add(read(s)) } } }
 
     private suspend fun count(table: String): Long =
-        db.useReaderConnection { c -> c.usePrepared("SELECT COUNT(*) FROM $table") { it.step(); it.getLong(0) } }
+        db.useReaderConnection { c ->
+            c.usePrepared("SELECT COUNT(*) FROM $table") {
+                it.step()
+                it.getLong(0)
+            }
+        }
 
     @Test
     fun seedsBuiltInCategoriesAndLabels() = runBlocking {
@@ -165,7 +173,12 @@ class FreshInstallSchemaTest {
 
     @Test
     fun databaseIsVersionThree() = runBlocking {
-        val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
+        val version = db.useReaderConnection { c ->
+            c.usePrepared("PRAGMA user_version") {
+                it.step()
+                it.getLong(0)
+            }
+        }
         assertEquals(3L, version)
     }
 

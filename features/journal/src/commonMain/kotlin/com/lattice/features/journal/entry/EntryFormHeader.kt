@@ -36,6 +36,7 @@ import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.delete
 import com.lattice.features.journal.resources.more_options
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -43,7 +44,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
 /**
  * The header of the entry editor and the check-in (#162): Close, the date and time chips (`entry-date`,
@@ -107,7 +107,10 @@ internal fun EntryFormHeader(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.delete)) },
-                        onClick = { menuOpen = false; onDelete() },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        },
                         modifier = Modifier.testTag("$tagPrefix-delete"),
                     )
                 }

@@ -43,9 +43,14 @@ class AndroidPhotoStoreTest {
     @Test fun aSwapThatStartsWhileAPhotoIsProcessedStopsTheWrite() = runTest {
         // The first check passes; an import writes its marker while the photo is being processed.
         val racing = AndroidPhotoStore(
-            files, cipher,
-            PhotoProcessor { src -> pending = true; ProcessedPhoto(src, src, 4, 3) },
-            awaitReady = {}, hasPendingSwap = { pending },
+            files,
+            cipher,
+            PhotoProcessor { src ->
+                pending = true
+                ProcessedPhoto(src, src, 4, 3)
+            },
+            awaitReady = {},
+            hasPendingSwap = { pending },
         )
         assertIs<DataResult.Error>(racing.add(byteArrayOf(1, 2, 3)))
         assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty(), "nothing written into photos/")
@@ -71,7 +76,9 @@ class AndroidPhotoStoreTest {
         val aside = File(root, "photos-old")
         assertTrue(files.dir.renameTo(aside))
         val recovering = AndroidPhotoStore(
-            files, cipher, processor,
+            files,
+            cipher,
+            processor,
             awaitReady = { assertTrue(aside.renameTo(files.dir)) },
         )
         assertTrue(recovering.read(stored.fileName, PhotoVariant.THUMB)!!.contentEquals(byteArrayOf(1, 2, 3)))
@@ -145,7 +152,8 @@ class AndroidPhotoStoreTest {
 
     @Test fun aSwapThatStartsWhileACropIsProcessedStopsTheWrite() = runTest {
         val racing = AndroidPhotoStore(
-            files, cipher,
+            files,
+            cipher,
             object : PhotoProcessor {
                 override fun process(source: ByteArray) = null
                 override fun processSquare(source: ByteArray, crop: SquareCrop): ProcessedPhoto {
@@ -153,7 +161,8 @@ class AndroidPhotoStoreTest {
                     return ProcessedPhoto(source, source, 4, 4)
                 }
             },
-            awaitReady = {}, hasPendingSwap = { pending },
+            awaitReady = {},
+            hasPendingSwap = { pending },
         )
         assertIs<DataResult.Error>(racing.addSquare(byteArrayOf(1, 2, 3), crop))
         assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty(), "nothing written into photos/")
@@ -161,12 +170,14 @@ class AndroidPhotoStoreTest {
 
     @Test fun thePreviewComesFromTheProcessor() = runTest {
         val previewing = AndroidPhotoStore(
-            files, cipher,
+            files,
+            cipher,
             object : PhotoProcessor {
                 override fun process(source: ByteArray) = null
                 override fun preview(source: ByteArray) = PhotoPreview(source, 30, 40)
             },
-            awaitReady = {}, hasPendingSwap = { pending },
+            awaitReady = {},
+            hasPendingSwap = { pending },
         )
         val preview = assertIs<DataResult.Success<PhotoPreview>>(previewing.preview(byteArrayOf(1, 2))).data
         assertEquals(30, preview.width)

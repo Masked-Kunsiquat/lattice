@@ -2,6 +2,8 @@ package com.lattice.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.lattice.core.data.time.FixedAppClock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,8 +24,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 class BackupFolderStoreTest {
     @get:Rule val folder = TemporaryFolder()

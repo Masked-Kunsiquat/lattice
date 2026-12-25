@@ -1,9 +1,9 @@
 package com.lattice.core.data.reminders
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class ReminderPlannerTest {
     private fun birthday(month: Int, day: Int, headsUp: Int? = 3, year: Int? = 1990, ideas: List<String> = emptyList(), id: Long = 1) =

@@ -19,9 +19,6 @@ import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.TimeZone
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -29,6 +26,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 
 class DaylioImporterTest {
     /** Records what it is handed; can refuse or cancel. */
@@ -61,7 +61,13 @@ class DaylioImporterTest {
 
     private suspend fun rowsFor(doc: DaylioDocument) = defaultRows(doc, f.trackers.all().first())
 
-    private suspend fun run(doc: DaylioDocument, members: Map<String, ByteArray> = emptyMap(), edit: (List<ActivityRow>) -> List<ActivityRow> = { it }): DataResult<DaylioImportReport> {
+    private suspend fun run(
+        doc: DaylioDocument,
+        members: Map<String, ByteArray> = emptyMap(),
+        edit: (List<ActivityRow>) -> List<ActivityRow> = {
+            it
+        },
+    ): DataResult<DaylioImportReport> {
         val (backup, open) = backupOf(doc, members)
         return importer.import(backup, edit(rowsFor(doc)), open, walker)
     }
@@ -118,15 +124,17 @@ class DaylioImporterTest {
     fun placesAndContextsComeFromTheTokenLine() = runTest {
         val tags = listOf(DaylioTag(10, "Green Park", 1, 1, 0), DaylioTag(11, "road trip", 1, 2, 0), DaylioTag(12, "ignored", 1, 3, 0))
         val doc = document(tags = tags, entries = listOf(entry(1, 1_650_000_000_000L, tags = listOf(10, 11, 12), note = "<b>hi</b>", title = "Day")))
-        ok(run(doc) { rows ->
-            rows.map {
-                when (it.tagId) {
-                    10L -> it.copy(choice = ActivityChoice.Place)
-                    11L -> it.copy(choice = ActivityChoice.Context)
-                    else -> it.copy(choice = ActivityChoice.Skip)
+        ok(
+            run(doc) { rows ->
+                rows.map {
+                    when (it.tagId) {
+                        10L -> it.copy(choice = ActivityChoice.Place)
+                        11L -> it.copy(choice = ActivityChoice.Context)
+                        else -> it.copy(choice = ActivityChoice.Skip)
+                    }
                 }
-            }
-        })
+            },
+        )
         assertEquals("Day\nhi\n~green_park +road_trip", dao.entries().single().text)
         val contexts = dao.contexts().map { it.kind to it.value }.toSet()
         assertEquals(setOf(ContextKind.PLACE to "green_park", ContextKind.CONTEXT to "road_trip"), contexts)
@@ -169,7 +177,11 @@ class DaylioImporterTest {
     @Test
     fun oversizedPhotoIsLeftOutNotRead() = runTest {
         val small = DaylioImporter(f.db, f.journal, store, f.clock, photoCap = 64, photosReady = { true })
-        val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('b'), 1)))
+        val doc =
+            document(
+                entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))),
+                assets = listOf(DaylioAssetRow(1, checksum('a'), 1), DaylioAssetRow(2, checksum('b'), 1)),
+            )
         val (backup, open) = backupOf(doc, mapOf("p/${checksum('a')}" to JPEG + ByteArray(10_000), "p/${checksum('b')}" to JPEG))
         val report = ok(small.import(backup, rowsFor(doc), open, walker))
         assertEquals(1, report.photosLeftOut)

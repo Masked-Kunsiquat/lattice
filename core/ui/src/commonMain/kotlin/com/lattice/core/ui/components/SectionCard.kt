@@ -41,7 +41,18 @@ fun SectionCard(
     val colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     val body: @Composable ColumnScope.() -> Unit = {
         Column(
-            Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen, top = if (title != null || onAdd != null) Spacing.tight else Spacing.screen),
+            Modifier.fillMaxWidth().padding(
+                start = Spacing.screen,
+                end = Spacing.screen,
+                bottom = Spacing.screen,
+                top = if (title != null ||
+                    onAdd != null
+                ) {
+                    Spacing.tight
+                } else {
+                    Spacing.screen
+                },
+            ),
             verticalArrangement = Arrangement.spacedBy(Spacing.item),
         ) {
             if (title != null || onAdd != null) {

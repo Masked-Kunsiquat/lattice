@@ -1,14 +1,12 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.entities.SnoozeEntity
 import com.lattice.core.data.repository.NOON
 import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -17,6 +15,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 class BackupRepositoryTest {
     private lateinit var f: RepoFixture

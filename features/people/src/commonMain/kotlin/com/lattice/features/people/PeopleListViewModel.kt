@@ -10,8 +10,8 @@ import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.time.AppClock
-import com.lattice.core.ui.components.personMatches
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.ui.components.personMatches
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow

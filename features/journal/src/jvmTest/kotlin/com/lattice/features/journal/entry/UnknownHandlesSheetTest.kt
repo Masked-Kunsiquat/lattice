@@ -1,8 +1,8 @@
 package com.lattice.features.journal.entry
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -18,8 +18,12 @@ class UnknownHandlesSheetTest {
         setContent {
             LatticeTheme {
                 UnknownHandlesSheet(
-                    handles = listOf("jo"), adding = setOf("jo"), errors = emptyMap(),
-                    onAdd = { _, _ -> }, onSkip = {}, onDismiss = { dismissed++ },
+                    handles = listOf("jo"),
+                    adding = setOf("jo"),
+                    errors = emptyMap(),
+                    onAdd = { _, _ -> },
+                    onSkip = {},
+                    onDismiss = { dismissed++ },
                 )
             }
         }
@@ -35,8 +39,12 @@ class UnknownHandlesSheetTest {
         setContent {
             LatticeTheme {
                 UnknownHandlesSheet(
-                    handles = (1..12).map { "person$it" }, adding = emptySet(), errors = emptyMap(),
-                    onAdd = { _, _ -> }, onSkip = {}, onDismiss = {},
+                    handles = (1..12).map { "person$it" },
+                    adding = emptySet(),
+                    errors = emptyMap(),
+                    onAdd = { _, _ -> },
+                    onSkip = {},
+                    onDismiss = {},
                 )
             }
         }

@@ -7,12 +7,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,15 +28,16 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlin.test.assertEquals
-import kotlinx.datetime.LocalDate
 import com.lattice.features.journal.composed
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class MoreFiltersContentTest {
     private val sam = PersonSummary(1, "Sam Ito", "sam", null)
-    private val sleep = TrackerEntity(id = 1, tag = "sleep", label = "Sleep", emoji = "😴", kind = TrackerKind.VALUE, unit = "h", onBoard = true, boardOrder = 0)
+    private val sleep =
+        TrackerEntity(id = 1, tag = "sleep", label = "Sleep", emoji = "😴", kind = TrackerKind.VALUE, unit = "h", onBoard = true, boardOrder = 0)
     private val coffee = TrackerEntity(id = 2, tag = "coffee", label = "Coffee", emoji = "☕", kind = TrackerKind.TOGGLE, onBoard = true, boardOrder = 1)
     private val today = LocalDate(2026, 12, 10)
 
@@ -121,7 +122,12 @@ class MoreFiltersContentTest {
         assertEquals(0, onAllNodesWithText("×", substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, "×") // an icon now (#123)
         onNodeWithText("Add tracker").assertExists()
         // Read as "Remove …" like the search chips, now that the × is a silent icon.
-        onNode(hasText("☕ Coffee", substring = true)).assert(SemanticsMatcher("click label starts Remove") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Remove ☕ Coffee") == true })
+        onNode(hasText("☕ Coffee", substring = true)).assert(
+            SemanticsMatcher("click label starts Remove") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("Remove ☕ Coffee") ==
+                    true
+            },
+        )
         onNodeWithText("☕ Coffee", substring = true).performScrollTo().performClick()
         assertEquals(emptyList(), draft.trackers)
     }
@@ -174,4 +180,3 @@ class MoreFiltersContentTest {
         onNodeWithTag("tracker-amount").assert(hasText("Amount"))
     }
 }
-

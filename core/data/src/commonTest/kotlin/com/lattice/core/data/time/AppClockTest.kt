@@ -1,10 +1,10 @@
 package com.lattice.core.data.time
 
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 class AppClockTest {
     @Test fun todayUsesTheClocksZone() {

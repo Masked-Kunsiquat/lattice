@@ -55,6 +55,7 @@ object LatticeIcons {
     val ExpandMore: Painter @Composable get() = painterResource(Res.drawable.expand_more)
     val ChevronLeft: Painter @Composable get() = painterResource(Res.drawable.chevron_left)
     val ChevronRight: Painter @Composable get() = painterResource(Res.drawable.chevron_right)
+
     /** Marks something that came from elsewhere, such as a detail noted from an entry. */
     val FromElsewhere: Painter @Composable get() = painterResource(Res.drawable.north_east)
     val MoveUp: Painter @Composable get() = painterResource(Res.drawable.arrow_upward)
@@ -69,20 +70,28 @@ object LatticeIcons {
     val SettingsFilled: Painter @Composable get() = painterResource(Res.drawable.settings_filled)
     val Send: Painter @Composable get() = painterResource(Res.drawable.send)
     val OpenInFull: Painter @Composable get() = painterResource(Res.drawable.open_in_full)
+
     /** A status line's "good" (#168). */
     val CheckCircle: Painter @Composable get() = painterResource(Res.drawable.check_circle)
+
     /** A status line's "attention" (#168). */
     val Warning: Painter @Composable get() = painterResource(Res.drawable.warning)
+
     /** A status line's "problem" (#168). */
     val Error: Painter @Composable get() = painterResource(Res.drawable.error)
+
     /** Takes something out of a list it is shown in (a category off person pages, a tracker off the check-in). */
     val CircleMinus: Painter @Composable get() = painterResource(Res.drawable.do_not_disturb_on)
+
     /** Puts something back into the list [CircleMinus] took it out of. */
     val CirclePlus: Painter @Composable get() = painterResource(Res.drawable.add_circle)
+
     /** A drag-to-reorder handle (`reorderHandle`). */
     val DragHandle: Painter @Composable get() = painterResource(Res.drawable.drag_indicator)
+
     /** Changes the order of a list. */
     val Sort: Painter @Composable get() = painterResource(Res.drawable.swap_vert)
+
     /** How contact was made (#199): in person, a call, messages. */
     val InPerson: Painter @Composable get() = painterResource(Res.drawable.person)
     val Call: Painter @Composable get() = painterResource(Res.drawable.call)

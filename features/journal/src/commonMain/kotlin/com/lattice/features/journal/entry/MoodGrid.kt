@@ -1,7 +1,5 @@
 package com.lattice.features.journal.entry
 
-import androidx.compose.material3.ColorScheme
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,26 +8,28 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.testTag
-import com.lattice.core.ui.theme.Spacing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.mood_down
 import com.lattice.features.journal.resources.mood_excited
@@ -63,8 +63,11 @@ fun moodQuadrant(mood: Mood): String {
 /** What TalkBack reads for the grid: the axes until a mood is set, then the mood's quadrant. */
 @Composable
 fun moodGridDescription(mood: Mood?): String =
-    if (mood == null) stringResource(Res.string.mood_grid_unset)
-    else stringResource(Res.string.mood_grid_set, moodQuadrant(mood))
+    if (mood == null) {
+        stringResource(Res.string.mood_grid_unset)
+    } else {
+        stringResource(Res.string.mood_grid_set, moodQuadrant(mood))
+    }
 
 /**
  * Each corner: where it sits, its test tag (fixed, whatever the language) and its word. Absolute (never mirrored): pleasant is on the right in

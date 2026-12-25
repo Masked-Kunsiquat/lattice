@@ -2,12 +2,12 @@ package com.lattice.core.data.insights
 
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
+import kotlin.math.abs
+import kotlin.math.round
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
-import kotlin.math.abs
-import kotlin.math.round
 
 /** What the list compares days by. */
 enum class Metric { MOOD, ENERGY }

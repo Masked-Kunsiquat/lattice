@@ -1,7 +1,6 @@
 package com.lattice.core.data.photos
 
 import com.lattice.core.data.time.FixedAppClock
-import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -10,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.test.runTest
 
 /**
  * Each crash point of an import commit, rebuilt on disk, then [PhotoSwap.recover] run twice (a
@@ -35,8 +35,14 @@ class PhotoSwapTest {
     private fun fill(dir: File, name: String, ageHours: Long = 48) {
         dir.mkdirs()
         val at = clock.now().toEpochMilliseconds() - ageHours * 3600 * 1000
-        File(dir, "$name.img").apply { writeText("img $name"); setLastModified(at) }
-        File(dir, "$name.thumb").apply { writeText("thumb $name"); setLastModified(at) }
+        File(dir, "$name.img").apply {
+            writeText("img $name")
+            setLastModified(at)
+        }
+        File(dir, "$name.thumb").apply {
+            writeText("thumb $name")
+            setLastModified(at)
+        }
     }
 
     private fun names(dir: File): Set<String> = dir.list().orEmpty().toSet()
@@ -66,10 +72,14 @@ class PhotoSwapTest {
     @Test
     fun recoveryFinishesOrUndoesEverySwapStep() = runTest {
         markerOnly()
-        cleanUp(); markerAndStagingBeforeReplaceAll()
-        cleanUp(); afterReplaceAll()
-        cleanUp(); afterPhotosMovedToOld()
-        cleanUp(); afterStagingMovedToPhotos()
+        cleanUp()
+        markerAndStagingBeforeReplaceAll()
+        cleanUp()
+        afterReplaceAll()
+        cleanUp()
+        afterPhotosMovedToOld()
+        cleanUp()
+        afterStagingMovedToPhotos()
     }
 
     /** The marker names a staging folder that is gone (or was never there): nothing to undo. */
@@ -204,8 +214,14 @@ class PhotoSwapTest {
         fill(photos, N)
         fill(old, O)
         val at = clock.now().toEpochMilliseconds()
-        File(photos, "$D.img").apply { writeText("img $D"); setLastModified(at - 3600_000) }
-        File(old, "$D.thumb").apply { writeText("thumb $D"); setLastModified(at - 48 * 3600_000L) }
+        File(photos, "$D.img").apply {
+            writeText("img $D")
+            setLastModified(at - 3600_000)
+        }
+        File(old, "$D.thumb").apply {
+            writeText("thumb $D")
+            setLastModified(at - 48 * 3600_000L)
+        }
         swap.writeMarker(STAGING) // staging already gone: the swap finished
         rowNames = setOf(N)
         recoverTwice()
@@ -219,8 +235,14 @@ class PhotoSwapTest {
         fill(photos, N)
         val at = clock.now().toEpochMilliseconds()
         old.mkdirs()
-        File(old, "$D.img").apply { writeText("img $D"); setLastModified(at - 3600_000) }
-        File(old, "$D.thumb").apply { writeText("thumb $D"); setLastModified(at - 48 * 3600_000L) }
+        File(old, "$D.img").apply {
+            writeText("img $D")
+            setLastModified(at - 3600_000)
+        }
+        File(old, "$D.thumb").apply {
+            writeText("thumb $D")
+            setLastModified(at - 48 * 3600_000L)
+        }
         swap.writeMarker(STAGING)
         rowNames = setOf(N)
         recoverTwice()

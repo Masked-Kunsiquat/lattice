@@ -1,5 +1,7 @@
 package com.lattice.recovery
 
+import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,8 +10,6 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.io.IOException
 
 class LostDatabaseRecoveryTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -37,7 +37,10 @@ class LostDatabaseRecoveryTest {
         val order = mutableListOf<String>()
         val recording = LostDatabaseRecovery(
             dropUnusableWrappingKey = {},
-            rename = { from, to -> order += from.name; from.renameTo(to) },
+            rename = { from, to ->
+                order += from.name
+                from.renameTo(to)
+            },
         )
 
         recording.startFresh(db, key, now, dir, photoKey(db))
@@ -59,7 +62,10 @@ class LostDatabaseRecoveryTest {
         val order = mutableListOf<String>()
         val recording = LostDatabaseRecovery(
             dropUnusableWrappingKey = {},
-            rename = { from, to -> order += from.name; from.renameTo(to) },
+            rename = { from, to ->
+                order += from.name
+                from.renameTo(to)
+            },
         )
 
         recording.startFresh(db, key, now, photoDir(db), photoKey(db))
@@ -77,7 +83,10 @@ class LostDatabaseRecoveryTest {
         val dir = photoDir(db).also { it.mkdirs() }
         File(dir, "a.img").writeText("live")
         val leftovers = listOf("photos-import-5", "photos-import-6-1", "photos-old", "photos-old.discard", "photos-import-7.discard")
-        leftovers.forEach { name -> File(files, name).mkdirs(); File(files, "$name/x.img").writeText(name) }
+        leftovers.forEach { name ->
+            File(files, name).mkdirs()
+            File(files, "$name/x.img").writeText(name)
+        }
         File(files, "photos-swap").writeText("photos-import-5")
         File(files, "photos-swap.tmp").writeText("t")
         File(files, "photos-old.lost-$now").mkdirs() // an earlier archive: never overwritten, never moved again
@@ -86,7 +95,10 @@ class LostDatabaseRecoveryTest {
         val order = mutableListOf<String>()
         val recording = LostDatabaseRecovery(
             dropUnusableWrappingKey = {},
-            rename = { from, to -> order += from.name; from.renameTo(to) },
+            rename = { from, to ->
+                order += from.name
+                from.renameTo(to)
+            },
         )
 
         recording.startFresh(db, key, now, dir, photoKey(db))
@@ -158,7 +170,10 @@ class LostDatabaseRecoveryTest {
         val order = mutableListOf<String>()
         val recording = LostDatabaseRecovery(
             dropUnusableWrappingKey = {},
-            rename = { from, to -> order += from.name; from.renameTo(to) },
+            rename = { from, to ->
+                order += from.name
+                from.renameTo(to)
+            },
         )
 
         recording.startFresh(db, key, now, photoDir(db), photoKey(db))

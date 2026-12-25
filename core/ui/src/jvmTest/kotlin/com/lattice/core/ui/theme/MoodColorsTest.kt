@@ -7,9 +7,11 @@ class MoodColorsTest {
     @Test fun everyMoodColourDiffersInLightness() {
         for ((name, palette) in listOf("dark" to darkMoodColors, "light" to lightMoodColors)) {
             val all = with(palette) { listOf("awful" to awful, "bad" to bad, "meh" to meh, "good" to good, "great" to great, "none" to none) }
-            for (i in all.indices) for (j in i + 1 until all.size) {
-                val gap = kotlin.math.abs(lightness(all[i].second) - lightness(all[j].second))
-                assertTrue(gap >= 8.0, "$name: ${all[i].first} and ${all[j].first} are only $gap L* apart")
+            for (i in all.indices) {
+                for (j in i + 1 until all.size) {
+                    val gap = kotlin.math.abs(lightness(all[i].second) - lightness(all[j].second))
+                    assertTrue(gap >= 8.0, "$name: ${all[i].first} and ${all[j].first} are only $gap L* apart")
+                }
             }
         }
     }

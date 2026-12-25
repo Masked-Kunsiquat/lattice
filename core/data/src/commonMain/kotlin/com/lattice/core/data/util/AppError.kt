@@ -10,7 +10,7 @@ import com.lattice.core.data.daylio.DaylioProblem
  * (the reminder workers, the suggestion run) catch `Exception`.
  */
 sealed class AppError : Exception() {
-    
+
     sealed class DatabaseError : AppError() {
         class NotFound : DatabaseError()
         data class ConstraintViolation(override val message: String) : DatabaseError()
@@ -19,8 +19,10 @@ sealed class AppError : Exception() {
 
     sealed class ValidationError : AppError() {
         data class MissingField(val fieldName: String) : ValidationError()
+
         /** [handle] (lowercase, no `@`) already belongs to a person. */
         data class HandleTaken(val handle: String) : ValidationError()
+
         /** [tag] (lowercase, no `#`) already belongs to a tracker. */
         data class TagTaken(val tag: String) : ValidationError()
 

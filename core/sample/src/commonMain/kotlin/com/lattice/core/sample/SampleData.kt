@@ -20,6 +20,9 @@ import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.getOrThrow
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -30,9 +33,6 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.random.Random
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 
 /** What [seedSampleData] did. */
 sealed interface SampleDataResult {
@@ -124,18 +124,27 @@ private class Seeder(
         val climbing = all.firstOrNull { it.name.trim().equals("Climbing", ignoreCase = true) }?.id
             ?: relationships.addLabel("Climbing").getOrThrow()
         val labelPlan = listOf(
-            setOf(labels.getValue("family").id), setOf(labels.getValue("friend").id, climbing),
-            setOf(labels.getValue("work").id), setOf(labels.getValue("friend").id),
-            setOf(labels.getValue("family").id), setOf(labels.getValue("work").id, climbing),
-            setOf(labels.getValue("friend").id), emptySet(),
+            setOf(labels.getValue("family").id),
+            setOf(labels.getValue("friend").id, climbing),
+            setOf(labels.getValue("work").id),
+            setOf(labels.getValue("friend").id),
+            setOf(labels.getValue("family").id),
+            setOf(labels.getValue("work").id, climbing),
+            setOf(labels.getValue("friend").id),
+            emptySet(),
         )
         cast.zip(labelPlan).forEach { (p, ids) -> relationships.setPersonLabels(p.id, ids).getOrThrow() }
 
         val categories = memory.categories().first().associateBy { it.builtinKey }
         val facts = listOf(
-            "notes" to "Allergic to cats", "likes" to "Dark chocolate", "likes" to "Board games",
-            "dislikes" to "Loud restaurants", "notes" to "Moving house in spring", "likes" to "Jazz records",
-            "notes" to "Learning to play cello", "dislikes" to "Cilantro",
+            "notes" to "Allergic to cats",
+            "likes" to "Dark chocolate",
+            "likes" to "Board games",
+            "dislikes" to "Loud restaurants",
+            "notes" to "Moving house in spring",
+            "likes" to "Jazz records",
+            "notes" to "Learning to play cello",
+            "dislikes" to "Cilantro",
         )
         cast.zip(facts).forEach { (p, fact) ->
             memory.addDetail(p.id, categories.getValue(fact.first).id, fact.second).getOrThrow()
@@ -189,11 +198,13 @@ private class Seeder(
                         if (coffee > 0) tap("coffee", coffee.toDouble())
                         if (random.nextDouble() < 0.9) tap("meds", null)
                     }
+
                     Slot.MIDDAY -> {
                         if (weekday) tap("work", null)
                         if (walk) tap("walk", null)
                         if (outside) tap("outside", null)
                     }
+
                     Slot.EVENING -> {
                         if (exercise) tap("exercise", null)
                         if (alcohol > 0) tap("alcohol", alcohol.toDouble())
@@ -206,7 +217,9 @@ private class Seeder(
             }
             val with = if (slot == Slot.EVENING && company != null) {
                 listOf(WithPerson(company.id, ContactMode.entries[random.nextInt(ContactMode.entries.size)]))
-            } else emptyList()
+            } else {
+                emptyList()
+            }
             val note = if (random.nextDouble() < 0.3) CHECK_IN_NOTES.getValue(slot).let { it[random.nextInt(it.size)] } else ""
             writes += time to { t ->
                 clock.set(t)
@@ -238,7 +251,11 @@ private class Seeder(
     }
 
     private suspend fun addPhoto(index: Int): PhotoRef? = when (val r = photoStore.add(image(index))) {
-        is DataResult.Success -> { photos++; PhotoRef(r.data.fileName, r.data.width, r.data.height) }
+        is DataResult.Success -> {
+            photos++
+            PhotoRef(r.data.fileName, r.data.width, r.data.height)
+        }
+
         else -> null
     }
 

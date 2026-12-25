@@ -69,7 +69,19 @@ class KitTest {
     /** The photo viewer's arrow stays white on black. */
     @Test fun backColorTintsTheArrow() = runComposeUiTest {
         setContent {
-            SubPageScaffold(title = {}, onBack = {}, backTag = "the-back", containerColor = Color.Black, barColors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black), backColor = Color.White) { }
+            SubPageScaffold(
+                title = {
+                },
+                onBack = {
+                },
+                backTag = "the-back",
+                containerColor = Color.Black,
+                barColors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Black,
+                ),
+                backColor = Color.White,
+            ) {
+            }
         }
         val m = onNodeWithTag("the-back").captureToImage().toPixelMap()
         assertTrue((0 until m.width * m.height).any { m[it % m.width, it / m.width] == Color.White })

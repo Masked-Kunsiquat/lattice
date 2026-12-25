@@ -16,9 +16,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -54,10 +54,12 @@ class MoodFaceTest {
             setContent {
                 LatticeTheme(darkTheme = dark, dynamicColor = false) {
                     Column {
-                        for (style in styles) Row {
-                            for (face in Face.entries) {
-                                Box(Modifier.testTag(tag(style, face)).background(MaterialTheme.colorScheme.background)) {
-                                    MoodFace(face, size.dp, progress = progress, style = style)
+                        for (style in styles) {
+                            Row {
+                                for (face in Face.entries) {
+                                    Box(Modifier.testTag(tag(style, face)).background(MaterialTheme.colorScheme.background)) {
+                                        MoodFace(face, size.dp, progress = progress, style = style)
+                                    }
                                 }
                             }
                         }
@@ -86,23 +88,27 @@ class MoodFaceTest {
     }
 
     @Test fun everyStyleDrawsEveryFace() {
-        for (size in listOf(18, 40, 64)) for (dark in listOf(true, false)) {
-            val images = render(size, dark).single()
-            val colours = if (dark) darkMoodFaceColors else lightMoodFaceColors
-            for (style in drawn) for (face in Face.entries) {
-                val img = images.getValue(tag(style, face))
-                val m = img.toPixelMap()
-                val background = m[0, 0]
-                val differing = img.count(0 until size, 0 until size, 0f) { !near(it, background, 0.02f) }
-                assertTrue(differing >= 20, "$style $face at $size dp (dark=$dark) has only $differing pixels")
-                if (size == 18) {
-                    val feature = if (style == MoodFaceStyle.LINE) colours.line(face) else colours.ink(face)
-                    // Below the 24 dp mark, eyes and a mouth still show: some feature colour above the middle and below.
-                    val columns = (size * 22 / 100) until (size * 78 / 100)
-                    val above = img.count(columns, (size * 25 / 100) until (size * 50 / 100), 0f) { near(it, feature, 0.2f) }
-                    val below = img.count(columns, (size * 55 / 100) until (size * 88 / 100), 0f) { near(it, feature, 0.2f) }
-                    assertTrue(above >= 4, "$style $face at 18 dp (dark=$dark): $above feature pixels in the eyes")
-                    assertTrue(below >= 4, "$style $face at 18 dp (dark=$dark): $below feature pixels in the mouth")
+        for (size in listOf(18, 40, 64)) {
+            for (dark in listOf(true, false)) {
+                val images = render(size, dark).single()
+                val colours = if (dark) darkMoodFaceColors else lightMoodFaceColors
+                for (style in drawn) {
+                    for (face in Face.entries) {
+                        val img = images.getValue(tag(style, face))
+                        val m = img.toPixelMap()
+                        val background = m[0, 0]
+                        val differing = img.count(0 until size, 0 until size, 0f) { !near(it, background, 0.02f) }
+                        assertTrue(differing >= 20, "$style $face at $size dp (dark=$dark) has only $differing pixels")
+                        if (size == 18) {
+                            val feature = if (style == MoodFaceStyle.LINE) colours.line(face) else colours.ink(face)
+                            // Below the 24 dp mark, eyes and a mouth still show: some feature colour above the middle and below.
+                            val columns = (size * 22 / 100) until (size * 78 / 100)
+                            val above = img.count(columns, (size * 25 / 100) until (size * 50 / 100), 0f) { near(it, feature, 0.2f) }
+                            val below = img.count(columns, (size * 55 / 100) until (size * 88 / 100), 0f) { near(it, feature, 0.2f) }
+                            assertTrue(above >= 4, "$style $face at 18 dp (dark=$dark): $above feature pixels in the eyes")
+                            assertTrue(below >= 4, "$style $face at 18 dp (dark=$dark): $below feature pixels in the mouth")
+                        }
+                    }
                 }
             }
         }
@@ -133,8 +139,12 @@ class MoodFaceTest {
         val images = render(64, dark = true).single()
         for (style in drawn) {
             val all = Face.entries.associateWith { images.getValue(tag(style, it)).toPixelMap().buffer.toList() }
-            for (a in Face.entries) for (b in Face.entries) if (a < b) {
-                assertNotEquals(all.getValue(a), all.getValue(b), "$style: $a and $b look the same")
+            for (a in Face.entries) {
+                for (b in Face.entries) {
+                    if (a < b) {
+                        assertNotEquals(all.getValue(a), all.getValue(b), "$style: $a and $b look the same")
+                    }
+                }
             }
         }
     }

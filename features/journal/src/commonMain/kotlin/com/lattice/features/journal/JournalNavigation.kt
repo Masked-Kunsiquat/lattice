@@ -4,27 +4,27 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.features.journal.checkin.CheckInScreen
 import com.lattice.features.journal.entry.EntryEditorScreen
 import com.lattice.features.journal.entry.read.EntryScreen
 import com.lattice.features.journal.photos.PhotoViewerDestination
 import com.lattice.features.journal.photos.PhotoViewerScreen
-import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.journal.search.MoreFiltersScreen
 import com.lattice.features.journal.search.SearchScreen
-import kotlin.reflect.KClass
-import kotlinx.serialization.json.Json
 import com.lattice.features.journal.timeline.TimelineScreen
+import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** The Journal start destination: the timeline. */
 @Serializable

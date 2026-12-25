@@ -40,10 +40,21 @@ object DigestText {
             }
             buildList {
                 add("$icon${item.personName}'s ${labelInLine(item.label)} $whenText")
-                item.turns?.let { add(if (DateMath.isBirthday(item.label)) "turns $it" else if (it == 1) "1 year" else "$it years") }
+                item.turns?.let {
+                    add(
+                        if (DateMath.isBirthday(item.label)) {
+                            "turns $it"
+                        } else if (it == 1) {
+                            "1 year"
+                        } else {
+                            "$it years"
+                        },
+                    )
+                }
                 if (item.giftIdeas.isNotEmpty()) add("ideas: ${item.giftIdeas.joinToString(", ")}")
             }.joinToString(" · ")
         }
+
         is TouchItem -> buildList {
             add(item.personName)
             add(if (item.everyWeeks == 1) "every week" else "every ${item.everyWeeks} weeks")

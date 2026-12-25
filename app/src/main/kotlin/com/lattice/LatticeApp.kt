@@ -2,6 +2,7 @@ package com.lattice
 
 import android.app.Application
 import android.util.Log
+import androidx.work.ExistingWorkPolicy
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.core.data.photos.PhotoMaintenance
@@ -9,7 +10,6 @@ import com.lattice.debug.debugModules
 import com.lattice.di.allModules
 import com.lattice.reminders.ReminderNotifications
 import com.lattice.reminders.ReminderScheduler
-import androidx.work.ExistingWorkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -32,7 +32,12 @@ internal fun MomentOverlay(
 ) {
     val close by rememberUpdatedState(onClose)
     var closed by remember { mutableStateOf(false) }
-    val closeOnce = { if (!closed) { closed = true; close() } }
+    val closeOnce = {
+        if (!closed) {
+            closed = true
+            close()
+        }
+    }
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
         isBackEnabled = !closed,

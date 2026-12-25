@@ -1,12 +1,11 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.db.dao.TappedTrackerRow
-import com.lattice.core.data.model.TrackerDay
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.dao.TappedTrackerRow
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
@@ -20,6 +19,7 @@ import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TimelineItem
+import com.lattice.core.data.model.TrackerDay
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.TrackerUse
 import com.lattice.core.data.mood.Mood
@@ -29,6 +29,8 @@ import com.lattice.core.data.tokens.TokenParser
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -40,8 +42,6 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Instant
 
 /**
  * Check-ins and entries. Every save runs in one transaction: write the entry row, delete the
@@ -67,25 +67,27 @@ class JournalRepository(
      * and note; its `local_date` comes from that time. Returns its id.
      */
     suspend fun saveCheckIn(draft: CheckInDraft): DataResult<Long> = dataCall {
-        val (id, orphans) = journalPhotoLock.withLock { db.writeTransaction {
-            val nowMs = clock.now().toEpochMilliseconds()
-            val at = draft.occurredAt ?: Instant.fromEpochMilliseconds(nowMs)
-            val id = dao.insertEntry(
-                EntryEntity(
-                    kind = EntryKind.CHECKIN,
-                    occurredAt = at.toEpochMilliseconds(),
-                    localDate = localDateOf(at, clock.timeZone()).toString(),
-                    valence = draft.mood.valence,
-                    energy = draft.mood.energy,
-                    text = draft.note,
-                    createdAt = nowMs,
-                    updatedAt = nowMs,
-                ),
-            )
-            rebuildTextRows(id, draft.note)
-            insertTapsAndContacts(id, draft)
-            id to replacePhotos(id, draft.photos, nowMs)
-        } }
+        val (id, orphans) = journalPhotoLock.withLock {
+            db.writeTransaction {
+                val nowMs = clock.now().toEpochMilliseconds()
+                val at = draft.occurredAt ?: Instant.fromEpochMilliseconds(nowMs)
+                val id = dao.insertEntry(
+                    EntryEntity(
+                        kind = EntryKind.CHECKIN,
+                        occurredAt = at.toEpochMilliseconds(),
+                        localDate = localDateOf(at, clock.timeZone()).toString(),
+                        valence = draft.mood.valence,
+                        energy = draft.mood.energy,
+                        text = draft.note,
+                        createdAt = nowMs,
+                        updatedAt = nowMs,
+                    ),
+                )
+                rebuildTextRows(id, draft.note)
+                insertTapsAndContacts(id, draft)
+                id to replacePhotos(id, draft.photos, nowMs)
+            }
+        }
         deleteFilesQuietly(orphans)
         id
     }
@@ -98,33 +100,35 @@ class JournalRepository(
      * is kept as stored. Returns [id], or [AppError.DatabaseError.NotFound] if it does not exist.
      */
     suspend fun updateCheckIn(id: Long, draft: CheckInDraft): DataResult<Long> = dataCall {
-        val orphans = journalPhotoLock.withLock { db.writeTransaction {
-            val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
-            val nowMs = clock.now().toEpochMilliseconds()
-            val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: existing.occurredAt
-            // Review focus: the stored date never shifts unless the time itself was edited.
-            val localDate = if (occurredMs == existing.occurredAt) {
-                existing.localDate
-            } else {
-                localDateOf(Instant.fromEpochMilliseconds(occurredMs), clock.timeZone()).toString()
+        val orphans = journalPhotoLock.withLock {
+            db.writeTransaction {
+                val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
+                val nowMs = clock.now().toEpochMilliseconds()
+                val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: existing.occurredAt
+                // Review focus: the stored date never shifts unless the time itself was edited.
+                val localDate = if (occurredMs == existing.occurredAt) {
+                    existing.localDate
+                } else {
+                    localDateOf(Instant.fromEpochMilliseconds(occurredMs), clock.timeZone()).toString()
+                }
+                dao.updateEntry(
+                    existing.copy(
+                        occurredAt = occurredMs,
+                        localDate = localDate,
+                        valence = draft.mood.valence,
+                        energy = draft.mood.energy,
+                        text = draft.note,
+                        updatedAt = nowMs,
+                    ),
+                )
+                rebuildTextRows(id, draft.note)
+                // Only the form's own rows are replaced: the text's events were just rebuilt above.
+                dao.deleteTapEvents(id)
+                dao.deleteContacts(id)
+                insertTapsAndContacts(id, draft)
+                replacePhotos(id, draft.photos, nowMs)
             }
-            dao.updateEntry(
-                existing.copy(
-                    occurredAt = occurredMs,
-                    localDate = localDate,
-                    valence = draft.mood.valence,
-                    energy = draft.mood.energy,
-                    text = draft.note,
-                    updatedAt = nowMs,
-                ),
-            )
-            rebuildTextRows(id, draft.note)
-            // Only the form's own rows are replaced: the text's events were just rebuilt above.
-            dao.deleteTapEvents(id)
-            dao.deleteContacts(id)
-            insertTapsAndContacts(id, draft)
-            replacePhotos(id, draft.photos, nowMs)
-        } }
+        }
         deleteFilesQuietly(orphans)
         id
     }
@@ -149,48 +153,50 @@ class JournalRepository(
      * Returns the entry's id, or [AppError.DatabaseError.NotFound] if [id] does not exist.
      */
     suspend fun saveEntry(id: Long?, draft: EntryDraft): DataResult<Long> = dataCall {
-        val (savedId, orphans) = journalPhotoLock.withLock { db.writeTransaction {
-            val nowMs = clock.now().toEpochMilliseconds()
-            val occurredMs = draft.occurredAt.toEpochMilliseconds()
-            val entryId = if (id == null) {
-                dao.insertEntry(
-                    EntryEntity(
-                        kind = EntryKind.ENTRY,
-                        occurredAt = occurredMs,
-                        localDate = localDateOf(draft.occurredAt, clock.timeZone()).toString(),
-                        valence = draft.mood?.valence,
-                        energy = draft.mood?.energy,
-                        text = draft.text,
-                        createdAt = nowMs,
-                        updatedAt = nowMs,
-                    ),
-                )
-            } else {
-                val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
-                if (existing.kind == EntryKind.CHECKIN && draft.mood == null) {
-                    throw AppError.ValidationError.Refused(InputProblem.CHECKIN_NEEDS_MOOD)
-                }
-                // Review focus: the stored date never shifts unless the time itself was edited.
-                val localDate = if (occurredMs == existing.occurredAt) {
-                    existing.localDate
+        val (savedId, orphans) = journalPhotoLock.withLock {
+            db.writeTransaction {
+                val nowMs = clock.now().toEpochMilliseconds()
+                val occurredMs = draft.occurredAt.toEpochMilliseconds()
+                val entryId = if (id == null) {
+                    dao.insertEntry(
+                        EntryEntity(
+                            kind = EntryKind.ENTRY,
+                            occurredAt = occurredMs,
+                            localDate = localDateOf(draft.occurredAt, clock.timeZone()).toString(),
+                            valence = draft.mood?.valence,
+                            energy = draft.mood?.energy,
+                            text = draft.text,
+                            createdAt = nowMs,
+                            updatedAt = nowMs,
+                        ),
+                    )
                 } else {
-                    localDateOf(draft.occurredAt, clock.timeZone()).toString()
+                    val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
+                    if (existing.kind == EntryKind.CHECKIN && draft.mood == null) {
+                        throw AppError.ValidationError.Refused(InputProblem.CHECKIN_NEEDS_MOOD)
+                    }
+                    // Review focus: the stored date never shifts unless the time itself was edited.
+                    val localDate = if (occurredMs == existing.occurredAt) {
+                        existing.localDate
+                    } else {
+                        localDateOf(draft.occurredAt, clock.timeZone()).toString()
+                    }
+                    dao.updateEntry(
+                        existing.copy(
+                            occurredAt = occurredMs,
+                            localDate = localDate,
+                            valence = draft.mood?.valence,
+                            energy = draft.mood?.energy,
+                            text = draft.text,
+                            updatedAt = nowMs,
+                        ),
+                    )
+                    id
                 }
-                dao.updateEntry(
-                    existing.copy(
-                        occurredAt = occurredMs,
-                        localDate = localDate,
-                        valence = draft.mood?.valence,
-                        energy = draft.mood?.energy,
-                        text = draft.text,
-                        updatedAt = nowMs,
-                    ),
-                )
-                id
+                rebuildTextRows(entryId, draft.text)
+                entryId to replacePhotos(entryId, draft.photos, nowMs)
             }
-            rebuildTextRows(entryId, draft.text)
-            entryId to replacePhotos(entryId, draft.photos, nowMs)
-        } }
+        }
         deleteFilesQuietly(orphans)
         savedId
     }

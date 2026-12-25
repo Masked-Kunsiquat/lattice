@@ -1,26 +1,35 @@
 // Copied from hangr (closet/app-android/platform/gms/src/main/kotlin/com/closet/platform/gms/GenAiErrors.kt) on 2026-12-04; merge into a shared core/ai in Phase 5.
 package com.lattice.ai
 
-import com.lattice.core.ai.OnDeviceAiException
-import com.lattice.core.ai.OnDeviceAiException.Reason
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.GenAiException.ErrorCode
+import com.lattice.core.ai.OnDeviceAiException
+import com.lattice.core.ai.OnDeviceAiException.Reason
 
 /** Maps a [GenAiException.ErrorCode] to a platform-neutral [Reason]. */
 internal fun mapGenAiErrorCode(code: Int): Reason = when (code) {
     ErrorCode.NOT_AVAILABLE,
     ErrorCode.NOT_SUPPORTED,
-    ErrorCode.AICORE_INCOMPATIBLE -> Reason.NOT_AVAILABLE
+    ErrorCode.AICORE_INCOMPATIBLE,
+    -> Reason.NOT_AVAILABLE
+
     ErrorCode.BUSY -> Reason.BUSY
+
     ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> Reason.QUOTA_EXCEEDED
+
     ErrorCode.BACKGROUND_USE_BLOCKED -> Reason.BACKGROUND_BLOCKED
+
     ErrorCode.REQUEST_TOO_LARGE -> Reason.REQUEST_TOO_LARGE
+
     ErrorCode.NEEDS_SYSTEM_UPDATE -> Reason.NEEDS_UPDATE
+
     // Structured output errors normally trigger a plain-text retry (see isStructuredOutputError);
     // if one ever escapes, it is a generic failure.
     ErrorCode.STRUCTURED_OUTPUT_REQUEST_ERROR,
     ErrorCode.STRUCTURED_OUTPUT_RESPONSE_ERROR,
-    ErrorCode.STRUCTURED_OUTPUT_MAX_TOKENS_ERROR -> Reason.FAILED
+    ErrorCode.STRUCTURED_OUTPUT_MAX_TOKENS_ERROR,
+    -> Reason.FAILED
+
     else -> Reason.FAILED
 }
 
@@ -32,7 +41,9 @@ internal fun Throwable.isStructuredOutputError(): Boolean =
     this is GenAiException && when (errorCode) {
         ErrorCode.STRUCTURED_OUTPUT_REQUEST_ERROR,
         ErrorCode.STRUCTURED_OUTPUT_RESPONSE_ERROR,
-        ErrorCode.STRUCTURED_OUTPUT_MAX_TOKENS_ERROR -> true
+        ErrorCode.STRUCTURED_OUTPUT_MAX_TOKENS_ERROR,
+        -> true
+
         else -> false
     }
 

@@ -22,12 +22,12 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.GiftStatus
@@ -39,10 +39,10 @@ import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.PersonUiState
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class PersonContentTest {
@@ -67,7 +67,8 @@ class PersonContentTest {
             ),
             tall = true,
         )
-        val tags = listOf("section-tiles", "section-about", "date-1", "about-category-1", "about-category-2", "section-gifts", "section-stay-in-touch", "section-tabs")
+        val tags =
+            listOf("section-tiles", "section-about", "date-1", "about-category-1", "about-category-2", "section-gifts", "section-stay-in-touch", "section-tabs")
         onNode(hasText("Gift ideas") and hasAnyAncestor(hasTestTag("section-gifts"))).assertExists()
         val tops = tags.map { onNodeWithTag(it).getBoundsInRoot().top }
         assertEquals(tops.sorted(), tops, "section tops $tops")
@@ -108,7 +109,11 @@ class PersonContentTest {
     @Test fun likesAreChipsAndASourcedChipOpensItsEntry() = runComposeUiTest {
         val opened = mutableListOf<Long>()
         show(
-            state(categories = listOf(CategoryDetails(LIKES, listOf(detail(5, LIKES.id, "Spicy food", sourceEntryId = 42, sourceDate = TODAY), detail(6, LIKES.id, "Jazz"))))),
+            state(
+                categories = listOf(
+                    CategoryDetails(LIKES, listOf(detail(5, LIKES.id, "Spicy food", sourceEntryId = 42, sourceDate = TODAY), detail(6, LIKES.id, "Jazz"))),
+                ),
+            ),
             opened = opened,
         )
         onNodeWithTag("about-category-2").assertTextEquals("LIKES")
@@ -159,7 +164,9 @@ class PersonContentTest {
         val recreation = Recreation()
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, recreation = recreation)
         onNodeWithTag("detail-5").performClick()
@@ -179,7 +186,9 @@ class PersonContentTest {
         val recreation = Recreation()
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(), actions, recreation = recreation)
         onNodeWithContentDescription("More").performClick()
@@ -196,7 +205,9 @@ class PersonContentTest {
     @Test fun aLateSaveDoesNotCloseALaterDialog() = runComposeUiTest {
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -211,9 +222,15 @@ class PersonContentTest {
         val recreation = Recreation()
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
-        showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))), actions, recreation = recreation)
+        showPerson(
+            state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"), detail(6, NOTES.id, "Plays chess"))))),
+            actions,
+            recreation = recreation,
+        )
         // Save one detail, leave its dialog, save another: both writes are still running.
         onNodeWithTag("detail-5").performClick()
         onNodeWithText("Save").performClick()
@@ -455,10 +472,12 @@ class PersonContentTest {
     /** The line never claims a cause, in any state. */
     @Test fun theLineNeverSaysCauses() {
         val lines = listOf(PersonLine.Holds(22, 0.5, 0.1, 0.9), PersonLine.Holds(22, -0.5, -0.9, -0.1), PersonLine.Unclear(22), PersonLine.Thin(9))
-        for (line in lines) runComposeUiTest {
-            showLine(line)
-            onNodeWithText("causes", substring = true, ignoreCase = true).assertDoesNotExist()
-            onNodeWithText("makes you", substring = true, ignoreCase = true).assertDoesNotExist()
+        for (line in lines) {
+            runComposeUiTest {
+                showLine(line)
+                onNodeWithText("causes", substring = true, ignoreCase = true).assertDoesNotExist()
+                onNodeWithText("makes you", substring = true, ignoreCase = true).assertDoesNotExist()
+            }
         }
     }
 

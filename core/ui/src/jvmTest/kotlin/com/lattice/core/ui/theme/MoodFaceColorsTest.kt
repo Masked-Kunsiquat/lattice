@@ -31,20 +31,24 @@ class MoodFaceColorsTest {
     }
 
     @Test fun edgesStandOutOnTheBackgroundAndTheVariantSurface() {
-        for (s in schemes) for (f in Face.entries) {
-            check("edge on the background", s, f, s.faces.edge(f), s.background)
-            check("edge on surfaceVariant", s, f, s.faces.edge(f), s.variant)
+        for (s in schemes) {
+            for (f in Face.entries) {
+                check("edge on the background", s, f, s.faces.edge(f), s.background)
+                check("edge on surfaceVariant", s, f, s.faces.edge(f), s.variant)
+            }
         }
     }
 
     @Test fun lineFacesStandOut() {
-        for (s in schemes) for (f in Face.entries) {
-            val line = s.faces.line(f)
-            check("line on the background", s, f, line, s.background)
-            check("line on surfaceVariant", s, f, line, s.variant)
-            // The features sit on the face's own inside, which is solid, so no host changes this.
-            assertEquals(1f, s.faces.lineBody(f).alpha, "${s.name} $f")
-            check("line on its inside", s, f, line, s.faces.lineBody(f))
+        for (s in schemes) {
+            for (f in Face.entries) {
+                val line = s.faces.line(f)
+                check("line on the background", s, f, line, s.background)
+                check("line on surfaceVariant", s, f, line, s.variant)
+                // The features sit on the face's own inside, which is solid, so no host changes this.
+                assertEquals(1f, s.faces.lineBody(f).alpha, "${s.name} $f")
+                check("line on its inside", s, f, line, s.faces.lineBody(f))
+            }
         }
     }
 }

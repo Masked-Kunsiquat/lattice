@@ -21,9 +21,9 @@ import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.PersonEditDialog
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
-import kotlin.test.Test
 
 /**
  * While a dialog's save runs, nothing in it can change and Save can't be tapped again: a change
@@ -96,7 +96,9 @@ class DialogSavingTest {
     @Test fun theRenameWaitsForItsSave() = runComposeUiTest {
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(), actions)
         openRename()
@@ -111,7 +113,9 @@ class DialogSavingTest {
     /** A rename that fails (a taken handle, say) unlocks the dialog to try again. */
     @Test fun aFailedRenameUnlocksTheDialog() = runComposeUiTest {
         val actions = object : PersonActions by RecordingActions() {
-            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) { onDone(false) }
+            override fun save(name: String, handle: String, onDone: (Boolean) -> Unit) {
+                onDone(false)
+            }
         }
         showPerson(state(), actions)
         openRename()
@@ -125,7 +129,9 @@ class DialogSavingTest {
     @Test fun theOpenDialogWaitsForItsSave() = runComposeUiTest {
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -142,7 +148,10 @@ class DialogSavingTest {
         val message = mutableStateOf<UiText?>(null)
         val failure = UiText.Raw("Couldn't save")
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { message.value = failure; onDone(false) }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                message.value = failure
+                onDone(false)
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
         onNodeWithTag("detail-5").performClick()
@@ -162,7 +171,12 @@ class DialogSavingTest {
         var tries = 0
         val actions = object : PersonActions by RecordingActions() {
             override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
-                if (++tries == 1) { message.value = UiText.Raw("Couldn't save"); onDone(false) } else parked += onDone
+                if (++tries == 1) {
+                    message.value = UiText.Raw("Couldn't save")
+                    onDone(false)
+                } else {
+                    parked += onDone
+                }
             }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
@@ -178,7 +192,9 @@ class DialogSavingTest {
     @Test fun aDoubleTapStartsOneSave() = runComposeUiTest {
         var calls = 0
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { calls++ }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                calls++
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -193,7 +209,9 @@ class DialogSavingTest {
     @Test fun aDialogReopenedMidSaveIsEditable() = runComposeUiTest {
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions)
         onNodeWithTag("detail-5").performClick()
@@ -209,7 +227,9 @@ class DialogSavingTest {
         val message = mutableStateOf<UiText?>(null)
         val parked = mutableListOf<(Boolean) -> Unit>()
         val actions = object : PersonActions by RecordingActions() {
-            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) { parked += onDone }
+            override fun editDetail(id: Long, text: String, categoryId: Long, onDone: (Boolean) -> Unit) {
+                parked += onDone
+            }
         }
         showPerson(state(categories = listOf(CategoryDetails(NOTES, listOf(detail(5, NOTES.id, "New job"))))), actions, message = message)
         onNodeWithTag("detail-5").performClick()
@@ -218,7 +238,10 @@ class DialogSavingTest {
         onNodeWithTag("detail-5").performClick()
         onNodeWithText("Save").performClick()
         // The first save fails after the second started.
-        runOnIdle { message.value = UiText.Raw("Couldn't save"); parked[0](false) }
+        runOnIdle {
+            message.value = UiText.Raw("Couldn't save")
+            parked[0](false)
+        }
         onNodeWithText("Save").assertIsNotEnabled()
         onNodeWithTag("detail-text").assertTakesNoText()
     }

@@ -1,8 +1,8 @@
 package com.lattice.core.ui.text
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 /** The short date: no year in today's year, the year in any other. */
 class ShortDateTest {

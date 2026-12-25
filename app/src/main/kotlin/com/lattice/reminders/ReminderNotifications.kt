@@ -146,7 +146,10 @@ object ReminderNotifications {
             .setAction(action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(
-            context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
 
@@ -158,7 +161,10 @@ object ReminderNotifications {
     private fun snooze(context: Context, keys: List<String>, days: Int, requestCode: Int): PendingIntent {
         val intent = Intent(context, SnoozeReceiver::class.java).putExtras(snoozeIntentExtras(keys, days))
         return PendingIntent.getBroadcast(
-            context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
     }
 }

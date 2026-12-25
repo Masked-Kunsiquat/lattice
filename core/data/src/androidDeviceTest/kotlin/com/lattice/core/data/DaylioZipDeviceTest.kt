@@ -7,13 +7,13 @@ import com.lattice.core.data.daylio.DaylioProblem
 import com.lattice.core.data.daylio.JavaZipWalker
 import com.lattice.core.data.daylio.OpenFile
 import com.lattice.core.data.daylio.readDaylio
-import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.runBlocking
 
 /**
  * Android's zip path check (API 34+) refuses entry names starting with `/` by default; Daylio's
@@ -30,16 +30,29 @@ class DaylioZipDeviceTest {
 
     private fun zipWith(photoPath: String): ByteArray = ByteArrayOutputStream().also { out ->
         ZipOutputStream(out).use { z ->
-            z.putNextEntry(ZipEntry("backup.daylio")); z.write(json.encodeToByteArray()); z.closeEntry()
-            z.putNextEntry(ZipEntry(photoPath)); z.write(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0)); z.closeEntry()
+            z.putNextEntry(ZipEntry("backup.daylio"))
+            z.write(json.encodeToByteArray())
+            z.closeEntry()
+            z.putNextEntry(ZipEntry(photoPath))
+            z.write(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0))
+            z.closeEntry()
         }
     }.toByteArray()
 
     private fun open(bytes: ByteArray): OpenFile = { block ->
         var pos = 0
-        block(BackupSource { buffer ->
-            if (pos >= bytes.size) -1 else minOf(buffer.size, bytes.size - pos).also { n -> bytes.copyInto(buffer, 0, pos, pos + n); pos += n }
-        })
+        block(
+            BackupSource { buffer ->
+                if (pos >= bytes.size) {
+                    -1
+                } else {
+                    minOf(buffer.size, bytes.size - pos).also { n ->
+                        bytes.copyInto(buffer, 0, pos, pos + n)
+                        pos += n
+                    }
+                }
+            },
+        )
     }
 
     @Test

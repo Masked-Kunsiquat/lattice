@@ -98,7 +98,13 @@ fun SubPageScaffold(
                         onClick = onBack,
                         enabled = backEnabled,
                         modifier = if (backTag != null) Modifier.testTag(backTag) else Modifier,
-                        colors = if (backColor == Color.Unspecified) IconButtonDefaults.iconButtonColors() else IconButtonDefaults.iconButtonColors(contentColor = backColor),
+                        colors = if (backColor ==
+                            Color.Unspecified
+                        ) {
+                            IconButtonDefaults.iconButtonColors()
+                        } else {
+                            IconButtonDefaults.iconButtonColors(contentColor = backColor)
+                        },
                     ) { Icon(LatticeIcons.Back, contentDescription = stringResource(Res.string.back)) }
                 },
                 actions = actions,

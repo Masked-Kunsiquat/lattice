@@ -1,8 +1,8 @@
 package com.lattice.core.data.reminders
 
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class DigestTextTest {
     private fun birthday(daysUntil: Int, turns: Int? = null, ideas: List<String> = emptyList()) =

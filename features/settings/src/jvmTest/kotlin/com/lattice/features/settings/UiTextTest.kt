@@ -8,13 +8,13 @@ import com.lattice.core.ui.text.text
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.daylio_adding_photos
 import com.lattice.features.settings.resources.data_entries_count
 import com.lattice.features.settings.resources.data_folder
+import com.lattice.features.settings.resources.daylio_adding_photos
 import com.lattice.features.settings.resources.reminders_paused_until
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.runBlocking
 
 /** core/ui's [UiText], checked here because core/ui has no strings with arguments or plurals of its own. */
 @OptIn(ExperimentalTestApi::class)

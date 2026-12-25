@@ -19,12 +19,12 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
-import kotlin.time.Instant
 
 /**
  * What the user remembers about a person: facts under categories, dates and gifts. Every write is
@@ -142,7 +142,9 @@ class PersonMemoryRepository(
         db.writeTransaction {
             requirePerson(personId)
             dao.getCategory(categoryId) ?: throw AppError.DatabaseError.NotFound()
-            dao.insertDetail(PersonDetailEntity(personId = personId, categoryId = categoryId, text = t, sourceEntryId = sourceEntryId, createdAt = now, updatedAt = now))
+            dao.insertDetail(
+                PersonDetailEntity(personId = personId, categoryId = categoryId, text = t, sourceEntryId = sourceEntryId, createdAt = now, updatedAt = now),
+            )
         }
     }
 
@@ -175,7 +177,18 @@ class PersonMemoryRepository(
         val now = clock.now().toEpochMilliseconds()
         db.writeTransaction {
             requirePerson(personId)
-            dao.insertDate(PersonDateEntity(personId = personId, label = l, month = month, day = day, year = year, repeatsYearly = repeatsYearly, headsUpDays = headsUpDays, createdAt = now))
+            dao.insertDate(
+                PersonDateEntity(
+                    personId = personId,
+                    label = l,
+                    month = month,
+                    day = day,
+                    year = year,
+                    repeatsYearly = repeatsYearly,
+                    headsUpDays = headsUpDays,
+                    createdAt = now,
+                ),
+            )
         }
     }
 
@@ -313,8 +326,14 @@ class PersonMemoryRepository(
     private fun DetailCategoryEntity.toModel() = DetailCategory(id, name, builtinKey, sortOrder, hidden)
 
     private fun DetailRow.toModel() = Detail(
-        id, personId, categoryId, text, sourceEntryId, sourceDate?.let(LocalDate::parse),
-        Instant.fromEpochMilliseconds(createdAt), Instant.fromEpochMilliseconds(updatedAt),
+        id,
+        personId,
+        categoryId,
+        text,
+        sourceEntryId,
+        sourceDate?.let(LocalDate::parse),
+        Instant.fromEpochMilliseconds(createdAt),
+        Instant.fromEpochMilliseconds(updatedAt),
     )
 
     private fun PersonDateEntity.toModel() = PersonDate(id, personId, label, month, day, year, repeatsYearly, headsUpDays)
@@ -326,6 +345,12 @@ class PersonMemoryRepository(
     }
 
     private fun GiftEntity.toModel() = Gift(
-        id, personId, text, occasion, status, boughtOn?.let(LocalDate::parse), givenOn?.let(LocalDate::parse),
+        id,
+        personId,
+        text,
+        occasion,
+        status,
+        boughtOn?.let(LocalDate::parse),
+        givenOn?.let(LocalDate::parse),
     )
 }

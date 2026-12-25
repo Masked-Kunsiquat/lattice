@@ -85,7 +85,8 @@ class PickedPhotoInboxTest {
 
     /** A screen recreated with the picker open: the held result reaches it once it is composed again; gone, it gets nothing. */
     @OptIn(ExperimentalTestApi::class)
-    @Test fun aComposedScreenReceivesHeldAndLaterPicks() = runComposeUiTest {
+    @Test
+    fun aComposedScreenReceivesHeldAndLaterPicks() = runComposeUiTest {
         val inbox = PickedPhotoInbox()
         val picker = PhotoPicker(launch = {}, launchOne = {}, results = inbox)
         val held = picks(2)

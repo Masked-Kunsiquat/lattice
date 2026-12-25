@@ -18,18 +18,17 @@ import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_database_error
-import com.lattice.features.settings.resources.data_unknown_error
 import com.lattice.features.settings.resources.data_entries_count
+import com.lattice.features.settings.resources.data_entry_photos_removed
+import com.lattice.features.settings.resources.data_entry_photos_removed_unknown
 import com.lattice.features.settings.resources.data_export_failed
 import com.lattice.features.settings.resources.data_export_saved
 import com.lattice.features.settings.resources.data_export_saved_left_out
 import com.lattice.features.settings.resources.data_import_failed
 import com.lattice.features.settings.resources.data_people_count
-import com.lattice.features.settings.resources.data_photo_recovery_pending
-import com.lattice.features.settings.resources.data_entry_photos_removed
-import com.lattice.features.settings.resources.data_entry_photos_removed_unknown
 import com.lattice.features.settings.resources.data_people_photos_removed
 import com.lattice.features.settings.resources.data_people_photos_removed_unknown
+import com.lattice.features.settings.resources.data_photo_recovery_pending
 import com.lattice.features.settings.resources.data_photos_left_out
 import com.lattice.features.settings.resources.data_photos_removed
 import com.lattice.features.settings.resources.data_photos_removed_unknown
@@ -38,6 +37,7 @@ import com.lattice.features.settings.resources.data_read_failed_reason
 import com.lattice.features.settings.resources.data_refused
 import com.lattice.features.settings.resources.data_replace_question
 import com.lattice.features.settings.resources.data_trackers_count
+import com.lattice.features.settings.resources.data_unknown_error
 import com.lattice.features.settings.text.reasonText
 import com.lattice.features.settings.text.text
 import kotlinx.coroutines.CancellationException
@@ -45,12 +45,12 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Which photos a file lacks altogether, so an import would remove what is here now. */
 enum class PhotoLoss {
@@ -90,8 +90,23 @@ data class ImportPreview(
             val n = photosRemoved
             return when (photoLoss) {
                 PhotoLoss.ALL -> if (n == null) uiText(Res.string.data_photos_removed_unknown) else uiPlural(Res.plurals.data_photos_removed, n, n)
-                PhotoLoss.PEOPLE -> if (n == null) uiText(Res.string.data_people_photos_removed_unknown) else uiPlural(Res.plurals.data_people_photos_removed, n, n)
-                PhotoLoss.ENTRIES -> if (n == null) uiText(Res.string.data_entry_photos_removed_unknown) else uiPlural(Res.plurals.data_entry_photos_removed, n, n)
+
+                PhotoLoss.PEOPLE -> if (n ==
+                    null
+                ) {
+                    uiText(Res.string.data_people_photos_removed_unknown)
+                } else {
+                    uiPlural(Res.plurals.data_people_photos_removed, n, n)
+                }
+
+                PhotoLoss.ENTRIES -> if (n ==
+                    null
+                ) {
+                    uiText(Res.string.data_entry_photos_removed_unknown)
+                } else {
+                    uiPlural(Res.plurals.data_entry_photos_removed, n, n)
+                }
+
                 null -> null
             }
         }
@@ -234,7 +249,20 @@ class DataViewModel(
             } catch (e: Exception) {
                 // The file was staged but closing or reading it failed afterwards: nothing may keep it.
                 discardStaged(result)
-                _state.update { it.copy(working = null, message = importProblem(uiText(Res.string.data_read_failed_reason, (e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error))))) }
+                _state.update {
+                    it.copy(
+                        working = null,
+                        message = importProblem(
+                            uiText(
+                                Res.string.data_read_failed_reason,
+                                (
+                                    e.message?.let(UiText::Raw)
+                                        ?: uiText(Res.string.data_unknown_error)
+                                    ),
+                            ),
+                        ),
+                    )
+                }
                 return@launch
             }
             when (val r = result) {
@@ -269,6 +297,7 @@ class DataViewModel(
                         )
                     }
                 }
+
                 is DataResult.Error -> {
                     val e = r.throwable
                     // Found wrapped too (#116): data_refused adds its own sentence, so it never ends "..".
@@ -280,6 +309,7 @@ class DataViewModel(
                     }
                     _state.update { it.copy(working = null, pendingImport = null, message = importProblem(message)) }
                 }
+
                 else -> _state.update { it.copy(working = null, message = importProblem(uiText(Res.string.data_read_failed))) }
             }
         }
@@ -327,6 +357,7 @@ class DataViewModel(
                     }
                     _state.update { it.copy(working = null, committing = false, imported = true, importPhotosPending = photosPending) }
                 }
+
                 is DataResult.Error -> _state.update {
                     it.copy(
                         working = null,
@@ -334,6 +365,7 @@ class DataViewModel(
                         message = importProblem(uiText(Res.string.data_import_failed, result.throwable.reasonText(uiText(Res.string.data_database_error)))),
                     )
                 }
+
                 DataResult.Loading -> Unit
             }
         }

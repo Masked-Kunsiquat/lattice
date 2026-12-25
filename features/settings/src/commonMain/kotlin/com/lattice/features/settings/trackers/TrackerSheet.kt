@@ -169,7 +169,10 @@ internal fun TrackerSheetContent(
             if (emojiPicker == null) {
                 OutlinedTextField(
                     value = emoji,
-                    onValueChange = { emoji = it.take(16); onChange() },
+                    onValueChange = {
+                        emoji = it.take(16)
+                        onChange()
+                    },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
                     modifier = Modifier.width(EMOJI_BOX).semantics { contentDescription = emojiDescription }.testTag("tracker-emoji"),
@@ -179,13 +182,18 @@ internal fun TrackerSheetContent(
             }
             OutlinedTextField(
                 value = label,
-                onValueChange = { label = it; onChange() },
+                onValueChange = {
+                    label = it
+                    onChange()
+                },
                 label = { Text(stringResource(Res.string.tracker_label)) },
                 singleLine = true,
                 isError = error == TrackerError.BlankLabel,
                 supportingText = if (error == TrackerError.BlankLabel) {
                     { Text(stringResource(Res.string.tracker_error_label)) }
-                } else null,
+                } else {
+                    null
+                },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.weight(1f).testTag("tracker-name"),
             )
@@ -193,7 +201,10 @@ internal fun TrackerSheetContent(
         val tagError = error == TrackerError.InvalidTag || error == TrackerError.TagTaken
         OutlinedTextField(
             value = tag,
-            onValueChange = { tag = it; onChange() },
+            onValueChange = {
+                tag = it
+                onChange()
+            },
             label = { Text(stringResource(Res.string.tracker_tag)) },
             prefix = { Text("#") },
             enabled = adding,
@@ -203,11 +214,14 @@ internal fun TrackerSheetContent(
                 Text(
                     when {
                         error == TrackerError.InvalidTag -> stringResource(Res.string.tracker_error_tag)
+
                         error == TrackerError.TagTaken -> stringResource(Res.string.tracker_error_tag_taken)
+
                         adding -> stringResource(
                             Res.string.tracker_tag_new_note,
                             tag.trim().removePrefix("#").ifEmpty { stringResource(Res.string.tracker_tag_placeholder) },
                         )
+
                         else -> stringResource(Res.string.tracker_tag_fixed_note, tag)
                     },
                 )
@@ -226,7 +240,10 @@ internal fun TrackerSheetContent(
         if (kind != TrackerKind.TOGGLE) {
             OutlinedTextField(
                 value = unit,
-                onValueChange = { unit = it; onChange() },
+                onValueChange = {
+                    unit = it
+                    onChange()
+                },
                 label = { Text(stringResource(Res.string.tracker_unit)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("tracker-unit"),
@@ -280,7 +297,11 @@ internal fun TrackerSheetContent(
     if (picking && emojiPicker != null) {
         EmojiPickerSheet(
             picker = emojiPicker,
-            onPick = { emoji = it; picking = false; onChange() },
+            onPick = {
+                emoji = it
+                picking = false
+                onChange()
+            },
             onClose = { picking = false },
         )
     }
@@ -291,6 +312,7 @@ private val EMOJI_BUTTON_MIN = 56.dp
 
 /** An emoji typed before the picker can be a word: it is cut here, so the name keeps its room. */
 private val EMOJI_BUTTON_MAX = 120.dp
+
 /** A blank emoji shows this, faintly, so the button still has something to tap. */
 private const val BLANK_EMOJI = "⭐"
 private const val BLANK_EMOJI_ALPHA = 0.4f

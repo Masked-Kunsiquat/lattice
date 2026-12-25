@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,9 +40,9 @@ import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.composer_open
 import com.lattice.features.journal.resources.composer_placeholder
 import com.lattice.features.journal.resources.composer_send
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
 /**
  * The timeline's composer (#129): five faces, a box, and two buttons (open the full editor, save). The

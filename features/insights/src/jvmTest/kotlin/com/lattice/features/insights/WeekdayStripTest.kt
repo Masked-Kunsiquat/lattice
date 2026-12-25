@@ -4,9 +4,9 @@ import com.lattice.core.data.insights.InsightRow
 import com.lattice.core.data.insights.InsightRows
 import com.lattice.core.data.insights.RowSubject
 import com.lattice.core.data.insights.ThinRow
-import kotlinx.datetime.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.DayOfWeek
 
 class WeekdayStripTest {
     private fun day(d: DayOfWeek, estimate: Double) = InsightRow(RowSubject.Weekday(d), 50, 300, estimate, estimate - 0.2, estimate + 0.2)

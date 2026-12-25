@@ -15,9 +15,9 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.insights.Span
 import com.lattice.core.data.insights.TrendPoint
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertNotEquals
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class TrendChartTest {

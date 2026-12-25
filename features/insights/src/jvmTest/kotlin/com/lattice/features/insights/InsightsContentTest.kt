@@ -32,11 +32,11 @@ import com.lattice.core.data.insights.TrendPoint
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 
 private const val FOOTNOTE = "\"Tends to go with\" is not \"causes\". Each row compares days with it to days without, in the span above, " +
     "and shows only differences that hold up after checking every row. Tap a row to read those days."
@@ -81,7 +81,12 @@ class InsightsContentTest {
     @Test fun aTinyDifferenceShowsTwoDecimals() = runComposeUiTest {
         val tiny = better.copy(estimate = 0.04, low = 0.01, high = 0.07)
         val tinyMonday = InsightRow(RowSubject.Weekday(DayOfWeek.MONDAY), withDays = 50, withoutDays = 300, estimate = 0.04, low = 0.01, high = 0.07)
-        show(InsightsUiState(year = 2026, view = ready(rows = InsightRows(listOf(tiny, tinyMonday), emptyList(), emptyList(), emptyList(), weekdaysHidden = false))))
+        show(
+            InsightsUiState(
+                year = 2026,
+                view = ready(rows = InsightRows(listOf(tiny, tinyMonday), emptyList(), emptyList(), emptyList(), weekdaysHidden = false)),
+            ),
+        )
         onNodeWithText("about +0.04 of a face (likely +0.01 to +0.07)").assertExists()
         onNodeWithContentDescription("Monday: about +0.04 of a face (likely +0.01 to +0.07)").performScrollTo().assertExists()
         onNodeWithText("+0.04", useUnmergedTree = true).assertExists()
@@ -161,7 +166,8 @@ class InsightsContentTest {
     /** The rows that did not hold up stay folded under a count; a tap lists them, one per line. */
     @Test fun unclearAndThinRowsOpenOnTap() = runComposeUiTest {
         val rows = InsightRows(
-            emptyList(), emptyList(),
+            emptyList(),
+            emptyList(),
             unclear = listOf(better.copy(withDays = 22), monday.copy(subject = RowSubject.Weekday(DayOfWeek.TUESDAY))),
             thin = listOf(ThinRow(RowSubject.Tracker(reading, null), 9), ThinRow(RowSubject.Weekday(DayOfWeek.SUNDAY), 9)),
             weekdaysHidden = false,
@@ -185,7 +191,12 @@ class InsightsContentTest {
         show(InsightsUiState(year = 2026, view = ready(rows)))
         onNodeWithContentDescription("Previous year").assertExists()
         onNodeWithContentDescription("Next year").assertExists()
-        onNodeWithText("No clear difference · 1").assert(SemanticsMatcher("click label is Show them") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show them" })
+        onNodeWithText("No clear difference · 1").assert(
+            SemanticsMatcher("click label is Show them") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label ==
+                    "Show them"
+            },
+        )
         for (glyph in listOf("‹", "›", "⌄", "ℹ️")) {
             assertEquals(0, onAllNodesWithText(glyph, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size, glyph)
         }

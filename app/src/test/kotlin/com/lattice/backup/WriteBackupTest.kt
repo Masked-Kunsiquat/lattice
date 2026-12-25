@@ -26,7 +26,9 @@ class WriteBackupTest {
 
         val contents: Map<String, String> get() = files.values.associate { (name, bytes) -> name to bytes.decodeToString() }
 
-        fun put(name: String, text: String) { files[next++] = name to text.toByteArray() }
+        fun put(name: String, text: String) {
+            files[next++] = name to text.toByteArray()
+        }
 
         override fun list() = files.map { (id, file) -> BackupFolder.Item(id, file.first) }
         override fun create(name: String, mime: String): Int {
@@ -36,14 +38,18 @@ class WriteBackupTest {
         }
         override fun read(file: Int): InputStream = ByteArrayInputStream(files.getValue(file).second)
         override fun write(file: Int): OutputStream = object : ByteArrayOutputStream() {
-            override fun close() { files[file] = files.getValue(file).first to toByteArray() }
+            override fun close() {
+                files[file] = files.getValue(file).first to toByteArray()
+            }
         }
         override fun rename(file: Int, name: String): Boolean {
             if (!canPutInPlace) throw FileNotFoundException("no")
             files[file] = name to files.getValue(file).second
             return true
         }
-        override fun delete(file: Int) { files.remove(file) }
+        override fun delete(file: Int) {
+            files.remove(file)
+        }
     }
 
     private fun run(text: String, name: String = today, fail: Boolean = false) = runBlocking {

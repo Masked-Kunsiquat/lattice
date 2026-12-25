@@ -55,7 +55,8 @@ class MlKitNanoInitializer(
             }
 
             FeatureStatus.DOWNLOADABLE,
-            FeatureStatus.DOWNLOADING -> {
+            FeatureStatus.DOWNLOADING,
+            -> {
                 log.d { "initNanoFlow: starting Nano model download" }
                 var totalDownloadBytes = 0L
                 // catch() on the download flow, not try around collect: an exception from downstream
@@ -68,6 +69,7 @@ class MlKitNanoInitializer(
                                 totalDownloadBytes = download.bytesToDownload
                                 emit(NanoInitResult.Downloading(0))
                             }
+
                             is DownloadStatus.DownloadProgress -> {
                                 val percent = if (totalDownloadBytes > 0L) {
                                     (download.totalBytesDownloaded * 100L / totalDownloadBytes)
@@ -78,10 +80,12 @@ class MlKitNanoInitializer(
                                 }
                                 emit(NanoInitResult.Downloading(percent))
                             }
+
                             is DownloadStatus.DownloadCompleted -> {
                                 log.d { "initNanoFlow: download complete" }
                                 emit(ready())
                             }
+
                             is DownloadStatus.DownloadFailed -> {
                                 log.w { "initNanoFlow: download failed" }
                                 emit(NanoInitResult.Failed(NanoSetupProblem.DOWNLOAD_FAILED))

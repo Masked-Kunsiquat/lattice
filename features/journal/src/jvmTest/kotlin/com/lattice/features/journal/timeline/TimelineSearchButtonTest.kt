@@ -1,8 +1,6 @@
 package com.lattice.features.journal.timeline
 
 import androidx.compose.foundation.text.input.TextFieldState
-import com.lattice.features.journal.timeline.composer.Composer
-import com.lattice.features.journal.timeline.composer.ComposerUiState
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,9 +11,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
+import com.lattice.features.journal.timeline.composer.Composer
+import com.lattice.features.journal.timeline.composer.ComposerUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class TimelineSearchButtonTest {

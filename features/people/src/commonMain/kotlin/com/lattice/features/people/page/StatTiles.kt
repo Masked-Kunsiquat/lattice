@@ -65,8 +65,15 @@ internal fun StatTiles(page: PersonPage, today: LocalDate, moodLine: PersonLine,
             moodCaption,
             if (moodLine.estimate > 0) colors.goodInk else colors.bad,
         )
+
         is PersonLine.Unclear -> Triple(stringResource(Res.string.tile_mood_unclear), moodCaption, Color.Unspecified)
-        is PersonLine.Thin -> Triple(stringResource(Res.string.tile_empty), pluralStringResource(Res.plurals.tile_mood_needed, MIN_DAYS, MIN_DAYS), Color.Unspecified)
+
+        is PersonLine.Thin -> Triple(
+            stringResource(Res.string.tile_empty),
+            pluralStringResource(Res.plurals.tile_mood_needed, MIN_DAYS, MIN_DAYS),
+            Color.Unspecified,
+        )
+
         PersonLine.None -> Triple(stringResource(Res.string.tile_empty), stringResource(Res.string.tile_mood_no_days), Color.Unspecified)
     }
     // An empty or thin tile reads its caption ("Mood those days: 14 days needed"), never "–".
@@ -75,9 +82,16 @@ internal fun StatTiles(page: PersonPage, today: LocalDate, moodLine: PersonLine,
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = Spacing.screen, vertical = Spacing.item).testTag("section-tiles"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
     ) {
-        StatTile(formatLastWith(page.lastWith, today), stringResource(Res.string.tile_last_with), onWith, Modifier.weight(1f).fillMaxHeight().testTag("tile-last-with"))
+        StatTile(
+            formatLastWith(page.lastWith, today),
+            stringResource(Res.string.tile_last_with),
+            onWith,
+            Modifier.weight(1f).fillMaxHeight().testTag("tile-last-with"),
+        )
         StatTile(daysWith(page).toString(), stringResource(Res.string.tile_days_with), onWith, Modifier.weight(1f).fillMaxHeight().testTag("tile-days-with"))
-        StatTile(moodValue, caption, { sheet = true }, Modifier.weight(1f).fillMaxHeight().testTag("tile-mood"), valueColor = valueColor, description = moodDescription)
+        StatTile(moodValue, caption, {
+            sheet = true
+        }, Modifier.weight(1f).fillMaxHeight().testTag("tile-mood"), valueColor = valueColor, description = moodDescription)
     }
     if (sheet) {
         AlertDialog(
@@ -94,8 +108,11 @@ internal fun StatTiles(page: PersonPage, today: LocalDate, moodLine: PersonLine,
 @Composable
 private fun moodSentence(line: PersonLine): String = when (line) {
     PersonLine.None -> stringResource(Res.string.person_with_empty)
+
     is PersonLine.Thin -> stringResource(Res.string.person_mood_thin, line.have, MIN_DAYS)
+
     is PersonLine.Unclear -> stringResource(Res.string.person_mood_unclear, pluralStringResource(Res.plurals.person_mood_days, line.withDays, line.withDays))
+
     is PersonLine.Holds -> {
         val (shown, low, high) = signedFigures(line.estimate, line.low, line.high)
         stringResource(

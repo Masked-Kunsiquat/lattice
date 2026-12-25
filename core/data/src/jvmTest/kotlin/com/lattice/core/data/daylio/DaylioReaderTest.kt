@@ -8,18 +8,20 @@ import com.lattice.core.data.daylio.DaylioFixtures.document
 import com.lattice.core.data.daylio.DaylioFixtures.entry
 import com.lattice.core.data.daylio.DaylioFixtures.ftyp
 import com.lattice.core.data.daylio.DaylioFixtures.zip
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 /** A file that can be opened any number of times. */
 internal fun openBytes(bytes: ByteArray): OpenFile = { block ->
     var pos = 0
     block(
         BackupSource { buffer ->
-            if (pos >= bytes.size) -1 else {
+            if (pos >= bytes.size) {
+                -1
+            } else {
                 val n = minOf(buffer.size, bytes.size - pos)
                 bytes.copyInto(buffer, 0, pos, pos + n)
                 pos += n
@@ -160,7 +162,9 @@ class DaylioReaderTest {
     private fun sourceOf(bytes: ByteArray): com.lattice.core.data.backup.BackupSource {
         var pos = 0
         return com.lattice.core.data.backup.BackupSource { buffer ->
-            if (pos >= bytes.size) -1 else {
+            if (pos >= bytes.size) {
+                -1
+            } else {
                 val n = minOf(buffer.size, bytes.size - pos)
                 bytes.copyInto(buffer, 0, pos, pos + n)
                 pos += n
@@ -186,10 +190,16 @@ class DaylioReaderTest {
         val doc = document(entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1))), assets = listOf(DaylioAssetRow(1, checksum('a'), 1)))
         val out = java.io.ByteArrayOutputStream()
         java.util.zip.ZipOutputStream(out).use { z ->
-            z.putNextEntry(java.util.zip.ZipEntry("backup.daylio")); z.write(DaylioFixtures.bytes(doc, base64 = true)); z.closeEntry()
+            z.putNextEntry(java.util.zip.ZipEntry("backup.daylio"))
+            z.write(DaylioFixtures.bytes(doc, base64 = true))
+            z.closeEntry()
             // ZipOutputStream refuses a repeated name: write another path and patch it below.
-            z.putNextEntry(java.util.zip.ZipEntry("p/${checksum('a')}")); z.write(ftyp("M4A ")); z.closeEntry()
-            z.putNextEntry(java.util.zip.ZipEntry("q/${checksum('a')}")); z.write(DaylioFixtures.JPEG); z.closeEntry()
+            z.putNextEntry(java.util.zip.ZipEntry("p/${checksum('a')}"))
+            z.write(ftyp("M4A "))
+            z.closeEntry()
+            z.putNextEntry(java.util.zip.ZipEntry("q/${checksum('a')}"))
+            z.write(DaylioFixtures.JPEG)
+            z.closeEntry()
         }
         val bytes = out.toByteArray()
         // Rename "q/" to "p/" in both the local header and the central directory: two members, one path.

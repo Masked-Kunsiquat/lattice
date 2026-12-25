@@ -169,21 +169,38 @@ interface BackupDao {
     // --- Inserts with the given ids (parents first) ---
 
     @Insert suspend fun insertEntries(rows: List<EntryEntity>)
+
     @Insert suspend fun insertPhotos(rows: List<EntryPhotoEntity>)
+
     @Insert suspend fun insertTrackers(rows: List<TrackerEntity>)
+
     @Insert suspend fun insertTrackerEvents(rows: List<TrackerEventEntity>)
+
     @Insert suspend fun insertPeople(rows: List<PersonEntity>)
+
     @Insert suspend fun insertPersonPhotos(rows: List<PersonPhotoEntity>)
+
     @Insert suspend fun insertPersonHandles(rows: List<PersonHandleEntity>)
+
     @Insert suspend fun insertContacts(rows: List<EntryContactEntity>)
+
     @Insert suspend fun insertMentions(rows: List<EntryMentionEntity>)
+
     @Insert suspend fun insertContexts(rows: List<EntryContextEntity>)
+
     @Insert suspend fun insertDetailCategories(rows: List<DetailCategoryEntity>)
+
     @Insert suspend fun insertRelationshipLabels(rows: List<RelationshipLabelEntity>)
+
     @Insert suspend fun insertDetails(rows: List<PersonDetailEntity>)
+
     @Insert suspend fun insertDates(rows: List<PersonDateEntity>)
+
     @Insert suspend fun insertGifts(rows: List<GiftEntity>)
+
     @Insert suspend fun insertPersonLabels(rows: List<PersonLabelEntity>)
+
     @Insert suspend fun insertPersonLinks(rows: List<PersonLinkEntity>)
+
     @Insert suspend fun insertStayInTouch(rows: List<StayInTouchEntity>)
 }

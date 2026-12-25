@@ -62,16 +62,29 @@ class MoreFiltersViewModel(
     private data class Counted(val filter: SearchFilter?, val n: Int?, val failed: Boolean)
 
     private val count = draft.mapLatest { f ->
-        if (f.isEmpty) Counted(f, null, false)
-        else when (val r = search.count(f)) {
-            is DataResult.Success -> Counted(f, r.data, false)
-            else -> Counted(f, null, true)
+        if (f.isEmpty) {
+            Counted(f, null, false)
+        } else {
+            when (val r = search.count(f)) {
+                is DataResult.Success -> Counted(f, r.data, false)
+                else -> Counted(f, null, true)
+            }
         }
     }
 
     val state: StateFlow<MoreFiltersUiState> =
         // Each source starts with a value of its own, so an edit shows at once instead of waiting for the first query.
-        combine(draft, count.onStart { emit(Counted(null, null, false)) }, people.people().onStart { emit(emptyList()) }, trackers.all().onStart { emit(emptyList()) }, tokens) { f, counted, everyone, trackerList, (places, contexts) ->
+        combine(
+            draft,
+            count.onStart {
+                emit(Counted(null, null, false))
+            },
+            people.people().onStart {
+                emit(emptyList())
+            },
+            trackers.all().onStart { emit(emptyList()) },
+            tokens,
+        ) { f, counted, everyone, trackerList, (places, contexts) ->
             MoreFiltersUiState(
                 draft = f,
                 // Only the count of the draft on screen: an older one would show a wrong number while the new count runs.

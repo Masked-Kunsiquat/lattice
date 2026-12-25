@@ -79,7 +79,11 @@ internal fun MoodFacesContent(
         ) {
             Text(stringResource(Res.string.mood_faces_about), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionCard(title = null) {
-                for (style in MoodFaceStyle.entries) StyleRow(style, selected = state.selected == style, enabled = state.selected != null) { actions.choose(style) }
+                for (style in MoodFaceStyle.entries) {
+                    StyleRow(style, selected = state.selected == style, enabled = state.selected != null) {
+                        actions.choose(style)
+                    }
+                }
             }
         }
     }

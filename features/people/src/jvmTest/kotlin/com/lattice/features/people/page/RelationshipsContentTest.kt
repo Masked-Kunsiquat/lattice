@@ -17,10 +17,10 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.repository.LINK_SUGGESTIONS
 import com.lattice.core.data.repository.StayInTouchView
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class RelationshipsContentTest {

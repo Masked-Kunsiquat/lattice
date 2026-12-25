@@ -38,7 +38,7 @@ fun <T> Flow<T>.asDataResult(): Flow<DataResult<T>> {
 inline fun <T, R> DataResult<T>.fold(
     onLoading: () -> R,
     onSuccess: (T) -> R,
-    onError: (Throwable) -> R
+    onError: (Throwable) -> R,
 ): R = when (this) {
     is DataResult.Loading -> onLoading()
     is DataResult.Success -> onSuccess(data)

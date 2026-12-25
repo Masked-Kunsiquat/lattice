@@ -10,13 +10,13 @@ import com.lattice.core.data.insights.TrackerDayFact
 import com.lattice.core.data.insights.buildRows
 import com.lattice.core.data.insights.calendarYear
 import com.lattice.core.data.insights.trend
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.measureTime
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 /**
  * The spec's limit: All time on about 1,400 days and 20 trackers computes in well under a second
@@ -28,7 +28,21 @@ class InsightsSpeedTest {
         val random = Random(58)
         val first = LocalDate(2023, 3, 1)
         val trackers = List(20) { i ->
-            TrackerEntity(id = i + 1L, tag = "t$i", label = "t$i", emoji = "•", kind = if (i % 5 == 0) TrackerKind.VALUE else TrackerKind.TOGGLE, onBoard = true, boardOrder = i)
+            TrackerEntity(
+                id = i + 1L,
+                tag = "t$i",
+                label = "t$i",
+                emoji = "•",
+                kind = if (i % 5 ==
+                    0
+                ) {
+                    TrackerKind.VALUE
+                } else {
+                    TrackerKind.TOGGLE
+                },
+                onBoard = true,
+                boardOrder = i,
+            )
         }
         val days = List(1400) { d ->
             val facts = trackers.filter { random.nextDouble() < 0.4 }.associate { t ->

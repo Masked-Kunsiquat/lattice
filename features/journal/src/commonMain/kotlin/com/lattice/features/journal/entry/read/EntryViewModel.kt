@@ -4,8 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.lattice.core.data.util.InputProblem
-import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.GIFT_IDEA
 import com.lattice.core.ai.GroundedSuggestion
@@ -30,6 +28,8 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
+import com.lattice.core.data.util.InputProblem
+import com.lattice.core.data.util.getOrThrow
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.refusalText
 import com.lattice.core.ui.text.text
@@ -90,6 +90,7 @@ data class PersonSuggestions(val person: PersonRef, val items: List<GroundedSugg
 sealed interface SuggestionCardState {
     data object Hidden : SuggestionCardState
     data object Loading : SuggestionCardState
+
     /**
      * [chosen] keeps the target a row had when its save failed and the row was put back (by person
      * id and row), so the row comes back as the user left it.
@@ -417,7 +418,10 @@ class EntryViewModel(
                     val seen = HashSet<String>()
                     val shown = kept
                         .map { it.copy(text = renderTokens(it.text, names).text) }
-                        .filter { val key = it.text.trim().lowercase(); key !in existing && seen.add(key) }
+                        .filter {
+                            val key = it.text.trim().lowercase()
+                            key !in existing && seen.add(key)
+                        }
                     if (shown.isEmpty()) null else PersonSuggestions(person, shown)
                 }
                 if (found.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(found)
@@ -452,6 +456,7 @@ class EntryViewModel(
     fun saveSuggestion(personId: Long, suggestion: GroundedSuggestion, text: String, target: SaveTarget) {
         val valid = when (target) {
             SaveTarget.GiftIdea -> target
+
             is SaveTarget.Category -> _state.value.categories.firstOrNull { it.id == target.id }
                 ?.let { SaveTarget.Category(it.id, it.name) }
         }
@@ -539,8 +544,11 @@ class EntryViewModel(
     private fun removeRow(personId: Long, suggestion: GroundedSuggestion) = _state.update { s ->
         val card = s.card as? SuggestionCardState.Ready ?: return@update s
         val left = card.perPerson.mapNotNull { p ->
-            if (p.person.id != personId) p
-            else p.copy(items = p.items - suggestion).takeIf { it.items.isNotEmpty() }
+            if (p.person.id != personId) {
+                p
+            } else {
+                p.copy(items = p.items - suggestion).takeIf { it.items.isNotEmpty() }
+            }
         }
         val chosen = card.chosen - (personId to suggestion)
         s.copy(card = if (left.isEmpty()) SuggestionCardState.Hidden else SuggestionCardState.Ready(left, chosen))
@@ -592,12 +600,17 @@ class EntryViewModel(
             }
             val message = when (result) {
                 is DataResult.Success ->
-                    if (name != null) uiText(Res.string.message_saved_to_person, name, target.label)
-                    else uiText(Res.string.message_saved_to, target.label)
+                    if (name != null) {
+                        uiText(Res.string.message_saved_to_person, name, target.label)
+                    } else {
+                        uiText(Res.string.message_saved_to, target.label)
+                    }
+
                 is DataResult.Error -> {
                     log.e { "save to failed: ${result.throwable::class.simpleName}" }
                     result.throwable.refusalText(uiText(Res.string.message_could_not_save))
                 }
+
                 DataResult.Loading -> null
             }
             onResult(result is DataResult.Success)

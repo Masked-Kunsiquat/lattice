@@ -221,8 +221,13 @@ class ComposerViewModel(
         unsettled = null
         _state.update {
             it.copy(
-                text = "", face = null, saving = false, settling = false, error = null,
-                moment = moment, generation = it.generation + 1,
+                text = "",
+                face = null,
+                saving = false,
+                settling = false,
+                error = null,
+                moment = moment,
+                generation = it.generation + 1,
             )
         }
     }

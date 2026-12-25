@@ -1,24 +1,24 @@
 package com.lattice.features.settings
 
-import com.lattice.core.ui.platform.NotificationAccess
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.core.data.settings.AppearanceSettings
+import com.lattice.core.ui.platform.NotificationAccess
+import com.lattice.features.settings.daylio.DaylioImportDestination
+import com.lattice.features.settings.daylio.DaylioImportScreen
 import com.lattice.features.settings.faces.MoodFacesScreen
+import com.lattice.features.settings.home.SettingsHomeViewModel
 import com.lattice.features.settings.licences.LicenceScreen
 import com.lattice.features.settings.licences.LicenceSource
 import com.lattice.features.settings.licences.LicencesScreen
-import com.lattice.core.data.daylio.ZipWalker
-import com.lattice.features.settings.daylio.DaylioImportDestination
-import com.lattice.features.settings.daylio.DaylioImportScreen
 import kotlinx.serialization.Serializable
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
-import com.lattice.features.settings.home.SettingsHomeViewModel
 
 /** The Settings tab. */
 @Serializable

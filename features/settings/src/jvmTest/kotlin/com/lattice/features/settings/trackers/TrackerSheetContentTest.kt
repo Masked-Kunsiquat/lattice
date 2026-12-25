@@ -1,11 +1,34 @@
 package com.lattice.features.settings.trackers
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,46 +36,24 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.settings.TrackerDraft
 import com.lattice.features.settings.TrackerError
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
-import androidx.compose.runtime.saveable.SaveableStateRegistry
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.assertEquals
 
 /** The tracker editor sheet (#169): invented trackers only. */
 @OptIn(ExperimentalTestApi::class)
 class TrackerSheetContentTest {
-    private val coffee = TrackerEntity(id = 2, tag = "coffee", label = "Coffee", emoji = "☕", kind = TrackerKind.COUNT, unit = "cups", onBoard = true, boardOrder = 1)
+    private val coffee =
+        TrackerEntity(id = 2, tag = "coffee", label = "Coffee", emoji = "☕", kind = TrackerKind.COUNT, unit = "cups", onBoard = true, boardOrder = 1)
 
     private class Calls {
         val list = mutableListOf<String>()
@@ -76,9 +77,16 @@ class TrackerSheetContentTest {
         setContent {
             LatticeTheme {
                 TrackerSheetContent(
-                    initial = initial, error = error, onChange = { calls.list += "change" },
-                    onSave = { calls.draft = it; calls.list += "save" },
-                    onArchive = { calls.list += "archive" }, onRestore = { calls.list += "restore" }, onCancel = { calls.list += "cancel" },
+                    initial = initial,
+                    error = error,
+                    onChange = { calls.list += "change" },
+                    onSave = {
+                        calls.draft = it
+                        calls.list += "save"
+                    },
+                    onArchive = { calls.list += "archive" },
+                    onRestore = { calls.list += "restore" },
+                    onCancel = { calls.list += "cancel" },
                     emojiPicker = picker,
                 )
             }
@@ -90,7 +98,8 @@ class TrackerSheetContentTest {
         var adding by androidx.compose.runtime.mutableStateOf(true)
         setContent {
             LatticeTheme {
-                TrackerSheetContent(initial = if (adding) null else coffee, error = null, onChange = {}, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {})
+                TrackerSheetContent(initial = if (adding) null else coffee, error = null, onChange = {
+                }, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {})
             }
         }
         onNodeWithText("Add tracker").assertExists()
@@ -256,7 +265,8 @@ class TrackerSheetContentTest {
     /** The old text field took 16 characters: one saved that way must not push the name out. */
     @Test fun aLongTextEmojiLeavesTheNameItsRoom() = runComposeUiTest {
         atFontScale(1f) {
-            TrackerSheetContent(initial = coffee.copy(emoji = "W".repeat(16)), error = null, onChange = {}, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {}, emojiPicker = FakePicker)
+            TrackerSheetContent(initial = coffee.copy(emoji = "W".repeat(16)), error = null, onChange = {
+            }, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {}, emojiPicker = FakePicker)
         }
         onNodeWithTag("tracker-name").assertWidthIsAtLeast(180.dp)
     }
@@ -284,8 +294,14 @@ class TrackerSheetContentTest {
                 if (shown) {
                     LatticeTheme {
                         TrackerSheetContent(
-                            initial = null, error = null, onChange = {}, onSave = { calls.draft = it },
-                            onArchive = {}, onRestore = {}, onCancel = {}, emojiPicker = FakePicker,
+                            initial = null,
+                            error = null,
+                            onChange = {},
+                            onSave = { calls.draft = it },
+                            onArchive = {},
+                            onRestore = {},
+                            onCancel = {},
+                            emojiPicker = FakePicker,
                         )
                     }
                 }
@@ -295,7 +311,10 @@ class TrackerSheetContentTest {
             val saved = runOnIdle { registry.performSave() }
             runOnIdle { shown = false }
             waitForIdle()
-            runOnIdle { registry = SaveableStateRegistry(saved) { true }; shown = true }
+            runOnIdle {
+                registry = SaveableStateRegistry(saved) { true }
+                shown = true
+            }
             waitForIdle()
         }
         onNodeWithTag("tracker-name").performTextInput("Tea")
@@ -329,7 +348,8 @@ class TrackerSheetContentTest {
 
     @Test fun nothingIsCutOffAtDoubleTextSize() = runComposeUiTest {
         atFontScale(2f) {
-            TrackerSheetContent(initial = coffee.copy(emoji = "🚶"), error = null, onChange = {}, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {}, emojiPicker = FakePicker)
+            TrackerSheetContent(initial = coffee.copy(emoji = "🚶"), error = null, onChange = {
+            }, onSave = {}, onArchive = {}, onRestore = {}, onCancel = {}, emojiPicker = FakePicker)
         }
         // The emoji is inside its button, whole.
         val emojiText = onNode(hasText("🚶") and hasAnyAncestor(hasTestTag("tracker-emoji")), useUnmergedTree = true)
@@ -341,7 +361,10 @@ class TrackerSheetContentTest {
         assertEquals(1, emojiLayout.lineCount)
         val button = onNodeWithTag("tracker-emoji").getBoundsInRoot()
         val inner = emojiText.getBoundsInRoot()
-        assertTrue(inner.left >= button.left && inner.right <= button.right && inner.top >= button.top && inner.bottom <= button.bottom, "$inner not in $button")
+        assertTrue(
+            inner.left >= button.left && inner.right <= button.right && inner.top >= button.top && inner.bottom <= button.bottom,
+            "$inner not in $button",
+        )
         // Each kind label is whole, on one line, inside its button.
         val bounds = listOf("Toggle", "Count", "Value").map { title ->
             val text = onNode(hasText(title), useUnmergedTree = true)
@@ -350,7 +373,10 @@ class TrackerSheetContentTest {
             assertFalse(layout.didOverflowHeight, "$title is cut off")
             val holder = onNodeWithText(title).getBoundsInRoot()
             val label = text.getBoundsInRoot()
-            assertTrue(label.left >= holder.left && label.right <= holder.right && label.top >= holder.top && label.bottom <= holder.bottom, "$title: $label not in $holder")
+            assertTrue(
+                label.left >= holder.left && label.right <= holder.right && label.top >= holder.top && label.bottom <= holder.bottom,
+                "$title: $label not in $holder",
+            )
             holder
         }
         // Stacked: one under the other.

@@ -92,15 +92,24 @@ class SearchViewModel(
 
     /** Bumped by every first-page load, so a page that loads for an older one is dropped. */
     private var generation = 0
+
     /** The generation a page is loading for, if any: a page for an older filter never blocks the current one. */
     private var loadingFor: Int? = null
     private var resumedOnce = false
+
     /** The screen is not on top (an entry or More filters is). */
     private var away = false
+
     /** Filters were handed back while away: they searched (or needed nothing), so the coming resume skips its refresh. */
     private var skipNextRefresh = false
 
-    val state: StateFlow<SearchUiState> = combine(filter, page, combine(people.people(), journal.handleNames(), ::Pair), places, trackers.all()) { f, loaded, (everyone, names), placeList, trackerList ->
+    val state: StateFlow<SearchUiState> = combine(filter, page, combine(people.people(), journal.handleNames(), ::Pair), places, trackers.all()) {
+            f,
+            loaded,
+            (everyone, names),
+            placeList,
+            trackerList,
+        ->
         // A page searched for another filter is never shown under this one: it loads from nothing (a refresh keeps its filter, so its rows stay).
         val p = when {
             loaded.filter == f -> loaded

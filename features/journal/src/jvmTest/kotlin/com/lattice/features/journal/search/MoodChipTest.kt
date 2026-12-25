@@ -9,9 +9,9 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.theme.LatticeTheme
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 /** A mood chip shows faces but reads as words (#132). */
 @OptIn(ExperimentalTestApi::class)

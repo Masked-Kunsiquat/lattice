@@ -100,17 +100,28 @@ internal fun InsightsContent(
         Choices(
             Span.entries,
             state.span,
-            { span -> stringResource(when (span) { Span.D90 -> Res.string.insights_span_90; Span.YEAR -> Res.string.insights_span_year; Span.ALL -> Res.string.insights_span_all }) },
+            { span ->
+                stringResource(
+                    when (span) {
+                        Span.D90 -> Res.string.insights_span_90
+                        Span.YEAR -> Res.string.insights_span_year
+                        Span.ALL -> Res.string.insights_span_all
+                    },
+                )
+            },
             onSpan,
         )
         Choices(Metric.entries, state.metric, { stringResource(if (it == Metric.MOOD) Res.string.insights_mood else Res.string.insights_energy) }, onMetric)
         when (val view = state.view) {
             InsightsView.Loading -> Box(Modifier.fillMaxWidth().padding(Spacing.screen), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+
             InsightsView.Empty -> EmptyState(stringResource(Res.string.insights_empty))
+
             InsightsView.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(Res.string.insights_failed))
                 TextButton(onClick = onRetry) { Text(stringResource(Res.string.insights_try_again)) }
             }
+
             is InsightsView.Ready -> Ready(view, onYear, onSearch)
         }
     }
@@ -135,11 +146,33 @@ private fun Ready(view: InsightsView.Ready, onYear: (Int) -> Unit, onSearch: (Se
     // Labels come from the view, which says what its numbers were computed for (not the newer choices).
     val mood = view.metric == Metric.MOOD
     Caveat()
-    Section(if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy, view.rows.better.filter { it.subject.isTracker() }, view.metric, colors.goodInk, view, onSearch)
-    Section(if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy, view.rows.worse.filter { it.subject.isTracker() }, view.metric, colors.bad, view, onSearch)
+    Section(
+        if (mood) Res.string.insights_better_mood else Res.string.insights_better_energy,
+        view.rows.better.filter {
+            it.subject.isTracker()
+        },
+        view.metric,
+        colors.goodInk,
+        view,
+        onSearch,
+    )
+    Section(
+        if (mood) Res.string.insights_worse_mood else Res.string.insights_worse_energy,
+        view.rows.worse.filter {
+            it.subject.isTracker()
+        },
+        view.metric,
+        colors.bad,
+        view,
+        onSearch,
+    )
     // The weekdays have their own strip; with none (the 90-day view) a line says why.
     if (view.rows.weekdaysHidden) {
-        Text(stringResource(Res.string.insights_weekdays_hidden), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            stringResource(Res.string.insights_weekdays_hidden),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     } else {
         WeekdayStrip(view.rows, view.metric)
     }
@@ -174,7 +207,11 @@ private fun Section(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         if (rows.isEmpty()) {
-            Text(stringResource(Res.string.insights_nothing_clear), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(Res.string.insights_nothing_clear),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         for (row in rows) {
             val filter = row.searchFilter(view.from, view.to)

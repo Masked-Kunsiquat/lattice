@@ -1,9 +1,8 @@
 package com.lattice.core.data.search
 
-import com.lattice.core.data.db.ContextKind
 import androidx.room.useReaderConnection
-import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.backup.BackupRepository
+import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
@@ -11,20 +10,21 @@ import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
 import com.lattice.core.data.repository.writeTransaction
+import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
-import kotlinx.coroutines.runBlocking
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
+import com.lattice.core.data.util.DataResult
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 
 class SearchRepositoryTest {
     private val f = RepoFixture()
@@ -209,7 +209,8 @@ class SearchRepositoryTest {
         val sleep = f.trackerId("sleep")
         val coffee = f.trackerId("coffee")
         // Day X: 6 h and a bare sleep tap, and two bare coffees. Day Y: only a bare sleep tap. Day Z: 8 h.
-        val x = checkIn("2026-12-01T08:00:00Z", taps = listOf(TrackerTap(sleep, 6.0), TrackerTap(sleep, null), TrackerTap(coffee, null), TrackerTap(coffee, null)))
+        val x =
+            checkIn("2026-12-01T08:00:00Z", taps = listOf(TrackerTap(sleep, 6.0), TrackerTap(sleep, null), TrackerTap(coffee, null), TrackerTap(coffee, null)))
         val y = checkIn("2026-12-02T08:00:00Z", taps = listOf(TrackerTap(sleep, null)))
         val z = checkIn("2026-12-03T08:00:00Z", taps = listOf(TrackerTap(sleep, 8.0)))
         fun sleepIs(test: TrackerTest) = SearchFilter(trackers = listOf(TrackerCondition(sleep, test)))

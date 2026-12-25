@@ -1,43 +1,21 @@
 package com.lattice.features.journal.entry
 
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.OutputTransformation
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.lattice.core.ui.platform.NotificationAccess
-import com.lattice.core.ui.text.text
-import com.lattice.features.journal.moment.MomentOverlay
-import kotlinx.coroutines.flow.drop
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
-import com.lattice.core.data.tokens.renderTokens
-import com.lattice.core.ui.components.PersonSuggestionRows
-import com.lattice.core.ui.components.PinnedSaveBar
-import com.lattice.core.ui.components.SectionCard
-import com.lattice.core.ui.components.atPickText
-import com.lattice.core.ui.components.atWord
-import com.lattice.core.ui.components.peopleMatching
-import com.lattice.core.ui.text.tokenText
-import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.resources.checkin_close
-import com.lattice.features.journal.resources.composer_placeholder
-import com.lattice.features.journal.resources.editor_shows_as
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -49,13 +27,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,27 +47,43 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.ui.components.ConfirmDialog
+import com.lattice.core.ui.components.PersonSuggestionRows
+import com.lattice.core.ui.components.PinnedSaveBar
+import com.lattice.core.ui.components.SectionCard
+import com.lattice.core.ui.components.atPickText
+import com.lattice.core.ui.components.atWord
+import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.ui.photos.LocalPhotoPicker
 import com.lattice.core.ui.photos.ReceivePickedPhotos
+import com.lattice.core.ui.platform.NotificationAccess
+import com.lattice.core.ui.text.text
+import com.lattice.core.ui.text.tokenText
+import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.moment.MomentOverlay
 import com.lattice.features.journal.photos.PhotoRow
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.toLocalDateTime
-import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Instant
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cant_be_undone
+import com.lattice.features.journal.resources.checkin_close
 import com.lattice.features.journal.resources.clear
+import com.lattice.features.journal.resources.composer_placeholder
 import com.lattice.features.journal.resources.delete
 import com.lattice.features.journal.resources.delete_entry_title
 import com.lattice.features.journal.resources.discard
 import com.lattice.features.journal.resources.discard_text
 import com.lattice.features.journal.resources.discard_title
 import com.lattice.features.journal.resources.editor_mood_optional
+import com.lattice.features.journal.resources.editor_shows_as
 import com.lattice.features.journal.resources.editor_token_hint
 import com.lattice.features.journal.resources.keep_editing
 import com.lattice.features.journal.resources.save
+import kotlin.time.Instant
+import kotlinx.coroutines.flow.drop
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Writes a new entry ([id] null) or edits one. [onSaved] runs after a save with the entry's id and
@@ -115,7 +114,9 @@ fun EntryEditorScreen(
         val savedId = state.savedId
         when {
             state.deleted -> onDeleted()
+
             state.notFound -> onDone()
+
             // A new entry plays its save moment first (#125), which then closes the editor.
             state.saved && savedId != null && state.moment == null -> onSaved(savedId, state.isNew)
         }
@@ -198,7 +199,10 @@ internal fun EntryEditorContent(
     val latestOnText by rememberUpdatedState(onText)
     // Only edits go to the view model: never the first frame, which may predate the loaded text.
     LaunchedEffect(field) {
-        snapshotFlow { field.text.toString() }.drop(1).collect { sent.value = it; latestOnText(it) }
+        snapshotFlow { field.text.toString() }.drop(1).collect {
+            sent.value = it
+            latestOnText(it)
+        }
     }
     val local = state.occurredAt.toLocalDateTime(state.zone)
 
@@ -207,7 +211,11 @@ internal fun EntryEditorContent(
         timeLocked = timeLocked, onBack = requestClose, onOccurredAt = onOccurredAt,
         onDelete = { confirmDelete = true }, onMood = onMood,
         onClearMood = onClearMood, onAddPhotos = onAddPhotos, onRemovePhoto = onRemovePhoto,
-        onSave = { focus.clearFocus(); keyboard?.hide(); onSave() },
+        onSave = {
+            focus.clearFocus()
+            keyboard?.hide()
+            onSave()
+        },
         modifier = modifier,
     )
 
@@ -217,7 +225,10 @@ internal fun EntryEditorContent(
             title = stringResource(Res.string.discard_title),
             text = stringResource(Res.string.discard_text),
             confirmText = stringResource(Res.string.discard),
-            onConfirm = { confirmDiscard = false; onClose() },
+            onConfirm = {
+                confirmDiscard = false
+                onClose()
+            },
             onDismiss = { confirmDiscard = false },
             dismissText = stringResource(Res.string.keep_editing),
         )
@@ -228,7 +239,10 @@ internal fun EntryEditorContent(
             title = stringResource(Res.string.delete_entry_title),
             text = stringResource(Res.string.cant_be_undone),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { confirmDelete = false; onDelete() },
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
             onDismiss = { confirmDelete = false },
         )
     }

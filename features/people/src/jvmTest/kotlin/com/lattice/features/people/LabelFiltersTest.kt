@@ -21,7 +21,14 @@ class LabelFiltersTest {
     @Test fun aChipSelectsItsLabelAndAllClearsIt() = runComposeUiTest {
         val picks = mutableListOf<Long?>()
         var selected by mutableStateOf<Long?>(null)
-        setContent { LatticeTheme { LabelFilters(labels, selected) { picks += it; selected = it } } }
+        setContent {
+            LatticeTheme {
+                LabelFilters(labels, selected) {
+                    picks += it
+                    selected = it
+                }
+            }
+        }
         onNodeWithTag("filter-all").assertIsSelected()
         onNodeWithTag("filter-4").assertIsNotSelected().performClick()
         onNodeWithTag("filter-4").assertIsSelected()

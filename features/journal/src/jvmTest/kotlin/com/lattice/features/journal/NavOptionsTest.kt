@@ -7,22 +7,22 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.navigation.NavType
 import androidx.savedstate.SavedState
-import kotlin.reflect.typeOf
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.features.journal.photos.PhotoViewerDestination
-import kotlinx.serialization.json.Json
+import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
 
 /**
  * The common Navigation has no NavType for a nullable enum (Android finds one by reflection), so the
@@ -181,7 +181,10 @@ class NavOptionsTest {
         }
         owner.registry.currentState = Lifecycle.State.RESUMED
         val opened = mutableListOf<Int>()
-        val tap = resumedOnly(owner.lifecycle) { i: Int -> opened += i; owner.registry.currentState = Lifecycle.State.STARTED }
+        val tap = resumedOnly(owner.lifecycle) { i: Int ->
+            opened += i
+            owner.registry.currentState = Lifecycle.State.STARTED
+        }
         tap(1)
         // The first tap navigated away (the read view is no longer resumed): a quick second tap is dropped.
         tap(2)

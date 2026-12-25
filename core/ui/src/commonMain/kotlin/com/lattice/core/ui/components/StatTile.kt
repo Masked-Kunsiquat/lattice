@@ -43,7 +43,10 @@ fun StatTile(
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
-                onClick { onClick(); true }
+                onClick {
+                    onClick()
+                    true
+                }
             },
     ) {
         Column(

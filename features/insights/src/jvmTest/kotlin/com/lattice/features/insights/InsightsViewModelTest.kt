@@ -15,17 +15,6 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import kotlin.coroutines.CoroutineContext
@@ -37,6 +26,17 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 
 class InsightsViewModelTest {
     private val mainThread = Executors.newSingleThreadExecutor()
@@ -105,7 +105,9 @@ class InsightsViewModelTest {
         val vm = vm(handle).refreshed()
         vm.settled()
         onMain { vm.setSpan(Span.D90) }
-        val ready = runBlocking { withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.rows?.weekdaysHidden == true } } }.view as InsightsView.Ready
+        val ready = runBlocking {
+            withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.rows?.weekdaysHidden == true } }
+        }.view as InsightsView.Ready
         assertEquals(today.minus(DatePeriod(days = 89)), ready.from)
         assertEquals("D90", handle.get<String>("insights_span"))
     }

@@ -6,8 +6,8 @@ import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
 import com.lattice.core.data.mood.Mood
-import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
 
 /**
  * A check-in as its form holds it: the mood, the taps, the explicit "with" people and an optional note.

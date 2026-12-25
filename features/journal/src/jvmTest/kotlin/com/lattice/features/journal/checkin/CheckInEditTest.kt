@@ -26,6 +26,15 @@ import com.lattice.features.journal.entry.SaveMarker
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
 import com.lattice.features.journal.photos.toSaved
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,15 +46,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /** The check-in screen editing a saved check-in (#162). */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -196,7 +196,16 @@ class CheckInEditTest {
         val sam = await { ok(people.create("Sam", "sam")) }
         val ada = await { ok(people.create("Ada", "ada")) }
         val id = await {
-            ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(walk, null), TrackerTap(coffee, 1.0)), listOf(WithPerson(sam, null), WithPerson(ada, null)), "")))
+            ok(
+                journal.saveCheckIn(
+                    CheckInDraft(
+                        Mood(0.5, null),
+                        listOf(TrackerTap(walk, null), TrackerTap(coffee, 1.0)),
+                        listOf(WithPerson(sam, null), WithPerson(ada, null)),
+                        "",
+                    ),
+                ),
+            )
         }
         val vm = edit(id)
         vm.until { st -> st.face != null && st.people.size == 2 && st.board.isNotEmpty() }
@@ -234,7 +243,10 @@ class CheckInEditTest {
         first.loaded()
         first.setNote("unsaved")
         first.selectFace(Face.AWFUL)
-        val kept = await { while (handle.get<String>("checkin_draft")?.contains("unsaved") != true) delay(5); handle.get<String>("checkin_draft") }
+        val kept = await {
+            while (handle.get<String>("checkin_draft")?.contains("unsaved") != true) delay(5)
+            handle.get<String>("checkin_draft")
+        }
 
         val second = edit(SavedStateHandle(mapOf(CHECKIN_ENTRY_ARG to id, "checkin_draft" to kept)))
         val s = second.until { it.timeEditable && it.note == "unsaved" }
@@ -252,7 +264,12 @@ class CheckInEditTest {
         vm.until { it.changed }
         vm.setNote("saved")
         assertFalse(vm.until { it.note == "saved" }.changed)
-        assertNull(await { while (handle.get<String>("checkin_draft") != null) delay(5); handle.get<String>("checkin_draft") })
+        assertNull(
+            await {
+                while (handle.get<String>("checkin_draft") != null) delay(5)
+                handle.get<String>("checkin_draft")
+            },
+        )
     }
 
     /** Review focus: a restored edit's save marker is dropped, never looked up (it could match another check-in). */

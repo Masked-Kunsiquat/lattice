@@ -4,9 +4,6 @@ import com.lattice.core.data.backup.BackupDocument
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -16,6 +13,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 class PhotoMaintenanceTest {
     private val root: File = Files.createTempDirectory("maintenance-test").toFile()
@@ -77,12 +77,16 @@ class PhotoMaintenanceTest {
         val m = maintenance()
         gate = CompletableDeferred()
         var released = false
-        val waiter = launch { m.awaitReady(); released = true }
+        val waiter = launch {
+            m.awaitReady()
+            released = true
+        }
         val runner = launch { m.run() }
         testScheduler.advanceUntilIdle()
         assertFalse(released)
         gate!!.complete(Unit)
-        waiter.join(); runner.join()
+        waiter.join()
+        runner.join()
         assertTrue(released)
     }
 
@@ -99,7 +103,10 @@ class PhotoMaintenanceTest {
 
     @Test fun constructingNeverCallsTheLookup() = runTest {
         var calls = 0
-        PhotoMaintenance(swap, files, { calls++; emptySet() }) { failures += it }
+        PhotoMaintenance(swap, files, {
+            calls++
+            emptySet()
+        }) { failures += it }
         assertEquals(0, calls)
     }
 

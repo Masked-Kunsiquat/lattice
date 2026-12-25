@@ -27,11 +27,11 @@ import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.cancel
 import com.lattice.features.people.resources.delete
 import com.lattice.features.people.resources.detail
+import com.lattice.features.people.resources.detail_delete_text
 import com.lattice.features.people.resources.detail_delete_title
 import com.lattice.features.people.resources.detail_open_entry
 import com.lattice.features.people.resources.save
 import org.jetbrains.compose.resources.stringResource
-import com.lattice.features.people.resources.detail_delete_text
 
 /**
  * Adds or edits a detail. The category chips move it between visible categories. [onDelete] is
@@ -61,7 +61,10 @@ internal fun DetailDialog(
             title = stringResource(Res.string.detail_delete_title),
             text = stringResource(Res.string.detail_delete_text, initialText),
             confirmText = stringResource(Res.string.delete),
-            onConfirm = { confirming = false; onDelete() },
+            onConfirm = {
+                confirming = false
+                onDelete()
+            },
             onDismiss = { confirming = false },
         )
         return
@@ -88,7 +91,13 @@ internal fun DetailDialog(
                 }
                 if (onOpenEntry != null) {
                     // Leaving for the entry would drop typed changes: it waits until they are saved or undone.
-                    TextButton(onClick = onOpenEntry, enabled = text == initialText && categoryId == initialCategoryId, modifier = Modifier.testTag("detail-open-entry")) { Text(stringResource(Res.string.detail_open_entry)) }
+                    TextButton(
+                        onClick = onOpenEntry,
+                        enabled = text == initialText && categoryId == initialCategoryId,
+                        modifier = Modifier.testTag("detail-open-entry"),
+                    ) {
+                        Text(stringResource(Res.string.detail_open_entry))
+                    }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -97,7 +106,9 @@ internal fun DetailDialog(
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = { confirming = true }, enabled = !saving, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
+                    TextButton(onClick = {
+                        confirming = true
+                    }, enabled = !saving, modifier = Modifier.testTag("detail-delete")) { Text(stringResource(Res.string.delete)) }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }

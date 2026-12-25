@@ -1,12 +1,12 @@
 package com.lattice.core.data.di
 
-import com.lattice.core.data.db.LatticeDatabase
-import com.lattice.core.data.db.getDatabase
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.backup.ZipBackupTransfer
 import com.lattice.core.data.daylio.JavaZipWalker
 import com.lattice.core.data.daylio.ZipWalker
+import com.lattice.core.data.db.LatticeDatabase
+import com.lattice.core.data.db.getDatabase
 import com.lattice.core.data.photos.AndroidPhotoStore
 import com.lattice.core.data.photos.BitmapPhotoProcessor
 import com.lattice.core.data.photos.PhotoCipher

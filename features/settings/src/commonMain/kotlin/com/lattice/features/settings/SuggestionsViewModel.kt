@@ -38,6 +38,7 @@ sealed class NanoStatus {
     data class Downloading(val pct: Int) : NanoStatus()
     data object Ready : NanoStatus()
     data object NotSupported : NanoStatus()
+
     /** [reason] completes "Couldn't set up suggestions: ...". */
     data class Failed(val reason: UiText) : NanoStatus()
 
@@ -63,8 +64,10 @@ data class SuggestionsUiState(
 
 interface SuggestionsActions {
     fun setEnabled(enabled: Boolean)
+
     /** Reads the setting again after [SuggestionsUiState.loadError]. */
     fun retryLoad()
+
     /** Runs the Nano setup again after [NanoStatus.Failed]. */
     fun retrySetup()
 }
@@ -76,8 +79,10 @@ class SuggestionsViewModel(
 ) : ViewModel(), SuggestionsActions {
     private val status = MutableStateFlow<NanoStatus?>(null)
     private val message = MutableStateFlow<UiText?>(null)
+
     // Each Retry re-subscribes to the preference.
     private val attempt = MutableStateFlow(0)
+
     // The recheck's own read failed (even if the state's read succeeded): offer Retry, never a bare "on".
     private val recheckFailed = MutableStateFlow(false)
     private var initJob: Job? = null

@@ -7,11 +7,11 @@ import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
+import com.lattice.core.ui.photos.PickedPhotos
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.refusalText
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.text.uiText
-import com.lattice.core.ui.photos.PickedPhotos
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.photo_could_not_remove
 import com.lattice.features.people.resources.photo_could_not_save
@@ -77,9 +77,11 @@ class PersonPhotoViewModel(private val photos: PersonPhotoRepository) : ViewMode
                     picked = bytes
                     _state.update { PersonPhotoUiState(stage = Stage.Cropping(preview.data)) }
                 }
+
                 is DataResult.Error -> _state.update {
                     PersonPhotoUiState(message = preview.throwable.refusalText(InputProblem.PHOTO_CANT_ADD.text()))
                 }
+
                 DataResult.Loading -> Unit
             }
         }
@@ -98,12 +100,14 @@ class PersonPhotoViewModel(private val photos: PersonPhotoRepository) : ViewMode
                     picked = null
                     _state.update { PersonPhotoUiState() }
                 }
+
                 is DataResult.Error -> _state.update {
                     it.copy(
                         stage = stage.copy(saving = false),
                         message = result.throwable.refusalText(uiText(Res.string.photo_could_not_save)),
                     )
                 }
+
                 DataResult.Loading -> Unit
             }
         }
@@ -113,10 +117,12 @@ class PersonPhotoViewModel(private val photos: PersonPhotoRepository) : ViewMode
     fun cancel() {
         when (val stage = _state.value.stage) {
             Stage.None -> Unit
+
             Stage.Reading -> {
                 reading?.cancel()
                 _state.update { PersonPhotoUiState() }
             }
+
             is Stage.Cropping -> if (!stage.saving) {
                 picked = null
                 _state.update { PersonPhotoUiState() }

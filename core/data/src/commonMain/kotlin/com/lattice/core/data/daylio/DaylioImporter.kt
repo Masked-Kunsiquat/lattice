@@ -101,31 +101,31 @@ class DaylioImporter internal constructor(
         try {
             open { source ->
                 zip.walk(source) { path, member ->
-                val assets = byPath[path]?.filter { it.id !in stored } ?: return@walk
-                if (assets.isEmpty()) return@walk
-                val bytes = member.readUpTo(photoCap)
-                // What a copy of this member takes on disk, once the first one is stored.
-                var perCopy = 0L
-                for (asset in assets) {
-                    val refs = ArrayDeque<PhotoRef>()
-                    repeat(uses[asset.id] ?: 0) {
-                        if (bytes != null) {
-                            // Checked before each copy of a member whose copy size is known, and after
-                            // every copy (a member's first has no size until it is stored), so the rows
-                            // never commit over the cap. Copies already stored have no rows: the sweep
-                            // removes them, and at most one copy goes past the cap first.
-                            if (photoBytes + perCopy > photoWriteCap) throw AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA)
-                            storeOne(bytes)?.let { (ref, size) ->
-                                refs.addLast(ref)
-                                photoBytes += size
-                                perCopy = size
+                    val assets = byPath[path]?.filter { it.id !in stored } ?: return@walk
+                    if (assets.isEmpty()) return@walk
+                    val bytes = member.readUpTo(photoCap)
+                    // What a copy of this member takes on disk, once the first one is stored.
+                    var perCopy = 0L
+                    for (asset in assets) {
+                        val refs = ArrayDeque<PhotoRef>()
+                        repeat(uses[asset.id] ?: 0) {
+                            if (bytes != null) {
+                                // Checked before each copy of a member whose copy size is known, and after
+                                // every copy (a member's first has no size until it is stored), so the rows
+                                // never commit over the cap. Copies already stored have no rows: the sweep
+                                // removes them, and at most one copy goes past the cap first.
+                                if (photoBytes + perCopy > photoWriteCap) throw AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA)
+                                storeOne(bytes)?.let { (ref, size) ->
+                                    refs.addLast(ref)
+                                    photoBytes += size
+                                    perCopy = size
+                                }
+                                if (photoBytes > photoWriteCap) throw AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA)
                             }
-                            if (photoBytes > photoWriteCap) throw AppError.ValidationError.DaylioRefused(DaylioProblem.TOO_MUCH_PHOTO_DATA)
+                            onProgress(++done, total)
                         }
-                        onProgress(++done, total)
+                        stored[asset.id] = refs
                     }
-                    stored[asset.id] = refs
-                }
                 }
             }
         } catch (e: DaylioFormatException) {
@@ -149,10 +149,12 @@ class DaylioImporter internal constructor(
      */
     private suspend fun storeOne(bytes: ByteArray): Pair<PhotoRef, Long>? = when (val result = photoStore.add(bytes)) {
         is DataResult.Success -> PhotoRef(result.data.fileName, result.data.width, result.data.height) to result.data.storedBytes
+
         is DataResult.Error -> {
             val e = result.throwable
             if (e is AppError.ValidationError.Refused && e.problem == InputProblem.PHOTO_CANT_ADD) null else throw e
         }
+
         DataResult.Loading -> error("PhotoStore.add returned Loading")
     }
 
@@ -191,11 +193,16 @@ class DaylioImporter internal constructor(
                 when (val c = row.choice) {
                     is ActivityChoice.ExistingTracker ->
                         taps += TrackerTap(c.trackerId, if (kinds[c.trackerId] == TrackerKind.COUNT) 1.0 else null)
+
                     ActivityChoice.NewTracker -> taps += TrackerTap(newIds.getValue(tagId), null)
+
                     is ActivityChoice.SleepHours ->
                         taps += TrackerTap(sleepId ?: throw AppError.ValidationError.DaylioRefused(DaylioProblem.SLEEP_MISSING), c.hours)
+
                     ActivityChoice.Place -> tokens += "~" + tokenName(row.name)
+
                     ActivityChoice.Context -> tokens += "+" + tokenName(row.name)
+
                     ActivityChoice.Skip -> Unit
                 }
             }

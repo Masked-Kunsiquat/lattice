@@ -1,8 +1,8 @@
 package com.lattice.core.data.backup
 
-import com.lattice.core.data.repository.isTokenName
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.reminders.DateMath
+import com.lattice.core.data.repository.isTokenName
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -18,10 +18,23 @@ import kotlinx.serialization.json.intOrNull
  */
 enum class BackupProblem {
     // BackupCodec.decode
-    NOT_TEXT, NOT_JSON, NOT_LATTICE, NO_VERSION, NEWER_VERSION, DAMAGED,
+    NOT_TEXT,
+    NOT_JSON,
+    NOT_LATTICE,
+    NO_VERSION,
+    NEWER_VERSION,
+    DAMAGED,
 
     // ZipBackupTransfer
-    NOT_A_ZIP, TOO_BIG, DAMAGED_ZIP, NO_JSON, UNEXPECTED_ENTRY, MISSING_IMAGE, IMAGE_TOO_LARGE, BAD_IMAGE, KEY_FAILED,
+    NOT_A_ZIP,
+    TOO_BIG,
+    DAMAGED_ZIP,
+    NO_JSON,
+    UNEXPECTED_ENTRY,
+    MISSING_IMAGE,
+    IMAGE_TOO_LARGE,
+    BAD_IMAGE,
+    KEY_FAILED,
 
     /** Photos from an earlier import are still being put in place. */
     SWAP_PENDING,

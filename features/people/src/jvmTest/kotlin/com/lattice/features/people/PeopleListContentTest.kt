@@ -19,9 +19,9 @@ import com.lattice.core.data.reminders.TodayPlan
 import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.people.today.TodayView
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
 class PeopleListContentTest {

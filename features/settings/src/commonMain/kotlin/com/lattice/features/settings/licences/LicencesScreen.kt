@@ -47,6 +47,7 @@ fun LicenceScreen(id: String, onBack: () -> Unit, viewModel: LicencesViewModel =
     val state by viewModel.state.collectAsState()
     when (val s = state) {
         is LicencesUiState.Loaded -> LicenceContent(s.libraries.firstOrNull { it.id == id }, onBack)
+
         // The list screen already read it, so this is brief; a failure shows the list screen's message.
         else -> LicencesContent(s, onOpen = {}, onBack = onBack)
     }
@@ -58,7 +59,9 @@ internal fun LicencesContent(state: LicencesUiState, onOpen: (String) -> Unit, o
         val inner = Modifier.fillMaxSize().padding(padding)
         when (state) {
             LicencesUiState.Loading -> Column(inner.padding(Spacing.screen)) { CircularProgressIndicator() }
+
             LicencesUiState.Failed -> Column(inner.padding(Spacing.screen)) { EmptyState(stringResource(Res.string.licences_failed)) }
+
             // Spaced rows, no dividers (#168), as the rest of Settings.
             is LicencesUiState.Loaded -> LazyColumn(inner, verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 items(state.libraries, key = { it.id }) { lib ->

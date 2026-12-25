@@ -3,22 +3,22 @@ package com.lattice.core.data.db
 import android.content.Context
 import androidx.room.Room
 import androidx.room.execSQL
-import net.zetetic.database.sqlcipher.SQLiteDatabase
-import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import com.lattice.core.data.db.entities.EntryEntity
-import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
 import java.io.File
 import java.security.KeyStore
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
 
 class EncryptedDatabaseTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -78,8 +78,12 @@ class EncryptedDatabaseTest {
     }
 
     private fun sampleEntry() = EntryEntity(
-        kind = EntryKind.ENTRY, occurredAt = 1L, localDate = "2026-01-01",
-        text = "hello", createdAt = 1L, updatedAt = 1L,
+        kind = EntryKind.ENTRY,
+        occurredAt = 1L,
+        localDate = "2026-01-01",
+        text = "hello",
+        createdAt = 1L,
+        updatedAt = 1L,
     )
 
     @Test
@@ -166,7 +170,12 @@ class EncryptedDatabaseTest {
         assertEquals(emptyList(), matches("\"river*\""))
         assertEquals(listOf(1L), matches("\"kayak*\""))
         // Version 1 reaches the current version, with the people's photos table and its index.
-        val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
+        val version = db.useReaderConnection { c ->
+            c.usePrepared("PRAGMA user_version") {
+                it.step()
+                it.getLong(0)
+            }
+        }
         assertEquals(3L, version)
         assertEquals(0, db.photoDao().personPhotoCount())
         val photoIndexes = db.useReaderConnection { c ->
@@ -180,9 +189,19 @@ class EncryptedDatabaseTest {
     @Test
     fun foreignKeysAreOnAndEnforced() = runBlocking {
         val db = LatticeDatabase.getDatabase(context)
-        val fk = db.useWriterConnection { c -> c.usePrepared("PRAGMA foreign_keys") { it.step(); it.getLong(0) } }
+        val fk = db.useWriterConnection { c ->
+            c.usePrepared("PRAGMA foreign_keys") {
+                it.step()
+                it.getLong(0)
+            }
+        }
         assertEquals(1L, fk, "foreign_keys pragma on writer")
-        val readerFk = db.useReaderConnection { c -> c.usePrepared("PRAGMA foreign_keys") { it.step(); it.getLong(0) } }
+        val readerFk = db.useReaderConnection { c ->
+            c.usePrepared("PRAGMA foreign_keys") {
+                it.step()
+                it.getLong(0)
+            }
+        }
         assertEquals(1L, readerFk, "foreign_keys pragma on reader")
         val e = assertFailsWith<Exception> {
             db.useWriterConnection { c ->
