@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconToggleButton
@@ -510,6 +512,13 @@ private fun ContactModeRow(person: PersonChip, onMode: (ContactMode?) -> Unit) {
                 checked = person.mode == mode,
                 onCheckedChange = { onMode(if (person.mode == mode) null else mode) },
                 modifier = Modifier.testTag("mode-${person.id}-${mode.name}"),
+                // The chips' colours, so a chosen mode reads as a chosen person does.
+                colors = IconButtonDefaults.outlinedIconToggleButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+                border = if (person.mode == mode) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) { Icon(mode.icon(), contentDescription = stringResource(Res.string.contact_mode_description, person.name, mode.label())) }
         }
     }

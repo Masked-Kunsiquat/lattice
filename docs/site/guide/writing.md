@@ -12,7 +12,7 @@ Tap a face on the Journal tab. The page has:
 - **How are you?** Awful, Bad, Meh, Good or Great.
 - **Energy:** Low, OK or High.
 - **What did today hold?** Your [trackers](trackers.md). The first seven show, and the rest are under "more trackers". Press and hold one to clear it. "Today so far" shows what you've already logged that day.
-- **Who were you with?** Tap a name, then say how if you like: in person, a call or messages. **Someone else** searches everyone.
+- **Who were you with?** Tap a name, then say how if you like: in person, a call or messages. **Someone else** lists everyone, so you can tick several people at once or add someone new.
 - **Anything else?** A note and photos.
 
 The date and time are at the top. Change them to log a check-in for last night, or last week.
