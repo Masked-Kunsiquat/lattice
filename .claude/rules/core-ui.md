@@ -5,4 +5,49 @@ paths:
 
 # core/ui: the shared components
 
-KMP/CMP: LatticeTheme (one accent, dark-first, dynamic color on Android 12+), theme/Spacing, theme/TokenColors (`tokenColor(kind)`), theme/StatusColors (#168: fixed good/working/attention tones, never from the colour scheme, as `LocalStatusColors`; problem is `colorScheme.error`; `StatusColorsTest` holds 4.5:1 on `surface`/`surfaceContainerLow` and ΔE ≥ 20 between the four), uiModule, components/ (SubPageScaffold, ConfirmDialog, EmptyState, MoodFaces, MoodFace (#132: the only way to show a mood face, `face/`: `MoodFace(face, size, progress)` draws in the current `MoodFaceStyle`, provided by `LatticeTheme(moodFaces)` as `LocalMoodFaceStyle`, via that style's `MoodFaceArt` (`Draw`, `carriesColour`); a style is one `MoodFaceArt`, one `MoodFaceStyle` entry and one name in settings, no screen changes; drawn in a 100-unit square on a `Canvas` with colours from `theme/MoodFaceColors` (`MoodFaceColorsTest` holds 3:1) and the body always `LocalMoodColors.of(face)`; Emoji is the only place a mood emoji may appear (`NoLooseMoodEmojiTest`) and is sized in dp; the face is decorative, the caller names the mood), AddButton, TagChip: a small non-clickable pill for a row's trackers and people, TrackerTile: a compact tile for one tracker ("emoji label" over a detail), read as a selected button, with an optional long-press reset; with `onClick = null` a picture of one (the board's preview), not a button; TrackerTileText (#169): `TRACKERS_SHOWN` (7, the check-in's tiles before "N more", read by the board too), `trackerTileLabel` (a value tile shows "7.5 h") and `trackerTileDetail` ("Added today", "2 today", "Today"), shared by the check-in and the board's preview, FoldButton: a chevron and text read as "Expanded"/"Collapsed"; FoldedSection: a title row that opens to its content, read the same way; SectionCard: an outlined card with a heading and an optional "+" with a menu slot; GroupedCard (#170: `CardTop(title, hint)`, `Modifier.cardPart(CardEdge)` rows and `CardBottom()` drawn as lazy items that read as one `SectionCard`); Reorder (#170: drag to reorder one section of a `LazyColumn`: `ReorderState<K>` holds the dragged key, its offset and the live `order`, `Modifier.reorderHandle(state, key, keys, onMove)` reports one `ReorderMove(key, from, to)` on release (none when it ended where it started), `reorderItem` lifts the dragged row and animates the rest (still under reduced motion); a drag held near an edge auto-scrolls, asking for frames only while it scrolls); FormHeader: a Close text button and a trailing slot; PinnedSaveBar: an optional error line over a pinned full-width Save; StatTile: a value over a caption, one clickable item; InitialsFace: a decorative face with initials, drawn only by PersonFace; PersonFace (#128: a person's photo in a circle, or their initials while it loads, when none is set and when it can't be opened, never an error text; decorative, so a screen that makes it a control describes it on a parent; `LocalPersonPhotos` is the one app-wide map of every person's photo, provided by `ProvidePersonPhotos` in `App()` (empty until read and if it can't be); sizes up to 64 dp use the thumbnail); photos/ also holds the shared photo pieces: PhotoPicker (`pick()` many, `pickOne()` one, both into the process-wide `PickedPhotoInbox`; `LocalPhotoPicker`; `ReceivePickedPhotos`), ZoomablePhoto (pinch zoom to `MAX_ZOOM` 5, pan, `panLimit`) and the crop (`CropState`: zoom and position kept as fractions of the photo, so a rotation keeps the crop, `crop` is the `SquareCrop` the round window shows and `placement` is how it is drawn; `CropPhoto`: the photo under a round window on black, drag and pinch, with zoom and move as TalkBack actions); personMatches (`peopleMatching`'s match test: a prefix of the handle or of a word of the name, shared with the people list); SaveMoment: the short confirmation after a new entry, MomentUi; StatusLine: the state of something (a setup, a backup, a permission) as an icon per `StatusKind` (Good, Working, Attention, Problem) and the words in its colour; the icon is decorative and the line does not merge itself, so inside a clickable row it reads as part of the row; form errors stay plain `error` text; StatusCard: a status line on its own card bordered in its kind's colour (`StatusKind.colour()`) with an optional trailing action, for a state above a page's cards: Reminders' notifications-off, the Data screen's photo recovery), icons/LatticeIcons (Material Symbols vectors), platform/ (NotificationAccess, reducedMotion), text/ShortDate (`formatShortDate(date, today)`: "Dec 4" in today's year, "Dec 4, 2025" in any other), text/DayPart (loggedWhen: "Saturday evening"; 00–05 is that day's early morning, never its night), text/TokenText (`tokenText`: the shared token colours and search marks of a rendered text, used by the timeline row and the read view), photos/PhotoImage (Coil, decrypting fetcher, memory cache only)
+The rules for using these (sub-pages, confirmations, colours, icons, text) are in the root `CLAUDE.md`, under UI.
+
+## Theme
+- `LatticeTheme`: one accent, dark-first, dynamic colour on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`).
+- `theme/StatusColors` (#168): fixed good, working and attention tones as `LocalStatusColors`, never from the colour scheme; problem is `colorScheme.error`. `StatusColorsTest` holds 4.5:1 on `surface` and `surfaceContainerLow`, and ΔE ≥ 20 between the four.
+- `theme/MoodColors` (`LocalMoodColors`): every pair at least 8 L* apart (`MoodColorsTest`).
+
+## Mood faces (#132)
+- `MoodFace(face, size, progress)` is the only way to show a mood face. It draws in the current `MoodFaceStyle`, which `LatticeTheme(moodFaces)` provides as `LocalMoodFaceStyle`.
+- A style is one `MoodFaceArt` (`Draw`, `carriesColour`), one `MoodFaceStyle` entry and one name in settings. No screen changes.
+- Drawn in a 100-unit square on a `Canvas`, with colours from `theme/MoodFaceColors` (`MoodFaceColorsTest` holds 3:1); the body is always `LocalMoodColors.of(face)`.
+- Emoji is the only style, and the only place, where a mood emoji may appear (`NoLooseMoodEmojiTest`); it is sized in dp.
+- The face is decorative: the caller names the mood.
+
+## People
+- `PersonFace` (#128): a person's photo in a circle, or their initials (`InitialsFace`, drawn only here) while it loads, when none is set and when it can't be opened; never an error text. Decorative, so a screen that makes it a control describes it on a parent. Sizes up to 64 dp use the thumbnail.
+- `LocalPersonPhotos` is the one app-wide map of every person's photo, from `ProvidePersonPhotos` in `App()`; empty until read, and if it can't be.
+- `personMatches` is `peopleMatching`'s test, shared with the people list: a prefix of the handle or of a word of the name.
+
+## Cards, rows and lists
+- `SectionCard`: an outlined card with a heading and an optional "+" with a menu slot. `GroupedCard` (#170: `CardTop(title, hint)`, `Modifier.cardPart(CardEdge)` rows, `CardBottom()`) is lazy items that read as one.
+- `FoldButton` and `FoldedSection` read as "Expanded" or "Collapsed".
+- `TagChip`: a small non-clickable pill for a row's trackers and people. `StatTile`: a value over a caption, one clickable item.
+- `Reorder` (#170), one section of a `LazyColumn`: `ReorderState<K>` holds the dragged key, its offset and the live `order`. `Modifier.reorderHandle(state, key, keys, onMove)` reports one `ReorderMove(key, from, to)` on release, none when it ended where it started. `reorderItem` lifts the dragged row and animates the rest (still under reduced motion). A drag held near an edge auto-scrolls, asking for frames only then.
+
+## Trackers
+- `TrackerTile`: one tracker ("emoji label" over a detail), read as a selected button, with an optional long-press reset. With `onClick = null` it is a picture of one (the board's preview), not a button.
+- `TrackerTileText` (#169), shared by the check-in and the board: `TRACKERS_SHOWN` (7, the tiles before "N more"), `trackerTileLabel` (a value tile shows "7.5 h") and `trackerTileDetail` ("Added today", "2 today", "Today").
+
+## Status and saving
+- `StatusLine`: the state of something (a setup, a backup, a permission), as an icon per `StatusKind` (Good, Working, Attention, Problem) and words in its colour. The icon is decorative and the line does not merge itself, so inside a clickable row it reads as part of the row. Form errors stay plain `error` text.
+- `StatusCard`: a status line on its own card, with an optional action, for a state above a page's cards.
+- `FormHeader`: a Close text button and a trailing slot. `PinnedSaveBar`: an optional error line over a full-width Save.
+- `SaveMoment` and `MomentOfferCard`: the short confirmation after a new entry.
+
+## Photos (`photos/`)
+- `PhotoPicker`: `pick()` many, `pickOne()` one, both into the process-wide `PickedPhotoInbox`; `ReceivePickedPhotos` takes them.
+- `ZoomablePhoto`: pinch to `MAX_ZOOM` 5, pan held by `panLimit`.
+- The crop: `CropState` keeps zoom and position as fractions of the photo, so a rotation keeps the crop. `crop` is the `SquareCrop` the round window shows, `placement` is how it is drawn. `CropPhoto` has zoom and move as TalkBack actions.
+- `PhotoImage`: Coil with a decrypting fetcher and a memory cache only (`photos.md`).
+
+## Text and platform
+- `formatShortDate(date, today)`: "Dec 4" in today's year, "Dec 4, 2025" in any other.
+- `loggedWhen` (`text/DayPart`): "Saturday evening"; 00–05 is that day's early morning, never its night.
+- `tokenText`: the token colours and search marks of a rendered text, for the timeline row and the read view.
+- `platform/`: `NotificationAccess`, `reducedMotion`.
