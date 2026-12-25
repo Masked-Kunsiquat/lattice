@@ -30,9 +30,10 @@ internal interface BackupFolder<F> {
  * file is in place throws; retention is best effort, since the backup itself succeeded.
  *
  * A finished `.tmp` that could not be put in place may be the only full backup, so it stays until a
- * later one is. Nothing in the folder tells it from a half-written one: [onFinished] is given its
- * name once it is complete, before the old backup goes, and a later run passes that name back as
- * [finishedTmp]. Any other leftover is incomplete and is deleted first, so leftovers never pile up.
+ * newer one is complete: the newest finished backup is never deleted. Nothing in the folder tells it
+ * from a half-written one: [onFinished] is given its name once it is complete, before the old backup
+ * goes, and a later run passes that name back as [finishedTmp]. Any other leftover is incomplete and
+ * is deleted first, so leftovers never pile up.
  */
 internal suspend fun <F> BackupFolder<F>.writeBackup(
     finalName: String,

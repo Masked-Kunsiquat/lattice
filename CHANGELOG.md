@@ -10,6 +10,45 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ---
 
+## [0.4.0] — 2026-12-25
+
+**A new look, and people have faces.** Every screen has been redesigned to match, mood faces are now drawn, and you can add a photo for each person.
+
+> **Export a backup before you update.** This version changes how the journal is stored. Once you've opened your journal with it, an older version can't open it.
+
+### Added
+- **A photo for each person** (#128): pick one and fit the face to the circle. It shows on their page, in the People list and wherever their initials did. It is encrypted like every other photo, and included in backups.
+- **Drawn mood faces** (#132) in four styles: Shapes, Round, Line and Emoji. Choose one in Settings → Mood faces.
+- **Write from the timeline:** a box at the bottom saves a note without leaving the page, with a mood if you tap a face.
+- **A short confirmation after you save** (#125), with one true line, such as a tracker you've logged several days running.
+- **Edit a check-in fully** (#162): its trackers, people, energy, note, photos and time. A new check-in can have its date and time changed too.
+- **Search in the People list** (#167), and **"Check in with…"** on a stay-in-touch reminder (#166).
+- **Pick a tracker's emoji from a grid** (#37).
+- **Other files in a Daylio backup** can still be saved when that backup is already imported (#102).
+- **Open-source licences** in Settings (#134).
+- **[A user guide](https://masked-kunsiquat.github.io/lattice/)** (#80).
+
+### Changed
+- **The timeline** has today at the bottom, a strip with the last seven days' moods on top, and names instead of `@handles`.
+- **The check-in** asks one question, then shows everything else on one calm page.
+- **Redesigned to match:** the person page, reading and writing an entry, Today, the People list, Settings, the tracker board, labels and categories (now one screen), and backup and restore.
+- **An entry shows its energy** (#145). It was saved before, but never shown.
+- **Searching for a person's name** finds the entries that mention their `@handle` (#143).
+
+### Fixed
+- **Automatic backup** (#187):
+  - a damaged settings file no longer crashes Lattice at start; it asks you to choose the backup folder again;
+  - a finished backup is no longer deleted when it can't be put in place;
+  - storage apps that are fussy about how a file is opened no longer make it drop the folder.
+- **Dialogs on a person's page** wait while they save, and close properly if you turn the phone (#139, #141).
+- **Pasting a very long text** into the editor and then leaving the app can no longer crash it (#147).
+
+### Upgrading
+- Installs over 0.3.x and keeps your journal. The database moves to schema 3, one way only.
+- Backups are now format 2. Backups from older versions still restore. Older versions can't read new ones.
+
+---
+
 ## [0.3.0] — 2026-12-18
 
 **Insights:** what tends to go with better or worse days, worked out on the phone from your own entries. There are also real icons across the app, and a mood grid whose corners have names.
