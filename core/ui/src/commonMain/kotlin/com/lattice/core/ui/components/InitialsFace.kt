@@ -62,8 +62,8 @@ internal expect fun isLetterCodePoint(codePoint: Int): Boolean
 
 /**
  * A round face with [name]'s initials on one of the theme's container colours, chosen by [seed]
- * (a person's id, so it stays the same). Decorative: the name next to it says who it is. A photo
- * of the person (#128) would take its place.
+ * (a person's id, so it stays the same). Decorative: the name next to it says who it is. Used by
+ * [PersonFace] (#128), which puts the person's photo in its place when there is one.
  */
 @Composable
 fun InitialsFace(name: String, seed: Long, modifier: Modifier = Modifier, size: Dp = 64.dp) {

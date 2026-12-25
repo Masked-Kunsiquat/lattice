@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lattice.core.data.mood.MoodFaceStyle
+import com.lattice.core.ui.components.ProvidePersonPhotos
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.theme.LatticeTheme
@@ -151,64 +152,66 @@ fun App(
             },
         ) { padding ->
             CompositionLocalProvider(LocalPhotoPicker provides photoPicker) {
-                NavHost(
-                    navController = navController,
-                    startDestination = TimelineDestination,
-                    modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-                ) {
-                    timelineScreen(
-                        onFace = { navController.navigateToCheckIn(it) },
-                        onOpenEditor = { text, face -> navController.navigate(EntryEditorDestination(text = text, face = face)) },
-                        onOpen = { navController.navigate(EntryDestination(it)) },
-                        onSearch = { navController.navigate(SearchDestination()) { launchSingleTop = true } },
-                        notifications = notifications,
-                    )
-                    searchScreen(
-                        onOpen = { navController.navigate(EntryDestination(it)) },
-                        onMoreFilters = { navController.openMoreFilters(it) },
-                        onBack = { navController.popBackStack() },
-                    )
-                    moreFiltersScreen(
-                        onShow = { navController.returnMoreFilters(it) },
-                        onBack = { navController.leaveMoreFilters() },
-                    )
-                    entryScreen(
-                        onEdit = { id, kind -> navController.openEditor(id, kind) },
-                        onOpenPerson = { navController.navigate(PersonDestination(it)) },
-                        onOpenPhoto = { id, index -> navController.openPhotoViewer(id, index) },
-                        onBack = { navController.popBackStack() },
-                    )
-                    photoViewerScreen(onBack = { navController.leavePhotoViewer() })
-                    // A new entry replaces the editor with its read view (suggest on); an edit returns
-                    // to the read view and flags it to suggest once. Delete or back without saving pops.
-                    entryEditorScreen(
-                        onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
-                        onDone = { navController.popBackStack() },
-                        onDeleted = { navController.onEditorDeleted(it) },
-                        notifications = notifications,
-                    )
-                    // An edit's save returns to its read view (asking it to suggest once); its delete leaves that too.
-                    checkInScreen(
-                        onDone = { navController.popBackStack() },
-                        onOpenPeople = { navController.navigate(PeopleDestination) },
-                        onEdited = { navController.onEditorSaved(it, wasNew = false) },
-                        onDeleted = { navController.onEditorDeleted(it) },
-                        notifications = notifications,
-                    )
-                    peopleGraph(
-                        onOpenEntry = { navController.navigate(EntryDestination(it)) },
-                        onSearch = { navController.openSearch(it, from = PersonDestination::class) },
-                        onCheckIn = { navController.navigateToCheckIn(withPerson = it) },
+                ProvidePersonPhotos {
+                    NavHost(
                         navController = navController,
-                    )
-                    insightsScreen(onSearch = { navController.openSearch(it, from = InsightsDestination::class) })
-                    settingsGraph(
-                        navController = navController,
-                        documents = documents,
-                        onImportCompleted = onImportCompleted,
-                        notifications = notifications,
-                        onLabelsAndCategories = { navController.navigate(LabelsAndCategoriesDestination()) },
-                    )
+                        startDestination = TimelineDestination,
+                        modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+                    ) {
+                        timelineScreen(
+                            onFace = { navController.navigateToCheckIn(it) },
+                            onOpenEditor = { text, face -> navController.navigate(EntryEditorDestination(text = text, face = face)) },
+                            onOpen = { navController.navigate(EntryDestination(it)) },
+                            onSearch = { navController.navigate(SearchDestination()) { launchSingleTop = true } },
+                            notifications = notifications,
+                        )
+                        searchScreen(
+                            onOpen = { navController.navigate(EntryDestination(it)) },
+                            onMoreFilters = { navController.openMoreFilters(it) },
+                            onBack = { navController.popBackStack() },
+                        )
+                        moreFiltersScreen(
+                            onShow = { navController.returnMoreFilters(it) },
+                            onBack = { navController.leaveMoreFilters() },
+                        )
+                        entryScreen(
+                            onEdit = { id, kind -> navController.openEditor(id, kind) },
+                            onOpenPerson = { navController.navigate(PersonDestination(it)) },
+                            onOpenPhoto = { id, index -> navController.openPhotoViewer(id, index) },
+                            onBack = { navController.popBackStack() },
+                        )
+                        photoViewerScreen(onBack = { navController.leavePhotoViewer() })
+                        // A new entry replaces the editor with its read view (suggest on); an edit returns
+                        // to the read view and flags it to suggest once. Delete or back without saving pops.
+                        entryEditorScreen(
+                            onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
+                            onDone = { navController.popBackStack() },
+                            onDeleted = { navController.onEditorDeleted(it) },
+                            notifications = notifications,
+                        )
+                        // An edit's save returns to its read view (asking it to suggest once); its delete leaves that too.
+                        checkInScreen(
+                            onDone = { navController.popBackStack() },
+                            onOpenPeople = { navController.navigate(PeopleDestination) },
+                            onEdited = { navController.onEditorSaved(it, wasNew = false) },
+                            onDeleted = { navController.onEditorDeleted(it) },
+                            notifications = notifications,
+                        )
+                        peopleGraph(
+                            onOpenEntry = { navController.navigate(EntryDestination(it)) },
+                            onSearch = { navController.openSearch(it, from = PersonDestination::class) },
+                            onCheckIn = { navController.navigateToCheckIn(withPerson = it) },
+                            navController = navController,
+                        )
+                        insightsScreen(onSearch = { navController.openSearch(it, from = InsightsDestination::class) })
+                        settingsGraph(
+                            navController = navController,
+                            documents = documents,
+                            onImportCompleted = onImportCompleted,
+                            notifications = notifications,
+                            onLabelsAndCategories = { navController.navigate(LabelsAndCategoriesDestination()) },
+                        )
+                    }
                 }
             }
         }

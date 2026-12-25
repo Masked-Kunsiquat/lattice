@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.model.RelationshipLabel
-import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.resources.Res
@@ -76,7 +76,7 @@ internal fun ProfileHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.tight),
     ) {
-        InitialsFace(page.person.displayName, seed = page.person.id, modifier = Modifier.padding(bottom = Spacing.tight))
+        PersonFace(page.person.displayName, personId = page.person.id, modifier = Modifier.padding(bottom = Spacing.tight))
         Text(page.person.displayName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         primary?.let { Text("@${it.handle}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
         if (aliases.isNotEmpty()) {

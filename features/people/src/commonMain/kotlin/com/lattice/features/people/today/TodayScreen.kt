@@ -40,7 +40,7 @@ import com.lattice.core.data.reminders.TodayPlan
 import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.FoldButton
-import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.text.UiText
@@ -175,7 +175,7 @@ private fun DueCard(item: TodayItem, today: LocalDate, actions: TodayActions, on
             modifier = Modifier.testTag("today-open-${item.key}"),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.screen), verticalAlignment = Alignment.Top) {
-                InitialsFace(item.name(), seed = item.personId, size = 40.dp)
+                PersonFace(item.name(), personId = item.personId, size = 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                     Text(item.headline(), style = MaterialTheme.typography.titleSmall)
                     for (line in item.lines(today)) {
@@ -211,7 +211,7 @@ private fun SnoozedRow(item: TodayItem, until: LocalDate, today: LocalDate, acti
             horizontalArrangement = Arrangement.spacedBy(Spacing.item),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            InitialsFace(item.name(), seed = item.personId, size = 32.dp)
+            PersonFace(item.name(), personId = item.personId, size = 32.dp)
             Column(Modifier.weight(1f)) {
                 Text(item.headline(), style = MaterialTheme.typography.bodyMedium)
                 Text(

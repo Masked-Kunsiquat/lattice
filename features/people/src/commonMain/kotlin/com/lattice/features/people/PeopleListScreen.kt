@@ -51,7 +51,7 @@ import com.lattice.core.data.reminders.TodayItem
 import com.lattice.core.data.reminders.TouchItem
 import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.FoldButton
-import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.formatShortDate
@@ -338,7 +338,7 @@ private fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
     ) {
-        InitialsFace(person.displayName, seed = person.id, size = 40.dp)
+        PersonFace(person.displayName, personId = person.id, size = 40.dp)
         Column(Modifier.weight(1f)) {
             Text(person.displayName, style = MaterialTheme.typography.titleMedium, color = nameColor)
             Text("@${person.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
