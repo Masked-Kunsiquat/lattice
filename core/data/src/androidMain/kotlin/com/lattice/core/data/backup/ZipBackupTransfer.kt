@@ -1,21 +1,15 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.photos.BitmapPhotoProcessor
 import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoFiles
 import com.lattice.core.data.photos.PhotoProcessor
 import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -31,6 +25,14 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Export and import (format [BACKUP_FORMAT_VERSION]): a zip of `backup.json` and `photos/<file_name>.jpg` (each full image,
@@ -290,13 +292,44 @@ class ZipBackupTransfer(
         }
         val personPhotos = document.personPhotos.map { row ->
             val size = sizeOf(row.fileName)
-            row.copy(fileName = fresh.getValue(row.fileName), width = size.first, height = size.second)
+            val staged = fresh.getValue(row.fileName)
+            if (size.first == size.second && size.first <= BitmapPhotoProcessor.SQUARE_EDGE) {
+                row.copy(fileName = staged, width = size.first, height = size.second)
+            } else {
+                stageSquare(staging, staged, size).let { (name, edge) -> row.copy(fileName = name, width = edge, height = edge) }
+            }
         }
         return PreparedImport(
             document.copy(photos = photos, personPhotos = personPhotos),
             photoCount = photos.size + personPhotos.size,
             stagingName = staging.name,
         )
+    }
+
+    /**
+     * A person's photo is a square of at most 1024 px. Lattice writes no other, but an edited file
+     * may hold one: its middle square is staged in its place. Returns the new name and its edge.
+     */
+    @OptIn(ExperimentalUuidApi::class)
+    private fun stageSquare(staging: File, staged: String, size: Pair<Int, Int>): Pair<String, Int> {
+        val (width, height) = size
+        val side = minOf(width, height).toFloat()
+        val middle = SquareCrop(left = (width - side) / 2 / width, top = (height - side) / 2 / height, side = 1f)
+        val full = files.fileName(staged, PhotoVariant.FULL)
+        val square = cipher.decrypt(File(staging, full).readBytes(), full)?.let { plain ->
+            try {
+                processor.processSquare(plain, middle)
+            } catch (e: OutOfMemoryError) {
+                null
+            } catch (e: Exception) {
+                null
+            }
+        } ?: throw BackupFormatException(BackupProblem.BAD_IMAGE)
+        val name = Uuid.random().toString()
+        files.write(staging, name, PhotoVariant.FULL, cipher.encrypt(square.full, files.fileName(name, PhotoVariant.FULL)))
+        files.write(staging, name, PhotoVariant.THUMB, cipher.encrypt(square.thumb, files.fileName(name, PhotoVariant.THUMB)))
+        deleteStaged(staging, listOf(staged))
+        return name to square.width
     }
 
     private fun process(source: ByteArray) =

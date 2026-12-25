@@ -6,12 +6,10 @@ import com.lattice.core.data.photos.PhotoFiles
 import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.photos.ProcessedPhoto
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -29,6 +27,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 class ZipBackupTransferTest {
     private val root: File = Files.createTempDirectory("transfer-test").toFile()
@@ -46,9 +47,16 @@ class ZipBackupTransferTest {
     private val B = "00000000-0000-0000-0000-00000000000b"
     private val C = "00000000-0000-0000-0000-00000000000c"
 
-    /** Returns its input as both encodings, at a fixed size; refuses an empty source. */
-    private val processor = com.lattice.core.data.photos.PhotoProcessor { src ->
-        if (src.isEmpty()) null else ProcessedPhoto(src, src, 640, 480)
+    /** The crops [processor] was asked for. */
+    private val crops = mutableListOf<SquareCrop>()
+
+    /** Returns its input as both encodings, at a fixed size (a square's shorter edge); refuses an empty source. */
+    private val processor = object : com.lattice.core.data.photos.PhotoProcessor {
+        override fun process(source: ByteArray) = if (source.isEmpty()) null else ProcessedPhoto(source, source, 640, 480)
+        override fun processSquare(source: ByteArray, crop: SquareCrop): ProcessedPhoto {
+            crops += crop
+            return ProcessedPhoto(source, source, 480, 480)
+        }
     }
 
     /** When true, moving a folder onto `photos/` fails (a rename the file system refuses). */
@@ -263,8 +271,10 @@ class ZipBackupTransferTest {
         assertTrue(person.fileName !in setOf(A, B) && person.fileName != entryPhoto.fileName)
         assertContentEquals(image(B), readStored(person.fileName))
         assertContentEquals(image(A), readStored(entryPhoto.fileName))
-        // The row follows the processed size, as entry photos' rows do.
-        assertEquals(640 to 480, person.width to person.height)
+        // Only a square is kept of a person's photo: the middle of one that isn't (CodeRabbit, #191).
+        assertEquals(480 to 480, person.width to person.height)
+        assertEquals(listOf(SquareCrop(0.125f, 0f, 1f)), crops)
+        assertEquals(640 to 480, entryPhoto.width to entryPhoto.height)
         val thumb = assertNotNull(files.readBlob(person.fileName, PhotoVariant.THUMB))
         assertContentEquals(image(B), cipher.decrypt(thumb, files.fileName(person.fileName, PhotoVariant.THUMB)))
         assertEquals(
@@ -272,6 +282,32 @@ class ZipBackupTransferTest {
             files.dir.list().orEmpty().toSet(),
         )
         assertNoStaging()
+    }
+
+    @Test
+    fun aSquarePersonPhotoIsNotCutAgain() = runTest {
+        store(B)
+        rows.doc = document(emptyList(), listOf(personRow(1, B)))
+        val (bytes, _) = exportBytes()
+        val square = com.lattice.core.data.photos.PhotoProcessor { src -> ProcessedPhoto(src, src, 1024, 1024) }
+        // processSquare refuses here (its default), so a second cut would refuse the import.
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer(processor = square).prepareImport(source(bytes))).data
+        assertEquals(1024 to 1024, prepared.document.personPhotos.single().let { it.width to it.height })
+    }
+
+    @Test
+    fun anOversizedSquarePersonPhotoIsCutDown() = runTest {
+        store(B)
+        rows.doc = document(emptyList(), listOf(personRow(1, B)))
+        val (bytes, _) = exportBytes()
+        val big = object : com.lattice.core.data.photos.PhotoProcessor {
+            override fun process(source: ByteArray) = ProcessedPhoto(source, source, 2048, 2048)
+            override fun processSquare(source: ByteArray, crop: SquareCrop) = ProcessedPhoto(source, source, 1024, 1024)
+        }
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer(processor = big).prepareImport(source(bytes))).data
+        assertEquals(1024 to 1024, prepared.document.personPhotos.single().let { it.width to it.height })
+        // The first, too big, copy is gone from the staging folder.
+        assertEquals(2, File(root, prepared.stagingName!!).list()!!.size)
     }
 
     @Test

@@ -4,7 +4,6 @@ import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -13,6 +12,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class AndroidPhotoStoreTest {
     private val root: File = Files.createTempDirectory("store-test").toFile()
@@ -47,6 +49,20 @@ class AndroidPhotoStoreTest {
         )
         assertIs<DataResult.Error>(racing.add(byteArrayOf(1, 2, 3)))
         assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty(), "nothing written into photos/")
+    }
+
+    /** CodeRabbit on #191: cancelled after the write, before the caller got the name, nobody else could delete the files. */
+    @Test fun cancellingWhileTheNameIsOnItsWayBackLeavesNoFile() = runTest {
+        val job = launch { store.add(byteArrayOf(1, 2, 3)) }
+        runCurrent()
+        // The write runs on a real IO thread. Blocking this one keeps its result from being handed back.
+        val giveUp = System.nanoTime() + 10_000_000_000
+        while (files.dir.list().orEmpty().size < 2 && System.nanoTime() < giveUp) Thread.sleep(5)
+        Thread.sleep(200)
+        assertEquals(2, files.dir.list().orEmpty().size)
+        job.cancel()
+        job.join()
+        assertEquals(emptyList(), files.dir.list().orEmpty().toList())
     }
 
     @Test fun aReadWaitsForStartUpRecovery() = runTest {

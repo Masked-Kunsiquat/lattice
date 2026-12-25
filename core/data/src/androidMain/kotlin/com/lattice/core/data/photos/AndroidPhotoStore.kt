@@ -3,12 +3,14 @@ package com.lattice.core.data.photos
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.InputProblem
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** A photo ready to store: both encodings and the stored pixel size. */
 class ProcessedPhoto(val full: ByteArray, val thumb: ByteArray, val width: Int, val height: Int)
@@ -60,8 +62,19 @@ class AndroidPhotoStore(
         }
 
     /** The one write path of [add] and [addSquare]: [make] turns the source into the two encodings. */
+    private suspend fun store(bytes: ByteArray, make: (ByteArray) -> ProcessedPhoto?): DataResult<StoredPhoto> {
+        // A caller cancelled while the result is on its way back never learns the name: the files go here.
+        val written = AtomicReference<String?>(null)
+        return try {
+            write(bytes, make, written)
+        } catch (e: CancellationException) {
+            written.get()?.let { name -> withContext(NonCancellable + Dispatchers.IO) { files.delete(listOf(name)) } }
+            throw e
+        }
+    }
+
     @OptIn(ExperimentalUuidApi::class)
-    private suspend fun store(bytes: ByteArray, make: (ByteArray) -> ProcessedPhoto?): DataResult<StoredPhoto> =
+    private suspend fun write(bytes: ByteArray, make: (ByteArray) -> ProcessedPhoto?, written: AtomicReference<String?>): DataResult<StoredPhoto> =
         withContext(Dispatchers.IO) {
             awaitReady()
             if (hasPendingSwap()) return@withContext DataResult.Error(AppError.ValidationError.Refused(InputProblem.PHOTO_CANT_ADD_NOW))
@@ -81,6 +94,7 @@ class AndroidPhotoStore(
                     files.write(files.dir, name, PhotoVariant.FULL, full)
                     files.write(files.dir, name, PhotoVariant.THUMB, thumb)
                 }
+                written.set(name)
                 DataResult.Success(StoredPhoto(name, processed.width, processed.height, (full.size + thumb.size).toLong()))
             } catch (e: CancellationException) {
                 files.delete(listOf(name))
