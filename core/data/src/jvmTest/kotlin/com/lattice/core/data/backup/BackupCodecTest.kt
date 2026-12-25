@@ -49,7 +49,7 @@ class BackupCodecTest {
         val sam = ok(f.people.create("Sam", "sam"))
         ok(f.people.rename(sam, "Sam", "sammy"))
         val alex = ok(f.people.create("Alex", "alex"))
-        f.people.setArchived(alex, true)
+        ok(f.people.setArchived(alex, true))
         val walk = f.trackerId("walk")
         val coffee = f.trackerId("coffee")
         ok(
@@ -63,7 +63,7 @@ class BackupCodecTest {
             ),
         )
         ok(f.journal.saveEntry(null, EntryDraft("A long day.\n@sam said \"hi\" é ✓ +rest", null, NOON - 3.hours)))
-        f.trackers.setArchived(f.trackerId("meds"), true)
+        ok(f.trackers.setArchived(f.trackerId("meds"), true))
     }
 
     private fun BackupDocument.undated() = copy(exportedAt = Instant.DISTANT_PAST)

@@ -68,8 +68,8 @@ class PeopleRepository(
         }
     }
 
-    suspend fun setArchived(id: Long, archived: Boolean) {
-        dao.setArchived(id, archived)
+    suspend fun setArchived(id: Long, archived: Boolean): DataResult<Unit> = dataCall {
+        if (dao.setArchived(id, archived) == 0) throw AppError.DatabaseError.NotFound()
     }
 
     /**

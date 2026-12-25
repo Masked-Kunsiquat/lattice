@@ -26,7 +26,6 @@ import com.lattice.features.people.resources.people_could_not_archive
 import com.lattice.features.people.resources.people_could_not_delete
 import com.lattice.features.people.resources.people_could_not_save
 import com.lattice.features.people.resources.people_could_not_unarchive
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -160,11 +159,7 @@ class PersonViewModel(
     override fun setArchived(archived: Boolean) {
         val id = personId.value ?: return
         viewModelScope.launch {
-            try {
-                people.setArchived(id, archived)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+            if (people.setArchived(id, archived) is DataResult.Error) {
                 _message.value = if (archived) uiText(Res.string.people_could_not_archive) else uiText(Res.string.people_could_not_unarchive)
             }
         }

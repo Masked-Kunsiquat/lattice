@@ -199,8 +199,8 @@ class JournalRepositoryTest {
     }
 
     @Test fun unknownHandlesListsOnlyUnresolved() = runTest {
-        assertEquals(setOf("jo"), journal.unknownHandles("@Sam and @jo"))
-        assertTrue(journal.unknownHandles("no handles").isEmpty())
+        assertEquals(setOf("jo"), ok(journal.unknownHandles("@Sam and @jo")))
+        assertTrue(ok(journal.unknownHandles("no handles")).isEmpty())
     }
 
     @Test fun unknownMentionIsSkippedAndTextKept() = runTest {
@@ -275,7 +275,7 @@ class JournalRepositoryTest {
     fun handleNamesCoverEveryHandle() = runTest {
         val noor = ok(people.create("Noor Haddad", "noor"))
         ok(people.rename(noor, "Noor Haddad", "nh"))
-        people.setArchived(noor, true)
+        ok(people.setArchived(noor, true))
         val names = journal.handleNames().first()
         assertEquals("Noor Haddad", names["noor"])
         assertEquals("Noor Haddad", names["nh"])

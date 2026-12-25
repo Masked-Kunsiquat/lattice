@@ -1,5 +1,7 @@
 package com.lattice.features.settings
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -59,6 +61,49 @@ class TrackerBoardViewModelTest {
         vm.reorder(dragged)
         assertEquals(dragged, await { trackers.board().first { b -> b.map { it.id } == dragged } }.map { it.id })
         assertEquals(dragged, await { vm.state.first { s -> s.board.map { it.id } == dragged } }.board.map { it.id })
+    }
+
+    /** #207: the repository answers with an error now, and a dropped answer would look saved. */
+    @Test fun aFailedSaveIsNeverReportedAsSaved() {
+        val board = await { vm.state.first { it.loaded }.board.map { it.id } }
+        await {
+            db.useWriterConnection {
+                it.execSQL("CREATE TRIGGER no_update BEFORE UPDATE ON trackers BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        fun assertRefused(write: () -> Unit) {
+            vm.clearError()
+            write()
+            assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
+        }
+        val saved = CompletableDeferred<Boolean>()
+        assertRefused { vm.reorder(board.reversed()) { saved.complete(it) } }
+        assertEquals(false, await { saved.await() })
+        assertRefused { vm.archive(board.first()) { error("said it was archived") } }
+        assertRefused { vm.moveDown(board.first()) }
+        assertRefused { vm.setOnBoard(board.first(), false) }
+        assertEquals(board, await { trackers.board().first() }.map { it.id })
+    }
+
+    /** Putting a tracker on the board moves it first: only that move is refused here, the row itself would save. */
+    @Test fun aRefusedMoveOntoTheBoardStopsThere() {
+        val walk = id("walk")
+        vm.setOnBoard(walk, false)
+        val before = await { trackers.all().first { all -> all.none { it.id == walk && it.onBoard } } }
+        await {
+            db.useWriterConnection {
+                it.execSQL(
+                    "CREATE TRIGGER no_move BEFORE UPDATE ON trackers WHEN NEW.board_order <> OLD.board_order " +
+                        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+                )
+            }
+        }
+        vm.setOnBoard(walk, true)
+        assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
+        vm.clearError()
+        vm.edit(walk, "Walk", "🚶", TrackerKind.TOGGLE, null, onBoard = true) { error("said it was saved") }
+        assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
+        assertEquals(before, await { trackers.all().first() })
     }
 
     @Test fun cannotAddDuplicateTag() {

@@ -1,5 +1,7 @@
 package com.lattice.core.data.repository
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.CheckInDraft
@@ -43,7 +45,7 @@ class TrackerRepositoryTest {
     @Test fun archivedTrackerLeavesBoardButKeepsHistory() = runTest {
         val walkId = f.trackerId("walk")
         val entryId = ok(f.journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(walkId, null)), emptyList(), "")))
-        trackers.setArchived(walkId, true)
+        ok(trackers.setArchived(walkId, true))
         assertFalse(trackers.board().first().any { it.id == walkId })
         assertTrue(trackers.all().first().single { it.id == walkId }.archived)
         val use = f.journal.timeline().first().single { it.id == entryId }.trackers.single()
@@ -52,6 +54,25 @@ class TrackerRepositoryTest {
     }
 
     // --- Additional coverage ---
+
+    /** Nothing to archive is not a success (CodeRabbit on #214). */
+    @Test fun archivingSomethingThatIsGoneIsAnError() = runTest {
+        for (result in listOf(trackers.setArchived(9_999, true), f.people.setArchived(9_999, true))) {
+            assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
+        }
+    }
+
+    /** #207: a write or lookup the database refuses comes back as an error, never as an exception. */
+    @Test fun aRefusedCallIsAnErrorNotAnException() = runTest {
+        val walk = f.trackerId("walk")
+        for (table in listOf("trackers", "people", "person_handles")) {
+            f.db.useWriterConnection { it.execSQL("ALTER TABLE $table RENAME TO ${table}_gone") }
+        }
+        assertIs<DataResult.Error>(trackers.reorder(listOf(walk)))
+        assertIs<DataResult.Error>(trackers.setArchived(walk, true))
+        assertIs<DataResult.Error>(f.people.setArchived(1, true))
+        assertIs<DataResult.Error>(f.journal.unknownHandles("@sam"))
+    }
 
     @Test fun boardSkipsOffBoardTrackers() = runTest {
         val walk = trackers.all().first().single { it.tag == "walk" }

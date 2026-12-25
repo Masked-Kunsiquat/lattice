@@ -320,11 +320,11 @@ class JournalRepository(
     fun item(id: Long): Flow<TimelineItem?> = dao.item(id).map { row -> row?.let(::toTimelineItem) }
 
     /** The `@handles` in [text] that no person holds (lowercase). */
-    suspend fun unknownHandles(text: String): Set<String> {
+    suspend fun unknownHandles(text: String): DataResult<Set<String>> = dataCall {
         val handles = TokenParser.parse(text).people
-        if (handles.isEmpty()) return emptySet()
+        if (handles.isEmpty()) return@dataCall emptySet()
         val known = peopleDao.getHandles(handles.toList()).mapTo(HashSet()) { it.handle }
-        return handles.filterTo(LinkedHashSet()) { it !in known }
+        handles.filterTo(LinkedHashSet()) { it !in known }
     }
 
     /**

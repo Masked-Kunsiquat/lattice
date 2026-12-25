@@ -366,13 +366,15 @@ class EntryEditorViewModel(
             // From here on, saving again edits this entry rather than adding a second one.
             entryId = result.data
             // The entry is saved: a failure here only skips the new-people prompt.
-            val unknown = try {
-                journal.unknownHandles(draft.text)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.e(e) { "unknown-handle lookup failed after save" }
-                emptySet()
+            val unknown = when (val found = journal.unknownHandles(draft.text)) {
+                is DataResult.Success -> found.data
+
+                is DataResult.Error -> {
+                    log.e(found.throwable) { "unknown-handle lookup failed after save" }
+                    emptySet()
+                }
+
+                DataResult.Loading -> emptySet()
             }
             val savedAs = EditorBaseline(s.text, s.mood, s.occurredAt, s.photos)
             // Only a new entry is logging: an edit closes as before (#125). A later save keeps the first

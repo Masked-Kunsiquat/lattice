@@ -82,8 +82,8 @@ class CheckInUpdateTest {
     @Test fun aNoteOnlyUpdateKeepsAnOffBoardTapAndAnArchivedContact() = runTest {
         val sauna = trackers.ensureTags(listOf("sauna")).getValue("sauna")
         val id = ok(journal.saveCheckIn(draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "first")))
-        trackers.setArchived(walk, true)
-        people.setArchived(sam, true)
+        ok(trackers.setArchived(walk, true))
+        ok(people.setArchived(sam, true))
         val before = events(id)
 
         ok(journal.updateCheckIn(id, draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "second")))

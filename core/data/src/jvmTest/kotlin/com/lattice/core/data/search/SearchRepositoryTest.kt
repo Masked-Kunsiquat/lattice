@@ -161,7 +161,7 @@ class SearchRepositoryTest {
         val id = ok(f.people.create("Mira Stone", "ms"))
         val old = entry("Saw @ms at the market", "2026-12-01T10:00:00Z")
         ok(f.people.rename(id, "Mira Stone", "mira"))
-        f.people.setArchived(id, true)
+        ok(f.people.setArchived(id, true))
         assertEquals(listOf(old), ids(SearchFilter(text = "Stone")))
     }
 
