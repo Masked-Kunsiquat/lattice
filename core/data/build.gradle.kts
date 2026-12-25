@@ -1,4 +1,7 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -45,6 +48,20 @@ kotlin {
 
     iosArm64()
     iosSimulatorArm64()
+
+    // javaSharedMain: code over java.* (zip reading) that Android and the desktop JVM share, so
+    // the JVM tests run the very code the app ships. Main only: the test source sets are as before.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("javaShared") {
+                withCompilations {
+                    it.compilationName == KotlinCompilation.MAIN_COMPILATION_NAME &&
+                        (it.target.platformType == KotlinPlatformType.jvm || it.target.platformType == KotlinPlatformType.androidJvm)
+                }
+            }
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
