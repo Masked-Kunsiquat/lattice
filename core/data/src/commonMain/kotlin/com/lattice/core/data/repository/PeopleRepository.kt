@@ -68,7 +68,7 @@ class PeopleRepository(
         }
     }
 
-    suspend fun setArchived(id: Long, archived: Boolean) {
+    suspend fun setArchived(id: Long, archived: Boolean): DataResult<Unit> = dataCall {
         dao.setArchived(id, archived)
     }
 

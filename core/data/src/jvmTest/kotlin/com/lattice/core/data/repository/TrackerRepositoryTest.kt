@@ -1,5 +1,7 @@
 package com.lattice.core.data.repository
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.CheckInDraft
@@ -52,6 +54,18 @@ class TrackerRepositoryTest {
     }
 
     // --- Additional coverage ---
+
+    /** #207: a write or lookup the database refuses comes back as an error, never as an exception. */
+    @Test fun aRefusedCallIsAnErrorNotAnException() = runTest {
+        val walk = f.trackerId("walk")
+        for (table in listOf("trackers", "people", "person_handles")) {
+            f.db.useWriterConnection { it.execSQL("ALTER TABLE $table RENAME TO ${table}_gone") }
+        }
+        assertIs<DataResult.Error>(trackers.reorder(listOf(walk)))
+        assertIs<DataResult.Error>(trackers.setArchived(walk, true))
+        assertIs<DataResult.Error>(f.people.setArchived(1, true))
+        assertIs<DataResult.Error>(f.journal.unknownHandles("@sam"))
+    }
 
     @Test fun boardSkipsOffBoardTrackers() = runTest {
         val walk = trackers.all().first().single { it.tag == "walk" }

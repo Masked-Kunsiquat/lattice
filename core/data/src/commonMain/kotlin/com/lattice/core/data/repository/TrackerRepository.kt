@@ -45,13 +45,13 @@ class TrackerRepository(private val db: LatticeDatabase) {
     }
 
     /** Sets `board_order` to each id's index in [ids], atomically. */
-    suspend fun reorder(ids: List<Long>) {
+    suspend fun reorder(ids: List<Long>): DataResult<Unit> = dataCall {
         db.writeTransaction {
             ids.forEachIndexed { index, id -> dao.setBoardOrder(id, index) }
         }
     }
 
-    suspend fun setArchived(id: Long, archived: Boolean) {
+    suspend fun setArchived(id: Long, archived: Boolean): DataResult<Unit> = dataCall {
         dao.setArchived(id, archived)
     }
 

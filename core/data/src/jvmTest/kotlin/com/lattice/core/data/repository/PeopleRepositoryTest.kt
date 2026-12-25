@@ -79,7 +79,7 @@ class PeopleRepositoryTest {
         assertTrue(item.mentioned.isEmpty())
         assertTrue(item.withPeople.isEmpty())
         assertNull(people.page(samId).first())
-        assertEquals(setOf("sam"), journal.unknownHandles(item.text))
+        assertEquals(setOf("sam"), ok(journal.unknownHandles(item.text)))
     }
 
     // --- Additional coverage ---

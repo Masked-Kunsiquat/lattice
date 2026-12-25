@@ -194,13 +194,15 @@ class ComposerViewModel(
 
     /** The entry is saved: a failed lookup only skips the new-people prompt. */
     private suspend fun askAboutNewPeopleOrFinish(text: String) {
-        val unknown = try {
-            journal.unknownHandles(text)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log.e(e) { "unknown-handle lookup failed after save" }
-            emptySet()
+        val unknown = when (val found = journal.unknownHandles(text)) {
+            is DataResult.Success -> found.data
+
+            is DataResult.Error -> {
+                log.e(found.throwable) { "unknown-handle lookup failed after save" }
+                emptySet()
+            }
+
+            DataResult.Loading -> emptySet()
         }
         if (unknown.isEmpty()) {
             finish()
