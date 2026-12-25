@@ -166,6 +166,31 @@
     <string name="data_replace_confirm">Replace everything</string>
     <string name="data_restart_encryption_on">Your new backups will be encrypted too, with the same password and recovery code.</string>
     <string name="data_encrypted">encrypted</string>
+    <string name="data_share">Share a backup…</string>
+    <string name="data_share_failed">Couldn't make a backup to share: %1$s.</string>
+    <plurals name="data_readable">
+        <item quantity="one">%1$s older backup here is not encrypted.</item>
+        <item quantity="other">%1$s older backups here are not encrypted.</item>
+    </plurals>
+    <string name="data_readable_delete">Delete them…</string>
+    <plurals name="data_readable_title">
+        <item quantity="one">Delete %1$s unencrypted backup?</item>
+        <item quantity="other">Delete %1$s unencrypted backups?</item>
+    </plurals>
+    <string name="data_readable_text">Only files named lattice-backup in %1$s. Your encrypted backups stay. If you copied any of the old ones somewhere else, delete those yourself.</string>
+    <plurals name="data_readable_confirm">
+        <item quantity="one">Delete %1$s file</item>
+        <item quantity="other">Delete %1$s files</item>
+    </plurals>
+    <plurals name="data_readable_deleted">
+        <item quantity="one">%1$s unencrypted backup deleted.</item>
+        <item quantity="other">%1$s unencrypted backups deleted.</item>
+    </plurals>
+    <plurals name="data_readable_left">
+        <item quantity="one">%1$s unencrypted backup couldn't be deleted. Try again, or delete it with your files app.</item>
+        <item quantity="other">%1$s unencrypted backups couldn't be deleted. Try again, or delete them with your files app.</item>
+    </plurals>
+    <string name="data_readable_failed">Couldn't delete the old backups: %1$s.</string>
     <string name="data_export_kind_title">Export to file</string>
     <string name="data_export_encrypted">Encrypted</string>
     <string name="data_export_encrypted_detail">Opens with your password or recovery code.</string>

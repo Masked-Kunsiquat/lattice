@@ -52,6 +52,13 @@ class BackupFolderStoreTest {
         }
 
         var runs = 0
+        val opened = mutableListOf<String>()
+        var folder: BackupFolder<*>? = null
+
+        override fun open(uri: String): BackupFolder<*> {
+            opened += uri
+            return folder!!
+        }
 
         override fun runNow() {
             runs++
@@ -78,6 +85,17 @@ class BackupFolderStoreTest {
         assertNull(store.folderUri.first())
         assertEquals(emptySet<String>(), system.held)
         assertFalse(system.jobQueued)
+    }
+
+    /** Until a backup has come out encrypted, the readable ones are the backups. */
+    @Test fun readableBackupsCountOnlyOnceTheLastOneIsEncrypted() = runBlocking {
+        store.setFolder("a")
+        store.recordSuccess("a", now, photosLeftOut = 0, encrypted = false)
+        assertEquals(0, store.readableBackups())
+        assertEquals(0, store.deleteReadableBackups().deleted)
+        assertEquals(emptyList<String>(), system.opened)
+        store.setFolder(null)
+        assertEquals(0, store.readableBackups())
     }
 
     @Test fun aBackupNowNeedsAFolder() = runBlocking {

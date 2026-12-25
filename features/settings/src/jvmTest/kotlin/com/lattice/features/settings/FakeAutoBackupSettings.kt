@@ -49,6 +49,18 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     var backUpNowCalls = 0
         private set
 
+    /** What is in the folder, and how many of those refuse to go. */
+    var readable = 0
+    var stuck = 0
+    var failReadable: Exception? = null
+
+    override suspend fun readableBackups(): Int = failReadable?.let { throw it } ?: readable
+
+    override suspend fun deleteReadableBackups(): ReadableDeleted {
+        failReadable?.let { throw it }
+        return ReadableDeleted(readable - stuck, stuck).also { readable = stuck }
+    }
+
     override suspend fun backUpNow() {
         failBackUpNow?.let { throw it }
         backUpNowCalls++

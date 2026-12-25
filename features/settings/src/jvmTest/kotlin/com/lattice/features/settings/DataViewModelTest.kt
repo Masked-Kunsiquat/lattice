@@ -692,6 +692,39 @@ class DataViewModelTest {
         )
     }
 
+    // --- sharing ---
+
+    /** Never a readable file into another app: not when encryption is off, nor when it was turned off meanwhile. */
+    @Test fun onlyAnEncryptedBackupIsShared() {
+        val shared = mutableListOf<String>()
+        val share: ShareFile = { name, write ->
+            write(nullSink())
+            shared += name
+        }
+        vm.shareBackup(share)
+        assertEquals(0, transfer.exports)
+
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        vm.shareBackup(share) // the fake's export comes out readable
+        assertEquals(emptyList(), shared)
+        assertEquals(
+            "Couldn't make a backup to share: encryption was turned on or off meanwhile, try again.",
+            vm.state.value.message.english(),
+        )
+        assertEquals(DataCard.Encryption, vm.state.value.message?.card)
+
+        transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 0, encrypted = true))
+        vm.shareBackup(share)
+        assertEquals(listOf("lattice-export-2026-12-04-encrypted.zip"), shared)
+        assertNull(vm.state.value.message)
+        assertEquals(listOf(ExportForm.AS_SET, ExportForm.AS_SET), transfer.exportedForms)
+
+        transfer.exportResult = DataResult.Success(ExportReport(photosLeftOut = 2, encrypted = true))
+        vm.shareBackup(share)
+        assertEquals("2 photos couldn't be included", vm.state.value.message.english())
+        assertFalse(vm.state.value.busy)
+    }
+
     @Test fun anExportThatCantBeEncryptedSaysWhy() {
         transfer.exportResult = DataResult.Error(EncryptionUnreadableException())
         vm.export { block -> block(nullSink()) }

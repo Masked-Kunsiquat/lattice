@@ -6,6 +6,7 @@ import com.lattice.ai.MlKitNanoInitializer
 import com.lattice.appearance.AppearanceStore
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
+import com.lattice.backup.BackupSharing
 import com.lattice.backup.BackupWorker
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.NanoInitializer
@@ -47,6 +48,7 @@ val appModule = module {
     singleOf(::BackupScheduler)
     single { BackupFolderStore(androidContext(), get<BackupScheduler>(), get<AppClock>()) } withOptions { bind<AutoBackupSettings>() }
     workerOf(::BackupWorker)
+    single { BackupSharing(androidContext(), get<AppClock>()) }
     // The Data screen's "photos are still being restored" note: asked after start-up recovery ran.
     single<PhotoRecoveryStatus> {
         val maintenance = get<PhotoMaintenance>()

@@ -18,6 +18,7 @@ import com.lattice.core.data.daylio.CreateFile
  * - [createInFolder] asks for a folder and hands back a [CreateFile] that writes new files into it
  *   (the Daylio import's other attachments), with an id that is the same for the same folder.
  *   Where there is none, it does nothing.
+ * - [share] writes a file for another app and asks which; null where files can't be shared.
  *
  * The writer and reader open the file, run the block and close the file; the sink and source do
 their I/O off the main thread (the block is expected to run on an IO dispatcher too).
@@ -27,4 +28,8 @@ class DocumentActions(
     val openDocument: (onPicked: (read: suspend (suspend (BackupSource) -> Unit) -> Unit) -> Unit) -> Unit,
     val pickFolder: (onPicked: (treeUri: String) -> Unit) -> Unit = {},
     val createInFolder: (onPicked: (folder: String, create: CreateFile) -> Unit) -> Unit = {},
+    val share: ShareFile? = null,
 )
+
+/** Runs `write` into a new file called `name`, then asks which app to send it to. Throws if it could not be written. */
+typealias ShareFile = suspend (name: String, write: suspend (BackupSink) -> Unit) -> Unit

@@ -17,4 +17,6 @@ paths:
 - **One run at a time** in the process: `backUpNow` (after encryption was set up or changed) runs beside the daily job, and each would delete the other's `.tmp`.
 - **Stopped** (`backupStopped`): a folder is set and nothing has succeeded for over 3 days (`STALE_BACKUP_AFTER`). The backup page says so, and Settings' "Backup & restore" row reads "Backups stopped".
 - **A lost permission or folder** clears the folder, cancels the work and flags it. A damaged settings file becomes the same "folder lost" state (`damagedAutoBackupSettings`).
+- **Old readable backups** (`readableBackups`, #195): offered for deletion only when the last backup was encrypted and an encrypted one is in the folder. Only names Lattice writes itself. Whatever changes the folder holds `oneAtATime`.
+- **Sharing** (`BackupSharing`): always a new, encrypted backup, written to `cache/shared-backup`, the one folder `FileProvider` can hand out. It is deleted by the next share, or at a start more than a day later.
 - **To run one now,** in a debug build: `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` (a periodic job cannot be forced early).

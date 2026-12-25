@@ -104,6 +104,38 @@ class AutoBackupViewModelTest {
         }
     }
 
+    @Test fun readableBackupsAreCountedAgainAfterEachBackup() {
+        assertEquals(0, vm.state.value.readable)
+        settings.readable = 7
+        settings.simulateFolder("content://tree/b", Instant.parse("2026-12-01T03:30:00Z"))
+        settings.simulateBackup(Instant.parse("2026-12-05T03:20:00Z"), isEncrypted = true)
+        assertEquals(7, vm.state.value.readable)
+        settings.readable = 6 // one deleted in another app
+        vm.recheckHealth()
+        assertEquals(6, vm.state.value.readable)
+        settings.failReadable = IllegalStateException("gone")
+        vm.recheckHealth()
+        assertEquals(0, vm.state.value.readable)
+    }
+
+    @Test fun deletingSaysWhatIsLeft() {
+        settings.readable = 7
+        vm.recheckHealth()
+        settings.stuck = 2
+        vm.deleteReadable()
+        assertEquals(2, vm.state.value.readable)
+        assertEquals(StatusKind.Problem, vm.state.value.deleted?.kind)
+        assertEquals("2 unencrypted backups couldn't be deleted. Try again, or delete them with your files app.", vm.state.value.deleted?.text.english())
+        settings.stuck = 0
+        vm.deleteReadable()
+        assertEquals(0, vm.state.value.readable)
+        assertEquals("2 unencrypted backups deleted.", vm.state.value.deleted?.text.english())
+        settings.failReadable = IllegalStateException("no access")
+        vm.deleteReadable()
+        assertEquals("Couldn't delete the old backups: no access.", vm.state.value.deleted?.text.english())
+        assertEquals(false, vm.state.value.deleting)
+    }
+
     /** #171: the card's words for each state, with times in the clock's zone (03:30 UTC is 21:30 the day before in Chicago). */
     @Test fun theStatusPerState() {
         val longAgo = Instant.parse("2026-11-01T00:00:00Z")

@@ -36,6 +36,18 @@ interface AutoBackupSettings {
     /** Turns automatic backup on for [uri], or off for null. Throws if the folder cannot be used. */
     suspend fun setFolder(uri: String?)
 
+    /**
+     * How many of Lattice's own backups in the folder anyone can read, once the last one is encrypted;
+     * 0 before that. Throws if the folder can't be read.
+     */
+    suspend fun readableBackups(): Int
+
+    /** Deletes those, and nothing else. */
+    suspend fun deleteReadableBackups(): ReadableDeleted
+
     /** Has a backup made now, in the background, beside the daily ones. Does nothing without a folder. */
     suspend fun backUpNow()
 }
+
+/** What came of deleting the readable backups: how many went, and how many are still there. */
+data class ReadableDeleted(val deleted: Int, val left: Int)

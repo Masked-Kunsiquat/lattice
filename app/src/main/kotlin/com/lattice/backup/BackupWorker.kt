@@ -24,14 +24,11 @@ import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val TAG = "BackupWorker"
 private const val MAX_ATTEMPTS = 3
-
-private val oneAtATime = Mutex()
 
 /**
  * The daily backup. Writes `lattice-backup-<yyyy-MM-dd>.zip`, or `…-encrypted.zip` when backups are

@@ -61,6 +61,17 @@
             android:name=".reminders.SnoozeReceiver"
             android:exported="false" />
 
+        <!-- Sharing a backup: another app may read the one file it was sent (BackupSharing). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.shared"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+
         <!-- WorkManager is initialised by LatticeApp (workManagerFactory()), so Koin can build workers. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
