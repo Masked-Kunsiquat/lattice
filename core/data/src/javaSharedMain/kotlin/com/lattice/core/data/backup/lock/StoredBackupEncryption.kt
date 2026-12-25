@@ -106,15 +106,13 @@ class StoredBackupEncryption(private val file: File, private val clock: AppClock
     private suspend fun opening(secret: String, passwordOnly: Boolean = false, then: (Stored, BackupKey) -> Unit): DataResult<SecretCheck> = change {
         val stored = checkNotNull(read()) { "Encryption is off" }
         val locks = stored.locks()
-        when (val opened = lock.open(locks.password, locks.recoveryCode, secret)) {
-            Unlocking.Wrong -> SecretCheck.WRONG
-
+        val either = { lock.open(locks.password, locks.recoveryCode, secret) }
+        when (val opened = if (passwordOnly) lock.openPassword(locks.password, secret) else either()) {
             Unlocking.NotEnoughMemory -> SecretCheck.NOT_ENOUGH_MEMORY
 
-            // The code may have been chosen as the password too: then it opens that lock as well.
-            is Unlocking.Opened -> if (passwordOnly && !opened.byPassword && lock.open(locks.password, locks.password, secret) !is Unlocking.Opened) {
-                SecretCheck.PASSWORD_NEEDED
-            } else {
+            Unlocking.Wrong -> if (passwordOnly && either() is Unlocking.Opened) SecretCheck.PASSWORD_NEEDED else SecretCheck.WRONG
+
+            is Unlocking.Opened -> {
                 then(stored, opened.key)
                 SecretCheck.RIGHT
             }

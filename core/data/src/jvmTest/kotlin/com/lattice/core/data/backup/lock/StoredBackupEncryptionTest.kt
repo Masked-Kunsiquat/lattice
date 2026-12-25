@@ -222,6 +222,8 @@ class StoredBackupEncryptionTest {
     @Test fun aCodeChosenAsThePasswordIsAPassword() = runBlocking<Unit> {
         setUp(password = CODE)
         assertEquals(SecretCheck.RIGHT, stored().checkPassword(CODE).value())
+        // A password counts exactly as typed: what is checked here is locked with next.
+        assertEquals(SecretCheck.PASSWORD_NEEDED, stored().checkPassword(CODE.replace("-", "")).value())
     }
 
     @Test fun nothingButTheFileIsLeftBehind() = runBlocking {

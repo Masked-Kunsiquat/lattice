@@ -38,7 +38,7 @@ enum class EncryptionResult {
     /** On, but there is no folder for a daily backup. */
     TURNED_ON_NO_FOLDER,
 
-    /** On, but a first backup could not be asked for: the daily job makes it. */
+    /** On, but a first backup could not be asked for, or whether there is a folder could not be read. */
     TURNED_ON_BACKUP_LATER,
     NEW_CODE,
     PASSWORD_CHANGED,

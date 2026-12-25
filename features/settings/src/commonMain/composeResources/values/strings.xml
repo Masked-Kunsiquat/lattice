@@ -196,7 +196,7 @@
     <string name="encryption_done_title">Encryption is on</string>
     <string name="encryption_done_text">Your first encrypted backup is being made now. From now on the daily one is encrypted too, and it never asks for the password.</string>
     <string name="encryption_done_no_folder">What you export from now on is encrypted. Automatic backup is off: choose a folder to have one made every day.</string>
-    <string name="encryption_done_later">From now on your daily backup is encrypted, and it never asks for the password. The next one is made within a day.</string>
+    <string name="encryption_done_later">Lattice couldn't start an encrypted backup right away. Check on this page that automatic backup is on: every backup it makes from now on is encrypted.</string>
     <string name="encryption_done">Done</string>
     <string name="encryption_result_off">New backups won't be encrypted.</string>
     <string name="encryption_result_checked">Yes, that opens your backups.</string>

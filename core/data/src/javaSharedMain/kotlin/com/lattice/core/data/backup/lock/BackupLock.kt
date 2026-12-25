@@ -25,8 +25,7 @@ class BackupKey internal constructor(internal val identity: MlKem768X25519Identi
 
 /** What trying a password or a recovery code gave. */
 sealed interface Unlocking {
-    /** [byPassword] is false when it was the recovery code. */
-    class Opened(val key: BackupKey, val byPassword: Boolean) : Unlocking
+    class Opened(val key: BackupKey) : Unlocking
 
     /** Neither copy opens with it. */
     data object Wrong : Unlocking
@@ -69,10 +68,14 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
      * Tries [secret] as the recovery code if it can be one (any case, dashes or not, O for 0, I or L
      * for 1), then as the password. Throws [BackupFormatException] if the copies themselves are damaged.
      */
-    fun open(password: ByteArray, recoveryCode: ByteArray, secret: String): Unlocking = try {
-        val byCode = recoveryCodeOf(secret)?.let { unlock(recoveryCode, it) }
-        val key = byCode ?: unlock(password, normalized(secret))
-        key?.let { Unlocking.Opened(it, byPassword = byCode == null) } ?: Unlocking.Wrong
+    fun open(password: ByteArray, recoveryCode: ByteArray, secret: String): Unlocking =
+        opening { recoveryCodeOf(secret)?.let { unlock(recoveryCode, it) } ?: unlock(password, normalized(secret)) }
+
+    /** Tries [secret] as the password only, exactly as it was typed. */
+    fun openPassword(password: ByteArray, secret: String): Unlocking = opening { unlock(password, normalized(secret)) }
+
+    private fun opening(unlock: () -> BackupKey?): Unlocking = try {
+        unlock()?.let { Unlocking.Opened(it) } ?: Unlocking.Wrong
     } catch (_: OutOfMemoryError) {
         Unlocking.NotEnoughMemory
     }

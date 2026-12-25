@@ -384,6 +384,8 @@ class DataContentTest {
         assertEquals(listOf("seen"), calls)
         set(DataUiState(encryption = on, turnedOn = EncryptionResult.TURNED_ON_NO_FOLDER))
         onNodeWithText("Automatic backup is off: choose a folder", substring = true).assertExists()
+        set(DataUiState(encryption = on, turnedOn = EncryptionResult.TURNED_ON_BACKUP_LATER))
+        onNodeWithText("Lattice couldn't start an encrypted backup right away.", substring = true).assertExists()
     }
 
     @Test fun aRestoreThatTurnedEncryptionOnSaysSo() = runComposeUiTest {
