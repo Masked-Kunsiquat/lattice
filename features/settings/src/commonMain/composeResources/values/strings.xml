@@ -267,6 +267,11 @@
         <item quantity="other">This backup has no photos: your %1$d photos will be removed.</item>
     </plurals>
     <string name="data_photos_removed_unknown">This backup has no photos: your photos will be removed.</string>
+    <plurals name="data_people_photos_removed">
+        <item quantity="one">This backup has no photos of people: %1$d will be removed.</item>
+        <item quantity="other">This backup has no photos of people: %1$d will be removed.</item>
+    </plurals>
+    <string name="data_people_photos_removed_unknown">This backup has no photos of people: any you have will be removed.</string>
     <!-- Backup refusals: BackupProblem, BackupPart (#110) -->
     <string name="backup_not_text">This file isn't text, so it can't be a Lattice export.</string>
     <string name="backup_not_json">This file isn't valid JSON, so it can't be a Lattice export.</string>

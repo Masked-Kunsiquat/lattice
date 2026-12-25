@@ -6,6 +6,7 @@ import com.lattice.core.data.reminders.DateMath
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -65,7 +66,8 @@ object BackupCodec {
     /**
      * Parses an export's `backup.json`. Throws [BackupFormatException], and nothing else, when the
      * bytes are not UTF-8 JSON, `app` is not `"lattice"`, `formatVersion` is not
-     * [BACKUP_FORMAT_VERSION] (a higher one asks for an update), a field is missing, unknown or of
+     * [BACKUP_FORMAT_VERSION] or 1 (a higher one asks for an update; 1 is read as having no
+     * people's photos), a field is missing, unknown or of
      * the wrong type, or a row is invalid (non-positive or duplicate id, a reference to a row that
      * is not in the file, a bad date, a mood outside `[-1, 1]`, a check-in without a valence).
      */
@@ -90,9 +92,10 @@ object BackupCodec {
         if (version > BACKUP_FORMAT_VERSION) {
             throw BackupFormatException(BackupProblem.NEWER_VERSION, version = version)
         }
-        if (version != BACKUP_FORMAT_VERSION) throw BackupFormatException(BackupProblem.NO_VERSION)
+        if (version != BACKUP_FORMAT_VERSION && version != 1) throw BackupFormatException(BackupProblem.NO_VERSION)
+        val current = if (version == 1) upgradedFromOne(obj) else obj
         val doc = try {
-            json.decodeFromJsonElement(BackupDocument.serializer(), obj)
+            json.decodeFromJsonElement(BackupDocument.serializer(), current)
         } catch (e: SerializationException) {
             throw BackupFormatException(BackupProblem.DAMAGED, e.message?.lineSequence()?.first(), cause = e)
         } catch (e: IllegalArgumentException) {
@@ -101,6 +104,15 @@ object BackupCodec {
         val normalised = doc.withTokenNamesNormalised()
         validate(normalised)
         return normalised
+    }
+
+    /**
+     * A format 1 file read as format 2: no people's photos, and the version to match, so every
+     * other check runs on it as it always did. A file that has the field was never in format 1.
+     */
+    private fun upgradedFromOne(obj: JsonObject): JsonObject {
+        if ("personPhotos" in obj) throw BackupFormatException(BackupProblem.DAMAGED, "a version 1 file has people's photos")
+        return JsonObject(obj + mapOf("formatVersion" to JsonPrimitive(BACKUP_FORMAT_VERSION), "personPhotos" to JsonArray(emptyList())))
     }
 
     /**
@@ -171,6 +183,7 @@ object BackupCodec {
 
         validatePeopleMemory(doc, entryIds, personIds)
         validatePhotos(doc, entryIds)
+        validatePersonPhotos(doc, personIds)
     }
 
     private fun validatePhotos(doc: BackupDocument, entryIds: Set<Long>) {
@@ -181,6 +194,18 @@ object BackupCodec {
             if (!PHOTO_FILE_NAME.matches(r.fileName)) damaged("photo ${r.id} has an invalid file name")
             if (r.position < 0) damaged("photo ${r.id} has a negative position")
             if (r.width <= 0 || r.height <= 0) damaged("photo ${r.id} has an invalid size")
+        }
+    }
+
+    private fun validatePersonPhotos(doc: BackupDocument, personIds: Set<Long>) {
+        if (doc.personPhotos.map { it.personId }.toSet().size != doc.personPhotos.size) damaged("a person has two photos")
+        // One file belongs to one row, across both lists: a shared name could be deleted with the other row.
+        val names = doc.photos.map { it.fileName } + doc.personPhotos.map { it.fileName }
+        if (names.toSet().size != names.size) damaged("a photo file name is repeated")
+        for (r in doc.personPhotos) {
+            if (r.personId !in personIds) damaged("a person photo points at a missing person")
+            if (!PHOTO_FILE_NAME.matches(r.fileName)) damaged("a person photo has an invalid file name")
+            if (r.width <= 0 || r.height <= 0) damaged("a person photo has an invalid size")
         }
     }
 

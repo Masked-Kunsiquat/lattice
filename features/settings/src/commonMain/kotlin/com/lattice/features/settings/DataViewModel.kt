@@ -8,6 +8,7 @@ import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.findCause
@@ -34,6 +35,8 @@ import com.lattice.features.settings.resources.data_folder_lost
 import com.lattice.features.settings.resources.data_import_failed
 import com.lattice.features.settings.resources.data_people_count
 import com.lattice.features.settings.resources.data_photo_recovery_pending
+import com.lattice.features.settings.resources.data_people_photos_removed
+import com.lattice.features.settings.resources.data_people_photos_removed_unknown
 import com.lattice.features.settings.resources.data_photos_left_out
 import com.lattice.features.settings.resources.data_photos_removed
 import com.lattice.features.settings.resources.data_photos_removed_unknown
@@ -69,6 +72,9 @@ import kotlinx.coroutines.launch
  * The counts an import confirmation shows: what the file holds, which replaces everything.
  * [photosRemoved] is how many photos the import deletes because the file brings none;
  * [photoCountUnknown] is set when the file has no photos and the current count could not be read.
+ * [peoplePhotosRemoved] is how many people's photos the import deletes because the file has photos
+ * but none of people (every version 1 file); [peoplePhotosCountUnknown] is set when that count
+ * could not be read.
  */
 data class ImportPreview(
     val entries: Int,
@@ -76,6 +82,8 @@ data class ImportPreview(
     val trackers: Int,
     val photosRemoved: Int = 0,
     val photoCountUnknown: Boolean = false,
+    val peoplePhotosRemoved: Int = 0,
+    val peoplePhotosCountUnknown: Boolean = false,
 ) {
     val question: UiText
         get() = uiText(
@@ -85,12 +93,19 @@ data class ImportPreview(
             uiPlural(Res.plurals.data_trackers_count, trackers, trackers),
         )
 
-    /** Shown when the file has no photos and some exist now; null otherwise. */
+    /**
+     * Shown when the file has no photos and some exist now, or when it has photos but none of
+     * people and people have some now; null otherwise. The two cases never hold together.
+     */
     val photoWarning: UiText?
         get() = if (photosRemoved > 0) {
             uiPlural(Res.plurals.data_photos_removed, photosRemoved, photosRemoved)
         } else if (photoCountUnknown) {
             uiText(Res.string.data_photos_removed_unknown)
+        } else if (peoplePhotosRemoved > 0) {
+            uiPlural(Res.plurals.data_people_photos_removed, peoplePhotosRemoved, peoplePhotosRemoved)
+        } else if (peoplePhotosCountUnknown) {
+            uiText(Res.string.data_people_photos_removed_unknown)
         } else {
             null
         }
@@ -195,6 +210,7 @@ data class AutoBackupStatus(val kind: StatusKind?, val text: UiText)
 class DataViewModel(
     private val transfer: BackupTransfer,
     private val journal: JournalRepository,
+    private val personPhotos: PersonPhotoRepository,
     private val clock: AppClock,
     private val autoBackupSettings: AutoBackupSettings,
     private val photoRecovery: PhotoRecoveryStatus,
@@ -408,6 +424,8 @@ class DataViewModel(
                     pending = prepared
                     var removed = 0
                     var unknown = false
+                    var peopleRemoved = 0
+                    var peopleUnknown = false
                     if (prepared.photoCount == 0) {
                         val count = try {
                             journal.photoCount()
@@ -420,12 +438,25 @@ class DataViewModel(
                             is DataResult.Success -> removed = count.data
                             else -> unknown = true
                         }
+                    } else if (prepared.document.personPhotos.isEmpty()) {
+                        // Photos, but none of people's: what people have now would go unsaid.
+                        val count = try {
+                            personPhotos.count()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            DataResult.Error(e)
+                        }
+                        when (count) {
+                            is DataResult.Success -> peopleRemoved = count.data
+                            else -> peopleUnknown = true
+                        }
                     }
                     val doc = prepared.document
                     _state.update {
                         it.copy(
                             working = null,
-                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed, unknown),
+                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed, unknown, peopleRemoved, peopleUnknown),
                         )
                     }
                 }

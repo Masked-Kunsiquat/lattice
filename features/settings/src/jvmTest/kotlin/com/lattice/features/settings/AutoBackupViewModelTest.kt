@@ -16,6 +16,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.testing.FakeBackupTransfer
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import kotlin.test.assertEquals
@@ -37,7 +38,13 @@ class AutoBackupViewModelTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
         settings = FakeAutoBackupSettings()
-        vm = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings, PhotoRecoveryStatus { false })
+        vm = dataViewModel(clock, settings)
+    }
+
+    private fun dataViewModel(at: AppClock, settings: AutoBackupSettings): DataViewModel {
+        val store = InMemoryPhotoStore()
+        val journal = JournalRepository(db, at, store)
+        return DataViewModel(FakeBackupTransfer(), journal, PersonPhotoRepository(db, journal, store), at, settings, PhotoRecoveryStatus { false })
     }
 
     @AfterTest fun tearDown() {
@@ -108,7 +115,7 @@ class AutoBackupViewModelTest {
 
     @Test fun aReadFailureShowsAnErrorAndRetryReadsAgain() {
         settings.failReads = true
-        val flaky = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, settings, PhotoRecoveryStatus { false })
+        val flaky = dataViewModel(clock, settings)
         assertTrue(flaky.autoBackup.value.loadError)
         settings.failReads = false
         flaky.retryAutoBackupLoad()
@@ -146,7 +153,7 @@ class AutoBackupViewModelTest {
 
     @Test fun resumingAfterDaysShowsTheStoppedMessage() {
         val moving = MovableClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
-        val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, moving, InMemoryPhotoStore()), moving, settings, PhotoRecoveryStatus { false })
+        val model = dataViewModel(moving, settings)
         settings.simulateFolder("content://tree/backups", Instant.parse("2026-12-04T03:30:00Z"))
         assertNull(model.autoBackup.value.stoppedMessage.english())
         moving.instant = Instant.parse("2026-12-09T03:30:00Z")
@@ -156,7 +163,7 @@ class AutoBackupViewModelTest {
     }
     private fun statusFor(setup: FakeAutoBackupSettings.() -> Unit): Pair<StatusKind?, String?>? {
         val stored = FakeAutoBackupSettings().apply(setup)
-        val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, clock, InMemoryPhotoStore()), clock, stored, PhotoRecoveryStatus { false })
+        val model = dataViewModel(clock, stored)
         return model.autoBackup.value.status?.let { it.kind to it.text.english() }.also { model.viewModelScope.cancel() }
     }
 
@@ -179,7 +186,7 @@ class AutoBackupViewModelTest {
                 simulateBackup(last)
                 simulateFailure(last + 1.hours)
             }
-            val model = DataViewModel(FakeBackupTransfer(), JournalRepository(db, ticking, InMemoryPhotoStore()), ticking, stored, PhotoRecoveryStatus { false })
+            val model = dataViewModel(ticking, stored)
             val state = model.autoBackup.value
             model.viewModelScope.cancel()
             assertTrue(state.stoppedMessage != null || state.recentFailure != null, "shift $shift: neither stopped nor a recent failure")

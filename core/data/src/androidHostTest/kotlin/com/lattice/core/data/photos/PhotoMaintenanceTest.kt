@@ -56,6 +56,23 @@ class PhotoMaintenanceTest {
         assertTrue(b.exists())
     }
 
+    @Test fun theSweepKeepsPeoplesPhotos() = runTest {
+        // The lookup is BackupRows.photoFileNames, which holds the people's photos too (BackupRepositoryTest
+        // checks that against the database). A file older than the grace period that only a person's row
+        // names must survive both the start-up sweep and the swap's own check.
+        val person = "00000000-0000-0000-0000-0000000000cc"
+        names = { setOf(kept, person) }
+        val mine = photo(person)
+        val thumb = File(photos, "$person.thumb").apply {
+            writeBytes(byteArrayOf(2))
+            setLastModified(clock.now().toEpochMilliseconds() - 48L * 3600 * 1000)
+        }
+        val stray = photo(orphan)
+        maintenance().run()
+        assertTrue(mine.exists() && thumb.exists(), "a person's photo was swept")
+        assertFalse(stray.exists())
+    }
+
     @Test fun awaitReadyWaitsForRun() = runTest {
         val m = maintenance()
         gate = CompletableDeferred()

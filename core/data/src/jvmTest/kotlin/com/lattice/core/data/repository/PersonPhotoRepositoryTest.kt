@@ -108,6 +108,14 @@ class PersonPhotoRepositoryTest {
         assertEquals(name, nameOf(id))
     }
 
+    @Test fun aPersonsFileCountsAsInUse() = runTest {
+        val id = person()
+        ok(photos.set(id, jpeg, crop))
+        val name = nameOf(id)!!
+        // The one list the sweep, import recovery and the clean-up all ask.
+        assertEquals(setOf(name), com.lattice.core.data.backup.BackupRepository(f.db, clock).photoFileNames())
+    }
+
     @Test fun aRefusedPhotoChangesNothing() = runTest {
         val id = person()
         ok(photos.set(id, jpeg, crop))

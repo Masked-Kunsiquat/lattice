@@ -51,6 +51,20 @@ class ImportAppliedTest {
     }
 
     @Test
+    fun peoplesPhotosAreCompared() = runTest {
+        val doc = docWithoutBuiltIns().copy(
+            people = listOf(PersonRow(1, "Sam", 5, false)),
+            personHandles = listOf(PersonHandleRow("sam", 1, true)),
+            personPhotos = listOf(PersonPhotoRow(1, "11111111-2222-3333-4444-555555555555", 1024, 1024)),
+        )
+        ok(backup.replaceAll(doc))
+        assertTrue(importApplied(backup.snapshot(), doc))
+        // The same rows without the photo: the transaction did not commit what the file holds.
+        assertFalse(importApplied(backup.snapshot().copy(personPhotos = emptyList()), doc))
+        assertFalse(importApplied(backup.snapshot(), doc.copy(personPhotos = emptyList())))
+    }
+
+    @Test
     fun rolledBackRowsDoNotCountAsApplied() = runTest {
         val doc = docWithoutBuiltIns()
         // Nothing was replaced: the seeded journal is still there.

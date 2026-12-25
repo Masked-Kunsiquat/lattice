@@ -7,6 +7,7 @@ import com.lattice.core.data.repository.RepoFixture
 import com.lattice.core.data.repository.ok
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.util.DataResult
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -184,6 +185,25 @@ class BackupRepositoryTest {
         }
     }
 
+    @Test fun peoplesPhotosRoundTrip() = runTest {
+        val doc = docWith(photo(1)).copy(
+            people = listOf(PersonRow(1, "Sam", 5, false), PersonRow(2, "Alex", 6, false)),
+            personHandles = listOf(PersonHandleRow("alex", 2, true), PersonHandleRow("sam", 1, true)),
+            personPhotos = listOf(PersonPhotoRow(1, nameB, 1024, 1024)),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(doc))
+        assertEquals(doc, decoded)
+        ok(backup.replaceAll(decoded))
+        assertEquals(doc.undated(), backup.snapshot().undated())
+        assertEquals(listOf(nameB), f.db.photoDao().personPhotos().first().map { it.fileName })
+        // Both lists are "in use"; the one count and the one name list see both.
+        assertEquals(setOf(nameA, nameB), backup.photoFileNames())
+        assertEquals(2, f.db.photoDao().count())
+        // Importing a file without people's photos removes them.
+        ok(backup.replaceAll(docWith(photo(1)).copy(people = emptyList(), personHandles = emptyList(), personPhotos = emptyList())))
+        assertEquals(0, f.db.photoDao().personPhotoCount())
+    }
+
     @Test fun replaceAllReplacesPhotos() = runTest {
         ok(backup.replaceAll(docWith(photo(1))))
         assertEquals(listOf(nameA), f.db.photoDao().all().map { it.fileName })
@@ -206,7 +226,7 @@ class BackupRepositoryTest {
         /** The people-memory lists and photos: each is required. */
         val NEW_KEYS = listOf(
             "detailCategories", "details", "dates", "gifts", "relationshipLabels", "personLabels", "personLinks", "stayInTouch",
-            "photos",
+            "photos", "personPhotos",
         )
     }
 }

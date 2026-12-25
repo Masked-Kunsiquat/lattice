@@ -39,6 +39,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             personLinks = dao.personLinks().map { it.toRow() },
             stayInTouch = dao.stayInTouch().map { it.toRow() },
             photos = dao.photos().map { it.toRow() },
+            personPhotos = dao.personPhotos().map { it.toRow() },
         )
     }
 
@@ -57,6 +58,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
     override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> = dataCall {
         db.writeTransaction {
             dao.deletePhotos()
+            dao.deletePersonPhotos()
             dao.deleteSnoozes() // keyed by ids that are about to be replaced; not exported
             dao.deleteStayInTouch()
             dao.deletePersonLinks()
@@ -81,6 +83,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.insertTrackers(doc.trackers.map { it.toEntity() })
             dao.insertTrackerEvents(doc.trackerEvents.map { it.toEntity() })
             dao.insertPeople(doc.people.map { it.toEntity() })
+            dao.insertPersonPhotos(doc.personPhotos.map { it.toEntity() })
             dao.insertPersonHandles(doc.personHandles.map { it.toEntity() })
             dao.insertContacts(doc.contacts.map { it.toEntity() })
             dao.insertMentions(doc.mentions.map { it.toEntity() })
@@ -97,7 +100,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
         }
     }
 
-    /** Every `entry_photos` file name: the rows' side of the import swap's recovery check. */
+    /** Every photo file name any row holds, entries' and people's: the rows' side of the import swap's recovery check. */
     override suspend fun photoFileNames(): Set<String> = db.photoDao().allFileNames().toSet()
 
     /** A file may lack a built-in (one edited by hand): put it back after the others. */

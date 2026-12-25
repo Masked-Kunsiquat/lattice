@@ -419,6 +419,7 @@ class PhotoKeyStoreTest {
             personLinks = emptyList(),
             stayInTouch = emptyList(),
             photos = photos,
+            personPhotos = emptyList(),
         )
     }
 }

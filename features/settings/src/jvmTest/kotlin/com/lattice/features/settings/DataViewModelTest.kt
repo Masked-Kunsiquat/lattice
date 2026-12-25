@@ -11,6 +11,7 @@ import com.lattice.core.data.backup.ExportReport
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.testing.FakeBackupTransfer
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
@@ -20,6 +21,7 @@ import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.time.FixedAppClock
 import androidx.room.execSQL
@@ -51,6 +53,8 @@ class DataViewModelTest {
     private val clock = FixedAppClock(Instant.parse("2026-12-05T03:30:00Z"), TimeZone.of("America/Chicago"))
     private lateinit var db: LatticeDatabase
     private lateinit var journal: JournalRepository
+    private lateinit var personPhotos: PersonPhotoRepository
+    private val photoStore = InMemoryPhotoStore()
     private lateinit var backup: BackupRepository
     private lateinit var transfer: FakeBackupTransfer
     private lateinit var vm: DataViewModel
@@ -58,10 +62,11 @@ class DataViewModelTest {
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
         db = inMemoryLatticeDatabase()
-        journal = JournalRepository(db, clock, InMemoryPhotoStore())
+        journal = JournalRepository(db, clock, photoStore)
+        personPhotos = PersonPhotoRepository(db, journal, photoStore)
         backup = BackupRepository(db, clock)
         transfer = FakeBackupTransfer()
-        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
+        vm = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
             journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))
@@ -85,7 +90,7 @@ class DataViewModelTest {
     private fun nullSink() = BackupSink { _, _, _ -> }
 
     @Test fun unfinishedPhotoRecoveryIsShown() {
-        val pending = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { true })
+        val pending = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { true })
         assertEquals(
             "Some photos are still being restored. Restart Lattice to try again.",
             await { pending.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage.english(),
@@ -95,7 +100,7 @@ class DataViewModelTest {
 
     @Test fun photoRecoveryIsAskedAgainOnRefresh() {
         var pending = false
-        val model = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
+        val model = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
         assertNull(model.state.value.photoRecoveryMessage.english())
         pending = true
         model.refreshPhotoRecovery()
@@ -229,7 +234,7 @@ class DataViewModelTest {
 
     @Test fun anImportWhosePhotosAreStillBeingRestoredSaysSo() {
         var pending = false
-        val model = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
+        val model = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { pending })
         transfer.prepareResult = DataResult.Success(prepared())
         model.importFrom { block -> block(BackupSource { -1 }) }
         await { model.state.first { it.pendingImport != null } }
@@ -258,7 +263,7 @@ class DataViewModelTest {
         val p = prepared(photos = 0)
         // The count query fails: its table is gone.
         await { db.useWriterConnection { c -> c.execSQL("DROP TABLE entry_photos") } }
-        vm = DataViewModel(transfer, journal, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
+        vm = DataViewModel(transfer, journal, personPhotos, clock, FakeAutoBackupSettings(), PhotoRecoveryStatus { false })
         transfer.prepareResult = DataResult.Success(p)
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
@@ -286,6 +291,59 @@ class DataViewModelTest {
         transfer.prepareResult = DataResult.Success(prepared(photos = 0))
         pick()
         assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning.english())
+    }
+
+    /** Gives Sam (the one person the fixture creates) a photo, so people have one now. */
+    private fun samGetsAPhoto() {
+        await { personPhotos.set(1, byteArrayOf(1), SquareCrop(0f, 0f, 1f)) }
+    }
+
+    private fun withoutPeoplesPhotos(photos: Int) =
+        PreparedImport(await { backup.snapshot() }.copy(personPhotos = emptyList()), photos, "photos-import-1")
+
+    @Test fun aBackupWithoutPeoplesPhotosSaysSo() {
+        await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10)))) }
+        samGetsAPhoto()
+        transfer.prepareResult = DataResult.Success(withoutPeoplesPhotos(photos = 1))
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        assertEquals("This backup has no photos of people: 1 will be removed.", preview.photoWarning.english())
+        assertEquals(1, preview.peoplePhotosRemoved)
+    }
+
+    @Test fun aBackupWithPeoplesPhotosDoesNot() {
+        samGetsAPhoto()
+        // The snapshot now holds Sam's photo, as a version 2 file does.
+        transfer.prepareResult = DataResult.Success(prepared(photos = 1))
+        pick()
+        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning.english())
+    }
+
+    @Test fun aBackupWithoutPeoplesPhotosIsFineWhenNoneExist() {
+        await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10)))) }
+        transfer.prepareResult = DataResult.Success(withoutPeoplesPhotos(photos = 1))
+        pick()
+        assertNull(await { vm.state.first { it.pendingImport != null } }.pendingImport!!.photoWarning.english())
+    }
+
+    @Test fun anUnreadablePeoplePhotoCountStillWarns() {
+        val file = withoutPeoplesPhotos(photos = 1) // read before the table goes
+        await { db.useWriterConnection { c -> c.execSQL("DROP TABLE person_photos") } }
+        transfer.prepareResult = DataResult.Success(file)
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        assertEquals("This backup has no photos of people: any you have will be removed.", preview.photoWarning.english())
+    }
+
+    @Test fun aBackupWithNoPhotosAtAllCountsPeoplesToo() {
+        samGetsAPhoto()
+        await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10)))) }
+        transfer.prepareResult = DataResult.Success(withoutPeoplesPhotos(photos = 0))
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        // One warning, and its count covers both kinds.
+        assertEquals("This backup has no photos: your 2 photos will be removed.", preview.photoWarning.english())
+        assertEquals(0, preview.peoplePhotosRemoved)
     }
 
     @Test fun cancelDiscardsTheStaging() {
