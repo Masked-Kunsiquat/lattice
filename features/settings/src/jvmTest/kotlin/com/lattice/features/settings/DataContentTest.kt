@@ -248,7 +248,7 @@ class DataContentTest {
     }
 
     @Test fun theReplaceConfirmShowsTheCountsAndWarnings() = runComposeUiTest {
-        show(DataUiState(pendingImport = ImportPreview(entries = 3, people = 1, trackers = 12, photosRemoved = 2)))
+        show(DataUiState(pendingImport = ImportPreview(entries = 3, people = 1, trackers = 12, photoLoss = PhotoLoss.ALL, photosRemoved = 2)))
         onNodeWithText("Replace everything?").assertExists()
         onNodeWithText("Replace everything with: 3 entries, 1 person, 12 trackers?", substring = true).assertExists()
         onNodeWithText("Everything in Lattice now is deleted and cannot be recovered.", substring = true).assertExists()

@@ -210,6 +210,9 @@ class JournalRepository(
     /** How many photo rows exist, entries' and people's. */
     suspend fun photoCount(): DataResult<Int> = dataCall { photoDao.count() }
 
+    /** How many photos entries hold, people's left out. */
+    suspend fun entryPhotoCount(): DataResult<Int> = dataCall { photoDao.entryPhotoCount() }
+
     /**
      * Replaces [entryId]'s photo rows with [refs] in order and returns the file names that are no
      * longer referenced by it. Null [refs] keeps the current rows (a text-only edit) and returns

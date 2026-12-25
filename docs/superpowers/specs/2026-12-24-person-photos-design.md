@@ -74,6 +74,7 @@ One query already answers "which photo files are in use?" (`PhotoDao.allFileName
 - The checks entry photos get apply here too: valid names, no name used twice (across both lists), every listed image present.
 - "N photos couldn't be included" and "your N photos will be removed" count people's photos too.
 - **A backup with entry photos but none of people** (every version 1 file) gets its own warning before "Replace everything?" when people have photos now: "This backup has no photos of people: N will be removed." Today's warning shows only when a file has no photos at all, so this loss would have gone unsaid (found while planning, 2026-12-24).
+- **The reverse too** (found in review, 2026-12-24): a file with people's photos but none from entries, when entries have some now: "This backup has no photos from entries: N will be removed."
 
 ### Showing it (core/ui)
 

@@ -30,6 +30,9 @@ interface PhotoDao {
     @Query("SELECT (SELECT COUNT(*) FROM entry_photos) + (SELECT COUNT(*) FROM person_photos)")
     suspend fun count(): Int
 
+    @Query("SELECT COUNT(*) FROM entry_photos")
+    suspend fun entryPhotoCount(): Int
+
     @Query("SELECT COUNT(*) FROM person_photos")
     suspend fun personPhotoCount(): Int
 

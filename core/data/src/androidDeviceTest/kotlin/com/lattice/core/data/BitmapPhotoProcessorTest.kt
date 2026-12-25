@@ -15,6 +15,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -304,12 +305,15 @@ class BitmapPhotoProcessorTest {
             it.setAttribute(ExifInterface.TAG_MAKE, "Invented")
             it.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
         }
+        // A JPEG's metadata block starts with "Exif"; ExifInterface reports defaults even without one.
+        fun hasExif(bytes: ByteArray) = "Exif" in String(bytes, Charsets.ISO_8859_1)
+        assertTrue(hasExif(source))
         val result = assertNotNull(processor.processSquare(source, SquareCrop(0f, 0f, 1f)))
         for (bytes in listOf(result.full, result.thumb)) {
+            assertFalse(hasExif(bytes))
             val exif = ExifInterface(ByteArrayInputStream(bytes))
             assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
             assertNull(exif.getAttribute(ExifInterface.TAG_MAKE))
-            assertNull(exif.getAttribute(ExifInterface.TAG_ORIENTATION))
         }
     }
 

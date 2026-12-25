@@ -308,7 +308,7 @@ class DataViewModelTest {
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
         assertEquals("This backup has no photos of people: 1 will be removed.", preview.photoWarning.english())
-        assertEquals(1, preview.peoplePhotosRemoved)
+        assertEquals(PhotoLoss.PEOPLE to 1, preview.photoLoss to preview.photosRemoved)
     }
 
     @Test fun aBackupWithPeoplesPhotosDoesNot() {
@@ -343,7 +343,29 @@ class DataViewModelTest {
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
         // One warning, and its count covers both kinds.
         assertEquals("This backup has no photos: your 2 photos will be removed.", preview.photoWarning.english())
-        assertEquals(0, preview.peoplePhotosRemoved)
+        assertEquals(PhotoLoss.ALL, preview.photoLoss)
+    }
+
+    /** The other way round: a file with people's photos only would remove every entry's photo. */
+    @Test fun aBackupWithoutEntriesPhotosSaysSo() {
+        samGetsAPhoto()
+        val file = PreparedImport(await { backup.snapshot() }, 1, "photos-import-1")
+        await { journal.saveEntry(null, EntryDraft("pic", null, clock.now(), listOf(PhotoRef("a", 10, 10), PhotoRef("b", 10, 10)))) }
+        transfer.prepareResult = DataResult.Success(file)
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        // The entries' two, not Sam's.
+        assertEquals("This backup has no photos from entries: 2 will be removed.", preview.photoWarning.english())
+    }
+
+    @Test fun anUnreadableEntryPhotoCountStillWarns() {
+        samGetsAPhoto()
+        val file = PreparedImport(await { backup.snapshot() }, 1, "photos-import-1")
+        await { db.useWriterConnection { c -> c.execSQL("DROP TABLE entry_photos") } }
+        transfer.prepareResult = DataResult.Success(file)
+        pick()
+        val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
+        assertEquals("This backup has no photos from entries: any you have will be removed.", preview.photoWarning.english())
     }
 
     @Test fun cancelDiscardsTheStaging() {
