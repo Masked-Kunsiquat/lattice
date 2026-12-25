@@ -7,6 +7,7 @@ import android.graphics.Color
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.core.app.ApplicationProvider
 import com.lattice.core.data.photos.BitmapPhotoProcessor
+import com.lattice.core.data.photos.SquareCrop
 import org.junit.After
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -206,5 +207,135 @@ class BitmapPhotoProcessorTest {
         val pixel = decoded.getPixel(50, 50)
         decoded.recycle()
         assertTrue(Color.red(pixel) > 240 && Color.green(pixel) > 240 && Color.blue(pixel) > 240)
+    }
+
+    // --- Square crops (#128) ---
+
+    private val quadrantColors = intArrayOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW) // TL, TR, BL, BR
+
+    private fun quadrantOf(x: Int, y: Int, width: Int, height: Int): Int =
+        (if (y < height / 2) 0 else 2) + (if (x < width / 2) 0 else 1)
+
+    /**
+     * A JPEG whose upright view is [uprightWidth] x [uprightHeight] with four coloured quadrants,
+     * stored the way a camera would for EXIF [orientation] (1 to 8): raw pixels are placed by the
+     * EXIF specification's table, not by the app's own matrices.
+     */
+    private fun quadrantJpeg(uprightWidth: Int, uprightHeight: Int, orientation: Int): ByteArray {
+        val turned = orientation in 5..8
+        val rawWidth = if (turned) uprightHeight else uprightWidth
+        val rawHeight = if (turned) uprightWidth else uprightHeight
+        val raw = Bitmap.createBitmap(rawWidth, rawHeight, Bitmap.Config.ARGB_8888)
+        for (ry in 0 until rawHeight) for (rx in 0 until rawWidth) {
+            val (ux, uy) = when (orientation) {
+                1 -> rx to ry
+                2 -> (rawWidth - 1 - rx) to ry
+                3 -> (rawWidth - 1 - rx) to (rawHeight - 1 - ry)
+                4 -> rx to (rawHeight - 1 - ry)
+                5 -> ry to rx
+                6 -> (rawHeight - 1 - ry) to rx
+                7 -> (rawHeight - 1 - ry) to (rawWidth - 1 - rx)
+                else -> ry to (rawWidth - 1 - rx)
+            }
+            raw.setPixel(rx, ry, quadrantColors[quadrantOf(ux, uy, uprightWidth, uprightHeight)])
+        }
+        val out = ByteArrayOutputStream()
+        raw.compress(Bitmap.CompressFormat.JPEG, 100, out)
+        raw.recycle()
+        return withExif(out.toByteArray()) { it.setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString()) }
+    }
+
+    private fun near(expected: Int, actual: Int): Boolean =
+        kotlin.math.abs(Color.red(expected) - Color.red(actual)) < 48 &&
+            kotlin.math.abs(Color.green(expected) - Color.green(actual)) < 48 &&
+            kotlin.math.abs(Color.blue(expected) - Color.blue(actual)) < 48
+
+    @Test
+    fun theCropMatchesInEveryOrientation() {
+        for (orientation in 1..8) {
+            val source = quadrantJpeg(400, 300, orientation)
+            // The upright top-left quarter: a 150 px square at the corner, inside the red quadrant.
+            val result = assertNotNull(processor.processSquare(source, SquareCrop(0f, 0f, 0.5f)), "orientation $orientation")
+            val decoded = assertNotNull(BitmapFactory.decodeByteArray(result.full, 0, result.full.size))
+            for ((x, y) in listOf(0.2f to 0.2f, 0.5f to 0.5f, 0.8f to 0.8f)) {
+                val pixel = decoded.getPixel((decoded.width * x).toInt(), (decoded.height * y).toInt())
+                assertTrue(near(Color.RED, pixel), "orientation $orientation: ${Integer.toHexString(pixel)} is not red")
+            }
+            decoded.recycle()
+            // The bottom-right of the upright photo is the yellow one: the crop's fractions follow it.
+            val corner = assertNotNull(processor.processSquare(source, SquareCrop(0.25f, 0.5f, 0.5f)), "orientation $orientation")
+            val cornerImage = assertNotNull(BitmapFactory.decodeByteArray(corner.full, 0, corner.full.size))
+            // Upright x 100..250, y 150..300: its left part is blue (x < 200), its right part yellow.
+            assertTrue(near(Color.BLUE, cornerImage.getPixel(cornerImage.width / 5, cornerImage.height / 2)), "orientation $orientation blue")
+            assertTrue(near(Color.YELLOW, cornerImage.getPixel(cornerImage.width * 4 / 5, cornerImage.height / 2)), "orientation $orientation yellow")
+            cornerImage.recycle()
+        }
+    }
+
+    @Test
+    fun aCropIsSquareAndAtMost1024() {
+        val result = assertNotNull(processor.processSquare(jpeg(3000, 2000), SquareCrop(0.1f, 0f, 1f)))
+        assertEquals(result.width, result.height)
+        assertEquals(1024, result.width)
+        assertEquals(size(result.full), result.width to result.height)
+        assertEquals(256, size(result.thumb).first)
+    }
+
+    @Test
+    fun aSmallCropIsNotEnlarged() {
+        val result = assertNotNull(processor.processSquare(jpeg(600, 400), SquareCrop(0f, 0f, 0.5f)))
+        assertEquals(200, result.width)
+        assertEquals(200, result.height)
+    }
+
+    @Test
+    fun aCropOutsideThePhotoIsRefused() {
+        assertNull(processor.processSquare(jpeg(600, 400), SquareCrop(0.9f, 0f, 1f)))
+        assertNull(processor.processSquare(jpeg(600, 400), SquareCrop(0f, 0f, 0f)))
+        assertNull(processor.processSquare(jpeg(600, 400), SquareCrop(-0.1f, 0f, 0.5f)))
+        assertNull(processor.processSquare(byteArrayOf(1, 2, 3), SquareCrop(0f, 0f, 0.5f)))
+    }
+
+    @Test
+    fun aCropCarriesNoMetadata() {
+        val source = withExif(jpeg(800, 600)) {
+            it.setAttribute(ExifInterface.TAG_GPS_LATITUDE, "51/1,30/1,0/1")
+            it.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, "N")
+            it.setAttribute(ExifInterface.TAG_MAKE, "Invented")
+            it.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+        }
+        val result = assertNotNull(processor.processSquare(source, SquareCrop(0f, 0f, 1f)))
+        for (bytes in listOf(result.full, result.thumb)) {
+            val exif = ExifInterface(ByteArrayInputStream(bytes))
+            assertNull(exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE))
+            assertNull(exif.getAttribute(ExifInterface.TAG_MAKE))
+            assertNull(exif.getAttribute(ExifInterface.TAG_ORIENTATION))
+        }
+    }
+
+    @Test
+    fun thePreviewIsUpright() {
+        val source = quadrantJpeg(400, 300, ExifInterface.ORIENTATION_ROTATE_90)
+        val preview = assertNotNull(processor.preview(source))
+        assertEquals(400, preview.width)
+        assertEquals(300, preview.height)
+        assertEquals(400 to 300, size(preview.bytes))
+        val decoded = assertNotNull(BitmapFactory.decodeByteArray(preview.bytes, 0, preview.bytes.size))
+        assertTrue(near(Color.RED, decoded.getPixel(50, 50)))
+        assertTrue(near(Color.YELLOW, decoded.getPixel(350, 250)))
+        decoded.recycle()
+        assertNull(processor.preview(byteArrayOf(1, 2, 3)))
+    }
+
+    @Test
+    fun theSampleKeepsUnder24Megapixels() {
+        assertEquals(1, BitmapPhotoProcessor.sampleForMemory(4000, 3000))
+        assertEquals(2, BitmapPhotoProcessor.sampleForMemory(8000, 6000))
+        assertEquals(4, BitmapPhotoProcessor.sampleForMemory(16320, 12240))
+        // A crop asks for more detail but never past the memory limit.
+        assertEquals(2, BitmapPhotoProcessor.cropSample(4000, 3000, 3000f))
+        assertEquals(1, BitmapPhotoProcessor.cropSample(4000, 3000, 1500f))
+        assertEquals(4, BitmapPhotoProcessor.cropSample(16320, 12240, 1500f))
+        assertEquals(8, BitmapPhotoProcessor.cropSample(16320, 12240, 12240f))
     }
 }
