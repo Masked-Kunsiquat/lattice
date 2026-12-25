@@ -1,4 +1,4 @@
-package com.lattice.features.journal.photos
+package com.lattice.core.ui.photos
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,8 +44,15 @@ class PickedPhotoInbox {
  * screen even if the activity was recreated meanwhile (see [ReceivePickedPhotos]). Nothing is
  * delivered when the user picks nothing.
  */
-class PhotoPicker(private val launch: () -> Unit, val results: PickedPhotoInbox) {
+class PhotoPicker(
+    private val launch: () -> Unit,
+    private val launchOne: () -> Unit,
+    val results: PickedPhotoInbox,
+) {
     fun pick() = launch()
+
+    /** One photo only (a person's face): the same inbox, a picker that takes a single choice. */
+    fun pickOne() = launchOne()
 }
 
 /** Provided by `App(photoPicker = ...)`; null means the platform has no picker and the "+" is hidden. */
@@ -53,7 +60,7 @@ val LocalPhotoPicker = compositionLocalOf<PhotoPicker?> { null }
 
 /** While composed, this screen receives the photos [picker] returns (including ones held across a recreation). */
 @Composable
-internal fun ReceivePickedPhotos(picker: PhotoPicker?, onPicked: (PickedPhotos) -> Unit) {
+fun ReceivePickedPhotos(picker: PhotoPicker?, onPicked: (PickedPhotos) -> Unit) {
     if (picker == null) return
     val current by rememberUpdatedState(onPicked)
     DisposableEffect(picker) {

@@ -45,8 +45,8 @@ import com.lattice.features.journal.openPhotoViewer
 import com.lattice.features.journal.onEditorDeleted
 import com.lattice.features.journal.onEditorSaved
 import com.lattice.features.journal.openEditor
-import com.lattice.features.journal.photos.LocalPhotoPicker
-import com.lattice.features.journal.photos.PhotoPicker
+import com.lattice.core.ui.photos.LocalPhotoPicker
+import com.lattice.core.ui.photos.PhotoPicker
 import com.lattice.features.journal.timelineScreen
 import com.lattice.features.journal.navigateToCheckIn
 import com.lattice.features.people.LabelsAndCategoriesDestination
