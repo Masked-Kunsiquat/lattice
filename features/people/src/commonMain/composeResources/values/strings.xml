@@ -263,4 +263,17 @@
         <item quantity="one">See all %1$d in search</item>
         <item quantity="other">See all %1$d in search</item>
     </plurals>
+    <string name="photo_title">Photo of %1$s</string>
+    <string name="photo_save">Save</string>
+    <string name="photo_reading">Opening the photo</string>
+    <string name="photo_could_not_save">Could not save the photo.</string>
+    <string name="photo_could_not_remove">Could not remove the photo.</string>
+    <string name="photo_add">Add photo</string>
+    <string name="photo_view">View photo</string>
+    <string name="photo_replace">Replace photo</string>
+    <string name="photo_remove">Remove photo</string>
+    <string name="photo_options">Photo options</string>
+    <string name="photo_remove_title">Remove %1$s's photo?</string>
+    <string name="photo_remove_text">Their initials will show instead.</string>
+    <string name="photo_remove_confirm">Remove</string>
 </resources>
