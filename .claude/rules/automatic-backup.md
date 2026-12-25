@@ -1,0 +1,10 @@
+---
+paths:
+  - "app/**/backup/**"
+  - "features/settings/**/*Backup*"
+  - "features/settings/**/Data*.kt"
+---
+
+# Automatic backup
+
+`app/.../backup`: `BackupFolderStore` (implements `AutoBackupSettings` from features/settings; DataStore plus the persistable SAF permission), `BackupScheduler` (unique periodic work `lattice-auto-backup`, 24 h, battery not low, `UPDATE`) and `BackupWorker` (Koin `workerOf`, exports through `BackupTransfer`; `workManagerFactory()` in `LatticeApp`, `WorkManagerInitializer` removed in the manifest). It writes `lattice-backup-<AppClock.today()>.zip` via a `.tmp` name and rename (if the rename fails, however it does, the completed `.tmp` is copied into the final name; the export runs once, and a completed `.tmp`, whose name `BackupFolderStore` keeps as `finished_tmp`, is deleted only after a copy succeeded or once a newer one is complete (never the newest), while any other leftover `.tmp` goes at the start of a run: `BackupFolder.writeBackup`, tested against a folder in memory), then `filesToDelete` keeps the newest 7 by the date in the name, counting `.zip` and the `.json` files older versions wrote together, and ignores everything else. The photos the last run left out are recorded in `BackupFolderStore` and shown on the Data screen. It also records when the folder was chosen (`folderSetAt`) and when a run last gave up (`lastFailure`: after `MAX_ATTEMPTS`, a too-large backup or a lost folder); once a folder is set and nothing has succeeded for over 3 days (`backupStopped`, `STALE_BACKUP_AFTER`), the Data screen says "Automatic backups have stopped" (with the last failed try) and the Settings "Data" row reads "Backups stopped". A lost permission or folder clears the folder, cancels the work and flags it for the Data screen; a damaged settings file is replaced by the same "folder lost" state (`damagedAutoBackupSettings`). A periodic job cannot be forced early: in a debug build run `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true`.
