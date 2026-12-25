@@ -208,7 +208,7 @@ class DataViewModel(
             val message = try {
                 var leftOut = 0
                 write { sink ->
-                    when (val result = transfer.export(sink)) {
+                    when (val result = transfer.export(sink = sink)) {
                         is DataResult.Success -> leftOut = result.data.photosLeftOut
                         is DataResult.Error -> throw result.throwable
                         DataResult.Loading -> Unit

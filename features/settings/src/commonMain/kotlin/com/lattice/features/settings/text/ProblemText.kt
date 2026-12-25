@@ -17,17 +17,20 @@ import com.lattice.features.settings.resources.backup_damaged_zip
 import com.lattice.features.settings.resources.backup_image_too_large
 import com.lattice.features.settings.resources.backup_json_too_large
 import com.lattice.features.settings.resources.backup_key_failed
+import com.lattice.features.settings.resources.backup_locked
 import com.lattice.features.settings.resources.backup_missing_image
 import com.lattice.features.settings.resources.backup_newer_version
 import com.lattice.features.settings.resources.backup_no_json
 import com.lattice.features.settings.resources.backup_no_version
 import com.lattice.features.settings.resources.backup_not_a_zip
+import com.lattice.features.settings.resources.backup_not_enough_memory
 import com.lattice.features.settings.resources.backup_not_json
 import com.lattice.features.settings.resources.backup_not_lattice
 import com.lattice.features.settings.resources.backup_not_text
 import com.lattice.features.settings.resources.backup_swap_pending
 import com.lattice.features.settings.resources.backup_too_big
 import com.lattice.features.settings.resources.backup_unexpected_entry
+import com.lattice.features.settings.resources.backup_wrong_secret
 import com.lattice.features.settings.resources.backup_zip_too_large
 import com.lattice.features.settings.resources.data_photo_recovery_pending
 import com.lattice.features.settings.resources.daylio_problem_already_imported
@@ -48,6 +51,9 @@ internal fun BackupFormatException.text(): UiText = when (problem) {
     BackupProblem.TOO_BIG -> uiText(Res.string.backup_too_big)
     BackupProblem.DAMAGED_ZIP -> uiText(Res.string.backup_damaged_zip)
     BackupProblem.NO_JSON -> uiText(Res.string.backup_no_json)
+    BackupProblem.LOCKED -> uiText(Res.string.backup_locked)
+    BackupProblem.WRONG_SECRET -> uiText(Res.string.backup_wrong_secret)
+    BackupProblem.NOT_ENOUGH_MEMORY -> uiText(Res.string.backup_not_enough_memory)
     BackupProblem.UNEXPECTED_ENTRY -> uiText(Res.string.backup_unexpected_entry)
     BackupProblem.MISSING_IMAGE -> uiText(Res.string.backup_missing_image)
     BackupProblem.IMAGE_TOO_LARGE -> uiText(Res.string.backup_image_too_large)

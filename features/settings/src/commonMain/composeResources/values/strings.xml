@@ -289,6 +289,9 @@
     <string name="backup_too_big">This file is too large to be a Lattice export.</string>
     <string name="backup_damaged_zip">This zip file is damaged, so it can't be imported.</string>
     <string name="backup_no_json">This zip has no backup.json, so it isn't a Lattice export.</string>
+    <string name="backup_locked">This backup is encrypted. It needs its password or recovery code.</string>
+    <string name="backup_wrong_secret">That doesn't open this backup. If you changed your password since it was made, try the old one, or the recovery code.</string>
+    <string name="backup_not_enough_memory">Your phone is short of memory for this. Close other apps and try again.</string>
     <string name="backup_unexpected_entry">This zip holds files a Lattice export never has, so it can't be imported.</string>
     <string name="backup_missing_image">This Lattice export is missing one of its photos, so it can't be imported.</string>
     <string name="backup_image_too_large">One of the photos in this export is too large (over 50 MB), so it can't be imported.</string>

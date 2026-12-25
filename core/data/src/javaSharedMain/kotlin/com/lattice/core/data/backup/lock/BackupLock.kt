@@ -16,17 +16,6 @@ import kage.errors.IncorrectIdentityException
 import kage.errors.NoIdentitiesException
 import kage.errors.ScryptIdentityException
 
-/**
- * The backup key's two locked copies and its public half, which can only lock (#195). This is all the
- * phone keeps, and the locked copies travel in every backup: nothing here opens one without the
- * password or the recovery code.
- *
- * @property publicHalf an age recipient (`age1pq1…`).
- * @property password an age file holding the key, locked with the password.
- * @property recoveryCode the same, locked with the recovery code.
- */
-class BackupLocks(val publicHalf: String, val password: ByteArray, val recoveryCode: ByteArray)
-
 /** The opened backup key. It opens every backup made for it: held only while in use, never stored or logged. */
 class BackupKey internal constructor(internal val identity: MlKem768X25519Identity) {
     val publicHalf: String = identity.recipient().encodeToString()
@@ -36,7 +25,8 @@ class BackupKey internal constructor(internal val identity: MlKem768X25519Identi
 
 /** What trying a password or a recovery code gave. */
 sealed interface Unlocking {
-    class Opened(val key: BackupKey) : Unlocking
+    /** [byPassword] is false when it was the recovery code. */
+    class Opened(val key: BackupKey, val byPassword: Boolean) : Unlocking
 
     /** Neither copy opens with it. */
     data object Wrong : Unlocking
@@ -80,8 +70,9 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
      * for 1), then as the password. Throws [BackupFormatException] if the copies themselves are damaged.
      */
     fun open(password: ByteArray, recoveryCode: ByteArray, secret: String): Unlocking = try {
-        val key = recoveryCodeOf(secret)?.let { unlock(recoveryCode, it) } ?: unlock(password, normalized(secret))
-        key?.let { Unlocking.Opened(it) } ?: Unlocking.Wrong
+        val byCode = recoveryCodeOf(secret)?.let { unlock(recoveryCode, it) }
+        val key = byCode ?: unlock(password, normalized(secret))
+        key?.let { Unlocking.Opened(it, byPassword = byCode == null) } ?: Unlocking.Wrong
     } catch (_: OutOfMemoryError) {
         Unlocking.NotEnoughMemory
     }
@@ -131,9 +122,7 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
      * for more work than Lattice ever writes is refused too, not obeyed.
      */
     private fun requireWholeLock(locked: ByteArray) {
-        val header = Age.extractHeader(ByteArrayInputStream(locked)).decodeToString()
-        val factor = SCRYPT_LINE.find(header)?.groupValues?.get(1)?.toIntOrNull() ?: throw damaged()
-        if (factor > MAX_WORK_FACTOR) throw damaged()
+        if (!isWholeLock(locked)) throw damaged()
     }
 
     private fun Throwable.isWrongSecret(): Boolean = generateSequence(this) { it.cause }
@@ -176,6 +165,15 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
         /** True when [key] is a public half this library can encrypt for: what was stored is whole. */
         fun isPublicHalf(key: String): Boolean = try {
             MlKem768X25519Recipient.decode(key).encodeToString() == key
+        } catch (_: Exception) {
+            false
+        }
+
+        /** True when [locked] is shaped like a lock Lattice makes. Only the right secret can tell whether it opens. */
+        internal fun isWholeLock(locked: ByteArray): Boolean = try {
+            val header = Age.extractHeader(ByteArrayInputStream(locked)).decodeToString()
+            val factor = SCRYPT_LINE.find(header)?.groupValues?.get(1)?.toIntOrNull()
+            factor != null && factor <= MAX_WORK_FACTOR
         } catch (_: Exception) {
             false
         }

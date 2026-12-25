@@ -38,6 +38,15 @@ enum class BackupProblem {
 
     /** Photos from an earlier import are still being put in place. */
     SWAP_PENDING,
+
+    /** An encrypted backup (#195): it needs its password or recovery code. */
+    LOCKED,
+
+    /** Neither the password nor the recovery code of this encrypted backup. */
+    WRONG_SECRET,
+
+    /** The phone could not give the memory that checking a password takes. */
+    NOT_ENOUGH_MEMORY,
 }
 
 /**

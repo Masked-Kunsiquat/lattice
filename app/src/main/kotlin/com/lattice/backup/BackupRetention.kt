@@ -4,12 +4,13 @@ import kotlinx.datetime.LocalDate
 
 private const val PREFIX = "lattice-backup-"
 private const val SUFFIX = ".zip"
+private const val ENCRYPTED_SUFFIX = "-encrypted.zip"
 
 /**
- * Matches exactly `lattice-backup-YYYY-MM-DD.zip` or `.json` (older versions wrote JSON): no
- * `.tmp`, no copies like `(1)`, no export files.
+ * Matches exactly `lattice-backup-YYYY-MM-DD.zip`, the same with `-encrypted` before the `.zip` (#195),
+ * or `.json` (older versions wrote JSON): no `.tmp`, no copies like `(1)`, no export files.
  */
-private val BACKUP_NAME = Regex("""lattice-backup-(\d{4}-\d{2}-\d{2})\.(?:zip|json)""")
+private val BACKUP_NAME = Regex("""lattice-backup-(\d{4}-\d{2}-\d{2})(?:-encrypted\.zip|\.zip|\.json)""")
 
 private const val TMP = ".tmp"
 private const val SECOND_TMP = ".2.tmp"
@@ -22,13 +23,13 @@ internal fun tmpNameFor(finalName: String, finishedTmp: String?): String =
 internal fun isLeftoverTmp(name: String): Boolean =
     name.endsWith(TMP) && BACKUP_NAME.matches(name.removeSuffix(TMP).removeSuffix(SECOND_TMP.removeSuffix(TMP)))
 
-/** The file the backup for [date] is written to. */
-fun backupFileName(date: LocalDate): String = "$PREFIX$date$SUFFIX"
+/** The file the backup for [date] is written to: its name says whether it is [encrypted]. */
+fun backupFileName(date: LocalDate, encrypted: Boolean): String = "$PREFIX$date${if (encrypted) ENCRYPTED_SUFFIX else SUFFIX}"
 
 /**
  * Which of [names] to delete so only the newest [keep] backups remain. Only names of exactly the
- * form `lattice-backup-YYYY-MM-DD.zip` or `.json` count, together; everything else (exports, `.tmp` files, other
- * files) is never returned. "Newest" is by the date in the name, not by modification time.
+ * form `lattice-backup-YYYY-MM-DD.zip`, `…-encrypted.zip` or `.json` count, together; everything else (exports,
+ * `.tmp` files, other files) is never returned. "Newest" is by the date in the name, not by modification time.
  *
  * [protect] (the file just written) is never returned and takes one of the [keep] places, so a
  * clock that went backwards cannot make the new backup the one that is deleted.

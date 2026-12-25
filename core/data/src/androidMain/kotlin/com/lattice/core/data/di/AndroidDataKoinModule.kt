@@ -1,8 +1,11 @@
 package com.lattice.core.data.di
 
+import com.lattice.core.data.backup.BackupEncryption
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.backup.lock.ExportLocks
+import com.lattice.core.data.backup.lock.StoredBackupEncryption
 import com.lattice.core.data.daylio.JavaZipWalker
 import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.core.data.db.LatticeDatabase
@@ -18,8 +21,10 @@ import com.lattice.core.data.photos.PhotoProcessor
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.time.AppClock
+import java.io.File
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 /** Android-only data-layer definitions: the SQLCipher-encrypted database and its DAOs, the encrypted photo files and the zip export/import. */
@@ -62,8 +67,11 @@ val androidDataModule = module {
             swap = get(),
             clock = clock,
             awaitReady = maintenance::awaitReady,
+            locks = get<ExportLocks>(),
         )
     }
+    single { StoredBackupEncryption(File(androidContext().noBackupFilesDir, "backup.locks"), get<AppClock>()) } binds
+        arrayOf(BackupEncryption::class, ExportLocks::class)
 }
 
 /**

@@ -1,5 +1,11 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.backup.lock.BackupKey
+import com.lattice.core.data.backup.lock.BackupLock
+import com.lattice.core.data.backup.lock.BackupLocks
+import com.lattice.core.data.backup.lock.ExportLocks
+import com.lattice.core.data.backup.lock.LockedBackup
+import com.lattice.core.data.backup.lock.Unlocking
 import com.lattice.core.data.photos.BitmapPhotoProcessor
 import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoFiles
@@ -14,6 +20,7 @@ import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -57,6 +64,9 @@ import kotlinx.coroutines.withContext
  *   stays pending ([PhotoSwap.hasPendingSwap]) and the app says so. The fresh names make the decision sound: a staged name is in
  *   the rows only if this import's transaction committed.
  *
+ * - **Encryption** (#195): when it is set up, what is written goes through [LockedBackup]. An encrypted
+ *   file is opened with its password or code and then treated exactly as an ordinary one.
+ *
  * Nothing here logs a file name, document content or photo bytes.
  *
  * @param awaitReady suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`);
@@ -73,6 +83,8 @@ class ZipBackupTransfer(
     private val swap: PhotoSwap,
     private val clock: AppClock,
     private val awaitReady: suspend () -> Unit,
+    private val locks: ExportLocks,
+    private val lock: BackupLock = BackupLock(),
     private val zipCap: Long = MAX_ZIP_BYTES,
     private val jsonCap: Long = MAX_JSON_BYTES,
     private val imageCap: Long = MAX_IMAGE_BYTES,
@@ -82,13 +94,13 @@ class ZipBackupTransfer(
     /** One commit at a time: each moves `photos/`. */
     private val commitLock = Mutex()
 
-    override suspend fun export(sink: BackupSink): DataResult<ExportReport> = withContext(Dispatchers.IO) {
+    override suspend fun export(form: ExportForm, sink: BackupSink): DataResult<ExportReport> = withContext(Dispatchers.IO) {
         awaitReady()
         // Under the commit lock: a commit must not swap photos/ between the snapshot and the reads.
-        commitLock.withLock { exportLocked(sink) }
+        commitLock.withLock { exportLocked(sink, form) }
     }
 
-    private suspend fun exportLocked(sink: BackupSink): DataResult<ExportReport> {
+    private suspend fun exportLocked(sink: BackupSink, form: ExportForm): DataResult<ExportReport> {
         // A committed import whose swap is still pending has rows naming photos not yet in
         // photos/: finish it first, or the backup would leave those photos out.
         if (swap.hasMarker()) {
@@ -100,15 +112,28 @@ class ZipBackupTransfer(
         }
         // Also a committed staging folder whose marker was lost and that recovery could not move.
         if (swap.hasPendingSwap()) return DataResult.Error(AppError.Unexpected(BackupFormatException(BackupProblem.SWAP_PENDING)))
-        val out = SinkStream(sink, zipCap)
+        // Asked before the first byte: what can't be encrypted as set is not written at all.
+        val encryptWith = if (form == ExportForm.PLAIN) {
+            null
+        } else {
+            try {
+                locks.current()
+            } catch (e: EncryptionUnreadableException) {
+                return DataResult.Error(e)
+            }
+        }
+        val file = BufferedOutputStream(SinkStream(sink), BUFFER_SIZE)
         var jsonTooBig = false
         // What an import unpacks: the stored photos plus the raw backup.json, held to the same cap.
         var unpacked = 0L
+        var out: CappedOutputStream? = null
         return try {
+            // The cap is on the ordinary backup, encrypted or not: that is what an import holds to it.
+            val capped = CappedOutputStream(if (encryptWith == null) file else LockedBackup.write(file, encryptWith), zipCap).also { out = it }
             val doc = rows.snapshot()
             var leftOut = 0
             val kept = HashSet<String>()
-            ZipOutputStream(BufferedOutputStream(out, BUFFER_SIZE)).use { zip ->
+            ZipOutputStream(BufferedOutputStream(capped, BUFFER_SIZE)).use { zip ->
                 // Entries' photos and people's alike: the names are unique across both lists.
                 for (name in doc.photos.map { it.fileName } + doc.personPhotos.map { it.fileName }) {
                     currentCoroutineContext().ensureActive()
@@ -152,7 +177,7 @@ class ZipBackupTransfer(
                 zip.write(json)
                 zip.closeEntry()
             }
-            DataResult.Success(ExportReport(photosLeftOut = leftOut))
+            DataResult.Success(ExportReport(photosLeftOut = leftOut, encrypted = encryptWith != null))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -160,7 +185,7 @@ class ZipBackupTransfer(
                 when {
                     jsonTooBig -> BackupTooLargeException(BackupPart.JSON)
                     e is BackupTooLargeException -> e
-                    out.exceeded -> BackupTooLargeException(BackupPart.ZIP)
+                    out?.exceeded == true -> BackupTooLargeException(BackupPart.ZIP)
                     e is AppError -> e
                     else -> AppError.Unexpected(e)
                 },
@@ -168,11 +193,17 @@ class ZipBackupTransfer(
         }
     }
 
-    override suspend fun prepareImport(source: BackupSource): DataResult<PreparedImport> =
+    override suspend fun prepareImport(source: BackupSource, secret: String?): DataResult<PreparedImport> =
         withContext(Dispatchers.IO) {
             awaitReady() // start-up recovery first: nothing may stage beside an unresolved swap
-            val counted = CappedInputStream(SourceStream(source), zipCap)
+            val file = SourceStream(source).buffered(BUFFER_SIZE)
+            var counted = CappedInputStream(file, zipCap)
             try {
+                if (LockedBackup.isLocked(file)) {
+                    val backup = LockedBackup.read(CappedInputStream(file, zipCap + LOCKED_EXTRA).also { counted = it })
+                    val key = keyOf(backup, secret)
+                    return@withContext DataResult.Success(prepareLocked(backup, key) { counted = it })
+                }
                 val input = PushbackInputStream(counted, 2)
                 val head = ByteArray(2)
                 var n = 0
@@ -200,6 +231,35 @@ class ZipBackupTransfer(
                 )
             }
         }
+
+    /** The key of an encrypted [backup], or the reason [secret] does not give it. */
+    private fun keyOf(backup: LockedBackup, secret: String?): BackupKey {
+        if (secret == null) throw BackupFormatException(BackupProblem.LOCKED)
+        return when (val opened = lock.open(backup.password, backup.recoveryCode, secret)) {
+            is Unlocking.Opened -> opened.key
+            Unlocking.Wrong -> throw BackupFormatException(BackupProblem.WRONG_SECRET)
+            Unlocking.NotEnoughMemory -> throw BackupFormatException(BackupProblem.NOT_ENOUGH_MEMORY)
+        }
+    }
+
+    /**
+     * [prepareZip] on what is inside an encrypted [backup], with every check an ordinary one gets.
+     * [onInside] is given the counter that holds the inside to the cap.
+     */
+    private suspend fun prepareLocked(backup: LockedBackup, key: BackupKey, onInside: (CappedInputStream) -> Unit): PreparedImport {
+        var staged: PreparedImport? = null
+        try {
+            val prepared = backup.open(key) { inside ->
+                prepareZip(CappedInputStream(inside, zipCap).also(onInside)).also { staged = it }
+            }
+            val locks = BackupLocks(key.publicHalf, backup.password, backup.recoveryCode)
+            return PreparedImport(prepared.document, prepared.photoCount, prepared.stagingName, locks)
+        } catch (e: Throwable) {
+            // Everything inside was fine and only then the file turned out to be cut short: nothing of it may stay.
+            staged?.stagingName?.let { discardQuietly(File(root, it)) }
+            throw e
+        }
+    }
 
     private suspend fun prepareZip(input: InputStream): PreparedImport {
         try {
@@ -361,7 +421,20 @@ class ZipBackupTransfer(
 
     override suspend fun commitImport(prepared: PreparedImport): DataResult<Unit> = withContext(Dispatchers.IO) {
         awaitReady()
-        commitLock.withLock { commit(prepared) }
+        val result = commitLock.withLock { commit(prepared) }
+        if (result is DataResult.Success) prepared.locks?.let { adopt(it) }
+        result
+    }
+
+    /** The journal is restored whether this works or not; if not, the backup page shows encryption as off. */
+    private suspend fun adopt(given: BackupLocks) {
+        try {
+            locks.adopt(given)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Said above.
+        }
     }
 
     private suspend fun commit(prepared: PreparedImport): DataResult<Unit> {
@@ -490,11 +563,14 @@ class ZipBackupTransfer(
         /** The most bytes read from a zip import. */
         const val MAX_ZIP_BYTES: Long = 2L * 1024 * 1024 * 1024
 
-        /** The most bytes of JSON read: a JSON import, or `backup.json` in a zip. */
+        /** The most bytes of `backup.json` read. */
         const val MAX_JSON_BYTES: Long = 64L * 1024 * 1024
 
         /** An image entry larger than this is refused; [PhotoProcessor] refuses such a source anyway. */
         const val MAX_IMAGE_BYTES: Long = 50L * 1024 * 1024
+
+        /** More than encrypting ever adds to a file: 16 bytes for each 64 KB, and the locks. */
+        private const val LOCKED_EXTRA = MAX_ZIP_BYTES / 2048
 
         private const val JSON_ENTRY = "backup.json"
         private const val PHOTOS_PREFIX = "photos/"
@@ -521,12 +597,17 @@ private suspend fun InputStream.readCapped(cap: Long): ByteArray? {
 
 private const val BUFFER_SIZE = 64 * 1024
 
+private class SinkStream(private val sink: BackupSink) : OutputStream() {
+    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+    override fun write(b: ByteArray, off: Int, len: Int) = sink.write(b, off, len)
+}
+
 /**
- * A [BackupSink] as an [OutputStream]. Closing it does not close the sink. Once a write would take
- * the total past [cap] it writes nothing more and throws ([exceeded] is then true): an import
- * refuses a zip over the same cap, so such a backup could never be restored.
+ * Passes on to [out] at most [cap] bytes. For the write that would take the total past it, it writes
+ * nothing more and throws ([exceeded] is then true): an import would refuse the file.
  */
-private class SinkStream(private val sink: BackupSink, private val cap: Long) : OutputStream() {
+private class CappedOutputStream(out: OutputStream, private val cap: Long) : FilterOutputStream(out) {
     private var count = 0L
     var exceeded = false
         private set
@@ -539,6 +620,6 @@ private class SinkStream(private val sink: BackupSink, private val cap: Long) : 
             throw IOException("The export is over the import's size cap")
         }
         count += len
-        sink.write(b, off, len)
+        out.write(b, off, len)
     }
 }
