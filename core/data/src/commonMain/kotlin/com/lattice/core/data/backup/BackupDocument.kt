@@ -19,6 +19,7 @@ import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
 import com.lattice.core.data.db.entities.PersonLabelEntity
 import com.lattice.core.data.db.entities.PersonLinkEntity
+import com.lattice.core.data.db.entities.PersonPhotoEntity
 import com.lattice.core.data.db.entities.RelationshipLabelEntity
 import com.lattice.core.data.db.entities.StayInTouchEntity
 import com.lattice.core.data.db.entities.TrackerEntity
@@ -36,8 +37,11 @@ import kotlin.time.Instant
 /** The value of [BackupDocument.app] in every Lattice export. */
 const val BACKUP_APP = "lattice"
 
-/** The only [BackupDocument.formatVersion] this build reads, and the one it writes. */
-const val BACKUP_FORMAT_VERSION = 1
+/**
+ * The [BackupDocument.formatVersion] this build writes. It also reads 1, which had no
+ * [BackupDocument.personPhotos] (a version 1 file is read as having none).
+ */
+const val BACKUP_FORMAT_VERSION = 2
 
 /**
  * The whole database as one JSON document: `backup.json` inside the export zip, next to the
@@ -80,6 +84,8 @@ data class BackupDocument(
     val stayInTouch: List<StayInTouchRow>,
     // Photo rows only. The image files travel in the export archive, not in this JSON.
     val photos: List<PhotoRow>,
+    // Format 2. Person photo rows only; their images travel in the archive beside the entries'.
+    val personPhotos: List<PersonPhotoRow>,
 )
 
 /** `entries`. Times are epoch ms; [localDate] is ISO `yyyy-MM-dd`. */
@@ -256,6 +262,18 @@ data class PhotoRow(
     val addedAt: Long,
 )
 
+/**
+ * `person_photos`: one per person. [fileName] is a lowercase UUID, never shared with an entry
+ * photo; its image is `photos/<fileName>.jpg` in the archive.
+ */
+@Serializable
+data class PersonPhotoRow(
+    val personId: Long,
+    val fileName: String,
+    val width: Int,
+    val height: Int,
+)
+
 /** [Instant] as epoch milliseconds, the way the database stores time. */
 internal object InstantEpochMillisSerializer : KSerializer<Instant> {
     override val descriptor: SerialDescriptor =
@@ -318,3 +336,6 @@ internal fun StayInTouchRow.toEntity() = StayInTouchEntity(personId, everyWeeks,
 
 internal fun EntryPhotoEntity.toRow() = PhotoRow(id, entryId, fileName, position, width, height, addedAt)
 internal fun PhotoRow.toEntity() = EntryPhotoEntity(id, entryId, fileName, position, width, height, addedAt)
+
+internal fun PersonPhotoEntity.toRow() = PersonPhotoRow(personId, fileName, width, height)
+internal fun PersonPhotoRow.toEntity() = PersonPhotoEntity(personId, fileName, width, height)

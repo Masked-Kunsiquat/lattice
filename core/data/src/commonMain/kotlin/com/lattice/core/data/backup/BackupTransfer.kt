@@ -25,7 +25,7 @@ class BackupTooLargeException(val part: BackupPart) : Exception("${part.name} ov
 data class ExportReport(val photosLeftOut: Int)
 
 /**
- * A checked import, staged but not applied. [photoCount] is the number of photos it brings.
+ * A checked import, staged but not applied. [photoCount] is the number of photos it brings, entries' and people's.
  * [stagingName] is the folder (under the app's files folder) that holds its encrypted photos, or
  * null when nothing was staged. Pass it to [BackupTransfer.commitImport] or [BackupTransfer.discard].
  */

@@ -207,8 +207,11 @@ class JournalRepository(
         deleteFilesQuietly(names)
     }
 
-    /** How many photo rows exist, across all entries. */
+    /** How many photo rows exist, entries' and people's. */
     suspend fun photoCount(): DataResult<Int> = dataCall { photoDao.count() }
+
+    /** How many photos entries hold, people's left out. */
+    suspend fun entryPhotoCount(): DataResult<Int> = dataCall { photoDao.entryPhotoCount() }
 
     /**
      * Replaces [entryId]'s photo rows with [refs] in order and returns the file names that are no
@@ -235,7 +238,7 @@ class JournalRepository(
      * only the files no row references NOW: another save that committed meanwhile may have taken
      * one of [names] (asked again just before deleting; a failed lookup deletes nothing).
      */
-    private suspend fun deleteFilesQuietly(names: List<String>) {
+    internal suspend fun deleteFilesQuietly(names: List<String>) {
         if (names.isEmpty()) return
         try {
             // Lookup and delete under the photo lock: no save can add a row naming one of these

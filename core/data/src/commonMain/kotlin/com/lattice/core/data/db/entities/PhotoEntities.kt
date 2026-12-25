@@ -31,3 +31,26 @@ data class EntryPhotoEntity(
     val height: Int,
     @ColumnInfo(name = "added_at") val addedAt: Long,
 )
+
+/**
+ * One photo per person: the app-private file [fileName] (a square, with its thumbnail). The row
+ * goes with the person (cascade); the file goes by the clean-up, once no row names it.
+ */
+@Entity(
+    tableName = "person_photos",
+    foreignKeys = [
+        ForeignKey(
+            entity = PersonEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["person_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["file_name"], unique = true)],
+)
+data class PersonPhotoEntity(
+    @PrimaryKey @ColumnInfo(name = "person_id") val personId: Long,
+    @ColumnInfo(name = "file_name") val fileName: String,
+    val width: Int,
+    val height: Int,
+)

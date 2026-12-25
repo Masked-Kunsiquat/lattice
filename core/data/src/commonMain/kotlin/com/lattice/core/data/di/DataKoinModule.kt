@@ -6,6 +6,7 @@ import com.lattice.core.data.daylio.DaylioImporter
 import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.RelationshipRepository
@@ -25,6 +26,7 @@ val commonDataModule = module {
     single<AppClock> { SystemAppClock }
     singleOf(::JournalRepository)
     singleOf(::PeopleRepository)
+    singleOf(::PersonPhotoRepository)
     singleOf(::TrackerRepository)
     singleOf(::PersonMemoryRepository)
     singleOf(::RelationshipRepository)

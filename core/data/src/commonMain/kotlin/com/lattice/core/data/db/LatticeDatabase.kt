@@ -30,6 +30,7 @@ import com.lattice.core.data.db.entities.PersonDetailEntity
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
 import com.lattice.core.data.db.entities.PersonLabelEntity
+import com.lattice.core.data.db.entities.PersonPhotoEntity
 import com.lattice.core.data.db.entities.PersonLinkEntity
 import com.lattice.core.data.db.entities.RelationshipLabelEntity
 import com.lattice.core.data.db.entities.SnoozeEntity
@@ -44,7 +45,8 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
 
 /**
  * Version 1 is the baseline (flattened before release); every later schema change needs a real
- * migration and a new committed schema file. 2 adds the search index ([MIGRATION_1_2]).
+ * migration and a new committed schema file. 2 adds the search index ([MIGRATION_1_2]); 3 adds
+ * `person_photos` ([MIGRATION_2_3]).
  */
 @Database(
     entities = [
@@ -66,9 +68,10 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
         StayInTouchEntity::class,
         SnoozeEntity::class,
         EntryPhotoEntity::class,
+        PersonPhotoEntity::class,
         EntryFtsEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -102,7 +105,7 @@ expect object LatticeDatabaseConstructor : RoomDatabaseConstructor<LatticeDataba
  */
 fun RoomDatabase.Builder<LatticeDatabase>.configureLatticeDatabase(): RoomDatabase.Builder<LatticeDatabase> =
     setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 seedTrackers(connection)

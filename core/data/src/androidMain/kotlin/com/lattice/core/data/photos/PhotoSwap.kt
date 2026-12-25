@@ -20,7 +20,7 @@ import java.nio.file.StandardOpenOption
  * - `<name>.discard/`: a folder being deleted. It is renamed first, so a half-deleted folder
  *   never looks like a staging folder or like `photos-old`.
  *
- * [rowNames] are the `entry_photos` file names in the database. An import stages every image
+ * [rowNames] are the photo file names in the database (`entry_photos` and `person_photos`). An import stages every image
  * under a fresh random name, so a staged name can only be in the rows if that import's
  * transaction committed: **committed if and only if the rows hold at least one staged name**.
  * Rows added later (a photo saved while a swap was pending) do not hide that. An empty staging

@@ -6,12 +6,10 @@ import com.lattice.core.data.photos.PhotoFiles
 import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.photos.PhotoVariant
 import com.lattice.core.data.photos.ProcessedPhoto
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -29,6 +27,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 class ZipBackupTransferTest {
     private val root: File = Files.createTempDirectory("transfer-test").toFile()
@@ -46,9 +47,16 @@ class ZipBackupTransferTest {
     private val B = "00000000-0000-0000-0000-00000000000b"
     private val C = "00000000-0000-0000-0000-00000000000c"
 
-    /** Returns its input as both encodings, at a fixed size; refuses an empty source. */
-    private val processor = com.lattice.core.data.photos.PhotoProcessor { src ->
-        if (src.isEmpty()) null else ProcessedPhoto(src, src, 640, 480)
+    /** The crops [processor] was asked for. */
+    private val crops = mutableListOf<SquareCrop>()
+
+    /** Returns its input as both encodings, at a fixed size (a square's shorter edge); refuses an empty source. */
+    private val processor = object : com.lattice.core.data.photos.PhotoProcessor {
+        override fun process(source: ByteArray) = if (source.isEmpty()) null else ProcessedPhoto(source, source, 640, 480)
+        override fun processSquare(source: ByteArray, crop: SquareCrop): ProcessedPhoto {
+            crops += crop
+            return ProcessedPhoto(source, source, 480, 480)
+        }
     }
 
     /** When true, moving a folder onto `photos/` fails (a rename the file system refuses). */
@@ -108,7 +116,7 @@ class ZipBackupTransferTest {
             if (applyThenFail) return DataResult.Error(AppError.DatabaseError.QueryError(IllegalStateException("after commit")))
             return DataResult.Success(Unit)
         }
-        override suspend fun photoFileNames() = doc.photos.map { it.fileName }.toSet()
+        override suspend fun photoFileNames() = (doc.photos.map { it.fileName } + doc.personPhotos.map { it.fileName }).toSet()
     }
 
     private fun row(id: Long, name: String, w: Int = 10, h: Int = 10) =
@@ -237,6 +245,114 @@ class ZipBackupTransferTest {
         importBytes(bytes)
         assertEquals(1, rows.doc.photos.size)
         assertContentEquals(image(A), readStored(nameOf(1)))
+    }
+
+    private fun personRow(personId: Long, name: String) = PersonPhotoRow(personId, name, 10, 10)
+
+    @Test
+    fun peoplesPhotosTravelInTheZip() = runTest {
+        store(A)
+        store(B)
+        val original = document(listOf(row(1, A)), listOf(personRow(1, B)))
+        rows.doc = original
+        val (bytes, report) = exportBytes()
+        assertEquals(0, report.photosLeftOut)
+        val entries = zipEntries(bytes)
+        assertEquals(setOf("backup.json", "photos/$A.jpg", "photos/$B.jpg"), entries.keys)
+        assertEquals(listOf(personRow(1, B)), BackupCodec.decode(entries.getValue("backup.json")).personPhotos)
+
+        files.delete(listOf(A, B))
+        rows.doc = document(emptyList())
+        importBytes(bytes)
+
+        val person = rows.doc.personPhotos.single()
+        val entryPhoto = rows.doc.photos.single()
+        assertEquals(1, person.personId)
+        assertTrue(person.fileName !in setOf(A, B) && person.fileName != entryPhoto.fileName)
+        assertContentEquals(image(B), readStored(person.fileName))
+        assertContentEquals(image(A), readStored(entryPhoto.fileName))
+        // Only a square is kept of a person's photo: the middle of one that isn't (CodeRabbit, #191).
+        assertEquals(480 to 480, person.width to person.height)
+        assertEquals(listOf(SquareCrop(0.125f, 0f, 1f)), crops)
+        assertEquals(640 to 480, entryPhoto.width to entryPhoto.height)
+        val thumb = assertNotNull(files.readBlob(person.fileName, PhotoVariant.THUMB))
+        assertContentEquals(image(B), cipher.decrypt(thumb, files.fileName(person.fileName, PhotoVariant.THUMB)))
+        assertEquals(
+            setOf("${person.fileName}.img", "${person.fileName}.thumb", "${entryPhoto.fileName}.img", "${entryPhoto.fileName}.thumb"),
+            files.dir.list().orEmpty().toSet(),
+        )
+        assertNoStaging()
+    }
+
+    @Test
+    fun aSquarePersonPhotoIsNotCutAgain() = runTest {
+        store(B)
+        rows.doc = document(emptyList(), listOf(personRow(1, B)))
+        val (bytes, _) = exportBytes()
+        val square = com.lattice.core.data.photos.PhotoProcessor { src -> ProcessedPhoto(src, src, 1024, 1024) }
+        // processSquare refuses here (its default), so a second cut would refuse the import.
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer(processor = square).prepareImport(source(bytes))).data
+        assertEquals(1024 to 1024, prepared.document.personPhotos.single().let { it.width to it.height })
+    }
+
+    @Test
+    fun anOversizedSquarePersonPhotoIsCutDown() = runTest {
+        store(B)
+        rows.doc = document(emptyList(), listOf(personRow(1, B)))
+        val (bytes, _) = exportBytes()
+        val big = object : com.lattice.core.data.photos.PhotoProcessor {
+            override fun process(source: ByteArray) = ProcessedPhoto(source, source, 2048, 2048)
+            override fun processSquare(source: ByteArray, crop: SquareCrop) = ProcessedPhoto(source, source, 1024, 1024)
+        }
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer(processor = big).prepareImport(source(bytes))).data
+        assertEquals(1024 to 1024, prepared.document.personPhotos.single().let { it.width to it.height })
+        // The first, too big, copy is gone from the staging folder.
+        assertEquals(2, File(root, prepared.stagingName!!).list()!!.size)
+    }
+
+    @Test
+    fun thePhotoCountCoversBothLists() = runTest {
+        val doc = document(listOf(row(1, A)), listOf(personRow(1, B)))
+        val bytes = zip("backup.json" to json(doc), "photos/$A.jpg" to image(A), "photos/$B.jpg" to image(B))
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes))).data
+        assertEquals(2, prepared.photoCount)
+        transfer().discard(prepared)
+    }
+
+    @Test
+    fun aMissingPersonImageIsRefused() = runTest {
+        val doc = document(listOf(row(1, A)), listOf(personRow(1, B)))
+        assertRefused(transfer().prepareImport(source(zip("backup.json" to json(doc), "photos/$A.jpg" to image(A)))))
+        // Also when the other image comes before backup.json in the archive.
+        assertRefused(transfer().prepareImport(source(zip("photos/$A.jpg" to image(A), "backup.json" to json(doc)))))
+        // And a person's image the processor refuses.
+        assertRefused(transfer().prepareImport(source(zip("backup.json" to json(document(emptyList(), listOf(personRow(1, B)))), "photos/$B.jpg" to byteArrayOf()))))
+    }
+
+    @Test
+    fun anImageNoRowListsIsStillIgnoredWithPeoplesPhotos() = runTest {
+        val doc = document(emptyList(), listOf(personRow(1, B)))
+        val bytes = zip("photos/$C.jpg" to image(C), "backup.json" to json(doc), "photos/$B.jpg" to image(B))
+        importBytes(bytes)
+        assertEquals(1, files.dir.list().orEmpty().count { it.endsWith(".img") })
+        assertContentEquals(image(B), readStored(rows.doc.personPhotos.single().fileName))
+    }
+
+    @Test
+    fun anUnreadablePersonPhotoIsLeftOutAndCounted() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)), listOf(personRow(1, B))) // B has no file
+        val (bytes, report) = exportBytes()
+        assertEquals(1, report.photosLeftOut)
+        val entries = zipEntries(bytes)
+        val exported = BackupCodec.decode(entries.getValue("backup.json"))
+        assertEquals(emptyList(), exported.personPhotos)
+        assertEquals(listOf(A), exported.photos.map { it.fileName })
+        assertFalse("photos/$B.jpg" in entries)
+        // The person stays; only the photo is gone.
+        assertEquals(listOf(1L), exported.people.map { it.id })
+        importBytes(bytes)
+        assertEquals(emptyList(), rows.doc.personPhotos)
     }
 
     @Test
@@ -852,13 +968,13 @@ class ZipBackupTransferTest {
     private fun noPhotosZip(doc: BackupDocument = document(emptyList())): ByteArray = zip("backup.json" to json(doc))
 
     companion object {
-        fun document(photos: List<PhotoRow>) = BackupDocument(
+        fun document(photos: List<PhotoRow>, personPhotos: List<PersonPhotoRow> = emptyList()) = BackupDocument(
             exportedAt = Instant.fromEpochMilliseconds(1_000),
             entries = listOf(EntryRow(1, EntryKind.ENTRY, 1_000, "2026-12-06", null, null, "x", 1_000, 1_000)),
             trackers = emptyList(),
             trackerEvents = emptyList(),
-            people = emptyList(),
-            personHandles = emptyList(),
+            people = personPhotos.map { PersonRow(it.personId, "Person ${it.personId}", 1_000, false) },
+            personHandles = personPhotos.map { PersonHandleRow("person${it.personId}", it.personId, true) },
             contacts = emptyList(),
             mentions = emptyList(),
             contexts = emptyList(),
@@ -871,6 +987,7 @@ class ZipBackupTransferTest {
             personLinks = emptyList(),
             stayInTouch = emptyList(),
             photos = photos,
+            personPhotos = personPhotos,
         )
     }
 }

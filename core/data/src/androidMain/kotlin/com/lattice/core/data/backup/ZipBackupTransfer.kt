@@ -1,21 +1,15 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.photos.BitmapPhotoProcessor
 import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoFiles
 import com.lattice.core.data.photos.PhotoProcessor
 import com.lattice.core.data.photos.PhotoSwap
 import com.lattice.core.data.photos.PhotoVariant
+import com.lattice.core.data.photos.SquareCrop
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -31,20 +25,29 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Export and import (format [BACKUP_FORMAT_VERSION]): a zip of `backup.json` and `photos/<file_name>.jpg` (each full image,
- * decrypted). It uses no `android.*` API, so host tests run it against a temp folder.
+ * decrypted; entries' and people's photos alike). It uses no `android.*` API, so host tests run it against a temp folder.
  *
- * - **Export** streams the zip: the images first, then `backup.json`, whose `photos` list keeps
- *   only the rows whose image was written. A photo that cannot be read is left out and counted.
+ * - **Export** streams the zip: the images first, then `backup.json`, whose `photos` and
+ *   `personPhotos` lists keep only the rows whose image was written. A photo that cannot be read
+ *   is left out and counted.
  *   It runs under the commit lock, finishes a pending swap first (an error if it cannot), and
  *   fails with [BackupTooLargeException] once the zip passes [zipCap] or `backup.json` passes
  *   [jsonCap]: an import would refuse that file.
  * - **Import** ([prepareImport]) streams the input, which must be a zip: anything else is refused
  *   with [BackupProblem.NOT_A_ZIP] and nothing is staged. It first makes sure there is a photo key ([renewKeyIfUnusable]: only a
  *   missing key is replaced; a key that fails to unlock is an error), then re-processes each
- *   listed image through [processor] (so metadata is stripped and the thumbnails are rebuilt),
+ *   listed image (of either list) through [processor] (so metadata is stripped and the thumbnails are rebuilt),
  *   encrypts both encodings and writes them to a new `photos-import-<millis>` folder under a
  *   fresh random name; the rows take that name and their size from the processing. Nothing the
  *   app uses changes, and any failure deletes the staging folder.
@@ -104,12 +107,13 @@ class ZipBackupTransfer(
         return try {
             val doc = rows.snapshot()
             var leftOut = 0
-            val kept = ArrayList<PhotoRow>(doc.photos.size)
+            val kept = HashSet<String>()
             ZipOutputStream(BufferedOutputStream(out, BUFFER_SIZE)).use { zip ->
-                for (row in doc.photos) {
+                // Entries' photos and people's alike: the names are unique across both lists.
+                for (name in doc.photos.map { it.fileName } + doc.personPhotos.map { it.fileName }) {
                     currentCoroutineContext().ensureActive()
-                    val full = files.fileName(row.fileName, PhotoVariant.FULL)
-                    val plain = files.readBlob(row.fileName, PhotoVariant.FULL)?.let { cipher.decrypt(it, full) }
+                    val full = files.fileName(name, PhotoVariant.FULL)
+                    val plain = files.readBlob(name, PhotoVariant.FULL)?.let { cipher.decrypt(it, full) }
                     if (plain == null) {
                         leftOut++
                         continue
@@ -117,7 +121,7 @@ class ZipBackupTransfer(
                     // JPEG does not deflate: store it, which needs the size and CRC up front.
                     val crc = CRC32().apply { update(plain) }
                     zip.putNextEntry(
-                        ZipEntry("$PHOTOS_PREFIX${row.fileName}$JPG").apply {
+                        ZipEntry("$PHOTOS_PREFIX$name$JPG").apply {
                             method = ZipEntry.STORED
                             size = plain.size.toLong()
                             compressedSize = plain.size.toLong()
@@ -128,9 +132,14 @@ class ZipBackupTransfer(
                     if (unpacked > zipCap) throw BackupTooLargeException(BackupPart.ZIP)
                     zip.write(plain)
                     zip.closeEntry()
-                    kept += row
+                    kept += name
                 }
-                val json = BackupCodec.encode(doc.copy(photos = kept))
+                val json = BackupCodec.encode(
+                    doc.copy(
+                        photos = doc.photos.filter { it.fileName in kept },
+                        personPhotos = doc.personPhotos.filter { it.fileName in kept },
+                    ),
+                )
                 // An import refuses a backup.json over its cap: such a backup could never be restored.
                 if (json.size > jsonCap) {
                     jsonTooBig = true
@@ -244,7 +253,7 @@ class ZipBackupTransfer(
                 if (doc != null) throw BackupFormatException(BackupProblem.DAMAGED_ZIP)
                 val bytes = unpacked(zip.readCapped(jsonCap) ?: throw BackupFormatException(BackupProblem.TOO_BIG))
                 val decoded = BackupCodec.decode(bytes)
-                val names = decoded.photos.map { it.fileName }.toSet()
+                val names = (decoded.photos.map { it.fileName } + decoded.personPhotos.map { it.fileName }).toSet()
                 // Images staged before backup.json that no row lists are dropped now.
                 deleteStaged(staging, (sizes.keys - names).map { fresh.getValue(it) })
                 sizes.keys.retainAll(names)
@@ -275,12 +284,52 @@ class ZipBackupTransfer(
             sizes[name] = processed.width to processed.height
         }
         val document = doc ?: throw BackupFormatException(BackupProblem.NO_JSON)
+        fun sizeOf(name: String) = sizes[name]
+            ?: throw BackupFormatException(if (name in unusable) BackupProblem.BAD_IMAGE else BackupProblem.MISSING_IMAGE)
         val photos = document.photos.map { row ->
-            val size = sizes[row.fileName]
-                ?: throw BackupFormatException(if (row.fileName in unusable) BackupProblem.BAD_IMAGE else BackupProblem.MISSING_IMAGE)
+            val size = sizeOf(row.fileName)
             row.copy(fileName = fresh.getValue(row.fileName), width = size.first, height = size.second)
         }
-        return PreparedImport(document.copy(photos = photos), photoCount = photos.size, stagingName = staging.name)
+        val personPhotos = document.personPhotos.map { row ->
+            val size = sizeOf(row.fileName)
+            val staged = fresh.getValue(row.fileName)
+            if (size.first == size.second && size.first <= BitmapPhotoProcessor.SQUARE_EDGE) {
+                row.copy(fileName = staged, width = size.first, height = size.second)
+            } else {
+                stageSquare(staging, staged, size).let { (name, edge) -> row.copy(fileName = name, width = edge, height = edge) }
+            }
+        }
+        return PreparedImport(
+            document.copy(photos = photos, personPhotos = personPhotos),
+            photoCount = photos.size + personPhotos.size,
+            stagingName = staging.name,
+        )
+    }
+
+    /**
+     * A person's photo is a square of at most 1024 px. Lattice writes no other, but an edited file
+     * may hold one: its middle square is staged in its place. Returns the new name and its edge.
+     */
+    @OptIn(ExperimentalUuidApi::class)
+    private fun stageSquare(staging: File, staged: String, size: Pair<Int, Int>): Pair<String, Int> {
+        val (width, height) = size
+        val side = minOf(width, height).toFloat()
+        val middle = SquareCrop(left = (width - side) / 2 / width, top = (height - side) / 2 / height, side = 1f)
+        val full = files.fileName(staged, PhotoVariant.FULL)
+        val square = cipher.decrypt(File(staging, full).readBytes(), full)?.let { plain ->
+            try {
+                processor.processSquare(plain, middle)
+            } catch (e: OutOfMemoryError) {
+                null
+            } catch (e: Exception) {
+                null
+            }
+        } ?: throw BackupFormatException(BackupProblem.BAD_IMAGE)
+        val name = Uuid.random().toString()
+        files.write(staging, name, PhotoVariant.FULL, cipher.encrypt(square.full, files.fileName(name, PhotoVariant.FULL)))
+        files.write(staging, name, PhotoVariant.THUMB, cipher.encrypt(square.thumb, files.fileName(name, PhotoVariant.THUMB)))
+        deleteStaged(staging, listOf(staged))
+        return name to square.width
     }
 
     private fun process(source: ByteArray) =

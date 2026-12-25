@@ -8,6 +8,7 @@ import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.repository.JournalRepository
+import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.data.util.findCause
@@ -34,6 +35,10 @@ import com.lattice.features.settings.resources.data_folder_lost
 import com.lattice.features.settings.resources.data_import_failed
 import com.lattice.features.settings.resources.data_people_count
 import com.lattice.features.settings.resources.data_photo_recovery_pending
+import com.lattice.features.settings.resources.data_entry_photos_removed
+import com.lattice.features.settings.resources.data_entry_photos_removed_unknown
+import com.lattice.features.settings.resources.data_people_photos_removed
+import com.lattice.features.settings.resources.data_people_photos_removed_unknown
 import com.lattice.features.settings.resources.data_photos_left_out
 import com.lattice.features.settings.resources.data_photos_removed
 import com.lattice.features.settings.resources.data_photos_removed_unknown
@@ -65,17 +70,29 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Which photos a file lacks altogether, so an import would remove what is here now. */
+enum class PhotoLoss {
+    /** The file has no photos at all. */
+    ALL,
+
+    /** It has entries' photos but none of people (every format 1 file with photos). */
+    PEOPLE,
+
+    /** It has people's photos but none from entries. */
+    ENTRIES,
+}
+
 /**
  * The counts an import confirmation shows: what the file holds, which replaces everything.
- * [photosRemoved] is how many photos the import deletes because the file brings none;
- * [photoCountUnknown] is set when the file has no photos and the current count could not be read.
+ * [photoLoss] is the kind of photo the import would remove because the file has none of it (null
+ * when there is nothing to lose), and [photosRemoved] how many (null when they could not be counted).
  */
 data class ImportPreview(
     val entries: Int,
     val people: Int,
     val trackers: Int,
-    val photosRemoved: Int = 0,
-    val photoCountUnknown: Boolean = false,
+    val photoLoss: PhotoLoss? = null,
+    val photosRemoved: Int? = 0,
 ) {
     val question: UiText
         get() = uiText(
@@ -85,14 +102,16 @@ data class ImportPreview(
             uiPlural(Res.plurals.data_trackers_count, trackers, trackers),
         )
 
-    /** Shown when the file has no photos and some exist now; null otherwise. */
+    /** Shown when the import would remove photos the file has none of; null when there are none to lose. */
     val photoWarning: UiText?
-        get() = if (photosRemoved > 0) {
-            uiPlural(Res.plurals.data_photos_removed, photosRemoved, photosRemoved)
-        } else if (photoCountUnknown) {
-            uiText(Res.string.data_photos_removed_unknown)
-        } else {
-            null
+        get() {
+            val n = photosRemoved
+            return when (photoLoss) {
+                PhotoLoss.ALL -> if (n == null) uiText(Res.string.data_photos_removed_unknown) else uiPlural(Res.plurals.data_photos_removed, n, n)
+                PhotoLoss.PEOPLE -> if (n == null) uiText(Res.string.data_people_photos_removed_unknown) else uiPlural(Res.plurals.data_people_photos_removed, n, n)
+                PhotoLoss.ENTRIES -> if (n == null) uiText(Res.string.data_entry_photos_removed_unknown) else uiPlural(Res.plurals.data_entry_photos_removed, n, n)
+                null -> null
+            }
         }
 }
 
@@ -195,6 +214,7 @@ data class AutoBackupStatus(val kind: StatusKind?, val text: UiText)
 class DataViewModel(
     private val transfer: BackupTransfer,
     private val journal: JournalRepository,
+    private val personPhotos: PersonPhotoRepository,
     private val clock: AppClock,
     private val autoBackupSettings: AutoBackupSettings,
     private val photoRecovery: PhotoRecoveryStatus,
@@ -406,26 +426,31 @@ class DataViewModel(
                 is DataResult.Success -> {
                     val prepared = r.data
                     pending = prepared
-                    var removed = 0
-                    var unknown = false
-                    if (prepared.photoCount == 0) {
-                        val count = try {
-                            journal.photoCount()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            DataResult.Error(e)
-                        }
-                        when (count) {
-                            is DataResult.Success -> removed = count.data
-                            else -> unknown = true
-                        }
-                    }
                     val doc = prepared.document
+                    // Any kind of photo the file lacks is one the import removes: never unsaid.
+                    val loss = when {
+                        prepared.photoCount == 0 -> PhotoLoss.ALL
+                        doc.personPhotos.isEmpty() -> PhotoLoss.PEOPLE
+                        doc.photos.isEmpty() -> PhotoLoss.ENTRIES
+                        else -> null
+                    }
+                    val count = try {
+                        when (loss) {
+                            PhotoLoss.ALL -> journal.photoCount()
+                            PhotoLoss.PEOPLE -> personPhotos.count()
+                            PhotoLoss.ENTRIES -> journal.entryPhotoCount()
+                            null -> DataResult.Success(0)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        DataResult.Error(e)
+                    }
+                    val lost = (count as? DataResult.Success)?.data
                     _state.update {
                         it.copy(
                             working = null,
-                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, removed, unknown),
+                            pendingImport = ImportPreview(doc.entries.size, doc.people.size, doc.trackers.size, loss.takeIf { lost != 0 }, lost),
                         )
                     }
                 }

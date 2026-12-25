@@ -85,4 +85,50 @@ class MigrationTest {
             db.close()
         }
     }
+
+    private fun SQLiteConnection.count(table: String): Long =
+        prepare("SELECT COUNT(*) FROM $table").use { it.step(); it.getLong(0) }
+
+    @Test
+    fun versionTwoBecomesThree() {
+        helper.createDatabase(2).use { c ->
+            c.insertEntry("Long walk by the river", 1)
+            c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'Sam', 0, 0)")
+            c.execSQL(
+                "INSERT INTO entry_photos (entry_id, file_name, position, width, height, added_at) " +
+                    "VALUES (1, 'entry-photo', 0, 10, 10, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(3, listOf(MIGRATION_2_3)).use { c ->
+            assertEquals(1L, c.count("entries"))
+            assertEquals(1L, c.count("people"))
+            assertEquals(1L, c.count("entry_photos"))
+            assertEquals(0L, c.count("person_photos"))
+            assertEquals(listOf(1L), c.ids("walk*"))
+        }
+    }
+
+    @Test
+    fun aVersionOneJournalReachesThree() = runBlocking {
+        helper.createDatabase(1).use { c ->
+            c.insertEntry("Long walk by the river", 1)
+            c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'Sam', 0, 0)")
+        }
+        val db = getDatabaseBuilder(file).build()
+        try {
+            val version = db.useReaderConnection { c -> c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) } }
+            assertEquals(3L, version)
+            db.useWriterConnection { t ->
+                t.execSQL("INSERT INTO person_photos (person_id, file_name, width, height) VALUES (1, 'a-photo', 1024, 1024)")
+            }
+            val photos = db.useReaderConnection { r -> r.usePrepared("SELECT COUNT(*) FROM person_photos") { it.step(); it.getLong(0) } }
+            assertEquals(1L, photos)
+            val matches = db.useReaderConnection { r ->
+                r.usePrepared("SELECT rowid FROM entries_fts WHERE entries_fts MATCH 'walk*'") { s -> buildList { while (s.step()) add(s.getLong(0)) } }
+            }
+            assertEquals(listOf(1L), matches)
+        } finally {
+            db.close()
+        }
+    }
 }
