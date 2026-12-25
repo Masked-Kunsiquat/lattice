@@ -13,6 +13,8 @@ import com.lattice.core.data.backup.EntryRow
 import com.lattice.core.data.backup.PhotoRow
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.backup.lock.BackupLocks
+import com.lattice.core.data.backup.lock.ExportLocks
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.WrappedKeyFile
 import com.lattice.core.data.photos.BitmapPhotoProcessor
@@ -370,6 +372,11 @@ class PhotoKeyStoreTest {
                 swap = PhotoSwap(root, clock) { rows.photoFileNames() },
                 clock = clock,
                 awaitReady = {},
+                locks = object : ExportLocks {
+                    override suspend fun current() = null
+
+                    override suspend fun adopt(locks: BackupLocks): suspend () -> Unit = {}
+                },
             )
             // A stored photo, encrypted with the key as the app does.
             val name = "00000000-0000-0000-0000-0000000000aa"

@@ -33,6 +33,7 @@ private val FOLDER = stringPreferencesKey("folder_uri")
 private val LAST_BACKUP = longPreferencesKey("last_backup_ms")
 private val LOST = booleanPreferencesKey("folder_lost")
 private val LEFT_OUT = intPreferencesKey("last_photos_left_out")
+private val ENCRYPTED = booleanPreferencesKey("last_encrypted")
 private val FOLDER_SET = longPreferencesKey("folder_set_ms")
 private val LAST_FAILURE = longPreferencesKey("last_failure_ms")
 private val FINISHED_TMP = stringPreferencesKey("finished_tmp")
@@ -54,6 +55,9 @@ internal interface BackupFolderSystem {
 
     /** Queues the daily job, or cancels it. */
     fun setDailyJob(on: Boolean)
+
+    /** Runs the backup once, now. */
+    fun runNow()
 }
 
 /**
@@ -82,6 +86,7 @@ class BackupFolderStore internal constructor(
     override val folderLost: Flow<Boolean> = data.map { it[LOST] ?: false }
 
     override val lastPhotosLeftOut: Flow<Int> = data.map { it[LEFT_OUT] ?: 0 }
+    override val lastEncrypted: Flow<Boolean> = data.map { it[ENCRYPTED] ?: false }
     override val folderSetAt: Flow<Instant?> = data.map { p -> p[FOLDER_SET]?.let(Instant::fromEpochMilliseconds) }
     override val lastFailure: Flow<Instant?> = data.map { p -> p[LAST_FAILURE]?.let(Instant::fromEpochMilliseconds) }
 
@@ -110,16 +115,21 @@ class BackupFolderStore internal constructor(
         }
     }
 
+    override suspend fun backUpNow() {
+        if (data.first()[FOLDER] != null) system.runNow()
+    }
+
     /**
      * Called by the worker after a successful write to [folder]; [photosLeftOut] is how many photos
-     * that run could not include.
+     * that run could not include, [encrypted] whether what it wrote is.
      */
-    suspend fun recordSuccess(folder: String, at: Instant, photosLeftOut: Int) {
+    suspend fun recordSuccess(folder: String, at: Instant, photosLeftOut: Int, encrypted: Boolean) {
         store.edit {
             it.remove(FINISHED_TMP)
             if (it[FOLDER] != folder) return@edit
             it[LAST_BACKUP] = at.toEpochMilliseconds()
             it[LEFT_OUT] = photosLeftOut
+            it[ENCRYPTED] = encrypted
         }
     }
 
@@ -171,6 +181,8 @@ internal class AndroidBackupFolderSystem(private val context: Context, private v
     }
 
     override fun setDailyJob(on: Boolean) = if (on) scheduler.schedule() else scheduler.cancel()
+
+    override fun runNow() = scheduler.runOnceNow()
 
     private companion object {
         const val READ_AND_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

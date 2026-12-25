@@ -33,6 +33,16 @@ class BackupRetentionTest {
         assertEquals(listOf(backup(1)), filesToDelete(names))
     }
 
+    /** Else encrypted backups would pile up beside the readable ones, or push none of them out (#195). */
+    @Test fun retentionCountsEncryptedOnesToo() {
+        val names = (1..9).map { day -> backup(day).removeSuffix(".json") + if (day <= 4) ".zip" else "-encrypted.zip" }
+        assertEquals(names.take(2), filesToDelete(names).sorted())
+        val encrypted = (1..8).map { day -> backup(day).removeSuffix(".json") + "-encrypted.zip" }
+        assertEquals(encrypted.take(1), filesToDelete(encrypted))
+        assertTrue(isLeftoverTmp(encrypted.first() + ".tmp"))
+        assertTrue(isLeftoverTmp(encrypted.first() + ".2.tmp"))
+    }
+
     @Test fun zipTmpFilesAreIgnored() {
         assertTrue(filesToDelete((1..7).map(::backup) + "lattice-backup-2026-01-08.zip.tmp").isEmpty())
     }
@@ -46,7 +56,9 @@ class BackupRetentionTest {
     }
 
     @Test fun backupNameForDate() {
-        assertEquals("lattice-backup-2026-12-04.zip", backupFileName(kotlinx.datetime.LocalDate(2026, 12, 4)))
+        val day = kotlinx.datetime.LocalDate(2026, 12, 4)
+        assertEquals("lattice-backup-2026-12-04.zip", backupFileName(day, encrypted = false))
+        assertEquals("lattice-backup-2026-12-04-encrypted.zip", backupFileName(day, encrypted = true))
     }
 
     @Test fun neverDeletesTodaysFile() {

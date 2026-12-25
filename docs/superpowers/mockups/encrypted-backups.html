@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lattice encrypted backups mockup</title>
+<meta name="claude:search" content="Clickable phone mockup of encrypted backups in Lattice, an Android journal app. Set a backup password, save a recovery code, restore a locked backup, and see what a new phone shows. Warm amber on dark or cream, one phone screen with notes beside it. App prototype, wireframe, screen flow.">
+<style>
+  :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 16px; background: light-dark(#ece6df, #0c0a08); font-family: system-ui, sans-serif; color: light-dark(#221a10, #efe0d0); }
+  #mock {
+    /* Lattice's own palette (core/ui ColorLattice.kt) */
+    --app-bg: light-dark(#fff8f4, #19120a);
+    --surface: light-dark(#ffffff, #221a11);
+    --card: light-dark(#fdf1e6, #221a12);
+    --raised: light-dark(#f7e6d4, #31281e);
+    --ink: light-dark(#221a10, #efe0d0);
+    --muted: light-dark(#534434, #d8c3ad);
+    --line: light-dark(#d8c3ad, #534434);
+    --accent: light-dark(#855300, #ffc174);
+    --accent-ink: light-dark(#ffffff, #472a00);
+    --selected: light-dark(#ffddb8, #4a3415);
+    /* core/ui StatusColors.kt */
+    --good: light-dark(#1b7a3a, #6fd08c);
+    --working: light-dark(#1f62b8, #8cc4ff);
+    --attention: light-dark(#8a5300, #f2c14e);
+    --problem: light-dark(#ba1a1a, #ffb4ab);
+    color: var(--ink); font-size: 14px; line-height: 1.45; max-width: 900px; margin: 0 auto;
+  }
+  #mock * { box-sizing: border-box; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .controls button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 13px; font: inherit; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+  .controls .label { align-self: center; color: var(--muted); font-size: 12px; }
+  .stage { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
+  .notes { max-width: 300px; font-size: 13px; color: var(--muted); }
+  .notes h3 { color: var(--ink); font-size: 14px; margin: 0 0 6px; }
+  .notes ul { padding-left: 18px; margin: 0; } .notes li { margin-bottom: 5px; }
+  .device { position: relative; width: 380px; height: 760px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--app-bg); display: flex; flex-direction: column; box-shadow: 0 12px 38px rgba(0,0,0,.14); }
+  .appbar { display: flex; align-items: center; gap: 4px; padding: 12px 12px 6px 6px; }
+  .appbar .title { flex: 1; font-size: 20px; font-weight: 650; }
+  .icon { border: 0; background: transparent; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .icon:disabled { opacity: .35; cursor: default; }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 14px 24px; display: grid; gap: 12px; align-content: start; }
+  .card { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 12px 16px 14px; display: grid; gap: 8px; }
+  .card h4 { margin: 0; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  .card h4 .grow { flex: 1; }
+  .card.attn { border-color: var(--attention); }
+  .p { color: var(--muted); font-size: 13px; margin: 0; }
+  .st { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; font-size: 13px; }
+  .st.good { color: var(--good); } .st.working { color: var(--working); } .st.attention { color: var(--attention); } .st.problem { color: var(--problem); }
+  .st .x { margin-left: auto; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; }
+  .spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin .9s linear infinite; margin-top: 3px; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 40%; background: var(--working); animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+  .btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650; padding: 10px 18px; cursor: pointer; }
+  .btn.outline { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .textbtn { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; padding: 8px 10px; border-radius: 999px; cursor: pointer; }
+  .steps { display: flex; justify-content: center; gap: 14px; font-size: 13px; color: var(--muted); padding: 2px 0 4px; }
+  .steps .on { color: var(--accent); font-weight: 700; }
+  .act { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .act:first-of-type { border-top: 0; }
+  .act .n { font-weight: 600; } .act .u { color: var(--muted); font-size: 12px; }
+  .act .warn { grid-column: 1 / -1; }
+  .menu { position: relative; }
+  .menu > button { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 6px 10px; font: inherit; cursor: pointer; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu .list { position: absolute; right: 0; top: 100%; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,.2); min-width: 170px; padding: 4px 0; }
+  .menu .list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 8px 12px; cursor: pointer; }
+  .menu .list button:hover { background: var(--raised); }
+  .pinned { border-top: 1px solid var(--line); background: var(--app-bg); padding: 10px 14px 16px; }
+  .pinned .btn { width: 100%; padding: 14px; }
+  .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 18px; }
+  .dialog { width: 100%; background: var(--surface); border-radius: 24px; padding: 20px; display: grid; gap: 10px; }
+  .dialog h2 { margin: 0; font-size: 18px; }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .toast { position: absolute; left: 14px; right: 14px; bottom: 18px; z-index: 9; background: var(--ink); color: var(--app-bg); border-radius: 10px; padding: 12px 14px; }
+
+  .device { width: min(380px, 100%); }
+  .controls button, .btn, .textbtn { min-height: 44px; }
+  .field { display: grid; gap: 4px; }
+  .field label { font-weight: 600; font-size: 13px; }
+  .box { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .box:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); }
+  .box input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 16px system-ui, sans-serif; padding: 13px 14px; outline: 0; }
+  .box input.hide { -webkit-text-security: disc; }
+  .box .icon { font-size: 13px; font-weight: 600; width: auto; padding: 0 14px; color: var(--accent); }
+  .code { font: 700 22px/1.7 ui-monospace, "Roboto Mono", monospace; letter-spacing: .04em; text-align: center; background: var(--raised); border-radius: 14px; padding: 12px; }
+  .choice { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: inherit; text-align: left; padding: 12px 14px; cursor: pointer; width: 100%; }
+  .choice[aria-checked="true"] { border-color: var(--accent); background: var(--selected); }
+  .choice b { display: block; }
+  .choice .dot { flex: none; width: 18px; height: 18px; border: 2px solid var(--accent); border-radius: 50%; margin-top: 1px; } .choice[aria-checked="true"] .dot { box-shadow: inset 0 0 0 4px var(--surface); background: var(--accent); }
+  .try { font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+  .try button { border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 999px; font: inherit; padding: 6px 10px; cursor: pointer; margin: 4px 4px 0 0; }
+  .menu .list { min-width: 200px; }
+  .hello { text-align: center; padding: 36px 6px 8px; } .hello h2 { font-size: 24px; line-height: 1.2; margin: 0 0 8px; }
+  h1 { font-size: 20px; text-align: center; margin: 4px 0 12px; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="mock">
+  <h1>Encrypted backups: tap through it</h1>
+  <div class="controls" id="tabs"></div>
+  <div class="stage">
+    <div class="device" id="device"></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</div>
+<script>
+{
+  const device = document.getElementById("device");
+  const RIGHT = "correct horse battery staple", CODE = "7K3M-9QXT-2VBH-WN5R-C8JD-P4GF";
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fresh = () => ({ screen: "data", on: false, plain: 7, checked: "Dec 25", dialog: null, toast: "", a: "", b: "", last4: "", secret: "", show: false, bad: "", busy: false, menu: false, kind: "enc", purpose: "", copied: false, phone: false });
+  let s = fresh();
+
+  const st = (kind, text) => `<div class="st ${kind}" ${kind === "problem" ? 'role="alert"' : ""}>${kind === "working" ? `<span class="spin" aria-hidden="true"></span>` : `<span aria-hidden="true">${kind === "good" ? "✓" : "⚠"}</span>`}<span>${text}</span></div>`;
+  const bar = (title, back = "data") => `<div class="appbar"><button class="icon" aria-label="Back" data-go="${back}">←</button><div class="title">${title}</div></div>`;
+  const field = (id, label, value, hidden = true) => `<div class="field"><label for="${id}">${label}</label><div class="box"><input id="${id}" class="${hidden && !s.show ? "hide" : ""}" value="${esc(value)}" autocomplete="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-1p-ignore>${hidden ? `<button class="icon" data-act="show" aria-label="${s.show ? "Hide" : "Show"} the password">${s.show ? "Hide" : "Show"}</button>` : ""}</div></div>`;
+  const say = text => { s.toast = text; draw(); clearTimeout(say.t); say.t = setTimeout(() => { s.toast = ""; draw(); }, 2600); };
+  const isCode = t => t.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1") === CODE.replace(/-/g, "");
+  const opens = t => t === RIGHT || isCode(t);
+
+  const screens = {
+    data: () => `${bar("Backup &amp; restore")}<div class="scroll">
+      <div class="card"><h4>Automatic backup</h4>${st("good", s.on ? "Last backup: Dec 25, 2:10 PM · encrypted" : "Last backup: Dec 25, 2:10 PM")}<p class="p">Folder: Documents/Lattice</p>
+        <p class="p">Once a day Lattice saves a copy of everything to this folder and keeps the newest 7.</p>
+        ${s.on && s.plain ? `${st("attention", `${s.plain} older backups here are not encrypted.`)}<div class="btns"><button class="btn outline" data-dialog="plain">Delete them…</button></div>` : ""}
+        <div class="btns"><button class="btn outline">Change folder</button><button class="textbtn">Turn off</button></div></div>
+      ${s.on ? `<div class="card"><h4><span class="grow">Encryption</span><span class="menu"><button class="icon" aria-label="More" aria-expanded="${s.menu}" data-act="menu" style="border:0;background:none">⋮</button>${s.menu ? `<span class="list"><button data-setup="code">New recovery code</button><button data-dialog="off">Turn off encryption</button></span>` : ""}</span></h4>
+        ${st("good", "On since Dec 25")}<p class="p">Only your password or your recovery code opens these backups. Last checked: ${s.checked}.</p>
+        <div class="btns"><button class="btn outline" data-go="check">Check my password</button><button class="textbtn" data-go="change">Change password</button></div></div>`
+      : `<div class="card attn"><h4>Encryption</h4>${st("attention", "Anyone who gets a backup file can read your journal.")}<p class="p">Lock your backups with a password, so they're safe to keep in the cloud or on a computer.</p><div class="btns"><button class="btn" data-setup="on">Encrypt backups</button></div></div>`}
+      <div class="card"><h4>Export</h4><p class="p">Saves everything to one file, wherever you choose.</p><div class="btns"><button class="btn" data-act="export">Export to file</button></div></div>
+      <div class="card"><h4>Restore a Lattice backup</h4><p class="p">Replaces everything in Lattice with what's in a backup. You'll be asked first.</p><div class="btns"><button class="btn outline" data-go="restore">Import from file</button></div></div></div>`,
+
+    password: () => { const long = s.a.length >= 12, same = s.a && s.a === s.b;
+      return `${bar(s.purpose === "change" ? "New password" : "Choose a password")}<div class="scroll">${s.purpose === "on" ? `<div class="steps" aria-label="Step 1 of 2"><span class="on">① Password</span><span>② Recovery code</span></div>` : ""}
+      ${field("a", "Password", s.a)}${field("b", "Type it again", s.b)}
+      ${s.a && !long ? `<p class="p">${12 - s.a.length} more ${12 - s.a.length === 1 ? "character" : "characters"} to go.</p>` : s.b && !same ? st("problem", "These two don't match.") : same && long ? st("good", "Good to go.") : `<p class="p">At least 12 characters. A few random words work well, or let your password manager make one.</p>`}
+      <div class="card">${st("attention", "Nobody can reset this for you")}<p class="p">Next you'll get a recovery code as a spare. If you lose both, these backups can't be opened, not even by Lattice.</p></div>
+      <div class="try">For this mockup: <button data-fill="setup">fill both in</button></div></div>
+      <div class="pinned"><button class="btn" data-act="password-next" ${long && same ? "" : "disabled"}>${s.purpose === "change" ? "Change password" : "Next"}</button></div>`; },
+
+    code: () => `${bar("Your recovery code", s.purpose === "on" ? "password" : "data")}<div class="scroll">${s.purpose === "on" ? `<div class="steps" aria-label="Step 2 of 2"><span>① Password</span><span class="on">② Recovery code</span></div>` : ""}
+      <p class="p">This opens your backups if you forget the password. Save it in your password manager or write it down. <b style="color:var(--ink)">Lattice shows it only now.</b></p>
+      <div class="code">7K3M-9QXT-2VBH<br>WN5R-C8JD-P4GF</div>
+      <div class="btns" style="justify-content:center"><button class="btn outline" data-act="copy">${s.copied ? "Copied" : "Copy"}</button></div>
+      ${field("last4", "To go on, type its last four characters", s.last4, false)}
+      ${s.last4.length >= 4 && s.last4.toUpperCase() !== "P4GF" ? st("problem", "That's not it. Look at the end of the code.") : ""}
+      ${s.busy ? st("working", "Locking, and checking that both open it…") : ""}</div>
+      <div class="pinned"><button class="btn" data-act="turn-on" ${s.last4.toUpperCase() === "P4GF" && !s.busy ? "" : "disabled"}>${s.purpose === "on" ? "Turn on encryption" : "Use the new code"}</button></div>`,
+
+    secret: () => { const t = { restore: ["Encrypted backup", "Password or recovery code", "Open"], check: ["Check my password", "Password or recovery code", "Check"], change: ["Change password", "Current password or recovery code", "Next"], phone: ["Encrypted backup", "Password or recovery code", "Open"] }[s.purpose];
+      return `${bar(t[0], s.purpose === "phone" ? "phone" : "data")}<div class="scroll">
+      <p class="p">${{ restore: "lattice-backup-2026-12-25-encrypted.zip is locked. Nothing in Lattice changes until you confirm on the next step.", check: "See that you can still open your backups. Nothing changes.", change: "New backups will use the new password. Older files keep the one they have, and your recovery code keeps working for all of them.", phone: "The password or the code from your other phone." }[s.purpose]}</p>
+      ${field("secret", t[1], s.secret)}
+      ${s.bad ? st("problem", s.bad) : ""}${s.busy ? st("working", "Checking…") : ""}
+      <div class="try">For this mockup: <button data-fill="right">right password</button><button data-fill="code">recovery code, typed loosely</button><button data-fill="wrong">wrong one</button>${s.purpose === "restore" ? `<button data-act="damaged">a damaged file</button>` : ""}</div></div>
+      <div class="pinned"><button class="btn" data-act="try-secret" ${s.secret && !s.busy ? "" : "disabled"}>${t[2]}</button></div>`; },
+
+    phone: () => `<div class="scroll"><div class="hello"><h2>Your journal from your other phone is here</h2><p class="p">Android brought an encrypted backup across, from Dec 25 at 2:10 PM. Open it with your password or your recovery code.</p></div>
+      <div class="card"><div class="btns" style="display:grid"><button class="btn" data-go="phone-open">Open my journal</button><button class="textbtn" data-dialog="empty">Start with an empty journal</button></div></div>
+      <p class="p" style="text-align:center">Encryption stays on here, with the same password and code.</p></div>`,
+  };
+  const dialogs = {
+    plain: () => ["Delete 7 unencrypted backups?", "Only files named lattice-backup in Documents/Lattice. Your encrypted backup from today stays. If you copied any of the old ones somewhere else, delete those yourself.", "Delete 7 files", "plain-yes"],
+    off: () => ["Turn off encryption?", "New backups can then be read by anyone who has the file. The encrypted ones you have stay encrypted, so keep your password.", "Turn off", "off-yes"],
+    empty: () => ["Start with an empty journal?", "The backup from your other phone stays here until you make your first new backup, so you can still change your mind in Backup & restore.", "Start empty", "empty-yes"],
+    replace: () => ["Replace everything?", "Replace everything with: 1,204 entries, 9 people, 14 trackers? Everything in Lattice now is deleted and cannot be recovered. Export first if you want to keep it.", "Replace everything", "replace-yes"],
+    done: () => ["Encryption is on", "Your first encrypted backup is in Documents/Lattice. From now on the daily one is encrypted too, and it never asks for the password.", "Done", "close", true],
+    restored: () => ["Import complete", s.phone ? "Lattice will restart with your journal. Encryption stays on, with the same password and recovery code." : "Lattice will restart to load the imported data.", "Restart", "restart", true],
+    export: () => null,
+  };
+  const dialog = () => {
+    if (s.dialog === "export") return `<div class="scrim"><div class="dialog" role="dialog" aria-label="Export"><h2>Export to file</h2><div role="radiogroup" style="display:grid;gap:8px">
+      ${[["enc", "Encrypted", "Opens with your password or recovery code."], ["plain", "Not encrypted", "Anyone who gets the file can read your journal and see your photos."]].map(([k, t, d]) => `<button class="choice" role="radio" aria-checked="${s.kind === k}" data-kind="${k}"><span class="dot"></span><span><b>${t}</b><span class="p">${d}</span></span></button>`).join("")}</div>
+      <div class="actions"><button class="textbtn" data-act="close">Cancel</button><button class="textbtn" data-act="export-yes">Choose where…</button></div></div></div>`;
+    const [title, text, yes, act, only] = dialogs[s.dialog]();
+    return `<div class="scrim"><div class="dialog" role="alertdialog" aria-label="${esc(title)}"><h2>${title}</h2><p class="p">${text}</p><div class="actions">${only ? "" : `<button class="textbtn" data-act="close">Cancel</button>`}<button class="textbtn" data-act="${act}" ${only ? "" : 'style="color:var(--problem)"'}>${yes}</button></div></div></div>`;
+  };
+  const notes = {
+    data: ["The backup page", ["The Encryption card is new. Everything else moves as little as possible.", "The ⋮ holds the two things you'll rarely need: a new code, and turning it off.", "\"Last checked\" is the quiet reminder. After six months it reads \"It's been a while: check that you still know your password.\" No notification."]],
+    password: ["Choosing a password", ["Length is the only rule. No symbols or capitals required.", "1Password should offer to save it here. I'll need you to try that on your phone.", "Screenshots are blocked on these pages in the real app."]],
+    code: ["The recovery code", ["Typing the last four is the one bit of friction, so it can't be skipped by accident.", "Before it says \"on\", Lattice opens both locks to prove they work."]],
+    secret: ["Opening with a password", ["One box takes either the password or the code. Try the loose one: lower case and no dashes is fine.", "Wrong password and damaged file say different things."]],
+    phone: ["On a new phone", ["This is the last part of the work, after setup and restore: what you'd see after moving to a new phone.", "It needs Android to have carried the backup across. I still have to test that with Samsung's Smart Switch."]],
+  };
+  const tabs = [["Encryption off", () => ({ screen: "data", on: false })], ["Encryption on", () => ({ screen: "data", on: true })], ["Set it up", () => ({ screen: "password", purpose: "on" })], ["Restore", () => ({ screen: "secret", purpose: "restore", on: true })], ["New phone", () => ({ screen: "phone", phone: true })]];
+  let tab = 0;
+
+  function draw() {
+    const at = document.activeElement?.id, pos = document.activeElement?.selectionStart, y = device.querySelector(".scroll")?.scrollTop || 0;
+    device.innerHTML = screens[s.screen]() + (s.dialog ? dialog() : "") + (s.toast ? `<div class="toast" role="status">${s.toast}</div>` : "");
+    const back = at && document.getElementById(at); if (back && device.contains(back)) { back.focus(); try { back.setSelectionRange(pos, pos); } catch {} }
+    if (draw.last === s.screen) device.querySelector(".scroll").scrollTop = y; draw.last = s.screen;
+    const [title, list] = notes[s.screen]; document.getElementById("notes").innerHTML = `<h3>${title}</h3><ul>${list.map(n => `<li>${n}</li>`).join("")}</ul>`;
+    document.getElementById("tabs").innerHTML = tabs.map(([t], i) => `<button aria-pressed="${i === tab}" data-tab="${i}">${t}</button>`).join("");
+  }
+  const clear = more => Object.assign(s, { a: "", b: "", last4: "", secret: "", bad: "", show: false, busy: false, copied: false, menu: false, dialog: null }, more);
+  const wait = then => { s.busy = true; draw(); setTimeout(() => { s.busy = false; then(); draw(); }, 1100); };
+
+  const acts = {
+    show: () => { s.show = !s.show; }, menu: () => { s.menu = !s.menu; }, close: () => { s.dialog = null; },
+    copy: () => { s.copied = true; }, export: () => { if (s.on) { s.dialog = "export"; } else say("Choose where to save lattice-export-2026-12-25.zip"); },
+    "export-yes": () => { const e = s.kind === "enc"; s.dialog = null; say(`Choose where to save lattice-export-2026-12-25${e ? "-encrypted" : ""}.zip`); },
+    "password-next": () => { if (s.purpose === "change") { clear({ screen: "data" }); say("Password changed. Your recovery code is the same."); } else { s.screen = "code"; s.show = false; } },
+    "turn-on": () => wait(() => { const first = s.purpose === "on"; clear({ screen: "data", on: true }); if (first) s.dialog = "done"; else say("New recovery code in use for new backups"); }),
+    "try-secret": () => wait(() => {
+      if (!opens(s.secret)) { s.bad = s.purpose === "restore" || s.purpose === "phone" ? "That doesn't open this backup. If you changed your password since it was made, try the old one, or the recovery code." : "That's not your password or your recovery code."; return; }
+      if (s.purpose === "restore") { clear({ screen: "data" }); s.dialog = "replace"; } else if (s.purpose === "phone") { clear({ screen: "phone" }); s.dialog = "restored"; }
+      else if (s.purpose === "check") { clear({ screen: "data", checked: "just now" }); say("Yes, that opens your backups."); } else clear({ screen: "password", purpose: "change" });
+    }),
+    damaged: () => { s.bad = "This backup is damaged or incomplete. Nothing in your journal has changed. Try another copy."; },
+    "plain-yes": () => { s.dialog = null; s.plain = 0; say("7 unencrypted backups deleted"); }, "off-yes": () => { clear({ on: false }); say("New backups won't be encrypted"); },
+    "empty-yes": () => { clear({ screen: "data", on: false }); tab = 0; say("An empty journal, ready to go"); }, "replace-yes": () => { s.dialog = "restored"; }, restart: () => { clear({ screen: "data", on: true, phone: false }); tab = 1; say("Your journal is back"); },
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) { if (s.menu) { s.menu = false; draw(); } return; }
+    const d = b.dataset;
+    if (d.tab) { tab = +d.tab; s = Object.assign(fresh(), tabs[tab][1]()); }
+    else if (d.go) { const p = { restore: "restore", check: "check", change: "change", "phone-open": "phone" }[d.go]; if (p) clear({ screen: "secret", purpose: p }); else if (d.go === "password") s.screen = "password"; else clear({ screen: d.go }); }
+    else if (d.setup) clear({ screen: d.setup === "on" ? "password" : "code", purpose: d.setup });
+    else if (d.dialog) { s.menu = false; s.dialog = d.dialog; } else if (d.kind) s.kind = d.kind;
+    else if (d.fill) { if (d.fill === "setup") { s.a = s.b = RIGHT; } else { s.secret = { right: RIGHT, code: "7k3m 9qxt 2vbh wn5r c8jd p4gf", wrong: "correct horse batery staple" }[d.fill]; s.show = true; s.bad = ""; } }
+    else if (d.act) acts[d.act](); else return say("Not part of this mockup");
+    draw();
+  });
+  document.addEventListener("input", e => { if (e.target.id in s) { s[e.target.id] = e.target.value; s.bad = ""; draw(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input")) device.querySelector(".pinned .btn:not(:disabled)")?.click(); if (e.key === "Escape" && s.dialog) { s.dialog = null; draw(); } });
+  draw();
+}
+</script>
+</body>
+</html>

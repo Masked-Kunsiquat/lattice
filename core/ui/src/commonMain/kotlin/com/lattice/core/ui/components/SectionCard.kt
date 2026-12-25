@@ -25,7 +25,7 @@ import com.lattice.core.ui.theme.Spacing
  * A card that holds one part of a page: an optional [title] (a heading) and, when [onAdd] is set,
  * an add icon button read as [addDescription] (with [addModifier]; [addMenu] is composed beside it,
  * so a dropdown opened by [onAdd] anchors to the button), then [content]. With [onClick] the whole
- * card is one tap target.
+ * card is one tap target. [trailing] is composed at the end of the title's row (a ⋮ menu).
  */
 @Composable
 fun SectionCard(
@@ -36,6 +36,7 @@ fun SectionCard(
     addModifier: Modifier = Modifier,
     addMenu: @Composable () -> Unit = {},
     onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
@@ -68,6 +69,7 @@ fun SectionCard(
                             addMenu()
                         }
                     }
+                    trailing?.invoke()
                 }
             }
             content()

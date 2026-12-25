@@ -10,8 +10,12 @@ import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.BackupTooLargeException
+import com.lattice.core.data.backup.EncryptionState
+import com.lattice.core.data.backup.EncryptionUnreadableException
+import com.lattice.core.data.backup.ExportForm
 import com.lattice.core.data.backup.ExportReport
 import com.lattice.core.data.backup.PreparedImport
+import com.lattice.core.data.backup.lock.BackupLocks
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.CheckInDraft
@@ -28,6 +32,7 @@ import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.AppError
 import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.components.StatusKind
+import com.lattice.features.settings.encryption.FakeBackupEncryption
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -36,6 +41,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +64,8 @@ class DataViewModelTest {
     private lateinit var backup: BackupRepository
     private lateinit var transfer: FakeBackupTransfer
     private lateinit var vm: DataViewModel
+    private val encryption = FakeBackupEncryption()
+    private var photosFreed = 0
 
     @BeforeTest fun setUp() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -66,7 +74,7 @@ class DataViewModelTest {
         personPhotos = PersonPhotoRepository(db, journal, photoStore)
         backup = BackupRepository(db, clock)
         transfer = FakeBackupTransfer()
-        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false })
+        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false }, encryption, { photosFreed++ })
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
             journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))
@@ -90,7 +98,7 @@ class DataViewModelTest {
     private fun nullSink() = BackupSink { _, _, _ -> }
 
     @Test fun unfinishedPhotoRecoveryIsShown() {
-        val pending = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { true })
+        val pending = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { true }, encryption, { photosFreed++ })
         assertEquals(
             "Some photos are still being restored. Restart Lattice to try again.",
             await { pending.state.first { it.photoRecoveryMessage != null } }.photoRecoveryMessage.english(),
@@ -100,7 +108,7 @@ class DataViewModelTest {
 
     @Test fun photoRecoveryIsAskedAgainOnRefresh() {
         var pending = false
-        val model = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { pending })
+        val model = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { pending }, encryption, { photosFreed++ })
         assertNull(model.state.value.photoRecoveryMessage.english())
         pending = true
         model.refreshPhotoRecovery()
@@ -116,7 +124,12 @@ class DataViewModelTest {
     }
 
     @Test fun exportFileNameIsAZipDatedByTheClock() {
-        assertEquals("lattice-export-2026-12-04.zip", vm.exportFileName())
+        assertEquals("lattice-export-2026-12-04.zip", vm.newExport(ExportForm.AS_SET).fileName)
+        for (state in listOf(EncryptionState.On(clock.now(), clock.now()), EncryptionState.Unreadable)) {
+            encryption.state.value = state
+            assertEquals("lattice-export-2026-12-04-encrypted.zip", vm.newExport(ExportForm.AS_SET).fileName)
+            assertEquals("lattice-export-2026-12-04.zip", vm.newExport(ExportForm.PLAIN).fileName)
+        }
     }
 
     @Test fun exportStreamsThroughTheTransfer() {
@@ -244,7 +257,7 @@ class DataViewModelTest {
 
     @Test fun anImportWhosePhotosAreStillBeingRestoredSaysSo() {
         var pending = false
-        val model = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { pending })
+        val model = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { pending }, encryption, { photosFreed++ })
         transfer.prepareResult = DataResult.Success(prepared())
         model.importFrom { block -> block(BackupSource { -1 }) }
         await { model.state.first { it.pendingImport != null } }
@@ -273,7 +286,7 @@ class DataViewModelTest {
         val p = prepared(photos = 0)
         // The count query fails: its table is gone.
         await { db.useWriterConnection { c -> c.execSQL("DROP TABLE entry_photos") } }
-        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false })
+        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false }, encryption, { photosFreed++ })
         transfer.prepareResult = DataResult.Success(p)
         pick()
         val preview = assertNotNull(await { vm.state.first { it.pendingImport != null } }.pendingImport)
@@ -554,6 +567,160 @@ class DataViewModelTest {
         await { vm.state.first { it.pendingImport != null } }
         vm.confirmImport()
         assertEquals(DataCard.Import to StatusKind.Problem, outcome())
+    }
+
+    // --- encryption (#195) ---
+
+    private val locked = DataResult.Error(BackupFormatException(BackupProblem.LOCKED))
+    private fun wrong(problem: BackupProblem) = DataResult.Error(BackupFormatException(problem))
+
+    private fun pickEncrypted() {
+        transfer.prepareResult = locked
+        pick()
+        await { vm.state.first { it.unlock != null } }
+    }
+
+    private fun tryWith(secret: String, result: DataResult<PreparedImport>) {
+        transfer.prepareResult = result
+        vm.onUnlockSecret(secret)
+        vm.unlock()
+        await { vm.state.first { !it.busy } }
+    }
+
+    @Test fun anEncryptedBackupAsksAndThenGoesOnAsUsual() {
+        pickEncrypted()
+        assertNull(vm.state.value.message) // being encrypted is no error
+        tryWith("not it", wrong(BackupProblem.WRONG_SECRET))
+        assertEquals(
+            "That doesn't open this backup. If you changed your password since it was made, try the old one, or the recovery code.",
+            vm.state.value.unlock?.problem.english(),
+        )
+        assertEquals("not it", vm.state.value.unlock?.secret) // to put right, not to type again
+        tryWith("right", DataResult.Success(prepared()))
+        assertNull(vm.state.value.unlock)
+        assertNotNull(vm.state.value.pendingImport)
+        assertEquals(listOf(null, "not it", "right"), transfer.secrets)
+        assertEquals(2, photosFreed)
+        assertTrue(transfer.committed.isEmpty())
+    }
+
+    @Test fun aDamagedEncryptedBackupSaysThatInstead() {
+        pickEncrypted()
+        tryWith("right", wrong(BackupProblem.DAMAGED_ZIP))
+        val said = vm.state.value.unlock?.problem.english().orEmpty()
+        assertTrue("password" !in said && said.endsWith("Nothing was changed."), said)
+    }
+
+    @Test fun leavingThePasswordPageForgetsTheFile() {
+        pickEncrypted()
+        vm.onUnlockSecret("typed")
+        vm.cancelUnlock()
+        assertNull(vm.state.value.unlock)
+        vm.unlock()
+        assertEquals(listOf<String?>(null), transfer.secrets)
+    }
+
+    @Test fun leavingWhileItOpensStopsItAndLeavesNothing() {
+        val p = prepared()
+        var opened = 0
+        transfer.prepareResult = locked
+        vm.importFrom { block ->
+            block(BackupSource { -1 })
+            // The second time the photos are staged, and the file is still being closed.
+            if (++opened == 2) CompletableDeferred<Unit>().await()
+        }
+        await { vm.state.first { it.unlock != null } }
+        transfer.prepareResult = DataResult.Success(p)
+        vm.onUnlockSecret("right")
+        vm.unlock()
+        assertTrue(vm.state.value.busy)
+        vm.cancelUnlock()
+        assertEquals(listOf(p), transfer.discarded)
+        with(vm.state.value) { assertTrue(!busy && unlock == null && pendingImport == null && message == null) }
+    }
+
+    @Test fun aRestoreSaysWhenItTurnedEncryptionOn() {
+        val locks = BackupLocks("public", ByteArray(1), ByteArray(1))
+        val with = { p: PreparedImport -> PreparedImport(p.document, p.photoCount, p.stagingName, locks) }
+        // This phone had none: the transfer takes the backup's over while it commits.
+        transfer.prepareResult = DataResult.Success(with(prepared()))
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        val gate = CompletableDeferred<Unit>().also { transfer.commitGate = it }
+        vm.confirmImport()
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        gate.complete(Unit)
+        assertTrue(await { vm.state.first { it.imported } }.importTurnedEncryptionOn)
+    }
+
+    @Test fun aPhoneThatKeepsItsOwnEncryptionSaysNothing() {
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        val p = prepared()
+        transfer.prepareResult = DataResult.Success(PreparedImport(p.document, p.photoCount, p.stagingName, BackupLocks("public", ByteArray(1), ByteArray(1))))
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        assertFalse(await { vm.state.first { it.imported } }.importTurnedEncryptionOn)
+    }
+
+    @Test fun theChosenFormIsWhatIsExported() {
+        for (form in ExportForm.entries) {
+            vm.export(vm.newExport(form)) { block -> block(nullSink()) }
+            await { vm.state.first { !it.busy } }
+        }
+        assertEquals(ExportForm.entries.toList(), transfer.exportedForms)
+    }
+
+    /** Turned off while the place was being picked: a readable file named "encrypted" must not be left (CodeRabbit on #218). */
+    @Test fun anExportThatIsNotWhatItsNameSaysFails() {
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        val export = vm.newExport(ExportForm.AS_SET)
+        encryption.state.value = EncryptionState.Off
+        var kept = true
+        vm.export(export) { block ->
+            try {
+                block(nullSink())
+            } catch (e: Exception) {
+                kept = false // DocumentIo deletes the file
+                throw e
+            }
+        }
+        assertFalse(kept)
+        assertEquals(
+            "Export failed: encryption was turned on or off meanwhile, try again. Nothing was written.",
+            await { vm.state.first { it.message != null } }.message.english(),
+        )
+    }
+
+    @Test fun anExportThatCantBeEncryptedSaysWhy() {
+        transfer.exportResult = DataResult.Error(EncryptionUnreadableException())
+        vm.export { block -> block(nullSink()) }
+        assertEquals(
+            "Export failed: Lattice can't read its encryption settings, set encryption up again. Nothing was written.",
+            await { vm.state.first { it.message != null } }.message.english(),
+        )
+    }
+
+    @Test fun theCardFollowsTheSettingAndTheTime() {
+        assertEquals(EncryptionCard.Off, vm.state.value.encryption)
+        encryption.state.value = EncryptionState.Unreadable
+        assertEquals(EncryptionCard.Unreadable, vm.state.value.encryption)
+        encryption.state.value = EncryptionState.On(clock.now() - 400.days, clock.now() - 180.days)
+        assertEquals(EncryptionCard.On("Oct 30, 2025", "Jun 7", overdue = false), vm.state.value.encryption)
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now() - 181.days)
+        assertEquals(true, (vm.state.value.encryption as EncryptionCard.On).overdue)
+    }
+
+    @Test fun turningOffReportsWhatCameOfIt() {
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        encryption.failure = java.io.IOException("read-only")
+        vm.turnOffEncryption()
+        assertEquals("Couldn't turn encryption off: read-only. Nothing was changed.", vm.state.value.message.english())
+        encryption.failure = null
+        vm.turnOffEncryption()
+        assertEquals(EncryptionCard.Off, vm.state.value.encryption)
+        assertEquals("New backups won't be encrypted.", vm.state.value.message.english())
+        assertEquals(DataCard.Encryption, vm.state.value.message?.card)
     }
 
     /** #171: the progress bar sits in the card whose action runs. */

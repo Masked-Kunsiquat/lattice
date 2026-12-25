@@ -1,7 +1,9 @@
 package com.lattice.features.settings
 
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -11,6 +13,9 @@ import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.features.settings.daylio.DaylioImportDestination
 import com.lattice.features.settings.daylio.DaylioImportScreen
+import com.lattice.features.settings.encryption.EncryptionPurpose
+import com.lattice.features.settings.encryption.EncryptionResult
+import com.lattice.features.settings.encryption.EncryptionScreen
 import com.lattice.features.settings.faces.MoodFacesScreen
 import com.lattice.features.settings.home.SettingsHomeViewModel
 import com.lattice.features.settings.licences.LicenceScreen
@@ -19,6 +24,7 @@ import com.lattice.features.settings.licences.LicencesScreen
 import kotlinx.serialization.Serializable
 import org.koin.compose.getKoin
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** The Settings tab. */
 @Serializable
@@ -43,6 +49,13 @@ object SuggestionsDestination
 /** Export and import. */
 @Serializable
 object DataDestination
+
+/** The encryption pages (#195), opened for an [EncryptionPurpose] by its name. */
+@Serializable
+data class EncryptionDestination(val purpose: String)
+
+/** Where the backup page finds what those pages came to: an [EncryptionResult] by its name, nothing that was typed. */
+private const val ENCRYPTION_RESULT = "encryption_result"
 
 /** The open-source licences (#134). */
 @Serializable
@@ -96,7 +109,8 @@ fun NavGraphBuilder.settingsGraph(
     composable<TrackerBoardDestination> {
         TrackerBoardEditor(onBack = { navController.popBackStack() })
     }
-    composable<DataDestination> {
+    composable<DataDestination> { entry ->
+        val result by entry.savedStateHandle.getStateFlow<String?>(ENCRYPTION_RESULT, null).collectAsStateWithLifecycle()
         // The Daylio import needs a zip reader, bound on Android only.
         val daylio = getKoin().getOrNull<ZipWalker>() != null
         DataScreen(
@@ -104,6 +118,20 @@ fun NavGraphBuilder.settingsGraph(
             onImportCompleted = onImportCompleted,
             onBack = { navController.popBackStack() },
             onDaylioImport = if (daylio) ({ navController.navigate(DaylioImportDestination) }) else null,
+            onEncryption = { navController.navigate(EncryptionDestination(it.name)) { launchSingleTop = true } },
+            encryptionResult = result?.let(EncryptionResult::valueOf),
+            onEncryptionResultShown = { entry.savedStateHandle[ENCRYPTION_RESULT] = null },
+        )
+    }
+    composable<EncryptionDestination> { entry ->
+        val purpose = EncryptionPurpose.valueOf(entry.toRoute<EncryptionDestination>().purpose)
+        EncryptionScreen(
+            viewModel = koinViewModel { parametersOf(purpose) },
+            onDone = {
+                navController.previousBackStackEntry?.savedStateHandle?.set(ENCRYPTION_RESULT, it.name)
+                navController.popBackStack()
+            },
+            onBack = { navController.popBackStack() },
         )
     }
     composable<LicencesDestination> {

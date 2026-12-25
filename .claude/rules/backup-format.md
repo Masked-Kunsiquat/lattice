@@ -50,7 +50,10 @@ paths:
 - The Data screen says to restart (`PhotoRecoveryStatus`, bound in `AppKoinModule`).
 
 ## Encrypted backups (#195, design `2026-12-25-encrypted-backups-design.md`)
-Built so far: the lock itself, `backup/lock` in `javaSharedMain`. Nothing in the app uses it yet.
+`backup/lock` in `javaSharedMain`; the screens use only `BackupEncryption` (commonMain).
+- **It fails closed.** `StoredBackupEncryption` keeps the settings in `noBackupFilesDir/backup.locks`: no file means off, a file that can't be read means **on and broken** (`EncryptionState.Unreadable`), never off. An export or a daily backup then fails and says so. A readable file is only ever written with encryption off, or for `ExportForm.PLAIN`, which only the export dialog asks for.
+- **A restore** opens the file with the secret given to `prepareImport` (none: `LOCKED`; another's: `WRONG_SECRET`), then runs every check of an ordinary import on what is inside. The size cap is on the inside. A phone with encryption off or broken takes over the backup's locks just before the rows are replaced, under the commit lock (they are put back if that fails), so no export in between is readable.
+- **What is typed** lives only in the view models: never in a `SavedStateHandle`, `rememberSaveable`, a log or a `toString`. The pages that show it call `PrivateScreen()`.
 - **One key, two locks.** `BackupLock.make` makes an age key and locks its secret half with the password and with the recovery code. `BackupLocks` (the public half and the two locked copies) is all that may be stored: it can only lock.
 - **The file** (`LockedBackup`) is a zip of four members in a fixed order: a readable text whose first line is `lattice-encrypted-backup 1`, the two locks, and `backup.zip.age`, an ordinary backup inside. Anything missing, extra, moved or repeated is refused.
 - **`LockedBackup.open` returns only for a whole file:** a missing end shows at the end, so it reads to it. Act on the result after `open`, never inside its block.

@@ -3,6 +3,7 @@ package com.lattice.core.data.testing
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.backup.ExportForm
 import com.lattice.core.data.backup.ExportReport
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.util.DataResult
@@ -27,16 +28,22 @@ class FakeBackupTransfer : BackupTransfer {
         private set
     var importedBytes: ByteArray? = null
         private set
+    val exportedForms = mutableListOf<ExportForm>()
+
+    /** What each [prepareImport] was given, null included. */
+    val secrets = mutableListOf<String?>()
     val committed = mutableListOf<PreparedImport>()
     val discarded = mutableListOf<PreparedImport>()
 
-    override suspend fun export(sink: BackupSink): DataResult<ExportReport> {
+    override suspend fun export(form: ExportForm, sink: BackupSink): DataResult<ExportReport> {
         exports++
+        exportedForms += form
         if (exportResult is DataResult.Success) sink.write(exportBytes, 0, exportBytes.size)
         return exportResult
     }
 
-    override suspend fun prepareImport(source: BackupSource): DataResult<PreparedImport> {
+    override suspend fun prepareImport(source: BackupSource, secret: String?): DataResult<PreparedImport> {
+        secrets += secret
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(8 * 1024)
         while (true) {

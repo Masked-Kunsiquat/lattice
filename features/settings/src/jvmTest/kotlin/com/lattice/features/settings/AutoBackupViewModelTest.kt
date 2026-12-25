@@ -94,6 +94,16 @@ class AutoBackupViewModelTest {
         return model.state.value.status?.let { it.kind to it.text.english() }.also { model.viewModelScope.cancel() }
     }
 
+    @Test fun theLastBackupSaysWhetherItIsEncrypted() {
+        for ((encrypted, words) in listOf(false to "", true to " \u00b7 encrypted")) {
+            val status = statusFor {
+                simulateFolder("content://tree/b", Instant.parse("2026-12-01T03:30:00Z"))
+                simulateBackup(Instant.parse("2026-12-05T03:20:00Z"), encrypted)
+            }
+            assertEquals(StatusKind.Good to "Last backup: 2026-12-04 21:20$words", status)
+        }
+    }
+
     /** #171: the card's words for each state, with times in the clock's zone (03:30 UTC is 21:30 the day before in Chicago). */
     @Test fun theStatusPerState() {
         val longAgo = Instant.parse("2026-11-01T00:00:00Z")

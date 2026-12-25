@@ -11,6 +11,7 @@ import com.lattice.features.settings.resources.data_backup_failed_since
 import com.lattice.features.settings.resources.data_backup_last_try
 import com.lattice.features.settings.resources.data_backup_none_yet
 import com.lattice.features.settings.resources.data_backup_stopped
+import com.lattice.features.settings.resources.data_encrypted
 import com.lattice.features.settings.resources.data_folder_failed
 import com.lattice.features.settings.resources.data_folder_lost
 import com.lattice.features.settings.resources.data_last_backup
@@ -40,6 +41,8 @@ data class AutoBackupUiState(
     val error: UiText? = null,
     /** The settings could not be read: the card shows a message and Retry, not the folder buttons. */
     val loadError: Boolean = false,
+    /** The last backup is encrypted. */
+    val encrypted: Boolean = false,
 ) {
     /** The card's state line (#171); null when backups are off or the settings aren't read. */
     val status: AutoBackupStatus?
@@ -60,7 +63,12 @@ data class AutoBackupUiState(
                 uiText(Res.string.settings_two_parts, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)), photosLeftOutText(summary.count)),
             )
 
-            is BackupSummary.Ok -> AutoBackupStatus(StatusKind.Good, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)))
+            is BackupSummary.Ok -> AutoBackupStatus(
+                StatusKind.Good,
+                uiText(Res.string.data_last_backup, lastText(summary.lastBackup)).let { last ->
+                    if (encrypted) uiText(Res.string.settings_two_parts, last, uiText(Res.string.data_encrypted)) else last
+                },
+            )
 
             BackupSummary.FirstSoon -> AutoBackupStatus(null, uiText(Res.string.data_last_backup, lastText(null)))
         }
@@ -108,7 +116,12 @@ class AutoBackupViewModel(
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
-            AutoBackupUiState(stored.folderUri, backupSummary(stored, clock.now(), clock.timeZone()), error)
+            AutoBackupUiState(
+                stored.folderUri,
+                backupSummary(stored, clock.now(), clock.timeZone()),
+                error,
+                encrypted = stored.encrypted,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
 

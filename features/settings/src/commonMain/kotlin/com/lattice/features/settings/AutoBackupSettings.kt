@@ -24,6 +24,9 @@ interface AutoBackupSettings {
     /** How many photos the last automatic backup had to leave out (unreadable files); 0 when none. */
     val lastPhotosLeftOut: Flow<Int>
 
+    /** Whether the last automatic backup was encrypted (#195). */
+    val lastEncrypted: Flow<Boolean>
+
     /** When the current folder was chosen; null when off, or chosen before Lattice recorded it. */
     val folderSetAt: Flow<Instant?>
 
@@ -32,4 +35,7 @@ interface AutoBackupSettings {
 
     /** Turns automatic backup on for [uri], or off for null. Throws if the folder cannot be used. */
     suspend fun setFolder(uri: String?)
+
+    /** Has a backup made now, in the background, beside the daily ones. Does nothing without a folder. */
+    suspend fun backUpNow()
 }

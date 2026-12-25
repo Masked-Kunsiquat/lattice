@@ -3,9 +3,13 @@ package com.lattice.di
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.work.WorkerParameters
+import com.lattice.core.data.backup.BackupEncryption
 import com.lattice.core.data.backup.BackupRows
 import com.lattice.core.data.backup.BackupTransfer
 import com.lattice.core.data.backup.ZipBackupTransfer
+import com.lattice.core.data.backup.lock.BackupLock
+import com.lattice.core.data.backup.lock.ExportLocks
+import com.lattice.core.data.backup.lock.StoredBackupEncryption
 import com.lattice.core.data.photos.PhotoFiles
 import com.lattice.core.data.photos.PhotoKeyStore
 import com.lattice.core.data.photos.PhotoMaintenance
@@ -15,6 +19,8 @@ import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
+import com.lattice.features.settings.encryption.EncryptionPurpose
+import com.lattice.features.settings.encryption.EncryptionViewModel
 import com.lattice.reminders.CheckInReminderWorker
 import com.lattice.reminders.DigestWorker
 import com.lattice.reminders.ReminderScheduler
@@ -48,7 +54,9 @@ class AppKoinGraphTest {
                 definition<PhotoSwap>(File::class, Function1::class),
                 definition<PhotoKeyStore>(File::class, String::class),
                 definition<PhotoMaintenance>(Function1::class),
-                definition<ZipBackupTransfer>(Function0::class, Function1::class),
+                definition<ZipBackupTransfer>(Function0::class, Function1::class, BackupLock::class),
+                definition<StoredBackupEncryption>(File::class, BackupLock::class),
+                definition<EncryptionViewModel>(EncryptionPurpose::class),
             ),
         )
     }
@@ -64,6 +72,8 @@ class AppKoinGraphTest {
             assertTrue(PhotoStore::class in types)
             assertTrue(BackupTransfer::class in types)
             assertTrue(BackupRows::class in types)
+            assertTrue(BackupEncryption::class in types)
+            assertTrue(ExportLocks::class in types)
             assertTrue(PhotoMaintenance::class in types)
         } finally {
             app.close()

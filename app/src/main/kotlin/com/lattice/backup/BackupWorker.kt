@@ -7,9 +7,12 @@ import android.provider.DocumentsContract
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.lattice.core.data.backup.BackupEncryption
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupTooLargeException
 import com.lattice.core.data.backup.BackupTransfer
+import com.lattice.core.data.backup.EncryptionState
+import com.lattice.core.data.backup.EncryptionUnreadableException
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
@@ -21,14 +24,18 @@ import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val TAG = "BackupWorker"
 private const val MAX_ATTEMPTS = 3
 
+private val oneAtATime = Mutex()
+
 /**
- * The daily backup. Writes `lattice-backup-<yyyy-MM-dd>.zip` (dated by [AppClock.today]; the
- * export zip with its photos) into the chosen folder, replacing that day's file, then deletes all
+ * The daily backup. Writes `lattice-backup-<yyyy-MM-dd>.zip`, or `…-encrypted.zip` when backups are
+ * encrypted (dated by [AppClock.today]; the export zip with its photos) into the chosen folder, replacing that day's file, then deletes all
  * but the newest 7 backups (`.json` files from older versions count with the `.zip` ones).
  *
  * - The file is written under `<name>.tmp` first and renamed when complete, so a failure never
@@ -51,10 +58,14 @@ class BackupWorker(
     private val store: BackupFolderStore,
     private val transfer: BackupTransfer,
     private val maintenance: PhotoMaintenance,
+    private val encryption: BackupEncryption,
     private val clock: AppClock,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
+    // The daily run and one asked for now may meet: each would delete the other's half-written file.
+    override suspend fun doWork(): Result = oneAtATime.withLock { backUp() }
+
+    private suspend fun backUp(): Result {
         // The folder was cleared while this run was queued: nothing to back up.
         val folder = store.folderUri.first()?.let(Uri::parse) ?: return Result.success()
         if (!hasPermission(folder)) return lost(folder)
@@ -68,11 +79,12 @@ class BackupWorker(
                 // Same cap as other errors: then wait for the next day. Never a recorded success.
                 return retryOrGiveUp(folder)
             }
+            val encrypted = encryption.state.first().encrypts()
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
-                    .writeBackup(backupFileName(clock.today()), store.finishedTmp(), store::recordFinishedTmp, ::exportTo)
+                    .writeBackup(backupFileName(clock.today(), encrypted), store.finishedTmp(), store::recordFinishedTmp) { transfer.exportAs(encrypted, it) }
             }
-            store.recordSuccess(folder.toString(), clock.now(), leftOut)
+            store.recordSuccess(folder.toString(), clock.now(), leftOut, encrypted)
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -80,6 +92,11 @@ class BackupWorker(
             failed(folder, e)
         } catch (e: FileNotFoundException) {
             failed(folder, e)
+        } catch (e: EncryptionUnreadableException) {
+            // Never a readable backup instead. It stays so until it is set up again: no use in a retry.
+            Log.w(TAG, "backups should be encrypted and can't be; not written")
+            recordFailure(folder)
+            Result.success()
         } catch (e: BackupTooLargeException) {
             // An import would refuse this backup; retrying cannot shrink it. Nothing is recorded.
             Log.w(TAG, "backup is too large to restore; not written")
@@ -97,14 +114,6 @@ class BackupWorker(
         recordFailure(folder)
         return Result.success()
     }
-
-    /** Streams the export into [sink] and returns how many photos it left out. */
-    private suspend fun exportTo(sink: BackupSink): Int =
-        when (val result = transfer.export(sink)) {
-            is DataResult.Success -> result.data.photosLeftOut
-            is DataResult.Error -> throw result.throwable
-            DataResult.Loading -> 0
-        }
 
     /** A permission or missing-folder error: retried (default exponential backoff); lost only on the last attempt. */
     private suspend fun failed(folder: Uri, e: Exception): Result {
@@ -184,4 +193,26 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
             }
         }
     }
+}
+
+/** Whether a backup made now is encrypted. Throws when it should be and can't: never a readable one instead. */
+internal fun EncryptionState.encrypts(): Boolean = when (this) {
+    EncryptionState.Off -> false
+    is EncryptionState.On -> true
+    EncryptionState.Unreadable -> throw EncryptionUnreadableException()
+}
+
+/**
+ * Streams the export into [sink] and returns how many photos it left out. Throws if it did not come
+ * out as the file's name says ([encrypted]): the setting changed meanwhile, and the next try sees it.
+ */
+internal suspend fun BackupTransfer.exportAs(encrypted: Boolean, sink: BackupSink): Int = when (val result = export(sink = sink)) {
+    is DataResult.Success -> {
+        check(result.data.encrypted == encrypted) { "The encryption setting changed during the backup" }
+        result.data.photosLeftOut
+    }
+
+    is DataResult.Error -> throw result.throwable
+
+    DataResult.Loading -> error("An export never ends as Loading")
 }

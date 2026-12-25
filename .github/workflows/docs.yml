@@ -1,7 +1,9 @@
 name: Docs
 
 # Builds the docs site (docs/site, zensical.toml) and keeps it as an artifact to preview.
-# It is published to GitHub Pages only from main, and only once the owner has switched it on:
+# It is published to GitHub Pages only with a release (a v* tag), so that it describes the app people
+# have, or by hand: Actions > Docs > Run workflow. A run on main is only a preview. Publishing also
+# needs the owner's switch:
 # Settings > Pages > Source: GitHub Actions, then the repository variable DOCS_PUBLISH = true.
 on:
   pull_request:
@@ -13,6 +15,9 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
+    # Not looked at for a tag: a release always publishes.
     paths:
       - 'docs/site/**'
       - 'docs/requirements.txt'
@@ -55,7 +60,7 @@ jobs:
 
   publish:
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DOCS_PUBLISH == 'true'
+    if: vars.DOCS_PUBLISH == 'true' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -50,6 +50,12 @@ class BackupFolderStoreTest {
         override fun setDailyJob(on: Boolean) {
             jobQueued = on
         }
+
+        var runs = 0
+
+        override fun runNow() {
+            runs++
+        }
     }
 
     private val system = FakeSystem()
@@ -72,6 +78,14 @@ class BackupFolderStoreTest {
         assertNull(store.folderUri.first())
         assertEquals(emptySet<String>(), system.held)
         assertFalse(system.jobQueued)
+    }
+
+    @Test fun aBackupNowNeedsAFolder() = runBlocking {
+        store.backUpNow()
+        assertEquals(0, system.runs)
+        store.setFolder("a")
+        store.backUpNow()
+        assertEquals(1, system.runs)
     }
 
     @Test fun choosingTheSameFolderAgainKeepsItsAccess() = runBlocking {
@@ -104,7 +118,7 @@ class BackupFolderStoreTest {
         store.setFolder("new")
         store.markLost("old")
         store.recordFailure("old", now + 1.hours)
-        store.recordSuccess("old", now + 1.hours, photosLeftOut = 2)
+        store.recordSuccess("old", now + 1.hours, photosLeftOut = 2, encrypted = true)
         assertEquals("new", store.folderUri.first())
         assertFalse(store.folderLost.first())
         assertNull(store.lastFailure.first())
@@ -119,9 +133,10 @@ class BackupFolderStoreTest {
         store.recordFinishedTmp("x.tmp")
         store.recordFailure("a", now)
         assertEquals(now, store.lastFailure.first())
-        store.recordSuccess("a", now + 1.hours, photosLeftOut = 2)
+        store.recordSuccess("a", now + 1.hours, photosLeftOut = 2, encrypted = true)
         assertEquals(now + 1.hours, store.lastBackup.first())
         assertEquals(2, store.lastPhotosLeftOut.first())
+        assertTrue(store.lastEncrypted.first())
         assertNull(store.finishedTmp())
     }
 

@@ -1,5 +1,9 @@
 package com.lattice.core.data.backup
 
+import com.lattice.core.data.backup.lock.BackupLock
+import com.lattice.core.data.backup.lock.BackupLocks
+import com.lattice.core.data.backup.lock.ExportLocks
+import com.lattice.core.data.backup.lock.Unlocking
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.photos.PhotoCipher
 import com.lattice.core.data.photos.PhotoFiles
@@ -68,6 +72,27 @@ class ZipBackupTransferTest {
         if (blockPhotosMove && to.name == "photos") false else from.renameTo(to)
     }
 
+    /** Cheap: the real cost is tested on a phone (BackupLockDeviceTest). */
+    private val lock = BackupLock(workFactor = 4)
+    private val password = "correct horse battery staple"
+    private val code = "7K3M-9QXT-2VBH-WN5R-C8JD-P4GF"
+    private val exportLocks = FakeExportLocks()
+
+    private class FakeExportLocks : ExportLocks {
+        var set: BackupLocks? = null
+        var unreadable = false
+        var refuses = false
+        val adopted = mutableListOf<BackupLocks>()
+
+        override suspend fun current(): BackupLocks? = if (unreadable) throw EncryptionUnreadableException() else set
+
+        override suspend fun adopt(locks: BackupLocks): suspend () -> Unit {
+            if (refuses) throw java.io.IOException("disk full")
+            adopted += locks
+            return { adopted -= locks }
+        }
+    }
+
     private fun transfer(
         zipCap: Long = ZipBackupTransfer.MAX_ZIP_BYTES,
         jsonCap: Long = ZipBackupTransfer.MAX_JSON_BYTES,
@@ -85,6 +110,8 @@ class ZipBackupTransferTest {
             readyCalls++
             readyHook()
         },
+        locks = exportLocks,
+        lock = lock,
         zipCap = zipCap,
         jsonCap = jsonCap,
         imageCap = imageCap,
@@ -704,7 +731,7 @@ class ZipBackupTransferTest {
 
     @Test
     fun aSourceThatStopsReturningDataFails() = runTest {
-        val result = transfer().prepareImport { 0 }
+        val result = transfer().prepareImport({ 0 })
         assertIs<DataResult.Error>(result)
         assertNoStaging()
     }
@@ -811,6 +838,154 @@ class ZipBackupTransferTest {
         assertIs<DataResult.Error>(t.export { b, o, l -> out.write(b, o, l) })
         assertEquals(0, out.size())
         assertTrue(File(root, "photos-swap").exists())
+    }
+
+    // --- encrypted (#195) ---
+
+    /** A journal with one photo, exported encrypted; the phone then holds nothing of it. */
+    private suspend fun encryptedExport(): ByteArray {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        exportLocks.set = lock.make(password, code)
+        val (bytes, report) = exportBytes()
+        assertTrue(report.encrypted)
+        files.delete(listOf(A))
+        rows.doc = document(emptyList())
+        exportLocks.set = null
+        return bytes
+    }
+
+    private fun problemOf(result: DataResult<PreparedImport>) = assertIs<BackupFormatException>(assertIs<DataResult.Error>(result).throwable).problem
+
+    @Test
+    fun anEncryptedExportRestoresWithEitherSecret() = runTest {
+        val bytes = encryptedExport()
+        for (secret in listOf(password, code)) {
+            val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes), secret)).data
+            assertEquals(1, prepared.photoCount)
+            assertIs<DataResult.Success<Unit>>(transfer().commitImport(prepared))
+            assertContentEquals(image(A), readStored(nameOf(1)))
+            assertNoStaging()
+        }
+        // The phone it was restored on goes on encrypting with the same password.
+        assertEquals(2, exportLocks.adopted.size)
+        val key = assertIs<Unlocking.Opened>(exportLocks.adopted.first().let { lock.open(it.password, it.recoveryCode, password) }).key
+        assertEquals(exportLocks.adopted.first().publicHalf, key.publicHalf)
+    }
+
+    /** Nothing of the journal can be read in it: not its text, not a photo, not even a photo's name. */
+    @Test
+    fun anEncryptedExportShowsNothing() = runTest {
+        val bytes = encryptedExport().toString(Charsets.ISO_8859_1)
+        for (told in listOf("backup.json", A, "image-", "entries")) assertFalse(told in bytes, told)
+    }
+
+    @Test
+    fun anEncryptedBackupAsksForItsPassword() = runTest {
+        val bytes = encryptedExport()
+        assertEquals(BackupProblem.LOCKED, problemOf(transfer().prepareImport(source(bytes))))
+        assertEquals(BackupProblem.WRONG_SECRET, problemOf(transfer().prepareImport(source(bytes), "not it at all")))
+        assertNoStaging()
+        assertEquals(0, renewCalls)
+        assertTrue(rows.doc.photos.isEmpty())
+    }
+
+    /** Everything inside is whole and staged before the file proves not to be one Lattice made: the photos must go again. */
+    @Test
+    fun aBackupThatIsWrongOnlyAtItsEndLeavesNothing() = runTest {
+        val members = zipEntries(encryptedExport()).toList() + ("notes.txt" to "extra".toByteArray())
+        val result = transfer().prepareImport(source(zip(*members.toTypedArray())), password)
+        assertEquals(1, renewCalls) // it got as far as the inside
+        assertEquals(BackupProblem.DAMAGED_ZIP, problemOf(result))
+        assertNoStaging()
+    }
+
+    @Test
+    fun aDamagedEncryptedBackupIsRefusedAndLeavesNothing() = runTest {
+        val bytes = encryptedExport()
+        val cuts = listOf(bytes.size - 1, bytes.size - 30, bytes.size - 200, bytes.size / 2).map { bytes.copyOf(it) }
+        val flipped = bytes.copyOf().also { it[bytes.size - 600] = (it[bytes.size - 600] + 1).toByte() }
+        for (broken in cuts + flipped) {
+            val result = transfer().prepareImport(source(broken), password)
+            if (result is DataResult.Success) {
+                // Only the zip's own closing directory is missing: every encrypted byte was there and confirmed.
+                assertEquals(1, result.data.photoCount)
+                transfer().discard(result.data)
+            } else {
+                assertEquals(BackupProblem.DAMAGED_ZIP, problemOf(result))
+            }
+            assertNoStaging()
+        }
+        assertEquals(BackupProblem.DAMAGED_ZIP, problemOf(transfer().prepareImport(source(flipped), password)))
+    }
+
+    /** The one thing that must never happen: a readable file where an encrypted one was asked for. */
+    @Test
+    fun anExportThatCantBeEncryptedWritesNothing() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        exportLocks.unreadable = true
+        val out = ByteArrayOutputStream()
+        val error = assertIs<DataResult.Error>(transfer().export { b, o, l -> out.write(b, o, l) })
+        assertIs<EncryptionUnreadableException>(error.throwable)
+        assertEquals(0, out.size())
+    }
+
+    @Test
+    fun aReadableExportIsMadeOnlyWhenAskedFor() = runTest {
+        rows.doc = document(emptyList())
+        exportLocks.set = lock.make(password, code)
+        val out = ByteArrayOutputStream()
+        val report = assertIs<DataResult.Success<ExportReport>>(transfer().export(ExportForm.PLAIN) { b, o, l -> out.write(b, o, l) }).data
+        assertFalse(report.encrypted)
+        assertEquals(setOf("backup.json"), zipEntries(out.toByteArray()).keys)
+    }
+
+    /** Encrypted or not, an export an import would refuse as too big must fail (the cap is on what is inside). */
+    @Test
+    fun theCapHoldsForWhatIsInside() = runTest {
+        store(A)
+        rows.doc = document(listOf(row(1, A)))
+        val plain = exportBytes().first.size.toLong()
+        exportLocks.set = lock.make(password, code)
+        for (cap in listOf(plain - 1, plain)) {
+            val out = ByteArrayOutputStream()
+            val exported = transfer(zipCap = cap).export { b, o, l -> out.write(b, o, l) }
+            if (exported is DataResult.Success) {
+                assertIs<DataResult.Success<PreparedImport>>(transfer(zipCap = cap).prepareImport(source(out.toByteArray()), password), "cap $cap")
+            } else {
+                assertEquals(BackupPart.ZIP, assertIs<BackupTooLargeException>(assertIs<DataResult.Error>(exported).throwable).part)
+            }
+        }
+        val whole = exportBytes().first
+        assertEquals(BackupProblem.TOO_BIG, problemOf(transfer(zipCap = 200).prepareImport(source(whole), password)))
+    }
+
+    @Test
+    fun aRestoreWhoseLocksCantBeKeptChangesNothing() = runTest {
+        // Else the next daily backup of the restored journal would be readable (CodeRabbit on #218).
+        val bytes = encryptedExport()
+        exportLocks.refuses = true
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes), password)).data
+        assertIs<DataResult.Error>(transfer().commitImport(prepared))
+        assertTrue(rows.doc.photos.isEmpty())
+        assertNoStaging()
+    }
+
+    @Test
+    fun aRestoreThatFailsGivesTheLocksBack() = runTest {
+        val bytes = encryptedExport()
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes), password)).data
+        rows.failReplace = true
+        assertIs<DataResult.Error>(transfer().commitImport(prepared))
+        assertTrue(exportLocks.adopted.isEmpty())
+    }
+
+    @Test
+    fun anOrdinaryBackupBringsNoLocks() = runTest {
+        rows.doc = document(emptyList())
+        importBytes(exportBytes().first)
+        assertTrue(exportLocks.adopted.isEmpty())
     }
 
     @Test

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -33,9 +34,11 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.lattice.core.data.backup.ExportForm
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.settings.encryption.EncryptionResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -53,7 +56,7 @@ class DataContentTest {
     }
 
     private val actions = DataActions(
-        onExport = { calls += "export" },
+        onExport = { calls += if (it == ExportForm.PLAIN) "export plain" else "export" },
         onImport = { calls += "import" },
         onChooseFolder = { calls += "folder" },
         onTurnOff = { calls += "off" },
@@ -62,6 +65,12 @@ class DataContentTest {
         onConfirmImport = { calls += "confirm" },
         onCancelImport = { calls += "cancel" },
         onImportCompleted = { calls += "restart" },
+        onEncryption = { calls += it.name },
+        onTurnOffEncryption = { calls += "encryption off" },
+        onTurnedOnSeen = { calls += "seen" },
+        onUnlockSecret = { calls += "typed $it" },
+        onUnlock = { calls += "unlock" },
+        onCancelUnlock = { calls += "leave" },
         onBack = { calls += "back" },
     )
 
@@ -70,7 +79,7 @@ class DataContentTest {
     private val failed = LocalDateTime(2026, 12, 22, 9, 0)
 
     private fun ComposeUiTest.show(
-        initial: DataUiState = DataUiState(),
+        initial: DataUiState = DataUiState(encryption = EncryptionCard.Off),
         auto: AutoBackupUiState = AutoBackupUiState(summary = BackupSummary.Off),
         available: Boolean = true,
         daylio: Boolean = true,
@@ -186,14 +195,14 @@ class DataContentTest {
         assertEquals(listOf("folder", "off"), calls)
     }
 
-    @Test fun theNotEncryptedLineIsAttention() = runComposeUiTest {
+    @Test fun withoutEncryptionThePageWarns() = runComposeUiTest {
         show()
-        onNodeWithText("Backups are not encrypted.").assertExists()
+        onNodeWithText("Anyone who gets a backup file can read your journal.").assertExists()
+        onNodeWithTag("encryption-more").assertDoesNotExist()
         onNodeWithText(
             "Once a day Lattice saves a copy of everything to a folder you choose, and keeps the newest 7 lattice-backup files there. It never touches other files.",
         ).assertExists()
-        // The export's warning and the backups' one: both amber, nothing red.
-        assertEquals(2, onAllNodes(hasTestTag("status-icon-attention"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodes(hasTestTag("status-icon-attention"), useUnmergedTree = true).fetchSemanticsNodes().size)
         onNode(hasTestTag("status-icon-problem"), useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -233,13 +242,14 @@ class DataContentTest {
     @Test fun theCardsAndTheirButtons() = runComposeUiTest {
         show()
         onNodeWithTag("data-unavailable").assertDoesNotExist()
-        for (title in listOf("Backup & restore", "Automatic backup folder", "Export", "Restore a Lattice backup", "From Daylio")) {
+        for (title in listOf("Backup & restore", "Automatic backup folder", "Encryption", "Export", "Restore a Lattice backup", "From Daylio")) {
             onNodeWithText(title).assertExists()
         }
-        onNodeWithText("Export to file").performClick()
+        onNodeWithText("Encrypt backups").performScrollTo().performClick()
+        onNodeWithText("Export to file").performScrollTo().performClick()
         onNodeWithText("Import from file").performScrollTo().performClick()
         onNodeWithText("Import from Daylio").performScrollTo().performClick()
-        assertEquals(listOf("export", "import", "daylio"), calls)
+        assertEquals(listOf("SET_UP", "export", "import", "daylio"), calls)
     }
 
     @Test fun noDaylioCardWithoutItsImport() = runComposeUiTest {
@@ -286,6 +296,103 @@ class DataContentTest {
         set(DataUiState())
         runOnIdle { back.backCompleted() }
         assertEquals(1, unhandledBacks)
+    }
+
+    // --- encryption (#195) ---
+
+    private val on = EncryptionCard.On(since = "Dec 25", checked = "Dec 26", overdue = false)
+
+    @Test fun theEncryptionCardWhenItIsOn() = runComposeUiTest {
+        val set = show(DataUiState(encryption = on))
+        onNodeWithText("On since Dec 25").assertExists()
+        onNodeWithText("Only your password or your recovery code opens these backups. Last checked: Dec 26.").assertExists()
+        onNodeWithText("It's been a while: check that you still know your password.").assertDoesNotExist()
+        onNodeWithText("Anyone who gets a backup file can read your journal.").assertDoesNotExist()
+        onNodeWithText("Check my password").performScrollTo().performClick()
+        onNodeWithText("Change password").performClick()
+        onNodeWithContentDescription("More encryption options").performClick()
+        onNodeWithText("New recovery code").performClick()
+        assertEquals(listOf("CHECK", "CHANGE_PASSWORD", "NEW_CODE"), calls)
+        set(DataUiState(encryption = on.copy(overdue = true)))
+        onNodeWithText("It's been a while: check that you still know your password.").assertExists()
+    }
+
+    @Test fun turningEncryptionOffAsksFirst() = runComposeUiTest {
+        show(DataUiState(encryption = on))
+        for (button in listOf("confirm-cancel", "confirm-delete")) {
+            onNodeWithTag("encryption-more").performScrollTo().performClick()
+            onNodeWithText("Turn off encryption").performClick()
+            onNodeWithText("New backups can then be read by anyone who has the file.", substring = true).assertExists()
+            assertEquals(emptyList(), calls)
+            onNodeWithTag(button).performClick()
+        }
+        assertEquals(listOf("encryption off"), calls)
+    }
+
+    @Test fun unreadableSettingsSaySoAndCanBeSetUpAgain() = runComposeUiTest {
+        show(DataUiState(encryption = EncryptionCard.Unreadable))
+        inside("encryption-card", "Lattice can't read its encryption settings, so no backups are being made.").assertExists()
+        iconInside("encryption-card", "problem").assertExists()
+        onNodeWithTag("encryption-more").performScrollTo().performClick()
+        onNodeWithText("New recovery code").assertDoesNotExist()
+        onNodeWithText("Turn off encryption").assertExists()
+        runOnIdle { back.backCompleted() }
+        onNodeWithText("Set up again").performScrollTo().performClick()
+        assertEquals("SET_UP", calls.last())
+    }
+
+    /** Every time: a readable export is only ever made because it was picked. */
+    @Test fun anExportIsEncryptedUnlessPickedOtherwise() = runComposeUiTest {
+        show(DataUiState(encryption = on))
+        for (pick in listOf(null, "Not encrypted", null)) {
+            onNodeWithText("Export to file").performScrollTo().performClick()
+            onNodeWithText("Anyone who gets the file can read your journal and see your photos.").assertExists()
+            if (pick != null) onNodeWithText(pick).performClick()
+            onNodeWithText("Choose where\u2026").performClick()
+        }
+        assertEquals(listOf("export", "export plain", "export"), calls)
+    }
+
+    @Test fun nothingIsExportedBeforeTheSettingIsKnown() = runComposeUiTest {
+        show(DataUiState(encryption = null))
+        onNodeWithText("Export to file").assertIsNotEnabled()
+        onNodeWithTag("encryption-card").assertDoesNotExist()
+    }
+
+    @Test fun thePasswordPageTakesTheWholePage() = runComposeUiTest {
+        val set = show(DataUiState(encryption = on, unlock = UnlockUiState()))
+        onNodeWithText("Export to file").assertDoesNotExist()
+        onNodeWithTag("encryption-go-on").assertIsNotEnabled()
+        onNodeWithTag("secret").performTextInput("a")
+        set(DataUiState(encryption = on, unlock = UnlockUiState("a", UiText.Raw("No."))))
+        onNodeWithText("No.").assertExists()
+        onNodeWithTag("encryption-go-on").performClick()
+        runOnIdle { back.backCompleted() }
+        onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("typed a", "unlock", "leave", "leave"), calls)
+        assertEquals(0, unhandledBacks)
+        set(DataUiState(encryption = on, working = DataCard.Import, unlock = UnlockUiState("a")))
+        onNodeWithTag("encryption-go-on").assertIsNotEnabled()
+        onNodeWithText("Checking\u2026").assertExists()
+        onNodeWithContentDescription("Back").assertIsEnabled() // a long restore can be left
+    }
+
+    @Test fun turningOnIsSaidOnceWithWhatHappensNext() = runComposeUiTest {
+        val set = show(DataUiState(encryption = on, turnedOn = EncryptionResult.TURNED_ON))
+        onNodeWithText("Your first encrypted backup is being made now.", substring = true).assertExists()
+        onNodeWithText("Done").performClick()
+        assertEquals(listOf("seen"), calls)
+        set(DataUiState(encryption = on, turnedOn = EncryptionResult.TURNED_ON_NO_FOLDER))
+        onNodeWithText("Automatic backup is off: choose a folder", substring = true).assertExists()
+        set(DataUiState(encryption = on, turnedOn = EncryptionResult.TURNED_ON_BACKUP_LATER))
+        onNodeWithText("Lattice couldn't start an encrypted backup right away.", substring = true).assertExists()
+    }
+
+    @Test fun aRestoreThatTurnedEncryptionOnSaysSo() = runComposeUiTest {
+        val set = show(DataUiState(imported = true, importTurnedEncryptionOn = true))
+        onNodeWithText("with the same password and recovery code", substring = true).assertExists()
+        set(DataUiState(imported = true))
+        onNodeWithText("with the same password and recovery code", substring = true).assertDoesNotExist()
     }
 
     @Test fun theDismissKeepsItsWidthWithLargeText() = runComposeUiTest {
