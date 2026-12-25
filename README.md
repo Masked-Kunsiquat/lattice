@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Masked-Kunsiquat/lattice)](https://github.com/Masked-Kunsiquat/lattice/releases/latest)
+[![Docs](https://img.shields.io/badge/docs-user%20guide-blue)](https://masked-kunsiquat.github.io/lattice/)
 [![CodeQL](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/codeql)
 [![AI security scan](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/ai-scan/badge.svg?branch=main)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/ai-scan)
 
 A local-first Android journal: mood check-ins, free-text entries, people and trackers. No account, no cloud, no network permission. Everything stays on the phone, encrypted.
+
+**[Read the user guide](https://masked-kunsiquat.github.io/lattice/)**: installing, getting started, backups, privacy and troubleshooting.
 
 ## Features
 
@@ -17,8 +20,6 @@ A local-first Android journal: mood check-ins, free-text entries, people and tra
 - **Photos**: stripped of metadata and stored encrypted.
 - **Suggestions**: optional, on supported phones; Gemini Nano runs on the device and suggests details about people from an entry.
 - **Backups**: zip export and import, daily automatic backups to a folder you choose, and import from Daylio.
-
-**[Read the user guide](https://masked-kunsiquat.github.io/lattice/)**
 
 ## Privacy
 
