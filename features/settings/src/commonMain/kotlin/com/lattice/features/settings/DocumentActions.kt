@@ -16,7 +16,8 @@ import com.lattice.core.data.daylio.CreateFile
  *
  * - [pickFolder] asks for a folder (the automatic backup's destination) and hands back its tree URI.
  * - [createInFolder] asks for a folder and hands back a [CreateFile] that writes new files into it
- *   (the Daylio import's other attachments). Where there is none, it does nothing.
+ *   (the Daylio import's other attachments), with an id that is the same for the same folder.
+ *   Where there is none, it does nothing.
  *
  * The writer and reader open the file, run the block and close the file; the sink and source do
 their I/O off the main thread (the block is expected to run on an IO dispatcher too).
@@ -25,5 +26,5 @@ class DocumentActions(
     val createDocument: (suggestedName: String, onPicked: (write: suspend (suspend (BackupSink) -> Unit) -> Unit) -> Unit) -> Unit,
     val openDocument: (onPicked: (read: suspend (suspend (BackupSource) -> Unit) -> Unit) -> Unit) -> Unit,
     val pickFolder: (onPicked: (treeUri: String) -> Unit) -> Unit = {},
-    val createInFolder: (onPicked: (create: CreateFile) -> Unit) -> Unit = {},
+    val createInFolder: (onPicked: (folder: String, create: CreateFile) -> Unit) -> Unit = {},
 )

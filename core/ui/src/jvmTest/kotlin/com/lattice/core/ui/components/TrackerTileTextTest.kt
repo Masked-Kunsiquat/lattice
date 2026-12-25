@@ -40,5 +40,21 @@ class TrackerTileTextTest {
         assertEquals(listOf("Added today", null, "2 today", null, "Today", null), seen)
     }
 
+    /** #186: a check-in on another day doesn't say "today". */
+    @Test fun anotherDaysDetailSaysThatDay() = runComposeUiTest {
+        val seen = mutableListOf<String?>()
+        setContent {
+            LatticeTheme {
+                seen.clear()
+                seen += trackerTileDetail(TrackerKind.TOGGLE, active = true, count = 0, value = null, today = false)
+                seen += trackerTileDetail(TrackerKind.COUNT, active = false, count = 1, value = null, today = false)
+                seen += trackerTileDetail(TrackerKind.VALUE, active = false, count = 0, value = 7.5, today = false)
+                seen += trackerTileDetail(TrackerKind.TOGGLE, active = false, count = 0, value = null, today = false)
+            }
+        }
+        waitForIdle()
+        assertEquals(listOf("Added that day", "1 that day", "That day", null), seen)
+    }
+
     @Test fun theCheckInShowsSeven() = assertEquals(7, TRACKERS_SHOWN)
 }

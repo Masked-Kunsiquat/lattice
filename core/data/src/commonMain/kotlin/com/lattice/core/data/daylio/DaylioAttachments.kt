@@ -37,13 +37,18 @@ fun otherAttachmentCount(backup: DaylioBackup): Int =
  * [create], unencrypted: only on the owner's request, into a folder they picked. Each is named by
  * the local date of the first entry (in time order) that holds it, numbered from 1 per date.
  * Each member path is written once, and at most [cap] bytes are written in all (a member that
- * inflates past it stops the copy with [DaylioProblem.DAMAGED]). Returns how many were saved.
+ * inflates past it stops the copy with [DaylioProblem.DAMAGED]).
+ *
+ * [done] holds the member paths this folder already has: they are skipped, and each one saved is
+ * added, so a retry after a failure partway writes no file twice (#186). Returns how many the
+ * folder now holds.
  */
 suspend fun saveOtherAttachments(
     backup: DaylioBackup,
     open: OpenFile,
     zip: ZipWalker,
     create: CreateFile,
+    done: MutableSet<String> = mutableSetOf(),
     cap: Long = DAYLIO_ZIP_CAP,
 ): DataResult<Int> = dataCall {
     val names = LinkedHashMap<String, Pair<String, String>>() // member path -> (file name, mime)
@@ -58,8 +63,9 @@ suspend fun saveOtherAttachments(
             names[asset.path] = attachmentFileName(entry.localDate, n, asset.extension) to mimeFor(asset.extension)
         }
     }
-    if (names.isEmpty()) return@dataCall 0
-    var saved = 0
+    // Numbered first, so a retry gives the rest the names they would have had.
+    names.keys.removeAll(done)
+    if (names.isEmpty()) return@dataCall done.size
     var written = 0L
     try {
         open { source ->
@@ -76,7 +82,7 @@ suspend fun saveOtherAttachments(
                         written += n
                     }
                 }
-                saved++
+                done += path
             }
         }
         // A selected member the second read didn't find: the file changed since it was read.
@@ -84,5 +90,5 @@ suspend fun saveOtherAttachments(
     } catch (e: DaylioFormatException) {
         throw AppError.ValidationError.DaylioRefused(e.problem)
     }
-    saved
+    done.size
 }

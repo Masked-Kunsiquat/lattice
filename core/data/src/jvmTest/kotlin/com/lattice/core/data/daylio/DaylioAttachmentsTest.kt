@@ -56,6 +56,31 @@ class DaylioAttachmentsTest {
         assertContentEquals(m4a, saved.getValue("daylio-2022-04-15-1.m4a").bytes.toByteArray())
     }
 
+    /** #186: a retry after a failure partway writes only what the folder is missing, under the names it would have had. */
+    @Test
+    fun aRetrySkipsWhatTheFolderHas() = runTest {
+        val doc = document(
+            entries = listOf(entry(1, 1_650_000_000_000L, assets = listOf(1, 2))),
+            assets = listOf(DaylioAssetRow(1, checksum('b'), 2), DaylioAssetRow(2, checksum('c'), 2)),
+        )
+        val open = openBytes(zip(doc, mapOf("a/${checksum('b')}" to ftyp("M4A "), "v/${checksum('c')}" to ftyp("isom"))))
+        val backup = readDaylio(open, walker)
+        val done = mutableSetOf<String>()
+        val first = LinkedHashMap<String, Saved>()
+        val record = recorder(first)
+        val full: CreateFile = { name, mime, write -> if (first.size == 1) throw java.io.IOException("the folder is full") else record(name, mime, write) }
+        assertTrue(saveOtherAttachments(backup, open, walker, full, done) is com.lattice.core.data.util.DataResult.Error)
+        assertEquals(setOf("daylio-2022-04-15-1.m4a"), first.keys)
+
+        val second = LinkedHashMap<String, Saved>()
+        assertEquals(2, ok(saveOtherAttachments(backup, open, walker, recorder(second), done)))
+        assertEquals(setOf("daylio-2022-04-15-2.mp4"), second.keys)
+        // Nothing left: no file is written, and the folder still holds two.
+        val third = LinkedHashMap<String, Saved>()
+        assertEquals(2, ok(saveOtherAttachments(backup, open, walker, recorder(third), done)))
+        assertEquals(emptySet(), third.keys)
+    }
+
     @Test
     fun streamsWithoutWholeByteArray() = runTest {
         val big = ftyp("isom") + ByteArray(10 * 1024 * 1024) { it.toByte() }

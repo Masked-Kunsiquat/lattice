@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.tracker_added
+import com.lattice.core.ui.resources.tracker_added_that_day
+import com.lattice.core.ui.resources.tracker_count_that_day
 import com.lattice.core.ui.resources.tracker_count_today
+import com.lattice.core.ui.resources.tracker_value_that_day
 import com.lattice.core.ui.resources.tracker_value_today
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -26,11 +29,16 @@ fun trackerTileLabel(label: String, kind: TrackerKind, unit: String?, value: Dou
 
 /**
  * A [TrackerTile]'s detail for this check-in's tap: "Added today" for a toggle, "2 today" for a
- * count, "Today" for a value (its value is the label); null when nothing is tapped.
+ * count, "Today" for a value (its value is the label); null when nothing is tapped. A check-in on
+ * another day ([today] false) says "that day" instead (#186).
  */
 @Composable
-fun trackerTileDetail(kind: TrackerKind, active: Boolean, count: Int, value: Double?): String? = when (kind) {
-    TrackerKind.TOGGLE -> if (active) stringResource(Res.string.tracker_added) else null
-    TrackerKind.COUNT -> if (count > 0) pluralStringResource(Res.plurals.tracker_count_today, count, count) else null
-    TrackerKind.VALUE -> if (value != null) stringResource(Res.string.tracker_value_today) else null
+fun trackerTileDetail(kind: TrackerKind, active: Boolean, count: Int, value: Double?, today: Boolean = true): String? = when (kind) {
+    TrackerKind.TOGGLE -> if (active) stringResource(if (today) Res.string.tracker_added else Res.string.tracker_added_that_day) else null
+    TrackerKind.COUNT -> if (count > 0) {
+        pluralStringResource(if (today) Res.plurals.tracker_count_today else Res.plurals.tracker_count_that_day, count, count)
+    } else {
+        null
+    }
+    TrackerKind.VALUE -> if (value != null) stringResource(if (today) Res.string.tracker_value_today else Res.string.tracker_value_that_day) else null
 }

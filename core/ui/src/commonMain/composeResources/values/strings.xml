@@ -79,4 +79,11 @@
     </plurals>
     <string name="tracker_added">Added today</string>
     <string name="tracker_value_today">Today</string>
+    <!-- The same, for a check-in on another day (#186). -->
+    <plurals name="tracker_count_that_day">
+        <item quantity="one">%1$d that day</item>
+        <item quantity="other">%1$d that day</item>
+    </plurals>
+    <string name="tracker_added_that_day">Added that day</string>
+    <string name="tracker_value_that_day">That day</string>
 </resources>

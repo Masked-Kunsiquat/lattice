@@ -379,7 +379,7 @@ class DaylioImportViewModelTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val saved = mutableMapOf<String, Int>()
         val create: CreateFile = { name, _, write -> gate.await(); var n = 0; write(BackupSink { _, _, len -> n += len }); saved[name] = n }
-        again.saveRefusedAttachments(create)
+        again.saveRefusedAttachments("folder", create)
         val saving = again.state.value as DaylioImportState.Failed
         assertTrue(saving.savingOthers)
         assertTrue(saving.holdsBack)
@@ -404,10 +404,26 @@ class DaylioImportViewModelTest {
         assertEquals(0, refused.others)
     }
 
+    /** #186: saving again into the same folder writes nothing twice; another folder gets everything. */
+    @Test fun savingAgainSkipsWhatThatFolderHas() {
+        val again = pickedAgain(backupZip(withOther = true))
+        failed(again)
+        val written = mutableListOf<String>()
+        fun save(folder: String) {
+            again.saveRefusedAttachments(folder) { name, _, write -> write(BackupSink { _, _, _ -> }); written += "$folder/$name" }
+            val done = await { again.state.first { it is DaylioImportState.Failed && !it.savingOthers && it.othersResult != null } } as DaylioImportState.Failed
+            assertEquals("1 other attachment saved.", done.othersResult!!.text.english())
+        }
+        save("a")
+        save("a")
+        save("b")
+        assertEquals(listOf("a/daylio-2022-04-15-1.m4a", "b/daylio-2022-04-15-1.m4a"), written)
+    }
+
     @Test fun aFailedSaveFromARefusedFileSaysSo() {
         val again = pickedAgain(backupZip(withOther = true))
         failed(again)
-        again.saveRefusedAttachments { _, _, _ -> throw java.io.IOException("the file could not be created") }
+        again.saveRefusedAttachments("folder") { _, _, _ -> throw java.io.IOException("the file could not be created") }
         val done = await { again.state.first { it is DaylioImportState.Failed && it.othersResult != null } } as DaylioImportState.Failed
         assertFalse(done.othersResult!!.saved)
         assertEquals("The other attachments couldn't be saved.", done.othersResult.text.english())

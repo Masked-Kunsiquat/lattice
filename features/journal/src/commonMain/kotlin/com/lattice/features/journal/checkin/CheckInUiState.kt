@@ -80,6 +80,8 @@ data class CheckInUiState(
     val changed: Boolean = false,
     /** The chosen time; null while a new check-in follows the clock. */
     val occurredAt: Instant? = null,
+    /** The check-in is on today: its tiles say "today", and "that day" otherwise (#186). */
+    val isToday: Boolean = true,
     /** The zone the time is shown and picked in. */
     val zone: TimeZone = TimeZone.UTC,
     /** The date and time chips can be used (the form is read and no save runs). */
