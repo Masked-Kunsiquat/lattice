@@ -118,6 +118,30 @@ class BackupLockTest {
         }
     }
 
+    /** A damaged lock must not be called a wrong password: people would doubt one that is right (CodeRabbit on #217). */
+    @Test fun aMisshapenLockIsDamagedNotWrong() {
+        val text = locks.password.toString(Charsets.ISO_8859_1)
+        val salt = saltOf(locks.password)
+        val broken = mapOf(
+            "a short salt" to text.replace(salt, "AA"),
+            "a long salt" to text.replace(salt, salt + "AAAA"),
+            "no salt" to text.replace("$salt ", ""),
+            "a letter in the work" to text.replace("$salt 4", "$salt x"),
+            "a short body" to text.replace(Regex("(-> scrypt [^\n]+\n[^\n]{20})[^\n]+"), "$1"),
+            "another kind of lock" to text.replace("-> scrypt", "-> scrypz"),
+            "nothing" to "",
+        )
+        for ((what, lock) in broken) {
+            assertNotEquals(text, lock, what)
+            val given = runCatching { quickLock.open(lock.toByteArray(Charsets.ISO_8859_1), locks.recoveryCode, PASSWORD) }
+            assertIs<BackupFormatException>(given.exceptionOrNull(), "$what gave $given")
+        }
+    }
+
+    @Test fun aCodeThatCouldNeverBeTypedBackIsNotLockedWith() {
+        for (code in listOf("", CODE.lowercase(), CODE.replace("-", ""), PASSWORD)) assertFailsWith<IllegalArgumentException> { quickLock.make(PASSWORD, code) }
+    }
+
     @Test fun aLockHoldingSomethingElseIsDamaged() {
         val out = ByteArrayOutputStream()
         Age.encryptStream(listOf(ScryptRecipient(PASSWORD.toByteArray(), 4)), out).use { it.write("not a key".toByteArray()) }

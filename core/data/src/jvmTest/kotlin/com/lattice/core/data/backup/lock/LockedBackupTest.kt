@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 
 class LockedBackupTest {
@@ -202,6 +203,31 @@ class LockedBackupTest {
     @Test fun theReadersOwnErrorPassesThrough() = runBlocking {
         val e = assertFailsWith<IllegalStateException> { LockedBackup.read(ByteArrayInputStream(file)).open(key) { error("mine") } }
         assertEquals("mine", e.message)
+    }
+
+    /** Leaving the page is not an error about the file, even if the file was failing too. */
+    @Test fun beingCancelledStaysBeingCancelled() = runBlocking {
+        val m = members(file)
+        val cut = zipOf(m.take(3) + (m[3].first to m[3].second.copyOf(1_000)))
+        assertFailsWith<CancellationException> {
+            LockedBackup.read(ByteArrayInputStream(cut)).open(key) {
+                runCatching { it.readBytes() } // the file's failure is known by now
+                throw CancellationException("left the page")
+            }
+        }
+        Unit
+    }
+
+    /** The caller opened the file, so the caller closes it. */
+    @Test fun theFileIsLeftOpen() {
+        var closed = false
+        val input = object : ByteArrayInputStream(file) {
+            override fun close() {
+                closed = true
+            }
+        }
+        assertContentEquals(inside, open(input))
+        assertFalse(closed)
     }
 
     /** A drive pulled out mid-way is not a damaged backup. */

@@ -128,6 +128,15 @@ tasks.register("test") {
     dependsOn("testAndroidHostTest", "jvmTest")
 }
 
+// OfficialAgeTest runs the program found through AGE_HOME: Gradle must know, or a run without it would
+// be reused once it is there.
+tasks.named<Test>("jvmTest") {
+    val ageHome = providers.environmentVariable("AGE_HOME")
+    inputs.property("ageHome", ageHome.orElse(""))
+    inputs.property("ci", providers.environmentVariable("CI").orElse(""))
+    inputs.files(ageHome).withPropertyName("age").withPathSensitivity(PathSensitivity.RELATIVE).optional()
+}
+
 room {
     schemaDirectory("$projectDir/schemas")
 }

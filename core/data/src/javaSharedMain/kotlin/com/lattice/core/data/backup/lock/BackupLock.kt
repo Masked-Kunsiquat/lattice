@@ -59,8 +59,12 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
     /**
      * A new key locked with [password] and with [recoveryCode] (from [newRecoveryCode]). Both copies
      * are opened again before this returns, so a lock that would not open is never handed out.
+     *
+     * @throws OutOfMemoryError if the phone cannot give even the 64 MB it falls back to.
      */
     fun make(password: String, recoveryCode: String): BackupLocks {
+        // [open] tidies what is typed: a code not written that way could never be opened again.
+        require(recoveryCodeOf(recoveryCode) == recoveryCode) { "Not a recovery code" }
         val key = BackupKey(MlKem768X25519Identity.new())
         return checked(BackupLocks(key.publicHalf, lock(key, normalized(password)), lock(key, recoveryCode)), key, password, recoveryCode)
     }
@@ -110,8 +114,7 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
     private fun unlock(locked: ByteArray, secret: String): BackupKey? {
         val plain = ByteArrayOutputStream()
         try {
-            // A file asking for more work than Lattice ever writes is refused, not obeyed.
-            requireWorkFactor(locked)
+            requireWholeLock(locked)
             Age.decryptStream(listOf(ScryptIdentity(secret.toByteArray(), MAX_WORK_FACTOR)), ByteArrayInputStream(locked), plain)
             val identity = Age.parseIdentities(ByteArrayInputStream(plain.toByteArray()).bufferedReader()).single()
             return BackupKey(identity as? MlKem768X25519Identity ?: throw damaged())
@@ -123,7 +126,11 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
         }
     }
 
-    private fun requireWorkFactor(locked: ByteArray) {
+    /**
+     * The library calls a misshapen lock a wrong password, so its shape is checked first. A lock asking
+     * for more work than Lattice ever writes is refused too, not obeyed.
+     */
+    private fun requireWholeLock(locked: ByteArray) {
         val header = Age.extractHeader(ByteArrayInputStream(locked)).decodeToString()
         val factor = SCRYPT_LINE.find(header)?.groupValues?.get(1)?.toIntOrNull() ?: throw damaged()
         if (factor > MAX_WORK_FACTOR) throw damaged()
@@ -143,7 +150,7 @@ class BackupLock(private val workFactor: Int = WORK_FACTOR) {
         private const val CODE_LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
         private const val CODE_LENGTH = 24
         private const val CODE_GROUP = 4
-        private val SCRYPT_LINE = Regex("""(?m)^-> scrypt \S+ ([1-9][0-9]*)$""")
+        private val SCRYPT_LINE = Regex("""(?m)^-> scrypt [A-Za-z0-9+/]{22} ([1-9][0-9]*)\n[A-Za-z0-9+/]{43}$""")
 
         /** A new recovery code, `7K3M-9QXT-…`: 24 characters, 120 random bits. */
         fun newRecoveryCode(): String {

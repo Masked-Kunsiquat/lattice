@@ -3,6 +3,7 @@ package com.lattice.core.data.backup.lock
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
+import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -40,10 +41,14 @@ class OfficialAgeTest {
             // age finds its passphrase helper on the path.
             environment()["PATH"] = home!!.path + File.pathSeparator + environment()["PATH"]
             passphrase?.let { environment()["AGE_PASSPHRASE"] = it }
-        }.start()
+        }.start().endingInAMinute()
         val printed = process.inputStream.bufferedReader().readText()
-        assertTrue(process.waitFor(60, TimeUnit.SECONDS))
-        return process.exitValue() to printed
+        return process.waitFor() to printed
+    }
+
+    /** Ends a program that hangs, so that reading what it prints ends too. */
+    private fun Process.endingInAMinute(): Process = also {
+        thread(isDaemon = true) { if (!waitFor(60, TimeUnit.SECONDS)) destroyForcibly() }
     }
 
     private fun writeAndUnzip(inside: ByteArray): File {
@@ -63,12 +68,11 @@ class OfficialAgeTest {
         val command = File(work, LockedBackup.MARKER).readLines().map { it.trim() }.single { it.startsWith("age ") }
         for ((lock, secret) in listOf(LockedBackup.PASSWORD to PASSWORD, LockedBackup.RECOVERY_CODE to CODE)) {
             val process = ProcessBuilder("script", "-qec", home!!.path + "/" + command.replace(LockedBackup.PASSWORD, lock), "/dev/null")
-                .directory(work).redirectErrorStream(true).start()
+                .directory(work).redirectErrorStream(true).start().endingInAMinute()
             val printed = StringBuilder()
             while ("passphrase" !in printed) printed.append(process.inputStream.read().also { assertTrue(it >= 0, printed.toString()) }.toChar())
             process.outputStream.apply { write("$secret\n".toByteArray()) }.flush()
-            assertTrue(process.waitFor(60, TimeUnit.SECONDS))
-            assertEquals(0, process.exitValue(), printed.toString())
+            assertEquals(0, process.waitFor(), printed.toString())
             assertContentEquals(inside, File(work, "backup.zip").readBytes())
             File(work, "backup.zip").delete()
         }

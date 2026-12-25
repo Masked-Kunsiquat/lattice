@@ -17,6 +17,7 @@ import java.util.zip.ZipOutputStream
 import kage.Age
 import kage.crypto.mlkem.MlKem768X25519Recipient
 import kotlin.concurrent.thread
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * An encrypted backup being read: a zip of four members, in this order (#195). [password] and
@@ -30,11 +31,20 @@ class LockedBackup private constructor(val password: ByteArray, val recoveryCode
      * is read too. A result is therefore only returned for a whole file: **act on it after, not in, [read].**
      *
      * Can be called once. Throws [BackupFormatException] if the file is damaged, cut short, or not made for [key].
+     * The file itself stays open: it belongs to the caller.
      */
-    suspend fun <T> open(key: BackupKey, read: suspend (InputStream) -> T): T {
+    suspend fun <T> open(key: BackupKey, read: suspend (InputStream) -> T): T = try {
+        openWhole(key, read)
+    } finally {
+        zip.close()
+    }
+
+    private suspend fun <T> openWhole(key: BackupKey, read: suspend (InputStream) -> T): T {
         DecryptedStream(key, zip).use { plain ->
             val result = try {
                 read(plain)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // A reader stumbling over a cut-off end is the file's fault, not its own.
                 plain.failure?.let { throw it }
@@ -83,7 +93,7 @@ class LockedBackup private constructor(val password: ByteArray, val recoveryCode
          * or not in order, and with [BackupProblem.NEWER_VERSION] for one a later Lattice made.
          */
         fun read(input: InputStream): LockedBackup {
-            val zip = ZipInputStream(input)
+            val zip = ZipInputStream(KeptOpenInput(input))
             val firstLine = small(zip, MARKER).decodeToString().lineSequence().first().trim().split(' ')
             val version = firstLine.getOrNull(1)?.toIntOrNull()
             damagedUnless { firstLine.first() == FIRST_LINE && firstLine.size == 2 && version != null && version > 0 }
@@ -194,6 +204,11 @@ private class KeptOpen(out: OutputStream) : FilterOutputStream(out) {
     override fun close() = Unit
 }
 
+/** The same for a stream that is read. */
+private class KeptOpenInput(input: InputStream) : FilterInputStream(input) {
+    override fun close() = Unit
+}
+
 /**
  * [locked] decrypted with [key], to be read as it comes. The library only writes decrypted data out,
  * so it runs on its own thread and hands it over through a pipe. After the last byte, or if anything
@@ -226,7 +241,10 @@ private class DecryptedStream(key: BackupKey, locked: InputStream) : InputStream
         failure?.let { throw it }
     }
 
-    /** Stops the worker if it is still going and waits for it, so nothing reads the file after this. */
+    /**
+     * Stops the worker if it is still going and waits for it, so nothing reads the file after this. A read
+     * of the file that is under way is waited for, as when an ordinary backup is read.
+     */
     override fun close() {
         pipe.close()
         worker.join()
@@ -240,10 +258,6 @@ private class DecryptedStream(key: BackupKey, locked: InputStream) : InputStream
         }
 
         // The library closes this before a failure could be noted; the worker closes the pipe itself.
-        override fun close() = Unit
-    }
-
-    private class KeptOpenInput(input: InputStream) : FilterInputStream(input) {
         override fun close() = Unit
     }
 
