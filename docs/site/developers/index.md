@@ -45,7 +45,7 @@ Features don't depend on each other. `shared` joins them.
 
 ## Read more
 
-- [`CLAUDE.md`](https://github.com/Masked-Kunsiquat/lattice/blob/main/CLAUDE.md): how each part works, in detail.
+- [`CLAUDE.md`](https://github.com/Masked-Kunsiquat/lattice/blob/main/CLAUDE.md): the rules and the build, with a file per topic in [`.claude/rules`](https://github.com/Masked-Kunsiquat/lattice/tree/main/.claude/rules) on how each part works, in detail.
 - [Design specs](https://github.com/Masked-Kunsiquat/lattice/tree/main/docs/superpowers/specs) and [plans](https://github.com/Masked-Kunsiquat/lattice/tree/main/docs/superpowers/plans): why features are the way they are.
 - [Changelog](https://github.com/Masked-Kunsiquat/lattice/blob/main/CHANGELOG.md) and [open issues](https://github.com/Masked-Kunsiquat/lattice/issues).
 
