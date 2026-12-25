@@ -233,7 +233,7 @@ class CheckInViewModelTest {
 
     @Test fun archivedPeopleAreHiddenAndRowCapsAtThree() {
         val ids = await { (1..10).map { ok(people.create("P$it", "p$it")) } }
-        await { people.setArchived(ids[0], true) }
+        await { ok(people.setArchived(ids[0], true)) }
         // Wait for these three, not for any three: the state may still be catching up with the ten
         // creates, and the first three of them include the one archived since.
         val st = await { vm.state.first { s -> s.people.map { it.name } == listOf("P10", "P2", "P3") } }
@@ -621,7 +621,7 @@ class CheckInViewModelTest {
         c.seedWith(a)
         c.selectFace(Face.GOOD)
         await { c.state.first { s -> s.people.any { it.id == a && it.selected } } }
-        await { people.setArchived(a, true) }
+        await { ok(people.setArchived(a, true)) }
         await { c.state.first { it.people.isEmpty() } }
         c.save()
         assertTrue(await { c.state.first { it.saved || it.error != null } }.saved)
@@ -721,7 +721,7 @@ class CheckInViewModelTest {
         await { vm.setPeople(listOf(dana)) }
         vm.toggleWith(dana)
         until { s -> s.people.any { it.id == dana && !it.selected } }
-        await { people.setArchived(dana, true) }
+        await { ok(people.setArchived(dana, true)) }
         val st = until { s -> s.people.none { it.id == dana } }
         assertEquals(listOf("Ari", "Bea", "Cora"), st.people.map { it.name })
     }

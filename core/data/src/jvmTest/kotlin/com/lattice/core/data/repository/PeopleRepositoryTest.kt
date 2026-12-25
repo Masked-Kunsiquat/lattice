@@ -172,11 +172,11 @@ class PeopleRepositoryTest {
     }
 
     @Test fun archivedPersonStaysListedWithFlag() = runTest {
-        people.setArchived(samId, true)
+        ok(people.setArchived(samId, true))
         val sam = people.people().first().single()
         assertTrue(sam.archived)
         assertNotNull(people.page(samId).first())
-        people.setArchived(samId, false)
+        ok(people.setArchived(samId, false))
         assertTrue(!people.people().first().single().archived)
     }
 

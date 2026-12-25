@@ -85,6 +85,27 @@ class TrackerBoardViewModelTest {
         assertEquals(board, await { trackers.board().first() }.map { it.id })
     }
 
+    /** Putting a tracker on the board moves it first: only that move is refused here, the row itself would save. */
+    @Test fun aRefusedMoveOntoTheBoardStopsThere() {
+        val walk = id("walk")
+        vm.setOnBoard(walk, false)
+        val before = await { trackers.all().first { all -> all.none { it.id == walk && it.onBoard } } }
+        await {
+            db.useWriterConnection {
+                it.execSQL(
+                    "CREATE TRIGGER no_move BEFORE UPDATE ON trackers WHEN NEW.board_order <> OLD.board_order " +
+                        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+                )
+            }
+        }
+        vm.setOnBoard(walk, true)
+        assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
+        vm.clearError()
+        vm.edit(walk, "Walk", "🚶", TrackerKind.TOGGLE, null, onBoard = true) { error("said it was saved") }
+        assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
+        assertEquals(before, await { trackers.all().first() })
+    }
+
     @Test fun cannotAddDuplicateTag() {
         vm.add(TrackerDraft(tag = "coffee", label = "More coffee", emoji = "☕", kind = TrackerKind.COUNT, unit = null, onBoard = true))
         assertEquals(TrackerError.TagTaken, await { vm.error.first { it != null } })

@@ -28,7 +28,7 @@ interface PeopleDao {
     suspend fun deletePerson(id: Long): Int
 
     @Query("UPDATE people SET archived = :archived WHERE id = :id")
-    suspend fun setArchived(id: Long, archived: Boolean)
+    suspend fun setArchived(id: Long, archived: Boolean): Int
 
     @Query("SELECT * FROM person_handles WHERE handle = :handle")
     suspend fun getHandle(handle: String): PersonHandleEntity?

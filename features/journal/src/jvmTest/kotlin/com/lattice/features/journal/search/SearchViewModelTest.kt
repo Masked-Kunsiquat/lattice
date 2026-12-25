@@ -281,7 +281,7 @@ class SearchViewModelTest {
     @Test fun suggestionsComeFromTheViewModelsPeople() {
         val mike = await { ok(people.create("Mike Ross", "mike")) }
         await { ok(people.create("Mira Calder", "mira")) }
-        await { people.setArchived(mike, true) }
+        await { ok(people.setArchived(mike, true)) }
         val v = vm()
         v.settled { it.people.size == 2 }
         // The matching rules are PersonSuggestionsTest's; here the list is the one the view model loaded.

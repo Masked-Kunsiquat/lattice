@@ -44,7 +44,7 @@ class TrackerRepository(private val db: LatticeDatabase) {
         }
     }
 
-    /** Sets `board_order` to each id's index in [ids], atomically. */
+    /** Sets `board_order` to each id's index in [ids], atomically. An id with no tracker is skipped: the rest keep their order. */
     suspend fun reorder(ids: List<Long>): DataResult<Unit> = dataCall {
         db.writeTransaction {
             ids.forEachIndexed { index, id -> dao.setBoardOrder(id, index) }
@@ -52,7 +52,7 @@ class TrackerRepository(private val db: LatticeDatabase) {
     }
 
     suspend fun setArchived(id: Long, archived: Boolean): DataResult<Unit> = dataCall {
-        dao.setArchived(id, archived)
+        if (dao.setArchived(id, archived) == 0) throw AppError.DatabaseError.NotFound()
     }
 
     /**

@@ -167,8 +167,8 @@ class CheckInEditTest {
         val mood = Mood(0.3, 0.2) // not a face's or a step's value
         val id = await { ok(journal.saveCheckIn(CheckInDraft(mood, listOf(TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "first"))) }
         // Since then, walk left the board and Sam was archived.
-        await { trackers.setArchived(walk, true) }
-        await { people.setArchived(sam, true) }
+        await { ok(trackers.setArchived(walk, true)) }
+        await { ok(people.setArchived(sam, true)) }
 
         val vm = edit(id)
         val s = vm.until { st -> st.face != null && st.board.any { it.id == walk } && st.people.any { it.id == sam } }
@@ -320,12 +320,12 @@ class CheckInEditTest {
         val sam = await { ok(people.create("Sam", "sam")) }
         val ada = await { ok(people.create("Ada", "ada")) }
         val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, null)), ""))) }
-        await { people.setArchived(sam, true) }
+        await { ok(people.setArchived(sam, true)) }
         val vm = edit(id)
         vm.until { st -> st.face != null && st.people.any { it.id == ada } && st.people.any { it.id == sam } }
         vm.toggleWith(ada)
         vm.until { st -> st.people.any { it.id == ada && it.selected } }
-        await { people.setArchived(ada, true) }
+        await { ok(people.setArchived(ada, true)) }
         vm.until { st -> st.people.none { it.id == ada } }
         vm.save()
         assertTrue(vm.until { it.saved || it.error != null }.saved)

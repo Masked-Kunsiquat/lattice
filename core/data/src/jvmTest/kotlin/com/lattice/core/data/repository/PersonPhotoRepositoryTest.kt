@@ -139,7 +139,7 @@ class PersonPhotoRepositoryTest {
     @Test fun anArchivedPersonKeepsTheirPhoto() = runTest {
         val id = person()
         ok(photos.set(id, jpeg, crop))
-        people.setArchived(id, true)
+        ok(people.setArchived(id, true))
         assertNotNull(nameOf(id))
     }
 

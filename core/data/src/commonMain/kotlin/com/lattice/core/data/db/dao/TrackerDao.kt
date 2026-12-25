@@ -38,5 +38,5 @@ interface TrackerDao {
     suspend fun setBoardOrder(id: Long, order: Int)
 
     @Query("UPDATE trackers SET archived = :archived WHERE id = :id")
-    suspend fun setArchived(id: Long, archived: Boolean)
+    suspend fun setArchived(id: Long, archived: Boolean): Int
 }

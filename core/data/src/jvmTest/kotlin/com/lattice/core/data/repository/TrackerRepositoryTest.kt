@@ -45,7 +45,7 @@ class TrackerRepositoryTest {
     @Test fun archivedTrackerLeavesBoardButKeepsHistory() = runTest {
         val walkId = f.trackerId("walk")
         val entryId = ok(f.journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(walkId, null)), emptyList(), "")))
-        trackers.setArchived(walkId, true)
+        ok(trackers.setArchived(walkId, true))
         assertFalse(trackers.board().first().any { it.id == walkId })
         assertTrue(trackers.all().first().single { it.id == walkId }.archived)
         val use = f.journal.timeline().first().single { it.id == entryId }.trackers.single()
@@ -54,6 +54,13 @@ class TrackerRepositoryTest {
     }
 
     // --- Additional coverage ---
+
+    /** Nothing to archive is not a success (CodeRabbit on #214). */
+    @Test fun archivingSomethingThatIsGoneIsAnError() = runTest {
+        for (result in listOf(trackers.setArchived(9_999, true), f.people.setArchived(9_999, true))) {
+            assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
+        }
+    }
 
     /** #207: a write or lookup the database refuses comes back as an error, never as an exception. */
     @Test fun aRefusedCallIsAnErrorNotAnException() = runTest {
