@@ -1,23 +1,20 @@
 package com.lattice.core.data.daylio
 
-import android.os.Build
-import androidx.annotation.RequiresApi
 import com.lattice.core.data.backup.BackupSource
-import dalvik.system.ZipPathValidator
+import com.lattice.core.data.backup.CappedInputStream
+import com.lattice.core.data.backup.SourceStream
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ensureActive
 import java.io.EOFException
 import java.io.IOException
-import java.io.InputStream
 import java.io.PushbackInputStream
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
 /**
- * [ZipWalker] over java.util.zip. The same walker exists in androidMain and jvmMain (core/data has
- * no shared JVM source set): change both together. The Android copy also relaxes Android 14's zip
- * path check (see [ZipPaths]).
+ * [ZipWalker] over java.util.zip. On Android it first relaxes Android 14's zip path check (see
+ * [ZipPaths]).
  */
 class JavaZipWalker internal constructor(
     private val cap: Long,
@@ -27,7 +24,7 @@ class JavaZipWalker internal constructor(
 
     override suspend fun walk(source: BackupSource, visit: suspend (path: String, member: BackupSource) -> Unit) {
         ZipPaths.allowLeadingSlash()
-        val counted = CountingStream(SourceStream(source), cap)
+        val counted = CappedInputStream(SourceStream(source), cap)
         val input = PushbackInputStream(counted, 2)
         try {
             val head = ByteArray(2)
@@ -108,36 +105,9 @@ class JavaZipWalker internal constructor(
     }
 }
 
-/**
- * From API 34, for apps targeting 34+, `ZipInputStream.getNextEntry` throws `ZipException` for an
- * entry name that starts with `/` or contains `..` (the platform's default `ZipPathValidator`).
- * Daylio's photo members start with `/`, so every real backup would read as damaged. The callback
- * installed here (once, process-wide) still refuses any `..` segment and allows the leading `/`.
- * Lattice never extracts a file by an entry's name: the backup import matches each name exactly
- * (`ZipBackupTransfer`), and the Daylio import only compares the last path segment.
- */
-internal object ZipPaths {
-    @Volatile private var installed = false
-
-    fun allowLeadingSlash() {
-        if (installed || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-        synchronized(this) {
-            if (installed) return
-            install()
-            installed = true
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private fun install() {
-        ZipPathValidator.setCallback(
-            object : ZipPathValidator.Callback {
-                override fun onZipEntryAccess(path: String) {
-                    if (path.split('/', '\\').any { it == ".." }) throw ZipException("Invalid zip entry path")
-                }
-            },
-        )
-    }
+/** Android's check on zip entry names; see the Android side for why it is relaxed. */
+internal expect object ZipPaths {
+    fun allowLeadingSlash()
 }
 
 /** An error from reading a member's bytes: decided as the zip's own errors are. */
@@ -145,42 +115,3 @@ private class ZipReadFailure(override val cause: Exception) : RuntimeException(c
 
 /** An error the visitor threw itself: rethrown unchanged, never read as a damaged file. */
 private class VisitorFailure(override val cause: Exception) : RuntimeException(cause)
-
-private class SourceStream(private val source: BackupSource) : InputStream() {
-    override fun read(): Int {
-        val one = ByteArray(1)
-        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        if (len == 0) return 0
-        val buffer = if (off == 0 && len == b.size) b else ByteArray(len)
-        repeat(16) {
-            val n = source.read(buffer)
-            if (n != 0) {
-                if (n > 0 && buffer !== b) System.arraycopy(buffer, 0, b, off, n)
-                return n
-            }
-        }
-        throw IOException("The file stopped returning data")
-    }
-}
-
-private class CountingStream(private val input: InputStream, private val cap: Long) : InputStream() {
-    private var count = 0L
-    var exceeded = false
-        private set
-
-    private fun add(n: Int) {
-        if (n <= 0) return
-        count += n
-        if (count > cap) {
-            exceeded = true
-            throw IOException("Over the size cap")
-        }
-    }
-
-    override fun read(): Int = input.read().also { if (it >= 0) add(1) }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int = input.read(b, off, len).also { add(it) }
-}
