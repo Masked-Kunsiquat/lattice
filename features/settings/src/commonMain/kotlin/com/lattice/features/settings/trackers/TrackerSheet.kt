@@ -360,7 +360,7 @@ private fun KindChoice(kind: TrackerKind, onPick: (TrackerKind) -> Unit) {
     // Decided by measuring the row; asked again when the text size or the width changes.
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        var stacked by remember(density.density, density.fontScale, maxWidth) { mutableStateOf(false) }
+        var stacked by remember(density, maxWidth) { mutableStateOf(false) }
         if (stacked) {
             Column(Modifier.fillMaxWidth().selectableGroup()) {
                 TrackerKind.entries.forEach { k ->
