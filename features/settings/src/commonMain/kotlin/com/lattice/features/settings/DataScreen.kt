@@ -101,14 +101,15 @@ fun DataScreen(
     /** Opens the Daylio import; null hides its card (no zip reader on this platform). */
     onDaylioImport: (() -> Unit)? = null,
     viewModel: DataViewModel = koinViewModel(),
+    autoBackup: AutoBackupViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val auto by viewModel.autoBackup.collectAsStateWithLifecycle()
+    val auto by autoBackup.state.collectAsStateWithLifecycle()
     // Each time the screen comes back, ask again whether an import's photos are still unrestored.
     // And whether automatic backup has stopped: days may have passed with nothing else changing.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshPhotoRecovery()
-        viewModel.recheckBackupHealth()
+        autoBackup.recheckHealth()
     }
     DataContent(
         state = state,
@@ -117,9 +118,9 @@ fun DataScreen(
         actions = DataActions(
             onExport = { documents?.createDocument(viewModel.exportFileName()) { write -> viewModel.export(write) } },
             onImport = { documents?.openDocument { read -> viewModel.importFrom(read) } },
-            onChooseFolder = { documents?.pickFolder { uri -> viewModel.chooseBackupFolder(uri) } },
-            onTurnOff = viewModel::clearBackupFolder,
-            onRetryLoad = viewModel::retryAutoBackupLoad,
+            onChooseFolder = { documents?.pickFolder { uri -> autoBackup.chooseFolder(uri) } },
+            onTurnOff = autoBackup::turnOff,
+            onRetryLoad = autoBackup::retryLoad,
             onDismissMessage = viewModel::clearMessage,
             onConfirmImport = viewModel::confirmImport,
             onCancelImport = viewModel::cancelImport,
@@ -221,7 +222,7 @@ internal fun DataContent(
 }
 
 /**
- * The automatic backup card: its state line (the first that applies, [AutoBackupUiState.status]),
+ * The automatic backup card: its state line ([AutoBackupUiState.status]),
  * the folder, the explainer with "not encrypted" as a warning, any folder or load error, and the
  * folder buttons. Choosing a folder needs only the pickers; it stays enabled during an export.
  */
@@ -230,9 +231,7 @@ internal fun DataContent(
 private fun AutoBackupCard(auto: AutoBackupUiState, available: Boolean, actions: DataActions) {
     SectionCard(title = stringResource(Res.string.data_auto_backup)) {
         auto.status?.let { status ->
-            // The stopped message keeps its own tag (it is the one shown when the folder isn't lost).
-            val stopped = auto.lostMessage == null && auto.stoppedMessage != null
-            Box(if (stopped) Modifier.testTag("auto-backup-stopped") else Modifier) {
+            Box(if (auto.summary is BackupSummary.Stopped) Modifier.testTag("auto-backup-stopped") else Modifier) {
                 Box(Modifier.testTag("auto-backup-status")) {
                     if (status.kind == null) Muted(status.text.text()) else StatusLine(status.kind, status.text.text())
                 }

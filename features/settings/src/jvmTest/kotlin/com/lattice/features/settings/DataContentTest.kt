@@ -39,7 +39,7 @@ import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Instant
+import kotlinx.datetime.LocalDateTime
 
 /** Backup and restore (#171): cards, results in place, the status line, and the held Back. */
 @OptIn(ExperimentalTestApi::class)
@@ -66,7 +66,8 @@ class DataContentTest {
     )
 
     private val folder = "content://tree/primary%3ADownload%2FLattice"
-    private val last = Instant.parse("2026-12-21T09:00:00Z")
+    private val last = LocalDateTime(2026, 12, 21, 9, 0)
+    private val failed = LocalDateTime(2026, 12, 22, 9, 0)
 
     private fun ComposeUiTest.show(
         initial: DataUiState = DataUiState(),
@@ -138,26 +139,24 @@ class DataContentTest {
 
     @Test fun theAutoBackupStatusPerState() {
         val cases = listOf(
-            AutoBackupUiState(folderLost = true) to ("problem" to "Backup folder no longer available — choose it again"),
-            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00", stoppedMessage = UiText.Raw("Automatic backups have stopped.")) to
-                ("problem" to "Automatic backups have stopped."),
-            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00", recentFailure = last, recentFailureText = "2026-12-22") to
-                ("attention" to "Last backup: 2026-12-21 09:00. The last try failed on 2026-12-22."),
-            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00", photosLeftOut = 3) to
-                ("attention" to "Last backup: 2026-12-21 09:00 · 3 photos couldn't be included"),
-            AutoBackupUiState(folderUri = folder, lastBackup = last, lastBackupText = "2026-12-21 09:00") to ("good" to "Last backup: 2026-12-21 09:00"),
-            AutoBackupUiState(folderUri = folder) to (null to "Last backup: none yet"),
+            BackupSummary.FolderLost to ("problem" to "Backup folder no longer available — choose it again"),
+            BackupSummary.Stopped(last, failed) to
+                ("problem" to "Automatic backups have stopped. Last backup: 2026-12-21 09:00. The last try failed on 2026-12-22."),
+            BackupSummary.LastTryFailed(last, failed) to ("attention" to "Last backup: 2026-12-21 09:00. The last try failed on 2026-12-22."),
+            BackupSummary.PhotosLeftOut(last, 3) to ("attention" to "Last backup: 2026-12-21 09:00 · 3 photos couldn't be included"),
+            BackupSummary.Ok(last) to ("good" to "Last backup: 2026-12-21 09:00"),
+            BackupSummary.FirstSoon to (null to "Last backup: none yet"),
         )
-        for ((auto, expected) in cases) {
+        for ((summary, expected) in cases) {
             runComposeUiTest {
-                show(auto = auto)
+                show(auto = AutoBackupUiState(folder.takeIf { summary != BackupSummary.FolderLost }, summary))
                 val (kind, text) = expected
                 inside("auto-backup-status", text).assertExists()
                 for (k in listOf("good", "working", "attention", "problem")) {
                     val icon = iconInside("auto-backup-status", k)
                     if (k == kind) icon.assertExists() else icon.assertDoesNotExist()
                 }
-                if (auto.stoppedMessage != null) inside("auto-backup-stopped", text).assertExists()
+                if (summary is BackupSummary.Stopped) inside("auto-backup-stopped", text).assertExists()
                 else onNodeWithTag("auto-backup-stopped").assertDoesNotExist()
             }
         }

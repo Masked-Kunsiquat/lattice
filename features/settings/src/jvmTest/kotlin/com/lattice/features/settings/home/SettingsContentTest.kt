@@ -25,6 +25,7 @@ import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.settings.BackupSummary
 import com.lattice.features.settings.SettingsContent
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -124,12 +125,12 @@ class SettingsContentTest {
     }
 
     @Test fun eachBackupStateHasItsKind() = runComposeUiTest {
-        val day = LocalDate(2026, 12, 21)
+        val day = LocalDateTime(2026, 12, 21, 9, 0)
         val cases = listOf(
             Triple(BackupSummary.FolderLost, "Backup folder lost", "problem"),
-            Triple(BackupSummary.Stopped, "Backups stopped", "problem"),
-            Triple(BackupSummary.LastTryFailed(day), "Last backup Dec 21 · the last try failed", "attention"),
-            Triple(BackupSummary.LastTryFailed(null), "The last backup try failed", "attention"),
+            Triple(BackupSummary.Stopped(day, null), "Backups stopped", "problem"),
+            Triple(BackupSummary.LastTryFailed(day, day), "Last backup Dec 21 · the last try failed", "attention"),
+            Triple(BackupSummary.LastTryFailed(null, day), "The last backup try failed", "attention"),
             Triple(BackupSummary.PhotosLeftOut(day, 3), "Last backup Dec 21 · 3 photos left out", "attention"),
             Triple(BackupSummary.PhotosLeftOut(day, 1), "Last backup Dec 21 · 1 photo left out", "attention"),
             Triple(BackupSummary.Ok(day), "Last backup Dec 21", "good"),
@@ -212,7 +213,7 @@ class SettingsContentTest {
                     categoryCount = 4,
                     reminders = RemindersSummary(1140, LocalDate(2026, 12, 29), 1260),
                     suggestionsOn = true,
-                    backup = BackupSummary.PhotosLeftOut(LocalDate(2026, 12, 21), 3),
+                    backup = BackupSummary.PhotosLeftOut(LocalDateTime(2026, 12, 21, 9, 0), 3),
                 )
             },
             fontScale = 2f,

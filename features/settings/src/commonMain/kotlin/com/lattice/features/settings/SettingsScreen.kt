@@ -185,17 +185,17 @@ private fun BackupSubtitle(backup: BackupSummary?, today: LocalDate) {
     when (backup) {
         null -> Muted(stringResource(Res.string.settings_data_summary))
         BackupSummary.FolderLost -> StatusLine(StatusKind.Problem, stringResource(Res.string.settings_backup_folder_lost))
-        BackupSummary.Stopped -> StatusLine(StatusKind.Problem, stringResource(Res.string.settings_backups_stopped))
+        is BackupSummary.Stopped -> StatusLine(StatusKind.Problem, stringResource(Res.string.settings_backups_stopped))
         is BackupSummary.LastTryFailed -> StatusLine(
             StatusKind.Attention,
-            backup.lastBackup?.let { stringResource(Res.string.settings_backup_try_failed, formatShortDate(it, today)) }
+            backup.lastBackup?.let { stringResource(Res.string.settings_backup_try_failed, formatShortDate(it.date, today)) }
                 ?: stringResource(Res.string.settings_backup_try_failed_never),
         )
         is BackupSummary.PhotosLeftOut -> StatusLine(
             StatusKind.Attention,
-            pluralStringResource(Res.plurals.settings_backup_left_out, backup.count, formatShortDate(backup.lastBackup, today), backup.count),
+            pluralStringResource(Res.plurals.settings_backup_left_out, backup.count, formatShortDate(backup.lastBackup.date, today), backup.count),
         )
-        is BackupSummary.Ok -> StatusLine(StatusKind.Good, stringResource(Res.string.settings_backup_ok, formatShortDate(backup.lastBackup, today)))
+        is BackupSummary.Ok -> StatusLine(StatusKind.Good, stringResource(Res.string.settings_backup_ok, formatShortDate(backup.lastBackup.date, today)))
         BackupSummary.FirstSoon -> Muted(stringResource(Res.string.settings_backup_first_soon))
         BackupSummary.Off -> Muted(stringResource(Res.string.settings_backup_off))
     }

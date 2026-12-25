@@ -192,10 +192,10 @@ class SettingsHomeViewModelTest {
         backups.simulateFolder(folder, now - 30.days)
         backups.simulateBackup(now - 2.days)
         val vm = vm()
-        vm.awaitState { it.backup == BackupSummary.Ok(LocalDate(2026, 12, 22)) }
+        vm.awaitState { (it.backup as? BackupSummary.Ok)?.lastBackup?.date == LocalDate(2026, 12, 22) }
         clock.instant = now + 2.days
         vm.refresh()
-        vm.awaitState { it.backup == BackupSummary.Stopped }
+        vm.awaitState { it.backup is BackupSummary.Stopped }
     }
 
     /** As the route's recheck did: a read that failed is tried again on the next resume. */
