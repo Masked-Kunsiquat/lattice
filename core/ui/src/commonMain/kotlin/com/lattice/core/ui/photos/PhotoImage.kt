@@ -31,7 +31,6 @@ import org.jetbrains.compose.resources.stringResource
 /** How many times a failed photo is loaded again before it stays failed. */
 internal const val PHOTO_RETRIES = 3
 
-/** Shown, and announced, in place of a photo that cannot be read or decoded. */
 /**
  * A stored photo, decrypted in memory. Shows "This photo can't be opened" when it cannot be read or decoded.
  *

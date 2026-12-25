@@ -151,7 +151,6 @@ class ComposerTest {
         onNode(field).assertIsFocused()
     }
 
-    /** The longest the saved draft can be for [text], over every face. */
     /** What the composer measures: its own draft or the editor's after a hand-off, whichever is longer. */
     private fun encodedLength(text: String) = maxOf(
         Face.entries.maxOf { ComposerDraft.of(text, it).encode().length },

@@ -108,7 +108,17 @@ class PeopleListViewModel(
                 val words = searchWords(text)
                 val matching = if (words.isEmpty()) shown else shown.filter { p -> words.all { personMatches(p, it) } }
                 val (archived, active) = sort.sort(matching).partition { it.archived }
-                PeopleListUiState(active, archived, labels, filter, loaded = true, today = today, searching = words.isNotEmpty(), anyone = everyone.isNotEmpty(), sort = sort)
+                PeopleListUiState(
+                    active,
+                    archived,
+                    labels,
+                    filter,
+                    loaded = true,
+                    today = today,
+                    searching = words.isNotEmpty(),
+                    anyone = everyone.isNotEmpty(),
+                    sort = sort,
+                )
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PeopleListUiState(today = day.value))

@@ -46,14 +46,14 @@ class ReminderRepositoryTest {
 
     @Test fun withResetsTouchByEntryDate() = runTest {
         ok(repo.setStayInTouch(sam, 3))
-        val old = FixedClockRepo(Instant.parse("2026-11-28T10:00:00Z"))
+        val old = fixedClockRepo(Instant.parse("2026-11-28T10:00:00Z"))
         ok(old.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "")))
         assertEquals(LocalDate(2026, 11, 28), lastWith())
         val view = repo.stayInTouch(sam).first()!!
         assertEquals(LocalDate(2026, 12, 19), view.dueOn)
     }
 
-    private fun FixedClockRepo(at: Instant) = JournalRepository(f.db, com.lattice.core.data.time.FixedAppClock(at), InMemoryPhotoStore())
+    private fun fixedClockRepo(at: Instant) = JournalRepository(f.db, com.lattice.core.data.time.FixedAppClock(at), InMemoryPhotoStore())
 
     @Test fun stayInTouchOffReturnsNull() = runTest {
         assertNull(repo.stayInTouch(sam).first())

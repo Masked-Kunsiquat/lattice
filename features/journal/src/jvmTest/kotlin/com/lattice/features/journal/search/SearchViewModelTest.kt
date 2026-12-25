@@ -307,7 +307,6 @@ class SearchViewModelTest {
         assertEquals("walk", s.filter.text)
     }
 
-    /** Search rows show tokens as the timeline does (#129): a handle as its person's name. */
     /** Another page keeps the rows already highlighted: only its new rows are worked out. */
     @Test fun anotherPageReusesTheEarlierHighlights() {
         repeat(60) { entry("walk number $it", it) }
@@ -330,6 +329,7 @@ class SearchViewModelTest {
         assertEquals("Lunch with Noor Ali", v.settled { it.results.singleOrNull()?.text?.text == "Lunch with Noor Ali" }.results.single().text.text)
     }
 
+    /** Search rows show tokens as the timeline does (#129): a handle as its person's name. */
     @Test fun searchRowsRenderTokens() {
         await { ok(people.create("Noor Haddad", "noor")) }
         entry("Lunch with @noor")

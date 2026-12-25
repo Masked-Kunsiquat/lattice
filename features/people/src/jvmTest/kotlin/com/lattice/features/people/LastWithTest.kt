@@ -23,7 +23,8 @@ class LastWithTest {
         }
         waitForIdle()
         assertEquals(
-            listOf("Today", "Yesterday", "3 days ago", "13 days ago", "2 weeks ago", "8 weeks ago", "2 months ago", "12 months ago", "Dec 4, 2025", "Never", "Today"),
+            listOf("Today", "Yesterday", "3 days ago", "13 days ago", "2 weeks ago", "8 weeks ago",
+                "2 months ago", "12 months ago", "Dec 4, 2025", "Never", "Today"),
             shown,
         )
     }

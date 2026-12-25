@@ -43,7 +43,15 @@ class SampleDataTest {
         seedSampleData(db, store, now, zone, image = { byteArrayOf(it.toByte(), 1, 2) })
     }
 
-    private data class Row(val id: Long, val kind: String, val occurredAt: Long, val localDate: String, val valence: Double?, val energy: Double?, val text: String)
+    private data class Row(
+        val id: Long,
+        val kind: String,
+        val occurredAt: Long,
+        val localDate: String,
+        val valence: Double?,
+        val energy: Double?,
+        val text: String,
+    )
 
     private fun entries(db: LatticeDatabase): List<Row> = runBlocking {
         db.useReaderConnection { c ->

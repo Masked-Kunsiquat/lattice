@@ -139,7 +139,6 @@ class InsightsViewModelTest {
         runBlocking { withTimeout(10_000) { vm.state.first { (it.view as? InsightsView.Ready)?.to == next } } }
     }
 
-    /** A read that fails (here a table gone: the day facts cannot be read) shows Failed, not a spinner. */
     /** Nobody picked a year: after New Year the calendar shows the new one, and nothing is saved. */
     @Test fun theCalendarFollowsTheNewYearUntilAYearIsPicked() {
         checkIn(3)
@@ -163,6 +162,7 @@ class InsightsViewModelTest {
         assertEquals(0.5, ready.trend.first().mean)
     }
 
+    /** A read that fails (here a table gone: the day facts cannot be read) shows Failed, not a spinner. */
     @Test fun aFailedReadShowsFailed() {
         checkIn(3)
         val vm = vm()

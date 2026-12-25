@@ -40,17 +40,17 @@ class BackupFormatException(
 ) : Exception(problem.name + (detail?.let { ": $it" } ?: ""), cause)
 
 /**
- * Reads and writes [BackupDocument] as UTF-8 JSON. [decode] is the gate in front of an import: a
- * file it returns is structurally sound; the database is still the final check (foreign keys,
- * unique tags) inside `BackupRepository.replaceAll`'s one transaction.
- */
-/**
  * The largest id a backup may hold (2^53). Lattice's own ids are nowhere near it; an id near
  * Long.MAX_VALUE would push SQLite's AUTOINCREMENT counter to its end, and every later insert into
  * that table would fail (code scanning alert #2).
  */
 const val MAX_BACKUP_ID: Long = 1L shl 53
 
+/**
+ * Reads and writes [BackupDocument] as UTF-8 JSON. [decode] is the gate in front of an import: a
+ * file it returns is structurally sound; the database is still the final check (foreign keys,
+ * unique tags) inside `BackupRepository.replaceAll`'s one transaction.
+ */
 object BackupCodec {
     private val json = Json {
         encodeDefaults = true

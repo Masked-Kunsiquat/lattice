@@ -1,0 +1,18 @@
+root = true
+
+# ktlint reads these, through Spotless (#152): `./gradlew spotlessApply`.
+[*.{kt,kts}]
+indent_size = 4
+insert_final_newline = true
+max_line_length = 160
+ktlint_code_style = android_studio
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# These would join or split a signature by its length alone; layout is the author's choice.
+ktlint_standard_class-signature = disabled
+ktlint_standard_function-signature = disabled
+ktlint_standard_function-expression-body = disabled
+# A file may hold several things, and keys and test values may be named as what they stand for.
+ktlint_standard_filename = disabled
+ktlint_standard_property-naming = disabled

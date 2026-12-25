@@ -236,9 +236,9 @@ private fun SwitchRow(label: String, tag: String, checked: Boolean, onChange: (B
     }
 }
 
+/** [name] tells the two time rows apart for a screen reader ("Digest time, 7:00 PM") and titles the picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-/** [name] tells the two time rows apart for a screen reader ("Digest time, 7:00 PM") and titles the picker. */
 private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val time = formatMinute(minute)

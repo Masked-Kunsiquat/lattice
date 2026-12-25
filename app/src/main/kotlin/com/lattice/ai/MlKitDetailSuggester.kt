@@ -18,10 +18,10 @@ import com.lattice.core.ai.RawSuggestion
 import com.lattice.core.ai.SuggestionRequest
 import kotlinx.coroutines.CancellationException
 
-/** The one Gemini Nano client, created on first use (never in tests that only build the graph). */
 /**
- * One client for the process, shared by setup and suggestions, and never closed on purpose:
- * closing it would break the next search, and AICore releases it when the process ends.
+ * The one Gemini Nano client, shared by setup and suggestions and created on first use (never in
+ * tests that only build the graph). Never closed on purpose: closing it would break the next
+ * search, and AICore releases it when the process ends.
  */
 internal object NanoModel {
     val client: GenerativeModel by lazy { Generation.getClient() }

@@ -21,8 +21,18 @@ class JournalKoinModuleTest {
     @Test fun journalModuleVerifies() {
         journalModule.verify(
             extraTypes = listOf(
-                JournalRepository::class, PeopleRepository::class, PersonMemoryRepository::class, TrackerRepository::class, AppClock::class,
-                DetailSuggester::class, SuggestionSettings::class, ReminderSettings::class, NanoInitializer::class, SavedStateHandle::class, PhotoStore::class, SearchRepository::class,
+                JournalRepository::class,
+                PeopleRepository::class,
+                PersonMemoryRepository::class,
+                TrackerRepository::class,
+                AppClock::class,
+                DetailSuggester::class,
+                SuggestionSettings::class,
+                ReminderSettings::class,
+                NanoInitializer::class,
+                SavedStateHandle::class,
+                PhotoStore::class,
+                SearchRepository::class,
             ),
         )
     }
