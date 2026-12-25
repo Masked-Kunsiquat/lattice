@@ -9,6 +9,8 @@ On the **People** tab, tap **Add person**. Give them a name and a handle, which 
 
 Entries that already mention the handle are linked to them right away. If you change a handle later, the old one still works, so nothing you've written loses its link.
 
+The arrows beside the search box sort the list: recently seen, longest ago, A–Z or Z–A. Lattice remembers your choice.
+
 ## Their page
 
 - **Photo:** tap the initials to choose one, then drag and pinch until the face fits the circle. Later, a tap shows it large, and pressing and holding lets you replace or remove it.

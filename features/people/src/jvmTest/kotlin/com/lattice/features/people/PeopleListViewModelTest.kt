@@ -1,6 +1,8 @@
 package com.lattice.features.people
 
 import androidx.lifecycle.SavedStateHandle
+import com.lattice.core.data.model.PeopleSort
+import com.lattice.core.data.testing.InMemoryAppearanceSettings
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -171,6 +173,38 @@ class PeopleListViewModelTest {
     @Test fun searchWordsCleansTheText() {
         assertEquals(listOf("Sam", "lee"), searchWords(" @Sam  lee "))
         assertEquals(emptyList(), searchWords("@"))
+    }
+
+    /** #199: the order is stored, so another screen (the check-in's picker) opens with it. */
+    @Test fun theChosenSortIsRemembered() {
+        seedThree()
+        val settings = InMemoryAppearanceSettings()
+        val first = viewModels.track(PeopleListViewModel(people, relationships, SavedStateHandle(), clock, settings))
+        first.state.onEach { }.launchIn(scope)
+        first.setSort(PeopleSort.NAME_ZA)
+        await { first.state.first { it.sort == PeopleSort.NAME_ZA && it.active.size == 3 } }
+        val second = viewModels.track(PeopleListViewModel(people, relationships, SavedStateHandle(), clock, settings))
+        second.state.onEach { }.launchIn(scope)
+        val s = await { second.state.first { it.active.size == 3 } }
+        assertEquals(listOf("Sam Lee", "Lee Ann", "Alex Park"), s.active.map { it.displayName })
+    }
+
+    @Test fun aSortThatCantBeStoredStillSorts() {
+        seedThree()
+        val settings = InMemoryAppearanceSettings().apply { failSaves = true }
+        val list = viewModels.track(PeopleListViewModel(people, relationships, SavedStateHandle(), clock, settings))
+        list.state.onEach { }.launchIn(scope)
+        list.setSort(PeopleSort.NAME_AZ)
+        val s = await { list.state.first { it.sort == PeopleSort.NAME_AZ && it.active.size == 3 } }
+        assertEquals(listOf("Alex Park", "Lee Ann", "Sam Lee"), s.active.map { it.displayName })
+        // A choice stored since, by the check-in's picker say, wins over it (CodeRabbit, #200).
+        settings.failSaves = false
+        await { settings.setPeopleSort(PeopleSort.NAME_ZA) }
+        await { list.state.first { it.sort == PeopleSort.NAME_ZA } }
+        // For good: storing the order it was made over does not bring it back.
+        await { settings.setPeopleSort(PeopleSort.RECENT) }
+        val back = await { list.state.first { it.sort != PeopleSort.NAME_ZA } }
+        assertEquals(PeopleSort.RECENT, back.sort)
     }
 
     @Test fun todayIsTheClocksDay() {

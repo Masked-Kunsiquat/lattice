@@ -12,6 +12,8 @@ import com.lattice.core.ui.resources.bar_chart
 import com.lattice.core.ui.resources.bar_chart_filled
 import com.lattice.core.ui.resources.book_2
 import com.lattice.core.ui.resources.book_2_filled
+import com.lattice.core.ui.resources.call
+import com.lattice.core.ui.resources.chat
 import com.lattice.core.ui.resources.check_circle
 import com.lattice.core.ui.resources.chevron_left
 import com.lattice.core.ui.resources.chevron_right
@@ -27,10 +29,12 @@ import com.lattice.core.ui.resources.info
 import com.lattice.core.ui.resources.more_vert
 import com.lattice.core.ui.resources.north_east
 import com.lattice.core.ui.resources.open_in_full
+import com.lattice.core.ui.resources.person
 import com.lattice.core.ui.resources.search
 import com.lattice.core.ui.resources.send
 import com.lattice.core.ui.resources.settings
 import com.lattice.core.ui.resources.settings_filled
+import com.lattice.core.ui.resources.swap_vert
 import com.lattice.core.ui.resources.warning
 import org.jetbrains.compose.resources.painterResource
 
@@ -77,4 +81,10 @@ object LatticeIcons {
     val CirclePlus: Painter @Composable get() = painterResource(Res.drawable.add_circle)
     /** A drag-to-reorder handle (`reorderHandle`). */
     val DragHandle: Painter @Composable get() = painterResource(Res.drawable.drag_indicator)
+    /** Changes the order of a list. */
+    val Sort: Painter @Composable get() = painterResource(Res.drawable.swap_vert)
+    /** How contact was made (#199): in person, a call, messages. */
+    val InPerson: Painter @Composable get() = painterResource(Res.drawable.person)
+    val Call: Painter @Composable get() = painterResource(Res.drawable.call)
+    val Messages: Painter @Composable get() = painterResource(Res.drawable.chat)
 }

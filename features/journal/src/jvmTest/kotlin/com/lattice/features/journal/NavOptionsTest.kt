@@ -63,6 +63,8 @@ class NavOptionsTest {
                 composable<PhotoViewerDestination> {}
                 composable<SearchDestination> {}
                 composable<MoreFiltersDestination> {}
+                // Stands in for the people picker, which lives in features/people.
+                composable("picker") {}
             }
         }
         runOnIdle { block(nav) }
@@ -127,6 +129,19 @@ class NavOptionsTest {
         nav.navigate(EntryEditorDestination(5))
         nav.onEditorDeleted(5)
         assertEquals(EntryDestination(7), nav.currentBackStackEntry!!.toRoute<EntryDestination>())
+    }
+
+    @Test fun thePickedPeopleGoBackToTheCheckInOnce() = withNav { nav ->
+        // A check-in opened over a check-in's edit: only the one right under the picker gets the choice.
+        nav.navigate(CheckInDestination(entryId = 5))
+        nav.navigate(CheckInDestination())
+        nav.navigate("picker")
+        nav.returnPickedPeople(listOf(3, 7))
+        nav.returnPickedPeople(listOf(9))
+        val top = nav.currentBackStackEntry!!
+        assertEquals(null, top.toRoute<CheckInDestination>().entryId)
+        assertEquals(listOf(3L, 7L), top.savedStateHandle.get<LongArray>(PICKED_PEOPLE)?.toList())
+        assertEquals(null, nav.previousBackStackEntry!!.savedStateHandle.get<LongArray>(PICKED_PEOPLE))
     }
 
     @Test fun editorDoneWithoutSavingLeavesNoSuggestKey() = withNav { nav ->

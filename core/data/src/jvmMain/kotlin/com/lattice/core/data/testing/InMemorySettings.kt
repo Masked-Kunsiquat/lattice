@@ -1,5 +1,6 @@
 package com.lattice.core.data.testing
 
+import com.lattice.core.data.model.PeopleSort
 import com.lattice.core.data.mood.MoodFaceStyle
 import com.lattice.core.data.settings.AppearanceSettings
 import com.lattice.core.data.settings.ReminderSettings
@@ -48,5 +49,12 @@ class InMemoryAppearanceSettings : AppearanceSettings {
     override suspend fun setMoodFaces(style: MoodFaceStyle) {
         if (failSaves) throw IOException("unwritable")
         state.value = style
+    }
+
+    private val sort = MutableStateFlow(PeopleSort.DEFAULT)
+    override val peopleSort: Flow<PeopleSort> = sort
+    override suspend fun setPeopleSort(sort: PeopleSort) {
+        if (failSaves) throw IOException("unwritable")
+        this.sort.value = sort
     }
 }

@@ -64,7 +64,8 @@ private fun EditError.message(): String = when (this) {
 
 /**
  * Add or edit a person. While [saving], nothing in it can change and Save waits; Cancel still works. The handle follows the name until the user types in it (an edit starts
- * with the handle already "edited", so it is never overwritten).
+ * with the handle already "edited", so it is never overwritten; [handleFollowsName] says otherwise for a new
+ * person whose name is filled in).
  */
 @Composable
 fun PersonEditDialog(
@@ -76,10 +77,11 @@ fun PersonEditDialog(
     onSave: (name: String, handle: String) -> Unit,
     onDismiss: () -> Unit,
     saving: Boolean = false,
+    handleFollowsName: Boolean = initialHandle.isEmpty(),
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var handle by rememberSaveable { mutableStateOf(initialHandle) }
-    var handleEdited by rememberSaveable { mutableStateOf(initialHandle.isNotEmpty()) }
+    var handleEdited by rememberSaveable { mutableStateOf(!handleFollowsName) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

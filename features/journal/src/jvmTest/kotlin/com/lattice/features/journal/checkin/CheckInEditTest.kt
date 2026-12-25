@@ -143,6 +143,23 @@ class CheckInEditTest {
         assertTrue(s.earlierToday.isEmpty(), "\"Today so far\" is hidden while editing")
     }
 
+    /** The picker's choice can arrive before the check-in is read (the app was killed behind it): it is applied after (#199). */
+    @Test fun aPickersChoiceWaitsForTheRead() {
+        val sam = await { ok(people.create("Sam", "sam")) }
+        val zoe = await { ok(people.create("Zoe", "zoe")) }
+        val id = await {
+            ok(journal.saveCheckIn(CheckInDraft(Mood(Face.GOOD.valence, null), emptyList(), listOf(WithPerson(sam, ContactMode.CALL)), "")))
+        }
+        val vm = edit(id)
+        await { vm.setPeople(listOf(sam, zoe)) }
+        val s = vm.until { st -> st.people.any { it.id == zoe && it.selected } }
+        assertEquals(ContactMode.CALL, s.people.single { it.id == sam }.mode)
+        assertTrue(s.changed)
+        vm.save()
+        vm.until { it.saved }
+        assertEquals(setOf("$sam:call", "$zoe:-"), contacts(id))
+    }
+
     /** Review focus: an edit that changes only the note loses nothing the screen didn't show. */
     @Test fun aNoteOnlyEditKeepsEverythingElse() {
         val walk = trackerId("walk")

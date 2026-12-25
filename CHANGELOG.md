@@ -23,6 +23,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 - **A short confirmation after you save** (#125), with one true line, such as a tracker you've logged several days running.
 - **Edit a check-in fully** (#162): its trackers, people, energy, note, photos and time. A new check-in can have its date and time changed too.
 - **Search in the People list** (#167), and **"Check in with…"** on a stay-in-touch reminder (#166).
+- **Sort the People list** (#199): recently seen, longest ago, A–Z or Z–A. Lattice remembers your choice.
 - **Pick a tracker's emoji from a grid** (#37).
 - **Other files in a Daylio backup** can still be saved when that backup is already imported (#102).
 - **Open-source licences** in Settings (#134).
@@ -30,7 +31,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ### Changed
 - **The timeline** has today at the bottom, a strip with the last seven days' moods on top, and names instead of `@handles`.
-- **The check-in** asks one question, then shows everything else on one calm page.
+- **The check-in** asks one question, then shows everything else on one calm page. "Someone else" lists everyone, so you can tick several people at once or add someone new (#199).
 - **Redesigned to match:** the person page, reading and writing an entry, Today, the People list, Settings, the tracker board, labels and categories (now one screen), and backup and restore.
 - **An entry shows its energy** (#145). It was saved before, but never shown.
 - **Searching for a person's name** finds the entries that mention their `@handle` (#143).

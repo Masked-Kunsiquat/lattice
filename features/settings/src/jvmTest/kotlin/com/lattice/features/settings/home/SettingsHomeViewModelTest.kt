@@ -96,7 +96,7 @@ class SettingsHomeViewModelTest {
     }
 
     @Test fun anUnreadableFacesSettingLeavesTheOtherRowsLive() {
-        val broken = object : AppearanceSettings {
+        val broken = object : AppearanceSettings by InMemoryAppearanceSettings() {
             override val moodFaces: Flow<MoodFaceStyle> = flow { throw java.io.IOException("unreadable") }
             override suspend fun setMoodFaces(style: MoodFaceStyle) = Unit
         }

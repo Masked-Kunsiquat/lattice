@@ -28,6 +28,7 @@ import com.lattice.features.insights.InsightsDestination
 import com.lattice.features.insights.insightsScreen
 import com.lattice.features.journal.openSearch
 import com.lattice.features.journal.returnMoreFilters
+import com.lattice.features.journal.returnPickedPeople
 import com.lattice.features.journal.openMoreFilters
 import com.lattice.features.journal.leaveMoreFilters
 import com.lattice.features.journal.moreFiltersScreen
@@ -53,6 +54,7 @@ import com.lattice.features.people.LabelsAndCategoriesDestination
 import com.lattice.features.people.PeopleDestination
 import com.lattice.features.people.PersonDestination
 import com.lattice.features.people.TodayDestination
+import com.lattice.features.people.openPeoplePicker
 import com.lattice.features.people.peopleGraph
 import com.lattice.features.settings.DocumentActions
 import com.lattice.features.settings.PhotoRecoveryNoticeDialog
@@ -117,8 +119,8 @@ fun App(
             modifier = modifier,
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                // Sub-pages hide the bar. So does a tab opened above a sub-page (People from a
-                // check-in): a tab switch there pops to the timeline and would drop the draft below.
+                // Sub-pages hide the bar. So does a tab opened above a sub-page: a tab switch there
+                // pops to the timeline and would drop a draft below.
                 val atTabRoot = onJournalTab ||
                     navController.previousBackStackEntry?.destination?.hasRoute(TimelineDestination::class) == true
                 if ((onJournalTab || onPeopleTab || onInsightsTab || onSettingsTab) && atTabRoot) {
@@ -192,7 +194,7 @@ fun App(
                         // An edit's save returns to its read view (asking it to suggest once); its delete leaves that too.
                         checkInScreen(
                             onDone = { navController.popBackStack() },
-                            onOpenPeople = { navController.navigate(PeopleDestination) },
+                            onPickPeople = { navController.openPeoplePicker(it) },
                             onEdited = { navController.onEditorSaved(it, wasNew = false) },
                             onDeleted = { navController.onEditorDeleted(it) },
                             notifications = notifications,
@@ -201,6 +203,7 @@ fun App(
                             onOpenEntry = { navController.navigate(EntryDestination(it)) },
                             onSearch = { navController.openSearch(it, from = PersonDestination::class) },
                             onCheckIn = { navController.navigateToCheckIn(withPerson = it) },
+                            onPicked = { navController.returnPickedPeople(it) },
                             navController = navController,
                         )
                         insightsScreen(onSearch = { navController.openSearch(it, from = InsightsDestination::class) })

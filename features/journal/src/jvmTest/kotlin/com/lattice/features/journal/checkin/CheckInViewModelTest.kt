@@ -106,7 +106,7 @@ class CheckInViewModelTest {
         val ids = listOf("Ari", "Bea", "Cora", "Dana").map { name ->
             (await { people.create(name, name.lowercase()) } as DataResult.Success).data
         }
-        val initial = until { it.searchablePeople.size == 4 }
+        val initial = until { it.people.size == 3 }
         assertEquals(listOf("Ari", "Bea", "Cora"), initial.people.map { it.name })
 
         vm.toggleWith(ids.last())
@@ -217,11 +217,10 @@ class CheckInViewModelTest {
     @Test fun archivedPeopleAreHiddenAndRowCapsAtThree() {
         val ids = await { (1..10).map { ok(people.create("P$it", "p$it")) } }
         await { people.setArchived(ids[0], true) }
-        // Wait for these nine, not for any nine: the state may still be catching up with the ten
-        // creates, and the first nine of them include the one archived since.
-        val st = await { vm.state.first { s -> s.searchablePeople.map { it.id }.toSet() == ids.drop(1).toSet() } }
+        // Wait for these three, not for any three: the state may still be catching up with the ten
+        // creates, and the first three of them include the one archived since.
+        val st = await { vm.state.first { s -> s.people.map { it.name } == listOf("P10", "P2", "P3") } }
         assertEquals(3, st.people.size)
-        assertTrue(st.searchablePeople.none { it.id == ids[0] })
         assertTrue(st.people.none { it.id == ids[0] })
     }
 
@@ -536,19 +535,19 @@ class CheckInViewModelTest {
         val b = await { ok(people.create("Bo", "bo")) }
         val handle = SavedStateHandle()
         val first = checkIn(handle)
-        await { first.state.first { it.searchablePeople.size == 2 } }
+        await { first.state.first { it.people.size == 2 } }
         first.setNote("kept")
         first.toggleWith(a)
         awaitSaved(handle, "checkin_draft") { it?.contains("kept") == true }
 
         val second = checkIn(handle)
         second.seedWith(b)
-        val st = await { second.state.first { s -> s.searchablePeople.size == 2 && s.people.any { it.id == a && it.selected } } }
+        val st = await { second.state.first { s -> s.people.size == 2 && s.people.any { it.id == a && it.selected } } }
         assertEquals("kept", st.note)
         assertTrue(st.people.none { it.id == b && it.selected })
         // The seed wasn't applied, so no mark is exempt from the discard prompt, now or after another restore.
         assertEquals(null, st.seededWith)
-        assertEquals(null, await { checkIn(handle).state.first { it.searchablePeople.size == 2 } }.seededWith)
+        assertEquals(null, await { checkIn(handle).state.first { it.people.size == 2 } }.seededWith)
     }
 
     @Test fun theSeedIsTakenOnce() {
@@ -564,7 +563,7 @@ class CheckInViewModelTest {
         // The process was killed: the restored check-in asks for the seed again, and does not get it.
         val second = checkIn(handle)
         second.seedWith(a)
-        val st = await { second.state.first { it.searchablePeople.isNotEmpty() } }
+        val st = await { second.state.first { it.people.isNotEmpty() } }
         assertTrue(st.people.none { it.selected })
     }
 
@@ -575,7 +574,7 @@ class CheckInViewModelTest {
         c.selectFace(Face.GOOD)
         await { c.state.first { s -> s.people.any { it.id == a && it.selected } } }
         await { people.setArchived(a, true) }
-        await { c.state.first { it.searchablePeople.isEmpty() } }
+        await { c.state.first { it.people.isEmpty() } }
         c.save()
         assertTrue(await { c.state.first { it.saved || it.error != null } }.saved)
         assertTrue(onlyItem().withPeople.isEmpty())
@@ -584,13 +583,13 @@ class CheckInViewModelTest {
     /** Ari, Bea, Cora (the recent three) and Dana (beyond them), in repository order. */
     private fun fourPeople(): List<Long> {
         val ids = listOf("Ari", "Bea", "Cora", "Dana").map { name -> await { ok(people.create(name, name.lowercase())) } }
-        until { it.searchablePeople.size == 4 }
+        until { it.people.size == 3 }
         return ids
     }
 
-    @Test fun aPersonPickedThroughSearchStaysOnTheChipsWhenUnmarked() {
+    @Test fun aPickedPersonStaysOnTheChipsWhenUnmarked() {
         val dana = fourPeople().last()
-        vm.pickPerson(dana)
+        await { vm.setPeople(listOf(dana)) }
         until { s -> s.people.any { it.id == dana && it.selected } }
         vm.toggleWith(dana)
         val st = until { s -> s.people.any { it.id == dana && !it.selected } }
@@ -602,15 +601,29 @@ class CheckInViewModelTest {
         vm.toggleWith(dana)
         vm.setMode(dana, ContactMode.IN_PERSON)
         until { s -> s.people.any { it.id == dana && it.mode == ContactMode.IN_PERSON } }
-        vm.pickPerson(dana)
+        await { vm.setPeople(listOf(dana)) }
         val chip = until { s -> s.people.any { it.id == dana } }.people.single { it.id == dana }
         assertTrue(chip.selected)
         assertEquals(ContactMode.IN_PERSON, chip.mode)
     }
 
+    /** The picker hands back everyone ticked (#199): the rest are unmarked, and those kept keep their mode. */
+    @Test fun thePickersChoiceReplacesWhoIsMarked() {
+        val (ari, bea, _, dana) = fourPeople()
+        vm.toggleWith(ari)
+        vm.toggleWith(bea)
+        vm.setMode(bea, ContactMode.CALL)
+        until { s -> s.people.any { it.id == bea && it.mode == ContactMode.CALL } }
+        await { vm.setPeople(listOf(bea, dana)) }
+        val st = until { s -> s.people.any { it.id == dana && it.selected } }
+        assertEquals(mapOf(bea to ContactMode.CALL, dana to null), st.people.filter { it.selected }.associate { it.id to it.mode })
+        await { vm.setPeople(emptyList()) }
+        until { s -> s.people.none { it.selected } }
+    }
+
     @Test fun aPickedRecentPersonShowsOnce() {
         val ari = fourPeople().first()
-        vm.pickPerson(ari)
+        await { vm.setPeople(listOf(ari)) }
         vm.toggleWith(ari)
         val st = until { s -> s.people.any { it.id == ari && !it.selected } }
         assertEquals(listOf("Ari", "Bea", "Cora"), st.people.map { it.name })
@@ -620,15 +633,15 @@ class CheckInViewModelTest {
         val dana = await { listOf("Ari", "Bea", "Cora", "Dana").map { ok(people.create(it, it.lowercase())) } }.last()
         val handle = SavedStateHandle()
         val first = checkIn(handle)
-        await { first.state.first { it.searchablePeople.size == 4 } }
+        await { first.state.first { it.people.size == 3 } }
         first.selectFace(Face.GOOD)
-        first.pickPerson(dana)
+        await { first.setPeople(listOf(dana)) }
         first.toggleWith(dana)
         // Picked, and no longer marked: an empty "with" list is left out of the JSON.
         awaitSaved(handle, "checkin_draft") { it?.contains("picked") == true && !it.contains("\"with\"") }
 
         val second = checkIn(handle)
-        val st = await { second.state.first { s -> s.searchablePeople.size == 4 } }
+        val st = await { second.state.first { s -> s.people.any { it.id == dana } } }
         val chip = st.people.single { it.id == dana }
         assertFalse(chip.selected)
     }
@@ -638,7 +651,7 @@ class CheckInViewModelTest {
         // A draft as written before #160.
         val handle = SavedStateHandle(mapOf("checkin_draft" to """{"face":"GOOD","with":[{"personId":$dana,"mode":null}],"note":"kept"}"""))
         val c = checkIn(handle)
-        val st = await { c.state.first { s -> s.searchablePeople.size == 4 } }
+        val st = await { c.state.first { s -> s.people.any { it.id == dana } } }
         assertEquals(Face.GOOD, st.face)
         assertEquals("kept", st.note)
         assertTrue(st.people.single { it.id == dana }.selected)
@@ -657,7 +670,7 @@ class CheckInViewModelTest {
     @Test fun aPickedPersonArchivedLaterLeavesTheChips() {
         val dana = fourPeople().last()
         vm.selectFace(Face.GOOD)
-        vm.pickPerson(dana)
+        await { vm.setPeople(listOf(dana)) }
         vm.toggleWith(dana)
         until { s -> s.people.any { it.id == dana && !it.selected } }
         await { people.setArchived(dana, true) }

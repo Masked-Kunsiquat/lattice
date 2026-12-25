@@ -2,6 +2,7 @@ package com.lattice.features.people
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,13 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,10 +43,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lattice.core.data.model.PeopleSort
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.reminders.DateItem
@@ -66,6 +75,11 @@ import com.lattice.features.people.resources.people_none
 import com.lattice.features.people.resources.people_none_with_label
 import com.lattice.features.people.resources.people_row_description
 import com.lattice.features.people.resources.people_search_placeholder
+import com.lattice.features.people.resources.people_sort
+import com.lattice.features.people.resources.people_sort_az
+import com.lattice.features.people.resources.people_sort_oldest
+import com.lattice.features.people.resources.people_sort_recent
+import com.lattice.features.people.resources.people_sort_za
 import com.lattice.features.people.resources.people_today_card
 import com.lattice.features.people.resources.people_today_card_description
 import com.lattice.features.people.resources.people_today_date
@@ -83,7 +97,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The People tab: a search field, label chips, a Today card when reminders are due, and everyone
- * by last contact as face rows; archived people sit in a fold (shown plainly while searching).
+ * in the chosen order as face rows; archived people sit in a fold (shown plainly while searching).
  */
 @Composable
 fun PeopleListScreen(
@@ -117,6 +131,7 @@ fun PeopleListScreen(
         onOpenToday = onOpenToday,
         onAdd = { viewModel.clearEditError(); adding = true },
         modifier = modifier,
+        onSort = viewModel::setSort,
     )
 
     if (adding) {
@@ -144,6 +159,7 @@ internal fun PeopleListContent(
     onOpenToday: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    onSort: (PeopleSort) -> Unit = {},
 ) {
     var archivedOpen by rememberSaveable { mutableStateOf(false) }
     val items = today?.plan?.items.orEmpty()
@@ -172,25 +188,7 @@ internal fun PeopleListContent(
             // stay anchored at the top while the search field and chips were inserted above it, out of view.
             if (!state.loaded) return@LazyColumn
             if (state.anyone) {
-                item(key = "search") {
-                    OutlinedTextField(
-                        value = search,
-                        onValueChange = onSearch,
-                        modifier = Modifier.fillMaxWidth().testTag("people-search"),
-                        singleLine = true,
-                        placeholder = { Text(stringResource(Res.string.people_search_placeholder)) },
-                        leadingIcon = { Icon(LatticeIcons.Search, contentDescription = null) },
-                        trailingIcon = if (search.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { onSearch("") }, modifier = Modifier.testTag("people-search-clear")) {
-                                    Icon(LatticeIcons.Close, contentDescription = stringResource(Res.string.people_clear_search))
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
+                item(key = "search") { SearchAndSort(search, onSearch, state.sort, onSort) }
                 if (state.labels.isNotEmpty()) {
                     item(key = "filters") { LabelFilters(state.labels, state.labelFilter, onLabelFilter) }
                 }
@@ -240,6 +238,62 @@ internal fun PeopleListContent(
     }
 }
 
+/** The search field with the sort button beside it, shared with the check-in's picker. */
+@Composable
+internal fun SearchAndSort(search: String, onSearch: (String) -> Unit, sort: PeopleSort, onSort: (PeopleSort) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+        OutlinedTextField(
+            value = search,
+            onValueChange = onSearch,
+            modifier = Modifier.weight(1f).testTag("people-search"),
+            singleLine = true,
+            placeholder = { Text(stringResource(Res.string.people_search_placeholder)) },
+            leadingIcon = { Icon(LatticeIcons.Search, contentDescription = null) },
+            trailingIcon = if (search.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onSearch("") }, modifier = Modifier.testTag("people-search-clear")) {
+                        Icon(LatticeIcons.Close, contentDescription = stringResource(Res.string.people_clear_search))
+                    }
+                }
+            } else {
+                null
+            },
+        )
+        SortMenu(sort, onSort)
+    }
+}
+
+@Composable
+private fun SortMenu(sort: PeopleSort, onSort: (PeopleSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("people-sort")) {
+            Icon(LatticeIcons.Sort, contentDescription = stringResource(Res.string.people_sort, sort.label()))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            PeopleSort.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label()) },
+                    onClick = { open = false; onSort(option) },
+                    // The row is the control: the radio button only shows which one is on.
+                    leadingIcon = { RadioButton(selected = option == sort, onClick = null) },
+                    modifier = Modifier.testTag("people-sort-${option.name}").semantics { selected = option == sort },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeopleSort.label(): String = stringResource(
+    when (this) {
+        PeopleSort.RECENT -> Res.string.people_sort_recent
+        PeopleSort.OLDEST -> Res.string.people_sort_oldest
+        PeopleSort.NAME_AZ -> Res.string.people_sort_az
+        PeopleSort.NAME_ZA -> Res.string.people_sort_za
+    },
+)
+
 /**
  * The "Today" top-bar action. Always shown, so snoozed items stay reachable (and can be unsnoozed)
  * when nothing is due; the count badge appears only when something is due.
@@ -248,11 +302,9 @@ internal fun PeopleListContent(
 internal fun TodayAction(count: Int, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         TextButton(onClick = onClick, modifier = Modifier.testTag("people-today")) {
-            if (count > 0) {
-                BadgedBox(badge = { Badge { Text(count.toString()) } }) { Text(stringResource(Res.string.today_title)) }
-            } else {
-                Text(stringResource(Res.string.today_title))
-            }
+            Text(stringResource(Res.string.today_title))
+            // Beside the word, not over its last letter (#198).
+            if (count > 0) Badge(Modifier.padding(start = Spacing.tight)) { Text(count.toString()) }
         }
     }
 }
@@ -319,8 +371,12 @@ private fun TodayCard(items: List<TodayItem>, today: LocalDate, onClick: () -> U
     }
 }
 
+/**
+ * One person as a face row, read as a single button; with [checked] set (the check-in's picker) it
+ * is a checkbox instead, on or off.
+ */
 @Composable
-private fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, onClick: () -> Unit) {
+internal fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, checked: Boolean? = null, onClick: () -> Unit) {
     val lastWith = formatLastWith(person.lastWith, today)
     val description = stringResource(Res.string.people_row_description, person.displayName, person.handle, lastWith)
     val nameColor = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
@@ -331,7 +387,8 @@ private fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, o
             .clickable(onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
-                role = Role.Button
+                role = if (checked == null) Role.Button else Role.Checkbox
+                if (checked != null) toggleableState = ToggleableState(checked)
                 onClick { onClick(); true }
             }
             .padding(vertical = Spacing.tight),
@@ -344,5 +401,6 @@ private fun PersonRow(person: PersonSummary, today: LocalDate, muted: Boolean, o
             Text("@${person.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(lastWith, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (checked != null) Checkbox(checked = checked, onCheckedChange = null)
     }
 }

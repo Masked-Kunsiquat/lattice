@@ -121,6 +121,20 @@ fun NavController.openEditor(id: Long, kind: EntryKind) {
     if (kind == EntryKind.CHECKIN) navigate(CheckInDestination(entryId = id)) else navigate(EntryEditorDestination(id))
 }
 
+/** The key the people picker's choice is set under on the check-in's entry: every id to mark "with". */
+const val PICKED_PEOPLE = "picked_people"
+
+/**
+ * Hands the people picker's choice to the check-in right under it and goes back there. Only while the
+ * picker is on top of one, so a second tap never reaches another screen or closes the check-in.
+ */
+fun NavController.returnPickedPeople(ids: List<Long>) {
+    if (currentBackStackEntry?.destination?.hasRoute<CheckInDestination>() == true) return
+    val checkIn = previousBackStackEntry?.takeIf { it.destination.hasRoute<CheckInDestination>() } ?: return
+    checkIn.savedStateHandle[PICKED_PEOPLE] = ids.toLongArray()
+    popBackStack()
+}
+
 /** The default options for opening a check-in: single-top. */
 fun checkInNavOptions(): NavOptions = navOptions { launchSingleTop = true }
 
@@ -277,17 +291,19 @@ fun NavGraphBuilder.photoViewerScreen(onBack: () -> Unit) {
 
 /**
  * [notifications] is what the save moment's reminder offer asks for access with (#125). An edit's save
- * calls [onEdited] and its delete [onDeleted], each with the check-in's id (#162).
+ * calls [onEdited] and its delete [onDeleted], each with the check-in's id (#162). [onPickPeople] opens
+ * the people picker with those marked so far (#199); it answers through [returnPickedPeople].
  */
 fun NavGraphBuilder.checkInScreen(
     onDone: () -> Unit,
-    onOpenPeople: () -> Unit,
+    onPickPeople: (marked: List<Long>) -> Unit,
     onEdited: (id: Long) -> Unit = { onDone() },
     onDeleted: (id: Long) -> Unit = { onDone() },
     notifications: NotificationAccess? = null,
 ) {
     composable<CheckInDestination> { entry ->
         val route = entry.toRoute<CheckInDestination>()
+        val picked by entry.savedStateHandle.getStateFlow<LongArray?>(PICKED_PEOPLE, null).collectAsStateWithLifecycle()
         CheckInScreen(
             face = route.face,
             withPerson = route.withPerson,
@@ -295,7 +311,9 @@ fun NavGraphBuilder.checkInScreen(
             onEdited = onEdited,
             onDeleted = onDeleted,
             onDone = onDone,
-            onOpenPeople = onOpenPeople,
+            onPickPeople = onPickPeople,
+            picked = picked?.toList(),
+            onPickedHandled = { entry.savedStateHandle[PICKED_PEOPLE] = null },
             notifications = notifications,
         )
     }

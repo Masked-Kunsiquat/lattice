@@ -12,10 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.TrackerKind
-import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
@@ -23,6 +21,9 @@ import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.performScrollTo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
@@ -36,7 +37,8 @@ class CheckInContentTest {
         state: () -> CheckInUiState,
         onFace: (Face) -> Unit = {},
         onToggleWith: (Long) -> Unit = {},
-        onPickPerson: (Long) -> Unit = {},
+        onPickPeople: (List<Long>) -> Unit = {},
+        onMode: (Long, ContactMode?) -> Unit = { _, _ -> },
         onClose: () -> Unit = {},
         onDelete: () -> Unit = {},
     ) = setContent {
@@ -44,8 +46,8 @@ class CheckInContentTest {
             CheckInContent(
                 state = state(), now = now, today = today,
                 onFace = onFace, onEnergy = {}, onTapTracker = {}, onResetTracker = {},
-                onTrackerValue = { _, _ -> }, onToggleWith = onToggleWith, onPickPerson = onPickPerson, onMode = { _, _ -> }, onNote = {},
-                onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onClose = onClose, onOpenPeople = {},
+                onTrackerValue = { _, _ -> }, onToggleWith = onToggleWith, onMode = onMode, onNote = {},
+                onAddPhotos = null, onRemovePhoto = {}, onSave = {}, onClose = onClose, onPickPeople = onPickPeople,
                 onDelete = onDelete,
             )
         }
@@ -90,48 +92,37 @@ class CheckInContentTest {
         onNodeWithTag("tracker-more").assertDoesNotExist()
     }
 
-    @Test fun searchPickMarksPersonWithoutCreatingOne() = runComposeUiTest {
-        val person = PersonSummary(4, "Dana Lee", "dana", null)
-        var picked = 0L
-        var toggles = 0
-        show({ CheckInUiState(face = Face.GOOD, searchablePeople = listOf(person)) }, onToggleWith = { toggles++ }, onPickPerson = { picked = it })
-        onNodeWithTag("people-open-search").performClick()
-        onNodeWithTag("people-search").performTextInput("lee")
-        onNodeWithText("Dana Lee  @dana").assertExists().performClick()
-        assertEquals(4L, picked)
-        assertEquals(0, toggles)
-        onNodeWithTag("people-search").assertDoesNotExist()
+    @Test fun someoneElseOpensThePickerWithThoseMarked() = runComposeUiTest {
+        var asked: List<Long>? = null
+        val people = listOf(PersonChip(4, "Dana Lee", selected = true, mode = null), PersonChip(5, "Ari", selected = false, mode = null))
+        show({ CheckInUiState(face = Face.GOOD, people = people) }, onPickPeople = { asked = it })
+        onNodeWithTag("people-open-picker").performScrollTo().performClick()
+        assertEquals(listOf(4L), asked)
     }
 
-    @Test fun searchWithNoMatchPointsToPeople() = runComposeUiTest {
-        show({ CheckInUiState(face = Face.GOOD, searchablePeople = listOf(PersonSummary(4, "Dana Lee", "dana", null))) })
-        onNodeWithTag("people-open-search").performClick()
-        onNodeWithTag("people-search").performTextInput("zz")
-        onNodeWithTag("people-no-match").assertExists()
-        onNodeWithTag("people-open-tab").assertExists()
+    /** Opened before an edit is read, it would show no one ticked and Done would unmark them all (CodeRabbit, #200). */
+    @Test fun thePickerWaitsForAnEditToBeRead() = runComposeUiTest {
+        var state by mutableStateOf(CheckInUiState(editing = true, timeEditable = false))
+        show({ state })
+        onNodeWithTag("people-open-picker").assertIsNotEnabled()
+        state = state.copy(timeEditable = true)
+        onNodeWithTag("people-open-picker").assertIsEnabled()
     }
 
-    @Test fun aPickOfSomeoneMarkedStillReachesTheViewModel() = runComposeUiTest {
-        val person = PersonSummary(4, "Dana Lee", "dana", null)
-        var toggles = 0
-        var picked = 0L
+    /** #199: only marked people get a row; each mode is named with its person, and a second tap clears it. */
+    @Test fun aMarkedPersonsContactModeIsChosenAndCleared() = runComposeUiTest {
+        var dana by mutableStateOf(PersonChip(4, "Dana Lee", selected = true, mode = null))
         show(
-            {
-                CheckInUiState(
-                    face = Face.GOOD,
-                    people = listOf(PersonChip(4, "Dana Lee", selected = true, mode = null)),
-                    searchablePeople = listOf(person),
-                )
-            },
-            onToggleWith = { toggles++ },
-            onPickPerson = { picked = it },
+            { CheckInUiState(face = Face.GOOD, people = listOf(dana, PersonChip(5, "Ari", selected = false, mode = null))) },
+            onMode = { id, mode -> assertEquals(4L, id); dana = dana.copy(mode = mode) },
         )
-        onNodeWithTag("people-open-search").performClick()
-        onNodeWithTag("people-search").performTextInput("dana")
-        onNodeWithText("Dana Lee  @dana").performClick()
-        assertEquals(4L, picked)
-        assertEquals(0, toggles)
-        onNodeWithTag("people-search").assertDoesNotExist()
+        onNodeWithTag("with-5").assertDoesNotExist()
+        onNodeWithText("Call").assertDoesNotExist()
+        onNodeWithContentDescription("Dana Lee: Call").performScrollTo().assertIsOff().performClick()
+        onNodeWithContentDescription("Dana Lee: Call").assertIsOn()
+        onNodeWithText("Call").assertExists()
+        onNodeWithContentDescription("Dana Lee: Call").performClick()
+        assertEquals(null, dana.mode)
     }
 
     @Test fun aPickedButUnmarkedChipIsNotAnExtra() = runComposeUiTest {

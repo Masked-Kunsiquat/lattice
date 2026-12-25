@@ -174,11 +174,6 @@
     <string name="checkin_trackers_title">What did today hold?</string>
     <string name="checkin_extras_title">Anything else?</string>
     <string name="checkin_someone_else">Someone else</string>
-    <string name="checkin_people_search">Search people</string>
-    <string name="checkin_search_hint">Name or @handle</string>
-    <string name="checkin_search_prompt">Type a name or handle to search.</string>
-    <string name="checkin_no_people_match">No one matches.</string>
-    <string name="checkin_open_people">Open People</string>
     <string name="checkin_discard_title">Discard this check-in?</string>
     <string name="checkin_discard_text">Your unsaved changes will be lost.</string>
     <string name="checkin_discard">Discard</string>
@@ -193,6 +188,7 @@
     <string name="contact_in_person">In person</string>
     <string name="contact_call">Call</string>
     <string name="contact_messages">Messages</string>
+    <string name="contact_mode_description">%1$s: %2$s</string>
     <string name="message_could_not_save">Couldn't save. Please try again.</string>
     <string name="message_could_not_delete">Couldn't delete. Please try again.</string>
     <string name="message_could_not_add_person">Couldn't add this person. Please try again.</string>

@@ -50,13 +50,17 @@ class LatticeIconsTest {
         "CircleMinus" to { LatticeIcons.CircleMinus },
         "CirclePlus" to { LatticeIcons.CirclePlus },
         "DragHandle" to { LatticeIcons.DragHandle },
+        "Sort" to { LatticeIcons.Sort },
+        "InPerson" to { LatticeIcons.InPerson },
+        "Call" to { LatticeIcons.Call },
+        "Messages" to { LatticeIcons.Messages },
     )
 
     /** A colour, drawable or attr reference builds, then crashes on Android at first draw (#123). */
     @Test fun iconFilesArePlain() {
         val folder = File("src/commonMain/composeResources/drawable")
         val files = folder.listFiles().orEmpty().filter { it.extension == "xml" }
-        assertEquals(29, files.size)
+        assertEquals(33, files.size)
         for (file in files) {
             val xml = file.readText()
             assertTrue("android:fillColor=\"#000000\"" in xml, file.name)
