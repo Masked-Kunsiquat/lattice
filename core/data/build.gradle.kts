@@ -76,6 +76,10 @@ kotlin {
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.core)
         }
+        getByName("javaSharedMain").dependencies {
+            // Encrypted backups (#195): used only by `backup/lock`.
+            implementation(libs.kage)
+        }
         jvmMain.dependencies {
             // Platform builders choose the driver; JVM and iOS use the plain bundled one.
             implementation(libs.sqlite.bundled)
@@ -122,6 +126,15 @@ tasks.register("test") {
     group = "verification"
     description = "Runs core/data's Android host tests and JVM tests."
     dependsOn("testAndroidHostTest", "jvmTest")
+}
+
+// OfficialAgeTest runs the program found through AGE_HOME: Gradle must know, or a run without it would
+// be reused once it is there.
+tasks.named<Test>("jvmTest") {
+    val ageHome = providers.environmentVariable("AGE_HOME")
+    inputs.property("ageHome", ageHome.orElse(""))
+    inputs.property("ci", providers.environmentVariable("CI").orElse(""))
+    inputs.files(ageHome).withPropertyName("age").withPathSensitivity(PathSensitivity.RELATIVE).optional()
 }
 
 room {

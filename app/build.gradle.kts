@@ -19,6 +19,12 @@ aboutLibraries {
     }
 }
 
+// kage (encrypted backups) names JUnit's version list in its published metadata. It holds no code, and
+// the licenses page would show it as a library in the app.
+configurations.matching { it.name.endsWith("RuntimeClasspath") && !it.name.contains("Test") }.configureEach {
+    exclude(group = "org.junit", module = "junit-bom")
+}
+
 // Signing credentials, resolved in priority order:
 //   1. Environment variables (set by `op run --env-file=.env.build` locally,
 //      or by GitHub Actions secrets in CI)
