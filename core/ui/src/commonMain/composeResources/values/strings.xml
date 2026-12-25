@@ -10,6 +10,13 @@
     <string name="face_good">Good</string>
     <string name="face_great">Great</string>
     <string name="photo_unavailable">This photo can't be opened</string>
+    <string name="crop_description">Photo to crop. Drag to move it and pinch to zoom.</string>
+    <string name="crop_zoom_in">Zoom in</string>
+    <string name="crop_zoom_out">Zoom out</string>
+    <string name="crop_move_left">Move left</string>
+    <string name="crop_move_right">Move right</string>
+    <string name="crop_move_up">Move up</string>
+    <string name="crop_move_down">Move down</string>
     <!-- Refusals the repositories report as InputProblem (#110) -->
     <string name="input_name_blank">Name is blank</string>
     <string name="input_handle_blank">Handle is blank</string>

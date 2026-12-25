@@ -5,6 +5,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.lattice.core.data.search.SearchFilter
+import com.lattice.features.people.photo.PersonPhotoDestination
+import com.lattice.features.people.photo.PersonPhotoScreen
 import com.lattice.features.people.today.TodayScreen
 import kotlinx.serialization.Serializable
 
@@ -56,7 +58,11 @@ fun NavGraphBuilder.peopleGraph(
             onManageLabels = { navController.navigate(LabelsAndCategoriesDestination(PeopleOrganizeTab.LABELS)) },
             onManageCategories = { navController.navigate(LabelsAndCategoriesDestination(PeopleOrganizeTab.CATEGORIES)) },
             onSearch = onSearch,
+            onViewPhoto = { navController.navigate(PersonPhotoDestination(entry.toRoute<PersonDestination>().id)) { launchSingleTop = true } },
         )
+    }
+    composable<PersonPhotoDestination> { entry ->
+        PersonPhotoScreen(personId = entry.toRoute<PersonPhotoDestination>().personId, onBack = { navController.popBackStack() })
     }
     composable<TodayDestination> {
         TodayScreen(

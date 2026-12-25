@@ -1,4 +1,4 @@
-package com.lattice.features.journal.photos
+package com.lattice.core.ui.photos
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,7 +87,7 @@ class PickedPhotoInboxTest {
     @OptIn(ExperimentalTestApi::class)
     @Test fun aComposedScreenReceivesHeldAndLaterPicks() = runComposeUiTest {
         val inbox = PickedPhotoInbox()
-        val picker = PhotoPicker(launch = {}, results = inbox)
+        val picker = PhotoPicker(launch = {}, launchOne = {}, results = inbox)
         val held = picks(2)
         inbox.deliver(held)
         val got = mutableListOf<PickedPhotos>()

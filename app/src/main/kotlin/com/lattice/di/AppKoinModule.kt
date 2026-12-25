@@ -16,7 +16,7 @@ import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.data.DocumentCallbacks
 import com.lattice.data.RawLicenceSource
 import com.lattice.features.settings.licences.LicenceSource
-import com.lattice.features.journal.photos.PickedPhotoInbox
+import com.lattice.core.ui.photos.PickedPhotoInbox
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.ai.MlKitDetailSuggester
 import com.lattice.ai.MlKitNanoInitializer

@@ -65,8 +65,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.components.ConfirmDialog
-import com.lattice.features.journal.photos.LocalPhotoPicker
-import com.lattice.features.journal.photos.ReceivePickedPhotos
+import com.lattice.core.ui.photos.LocalPhotoPicker
+import com.lattice.core.ui.photos.ReceivePickedPhotos
 import com.lattice.features.journal.photos.PhotoRow
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toLocalDateTime

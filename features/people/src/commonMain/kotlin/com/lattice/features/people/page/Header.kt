@@ -1,6 +1,11 @@
 package com.lattice.features.people.page
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PersonLinkView
 import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.model.RelationshipLabel
-import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.people.resources.Res
@@ -50,8 +55,27 @@ import com.lattice.features.people.resources.link_chip
 import com.lattice.features.people.resources.link_edit
 import com.lattice.features.people.resources.link_open
 import com.lattice.features.people.resources.person_archived
+import com.lattice.features.people.resources.photo_add
+import com.lattice.features.people.resources.photo_options
+import com.lattice.features.people.resources.photo_remove
+import com.lattice.features.people.resources.photo_replace
+import com.lattice.features.people.resources.photo_title
+import com.lattice.features.people.resources.photo_view
 import com.lattice.features.people.resources.unlink
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * What the profile face does (#128). With a photo, a tap views it and holding offers View, Replace
+ * and Remove; without, either picks one. Where the platform has no picker ([canPick] false) a face
+ * without a photo does nothing, and Replace is left out.
+ */
+internal class FaceActions(
+    val hasPhoto: Boolean,
+    val canPick: Boolean,
+    val onPick: () -> Unit,
+    val onView: () -> Unit,
+    val onRemove: () -> Unit,
+)
 
 /**
  * The profile header (#129): the face, the name and `@handle`, other handles and "Archived", then
@@ -68,6 +92,7 @@ internal fun ProfileHeader(
     onOpenPerson: (Long) -> Unit,
     onEditLink: (PersonLinkView) -> Unit,
     onUnlink: (PersonLinkView) -> Unit,
+    face: FaceActions,
 ) {
     val primary = page.handles.firstOrNull { it.isPrimary } ?: page.handles.firstOrNull()
     val aliases = page.handles.filter { it != primary }
@@ -76,7 +101,7 @@ internal fun ProfileHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.tight),
     ) {
-        InitialsFace(page.person.displayName, seed = page.person.id, modifier = Modifier.padding(bottom = Spacing.tight))
+        ProfileFace(page.person.displayName, page.person.id, face)
         Text(page.person.displayName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         primary?.let { Text("@${it.handle}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
         if (aliases.isNotEmpty()) {
@@ -104,6 +129,62 @@ internal fun ProfileHeader(
             }
             if (labels.isEmpty()) AddLabelChip(onLabels)
             links.forEach { link -> LinkChip(link, onOpenPerson, onEditLink, onUnlink) }
+        }
+    }
+}
+
+/**
+ * The face at the top of the page. A control only when it can do something: its description is
+ * "Photo of {name}", its click and long-click are named, and holding a face with a photo opens a
+ * menu of View, Replace and Remove. The face inside stays decorative.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ProfileFace(name: String, personId: Long, actions: FaceActions) {
+    val bottom = Modifier.padding(bottom = Spacing.tight)
+    if (!actions.hasPhoto && !actions.canPick) {
+        PersonFace(name, personId, modifier = bottom)
+        return
+    }
+    var menu by rememberSaveable { mutableStateOf(false) }
+    val description = stringResource(Res.string.photo_title, name)
+    val add = stringResource(Res.string.photo_add)
+    val view = stringResource(Res.string.photo_view)
+    val options = stringResource(Res.string.photo_options)
+    Box(bottom) {
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .testTag("person-face")
+                .combinedClickable(
+                    onClickLabel = if (actions.hasPhoto) view else add,
+                    onLongClickLabel = if (actions.hasPhoto) options else add,
+                    role = Role.Button,
+                    onClick = { if (actions.hasPhoto) actions.onView() else actions.onPick() },
+                    onLongClick = { if (actions.hasPhoto) menu = true else actions.onPick() },
+                )
+                .semantics { contentDescription = description },
+        ) {
+            PersonFace(name, personId)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(view) },
+                onClick = { menu = false; actions.onView() },
+                modifier = Modifier.testTag("face-view"),
+            )
+            if (actions.canPick) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(Res.string.photo_replace)) },
+                    onClick = { menu = false; actions.onPick() },
+                    modifier = Modifier.testTag("face-replace"),
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.photo_remove)) },
+                onClick = { menu = false; actions.onRemove() },
+                modifier = Modifier.testTag("face-remove"),
+            )
         }
     }
 }

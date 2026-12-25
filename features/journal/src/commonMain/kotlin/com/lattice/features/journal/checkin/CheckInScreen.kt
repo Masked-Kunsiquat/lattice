@@ -74,9 +74,9 @@ import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.core.ui.components.peopleMatching
 import com.lattice.features.journal.moment.MomentOverlay
-import com.lattice.features.journal.photos.LocalPhotoPicker
+import com.lattice.core.ui.photos.LocalPhotoPicker
 import com.lattice.features.journal.photos.PhotoRow
-import com.lattice.features.journal.photos.ReceivePickedPhotos
+import com.lattice.core.ui.photos.ReceivePickedPhotos
 import org.koin.compose.viewmodel.koinViewModel
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.checkin_close

@@ -59,7 +59,7 @@ import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
 import com.lattice.core.data.db.EventSource
-import com.lattice.core.ui.components.InitialsFace
+import com.lattice.core.ui.components.PersonFace
 import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.TagChip
@@ -391,7 +391,7 @@ private fun PersonRow(person: PersonRef, note: String, tag: String, onOpenPerson
         horizontalArrangement = Arrangement.spacedBy(Spacing.item),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        InitialsFace(person.displayName, seed = person.id, size = 40.dp)
+        PersonFace(person.displayName, personId = person.id, size = 40.dp)
         Text(person.displayName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

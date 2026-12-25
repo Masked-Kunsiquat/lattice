@@ -4,8 +4,8 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import com.lattice.features.journal.photos.PhotoPicker
-import com.lattice.features.journal.photos.PickedPhotoInbox
+import com.lattice.core.ui.photos.PhotoPicker
+import com.lattice.core.ui.photos.PickedPhotoInbox
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -15,7 +15,7 @@ import java.io.IOException
 private const val READ_LIMIT = 50L * 1024 * 1024 + 1
 
 /**
- * The system photo picker behind [PhotoPicker]: `PickMultipleVisualMedia`, images only. It needs no
+ * The system photo picker behind [PhotoPicker]: `PickMultipleVisualMedia` (and `PickVisualMedia` for one photo), images only. It needs no
  * storage or media permission. Construct it in the activity's `onCreate` (the launcher must be
  * registered before the activity is started).
  *
@@ -33,8 +33,15 @@ class PhotoPickerIo(activity: ComponentActivity, private val inbox: PickedPhotoI
         inbox.deliver(uris.map { uri -> suspend { read(uri) } })
     }
 
+    // One photo, for a person's face (#128): the same inbox, so a result that arrives while the
+    // activity is recreated still reaches the page that asked.
+    private val oneLauncher = activity.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) inbox.deliver(listOf(suspend { read(uri) }))
+    }
+
     val picker = PhotoPicker(
         launch = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        launchOne = { oneLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         results = inbox,
     )
 

@@ -1,6 +1,7 @@
 package com.lattice.core.ui.photos
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,9 @@ internal const val PHOTO_RETRIES = 3
  *
  * A failed load is tried again [PHOTO_RETRIES] times, 1, 2 and then 4 s apart (a read can fail for a
  * moment, a Keystore error); errors are never cached, so each try reads the file again.
+ *
+ * With a [fallback] (#128: a person's initials) it is drawn instead of the error text, and under
+ * the photo until it has loaded, so a small face never holds words. Without one, nothing changes.
  */
 @Composable
 fun PhotoImage(
@@ -49,6 +53,7 @@ fun PhotoImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     imageLoader: ImageLoader = koinInject(),
+    fallback: (@Composable () -> Unit)? = null,
 ) {
     val source = remember(photo.fileName, variant) { PhotoSource(photo.fileName, variant) }
     var failed by remember(source) { mutableStateOf(false) }
@@ -60,7 +65,25 @@ fun PhotoImage(
             failed = false
         }
     }
-    if (failed) {
+    if (fallback != null) {
+        var loaded by remember(source) { mutableStateOf(false) }
+        Box(modifier, contentAlignment = Alignment.Center) {
+            if (!loaded) fallback()
+            if (!failed) {
+                AsyncImage(
+                    model = source,
+                    contentDescription = contentDescription,
+                    imageLoader = imageLoader,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = contentScale,
+                    onState = {
+                        if (it is AsyncImagePainter.State.Error) failed = true
+                        if (it is AsyncImagePainter.State.Success) loaded = true
+                    },
+                )
+            }
+        }
+    } else if (failed) {
         val unavailable = stringResource(Res.string.photo_unavailable)
         val label = contentDescription?.let { "$it. $unavailable" }
         Box(
