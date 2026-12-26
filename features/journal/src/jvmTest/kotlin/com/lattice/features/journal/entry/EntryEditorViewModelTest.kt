@@ -22,6 +22,7 @@ import com.lattice.core.data.util.InputProblem
 import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.english
 import com.lattice.features.journal.moment.SaveMoments
+import com.lattice.features.journal.saving.SaveMarker
 import com.lattice.features.journal.timeline.composer.composerTextCut
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -289,11 +290,9 @@ class EntryEditorViewModelTest {
     }
 
     @Test fun deleteRemovesEntry() {
-        vm.load(null)
+        val id = (await { journal.saveEntry(null, EntryDraft(text = "bye", mood = null, occurredAt = now)) } as DataResult.Success).data
+        vm.load(id)
         until { it.loaded }
-        vm.setText("bye")
-        vm.save()
-        until { it.saved }
         vm.delete()
         until { it.deleted }
         assertTrue(await { journal.timeline().first() }.isEmpty())
@@ -641,6 +640,36 @@ class EntryEditorViewModelTest {
             await { holder.join() }
         }
         assertTrue(await { edit.state.first { it.saved } }.saved)
+    }
+
+    /** Deleting while a save runs would drop what is being saved, or fail the save (the check-in refuses it too). */
+    @Test fun deleteWaitsForTheSave() {
+        val id = (await { journal.saveEntry(null, EntryDraft(text = "first words", mood = null, occurredAt = now)) } as DataResult.Success).data
+        val handle = SavedStateHandle()
+        val edit = editor(handle)
+        edit.load(id)
+        edit.loaded()
+        edit.setText("better words")
+        val gate = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        // Hold the writer so the save waits mid-way.
+        val holder = CoroutineScope(Dispatchers.IO).launch {
+            db.useWriterConnection {
+                held.complete(Unit)
+                gate.await()
+            }
+        }
+        try {
+            await { held.await() }
+            edit.save()
+            assertNull(handle.get<String>("editor_saving"), "an edit keeps no marker")
+            edit.delete()
+        } finally {
+            gate.complete(Unit)
+            await { holder.join() }
+        }
+        assertFalse(await { edit.state.first { it.saved || it.deleted } }.deleted)
+        assertEquals("better words", await { journal.item(id).first() }?.text)
     }
 
     @Test fun theMarkerOutlastsTheNewPeoplePrompt() {

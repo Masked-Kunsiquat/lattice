@@ -1,10 +1,6 @@
 package com.lattice.features.journal.entry
 
 import com.lattice.core.data.mood.Mood
-import com.lattice.core.ui.text.UiText
-import com.lattice.core.ui.text.uiText
-import com.lattice.features.journal.resources.Res
-import com.lattice.features.journal.resources.message_settle_failed
 import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,39 +22,8 @@ internal const val EDITOR_DRAFT_KEY = "editor_draft"
  */
 internal const val EDITOR_SEEDED_KEY = "editor_seeded"
 
-/** The entry editor's [SaveMarker], from a save's start until the editor closes or the save fails. */
+/** The entry editor's save marker (`saving/SaveMarker`), from a save's start until the editor closes or the save fails. */
 internal const val EDITOR_SAVING_KEY = "editor_saving"
-
-/** The message while a restored form can't tell whether its last save went through. */
-internal val SETTLE_ERROR: UiText = uiText(Res.string.message_settle_failed)
-
-/**
- * What a save submitted, kept in the saved state from its start until the form closes, so a form
- * restored after a kill can find the entry that save wrote ([JournalRepository.findSaved]). It
- * holds the submission itself, not the draft: a draft over [DRAFT_TEXT_CAP] is not kept, so the
- * restored draft can be older than what was saved.
- */
-@Serializable
-internal data class SaveMarker(
-    /** When the first save of this form started (epoch ms): the entry was created at or after it. */
-    val startedMs: Long,
-    /** `hashCode()` of the submitted (trimmed) text; the text itself may be too long to keep. */
-    val textHash: Int,
-    val valence: Double?,
-    /** Null for a check-in, which is saved at "now". */
-    val occurredAtMs: Long?,
-) {
-    val since: Instant get() = Instant.fromEpochMilliseconds(startedMs)
-    val occurredAt: Instant? get() = occurredAtMs?.let { Instant.fromEpochMilliseconds(it) }
-
-    fun encode(): String = Json.encodeToString(serializer(), this)
-
-    companion object {
-        /** Null for a missing or unreadable marker. */
-        fun decode(saved: String?): SaveMarker? =
-            saved?.let { runCatching { Json.decodeFromString(serializer(), it) }.getOrNull() }
-    }
-}
 
 /** The entry editor's editable fields, as kept in the saved state across a background kill. */
 @Serializable

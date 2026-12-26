@@ -22,10 +22,10 @@ import com.lattice.core.data.testing.InMemoryReminderSettings
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import com.lattice.features.journal.TestViewModels
-import com.lattice.features.journal.entry.SaveMarker
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
 import com.lattice.features.journal.photos.toSaved
+import com.lattice.features.journal.saving.SaveMarker
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

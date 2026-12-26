@@ -19,11 +19,12 @@ import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import com.lattice.features.journal.entry.PeoplePrompt
 import com.lattice.features.journal.entry.PeoplePromptActions
-import com.lattice.features.journal.entry.SETTLE_ERROR
-import com.lattice.features.journal.entry.SaveMarker
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.saving.SETTLE_ERROR
+import com.lattice.features.journal.saving.SaveSettler
+import com.lattice.features.journal.saving.Settling
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +68,7 @@ private val log = Logger.withTag("Composer")
 /**
  * The timeline composer's state (#129): a new ENTRY saved in place, never a check-in (so no "with" people
  * and no trackers). Its unsent box is mirrored into the [SavedStateHandle] (`composer_draft`) and each
- * send keeps a [SaveMarker] (`composer_saving`) until the box clears, so a kill never leads to a second
+ * send keeps a save marker (`composer_saving`, [SaveSettler]) until the box clears, so a kill never leads to a second
  * entry (the same rules as the entry editor's).
  */
 class ComposerViewModel(
@@ -93,8 +94,8 @@ class ComposerViewModel(
      */
     private var builtMoment: MomentUi? = null
 
-    /** A restored marker whose lookup failed: Send looks again instead of saving. */
-    private var unsettled: SaveMarker? = null
+    /** A restored composer was sent, or was being sent, when Android kept the state: the box is locked while this is checked. */
+    private val settler = SaveSettler(journal, savedState, clock, COMPOSER_SAVING_KEY, EntryKind.ENTRY, viewModelScope, ::onSettling)
 
     private val peoplePromptActions by lazy {
         PeoplePromptActions(
@@ -127,7 +128,7 @@ class ComposerViewModel(
                 .catch { e -> if (e is CancellationException) throw e else log.e { "people list unreadable (no suggestions): ${e::class.simpleName}" } }
                 .collect { list -> _state.update { it.copy(people = list) } }
         }
-        settleInterruptedSave()
+        settler.restore()
     }
 
     fun setText(text: String) {
@@ -163,7 +164,7 @@ class ComposerViewModel(
         val s = _state.value
         if (!s.canSend) return
         if (s.settling) {
-            unsettled?.let(::lookUpSave)
+            settler.checkAgain()
             return
         }
         // Claim the send atomically so a double tap can't start a second save.
@@ -172,14 +173,12 @@ class ComposerViewModel(
         val at = clock.now()
         val draft = EntryDraft(text = claimed.text.trim(), mood = claimed.face?.let { Mood(it.valence, null) }, occurredAt = at)
         // Kept until the box clears, through the new-people prompt: if Android keeps the saved state and the
-        // process dies, the restored composer can find the entry (see settleInterruptedSave).
-        val previous: String? = savedState[COMPOSER_SAVING_KEY]
-        savedState[COMPOSER_SAVING_KEY] =
-            SaveMarker(at.toEpochMilliseconds(), draft.text.hashCode(), draft.mood?.valence, at.toEpochMilliseconds()).encode()
+        // process dies, the restored composer can find the entry.
+        settler.started(draft.text, draft.mood?.valence, at)
         viewModelScope.launch {
             val result = journal.saveEntry(null, draft)
             if (result !is DataResult.Success) {
-                if (previous == null) savedState.remove<String>(COMPOSER_SAVING_KEY) else savedState[COMPOSER_SAVING_KEY] = previous
+                settler.failed()
                 _state.update { it.copy(saving = false, error = uiText(Res.string.message_could_not_save)) }
                 return@launch
             }
@@ -217,10 +216,9 @@ class ComposerViewModel(
         val id = savedId
         val moment = if (logged && id != null) builtMoment else null
         builtMoment = null
-        savedState.remove<String>(COMPOSER_SAVING_KEY)
+        settler.forget()
         savedId = null
         logged = false
-        unsettled = null
         _state.update {
             it.copy(
                 text = "",
@@ -242,43 +240,23 @@ class ComposerViewModel(
         }
     }
 
-    /**
-     * A composer restored with a save marker sent, or was sending, when Android kept the state: if that
-     * entry is in the database the send went through (a second would add a duplicate). The box is locked
-     * while this is checked; a failed check keeps it locked and Send checks again.
-     */
-    private fun settleInterruptedSave() {
-        val marker = SaveMarker.decode(savedState[COMPOSER_SAVING_KEY])
-        if (marker == null) {
-            savedState.remove<String>(COMPOSER_SAVING_KEY)
-            return
-        }
-        lookUpSave(marker)
-    }
+    private fun onSettling(step: Settling) {
+        when (step) {
+            Settling.Checking -> _state.update { it.copy(saving = true, settling = true, error = null) }
 
-    private fun lookUpSave(marker: SaveMarker) {
-        unsettled = null
-        _state.update { it.copy(saving = true, settling = true, error = null) }
-        viewModelScope.launch {
-            val found = journal.findSaved(marker.since, EntryKind.ENTRY, marker.textHash, marker.valence, marker.occurredAt)
-            if (found !is DataResult.Success) {
-                unsettled = marker
-                _state.update { it.copy(saving = false, error = SETTLE_ERROR) }
-                return@launch
+            Settling.Failed -> _state.update { it.copy(saving = false, error = SETTLE_ERROR) }
+
+            // The text is still the owner's to send.
+            Settling.NotSaved -> _state.update { it.copy(saving = false, settling = false) }
+
+            is Settling.Saved -> viewModelScope.launch {
+                savedId = step.id
+                logged = false
+                // A draft that was over the cap was not kept, so it is blank or older: only the text that was
+                // saved (the marker's hash) can ask, never an older draft's handles.
+                val kept = _state.value.text.trim()
+                if (kept.isEmpty() || kept.hashCode() != step.textHash) finish() else askAboutNewPeopleOrFinish(kept)
             }
-            val id = found.data
-            if (id == null) {
-                // The send never landed: the text is still the owner's to send.
-                savedState.remove<String>(COMPOSER_SAVING_KEY)
-                _state.update { it.copy(saving = false, settling = false) }
-                return@launch
-            }
-            savedId = id
-            logged = false
-            // A draft that was over the cap was not kept, so it is blank or older: only the text that was
-            // saved (the marker's hash) can ask, never an older draft's handles.
-            val kept = _state.value.text.trim()
-            if (kept.isEmpty() || kept.hashCode() != marker.textHash) finish() else askAboutNewPeopleOrFinish(kept)
         }
     }
 

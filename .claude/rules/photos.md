@@ -7,6 +7,7 @@ paths:
   - "features/journal/**/entry/**"
   - "features/journal/**/checkin/**"
   - "features/journal/**/timeline/composer/**"
+  - "features/journal/**/saving/**"
 ---
 
 # Photos
@@ -39,7 +40,7 @@ paths:
 ## Unsaved writing survives a background kill
 - **Drafts:** the editor and check-in mirror their form into their `SavedStateHandle` on every change (`editor_draft`, `checkin_draft`; JSON, enums by name). It is not saved when the JSON is over `DRAFT_TEXT_CAP` (100,000 characters, more than a Bundle could carry). A restored form wins over the database, and a save clears it.
 - A restore keeps a staged photo whose file exists (`PhotoStore.exists`, never a decrypt check) and never drops the entry's own saved photos.
-- **Save markers** (`editor_saving`, `checkin_saving`: `SaveMarker`) are kept from the start of a save until the form closes or the save fails: the first save's start time and the submitted text's hash, valence and time, so they hold even when the draft was over the cap.
+- **Save markers** (`editor_saving`, `checkin_saving`, `composer_saving`) all come from one `SaveSettler` (`saving/`), which keeps the `SaveMarker`, takes it back after a failed save and looks for the save after a restore; a form only shows what it reports (`Settling`). A marker is kept from the start of a save until the form closes or the save fails: the first save's start time and the submitted text's hash, valence and time, so they hold even when the draft was over the cap.
 - A form restored with a marker, with or without a draft, is locked while `JournalRepository.findSaved` checks whether that save landed. If it did, the form closes as saved instead of offering a second save that would add a duplicate. If the check fails, it stays locked, and Save (enabled whatever the form holds) checks again.
 - Form edits are ignored while a save runs.
 - **The composer** does the same with `composer_draft` and `composer_saving`. It keeps the box until the unknown-handle prompts are answered: restored after a save that landed, it asks again and then clears; after one that never landed, it keeps the text unlocked.

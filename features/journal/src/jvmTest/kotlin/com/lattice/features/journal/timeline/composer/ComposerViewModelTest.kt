@@ -19,11 +19,11 @@ import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.english
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.SETTLE_ERROR
-import com.lattice.features.journal.entry.SaveMarker
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.saving.SETTLE_ERROR
+import com.lattice.features.journal.saving.SaveMarker
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
