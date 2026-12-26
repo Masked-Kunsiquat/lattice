@@ -28,13 +28,9 @@ import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import com.lattice.features.journal.moment.SaveMoments
-import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
-import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
-import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
-import com.lattice.features.journal.photos.mergeRestored
-import com.lattice.features.journal.photos.restoreStaged
-import com.lattice.features.journal.photos.stagePhotos
-import com.lattice.features.journal.photos.toSaved
+import com.lattice.features.journal.photos.DraftPhotos
+import com.lattice.features.journal.photos.PhotoForm
+import com.lattice.features.journal.photos.PhotoStaging
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
@@ -78,10 +74,7 @@ private data class Form(
     val note: String = "",
     /** When the check-in happened: null follows the clock (a new check-in left alone saves at save time). */
     val occurredAt: Instant? = null,
-    val photos: List<PhotoRef> = emptyList(),
-    val addingPhotos: Boolean = false,
-    /** True while photos staged before a recreation are being checked and put back. */
-    val restoringPhotos: Boolean = false,
+    val photos: DraftPhotos = DraftPhotos(),
     val saving: Boolean = false,
     val saved: Boolean = false,
     /** The save moment (#125), set with [saved] by this form's own save; never after a restored one. */
@@ -99,13 +92,13 @@ private data class Form(
     val error: UiText? = null,
 ) {
     /** A failed restore check can always be retried; otherwise a check-in needs a face (an edit gets it from its read). */
-    val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !deleted && !addingPhotos && !restoringPhotos))
+    val canSave: Boolean get() = !saving && (settling || (face != null && !saved && !deleted && !photos.adding && !photos.restoring))
 
     /** An edit whose form differs from what was read (or that is still adding photos): leaving asks first. */
     val changed: Boolean
         get() = loaded != null && (
-            addingPhotos || face != loaded.face || energy != loaded.energy || taps != loaded.taps || with != loaded.with ||
-                note != loaded.note || occurredAt != loaded.occurredAt || photos.map { it.fileName } != loaded.photos.map { it.fileName }
+            photos.adding || face != loaded.face || energy != loaded.energy || taps != loaded.taps || with != loaded.with ||
+                note != loaded.note || occurredAt != loaded.occurredAt || photos.refs.map { it.fileName } != loaded.photos.map { it.fileName }
             )
 }
 
@@ -206,7 +199,7 @@ class CheckInViewModel(
     private val journal: JournalRepository,
     private val trackers: TrackerRepository,
     private val people: PeopleRepository,
-    private val photoStore: PhotoStore,
+    photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
     private val clock: AppClock,
     private val moments: SaveMoments,
@@ -214,14 +207,24 @@ class CheckInViewModel(
 
     private val form = MutableStateFlow(Form())
 
-    /** Picks waiting for the restore or for the batch before them. */
-    private val queuedPhotos = mutableListOf<suspend () -> ByteArray>()
-
     /** The check-in this form edits (#162), from the route; null for a new check-in. */
     private val entryId: Long? = savedState.get<Any?>(CHECKIN_ENTRY_ARG) as? Long
 
     /** A new check-in restored in the middle of a save closes as saved if that save landed; the form is locked while this is checked. */
     private val settler = SaveSettler(journal, savedState, clock, CHECKIN_SAVING_KEY, EntryKind.CHECKIN, viewModelScope, ::onSettling)
+
+    private val photos = PhotoStaging(
+        photoStore,
+        savedState,
+        viewModelScope,
+        object : PhotoForm {
+            override val draftPhotos get() = form.value.photos
+            override val photosEditable get() = form.value.photosEditable
+            override val photosRefused get() = form.value.run { saving || saved }
+            override fun changePhotos(change: (DraftPhotos) -> DraftPhotos) = form.update { it.copy(photos = change(it.photos)) }
+            override fun showPhotoError(error: UiText?) = form.update { it.copy(error = error) }
+        },
+    )
 
     init {
         // A form kept from before a background kill comes back first, then is mirrored on every change.
@@ -257,24 +260,7 @@ class CheckInViewModel(
                     if (encoded.length <= DRAFT_TEXT_CAP) savedState[CHECKIN_DRAFT_KEY] = encoded
                 }
         }
-        // After a recreation, the photos staged so far come back from the saved state.
-        val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY)
-        if (entryId != null) {
-            loadEntry(entryId, restoredDraft = kept != null)
-        } else if (saved != null) {
-            form.update { it.copy(restoringPhotos = true) }
-            viewModelScope.launch {
-                try {
-                    val staged = restoreStaged(saved, photoStore) ?: return@launch
-                    form.update { it.copy(photos = it.photos.mergeRestored(staged)) }
-                    // Saved again, like the editor: a second recreation keeps the merged list.
-                    savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
-                } finally {
-                    form.update { it.copy(restoringPhotos = false) }
-                }
-                stageQueuedPhotos()
-            }
-        }
+        if (entryId != null) loadEntry(entryId, restoredDraft = kept != null) else photos.restore()
     }
 
     /** Every tracker's kind (off-board and archived too: an edit shows the trackers it tapped). */
@@ -286,7 +272,7 @@ class CheckInViewModel(
      * locked until then (photos wait as during a restore).
      */
     private fun loadEntry(id: Long, restoredDraft: Boolean) {
-        form.update { it.copy(restoringPhotos = true) }
+        form.update { it.copy(photos = it.photos.copy(restoring = true)) }
         viewModelScope.launch {
             try {
                 val item = journal.item(id).first()
@@ -306,11 +292,7 @@ class CheckInViewModel(
                     photos = item.photos,
                     occurredAt = item.occurredAt,
                 )
-                val staged = restoreStaged(
-                    savedState.get<List<String>>(STAGED_PHOTOS_KEY),
-                    photoStore,
-                    kept = item.photos.mapTo(HashSet()) { it.fileName },
-                )
+                val staged = photos.restoredOr(item.photos)
                 form.update { f ->
                     val base = if (restoredDraft) {
                         f
@@ -324,13 +306,13 @@ class CheckInViewModel(
                             occurredAt = loaded.occurredAt,
                         )
                     }
-                    base.copy(loaded = loaded, photos = staged ?: loaded.photos)
+                    base.copy(loaded = loaded, photos = base.photos.copy(refs = staged))
                 }
             } finally {
-                form.update { it.copy(restoringPhotos = false) }
+                form.update { it.copy(photos = it.photos.copy(restoring = false)) }
             }
             // Picks that came in during the read go after the entry's photos.
-            stageQueuedPhotos()
+            photos.stageQueued()
         }
     }
 
@@ -376,7 +358,6 @@ class CheckInViewModel(
         val boardIds = board.mapTo(HashSet()) { it.id }
         val tapped = f.loaded?.taps?.keys.orEmpty() + f.taps.keys
         val tiles = board + allTrackers.filter { it.id in tapped && it.id !in boardIds }
-        val loading = entryId != null && f.loaded == null
         // "Today so far" is for a new check-in on today only.
         val isToday = f.occurredAt == null || f.occurredAt.toLocalDateTime(zone).date == day
         val onToday = entryId == null && isToday
@@ -416,9 +397,9 @@ class CheckInViewModel(
             people = recent + all.drop(RECENT_PEOPLE).filter { it.selected || it.id in f.picked } + archivedWith,
             seededWith = f.seededWith,
             note = f.note,
-            photos = f.photos,
-            addingPhotos = f.addingPhotos || f.restoringPhotos,
-            photosEditable = !f.saving && !f.saved && !f.settling && !f.deleted && !loading,
+            photos = f.photos.refs,
+            addingPhotos = f.photos.adding || f.photos.restoring,
+            photosEditable = f.photosEditable,
             canSave = f.canSave,
             saved = f.saved,
             moment = f.moment,
@@ -428,7 +409,7 @@ class CheckInViewModel(
             occurredAt = f.occurredAt,
             isToday = isToday,
             zone = zone,
-            timeEditable = !f.saving && !f.saved && !f.settling && !f.deleted && !loading,
+            timeEditable = f.photosEditable,
             deleted = f.deleted,
             notFound = f.notFound,
         )
@@ -442,13 +423,16 @@ class CheckInViewModel(
     /** The display-only time shown in the check-in header, in the app's current time zone. */
     fun localNow(): LocalDateTime = clock.now().toLocalDateTime(clock.timeZone())
 
-    private fun onSettling(step: Settling) = form.update {
-        when (step) {
-            Settling.Checking -> it.copy(saving = true, settling = true, error = null)
-            Settling.Failed -> it.copy(saving = false, error = SETTLE_ERROR)
-            Settling.NotSaved -> it.copy(saving = false, settling = false)
-            is Settling.Saved -> it.copy(saving = false, settling = false, saved = true)
+    private fun onSettling(step: Settling) {
+        form.update {
+            when (step) {
+                Settling.Checking -> it.copy(saving = true, settling = true, error = null)
+                Settling.Failed -> it.copy(saving = false, error = SETTLE_ERROR)
+                Settling.NotSaved -> it.copy(saving = false, settling = false)
+                is Settling.Saved -> it.copy(saving = false, settling = false, saved = true)
+            }
         }
+        if (step == Settling.NotSaved) photos.stageQueued()
     }
 
     /** Applies a form change, unless a save runs, a restored save is still being checked, or an edit is still being read. */
@@ -458,6 +442,8 @@ class CheckInViewModel(
 
     /** The form takes no change: a save runs or is being checked, or an edit is unread or deleted. */
     private val Form.locked: Boolean get() = settling || saving || deleted || (entryId != null && loaded == null)
+
+    private val Form.photosEditable: Boolean get() = !locked && !saved
 
     /** Moves the check-in to [at]; a new check-in then saves at that time instead of the clock's. */
     fun setOccurredAt(at: Instant) = edit { it.copy(occurredAt = at) }
@@ -528,54 +514,9 @@ class CheckInViewModel(
 
     fun setNote(note: String) = edit { it.copy(note = note) }
 
-    /**
-     * Stores each picked photo and appends it to the draft, in the order picked. Picks that arrive
-     * during the restore, or while a batch is stored, wait their turn. A refused or unreadable one
-     * shows [PHOTO_ADD_ERROR]; the rest still go in. During a save none are added.
-     */
-    fun addPhotos(sources: List<suspend () -> ByteArray>) {
-        if (sources.isEmpty()) return
-        val f = form.value
-        if (f.saving || f.saved) {
-            form.update { it.copy(error = PHOTO_SAVING_ERROR) }
-            return
-        }
-        queuedPhotos += sources
-        stageQueuedPhotos()
-    }
+    fun addPhotos(sources: List<suspend () -> ByteArray>) = photos.add(sources)
 
-    private fun stageQueuedPhotos() {
-        val f = form.value
-        if (queuedPhotos.isEmpty() || f.saving || f.saved || f.deleted || f.restoringPhotos || f.addingPhotos) return
-        val sources = queuedPhotos.toList()
-        queuedPhotos.clear()
-        form.update { it.copy(addingPhotos = true, error = null) }
-        viewModelScope.launch {
-            val batch = try {
-                stagePhotos(sources, photoStore)
-            } catch (e: Throwable) {
-                form.update { it.copy(addingPhotos = false) }
-                throw e
-            }
-            form.update {
-                it.copy(
-                    photos = it.photos + batch.added,
-                    addingPhotos = false,
-                    error = if (batch.refused) PHOTO_ADD_ERROR else null,
-                )
-            }
-            savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
-            stageQueuedPhotos()
-        }
-    }
-
-    /** Drops the photo from the draft; its file is left for the start-up sweep. Ignored during a save. */
-    fun removePhoto(fileName: String) {
-        val f = form.value
-        if (f.saving || f.saved || f.deleted || (entryId != null && f.loaded == null)) return
-        form.update { f -> f.copy(photos = f.photos.filterNot { it.fileName == fileName }) }
-        savedState[STAGED_PHOTOS_KEY] = form.value.photos.toSaved()
-    }
+    fun removePhoto(fileName: String) = photos.remove(fileName)
 
     fun save() {
         val f = form.value
@@ -607,13 +548,13 @@ class CheckInViewModel(
                 taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
                 with = f.with.filterKeys { id -> live?.contains(id) ?: true }.map { (id, mode) -> WithPerson(id, mode) },
                 note = note,
-                photos = f.photos,
+                photos = f.photos.refs,
                 occurredAt = f.occurredAt,
             )
             val result = journal.saveCheckIn(draft)
             if (result !is DataResult.Success) settler.failed()
             // The moment is read after the save is confirmed; its read never blocks the close.
-            val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.firstOrNull(), f.occurredAt ?: startedAt) }
+            val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.refs.firstOrNull(), f.occurredAt ?: startedAt) }
             form.update {
                 when (result) {
                     is DataResult.Success -> it.copy(saving = false, saved = true, moment = moment)
@@ -640,7 +581,7 @@ class CheckInViewModel(
                 taps = f.taps.map { (trackerId, v) -> TrackerTap(trackerId, v) },
                 with = f.with.filterKeys { person -> live?.contains(person) ?: true }.map { (person, mode) -> WithPerson(person, mode) },
                 note = f.note.trim(),
-                photos = f.photos,
+                photos = f.photos.refs,
                 occurredAt = f.occurredAt ?: loaded.occurredAt,
             )
             val result = journal.updateCheckIn(id, draft)
