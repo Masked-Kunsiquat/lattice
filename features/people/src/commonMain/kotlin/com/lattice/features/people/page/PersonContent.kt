@@ -49,7 +49,6 @@ import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.LocalPersonPhotos
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.core.ui.photos.LocalPhotoPicker
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
@@ -231,7 +230,8 @@ private fun SeeAllRow(count: Int, tag: String, onClick: () -> Unit) {
  * its newest [PREVIEW] entries and "See all N in search" ([onSearch]) when there are more.
  * [message] is a failure to show: inside the open dialog if there is one, else as a snackbar;
  * [onMessageShown] clears it. [today] stamps gift dates in the gift dialog as the repository would.
- * [onManageLabels] and [onManageCategories] open the labels and categories screens.
+ * [onManageLabels] and [onManageCategories] open the labels and categories screens. [onPickPhoto] is
+ * null where the platform has no photo picker.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -252,6 +252,7 @@ fun PersonContent(
     moodLine: PersonLine = PersonLine.None,
     onSearch: (SearchFilter) -> Unit = {},
     onViewPhoto: () -> Unit = {},
+    onPickPhoto: (() -> Unit)? = null,
     onRemovePhoto: () -> Unit = {},
 ) {
     val messageText = message?.text()
@@ -264,8 +265,7 @@ fun PersonContent(
     var editing by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var confirmRemovePhoto by rememberSaveable { mutableStateOf(false) }
-    // The person's photo and the platform's picker (#128): both come from the app, so no screen's own state carries them.
-    val picker = LocalPhotoPicker.current
+    // The person's photo (#128) comes from the app, so no screen's own state carries it.
     val hasPhoto = page != null && LocalPersonPhotos.current.containsKey(page.person.id)
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
@@ -359,12 +359,12 @@ fun PersonContent(
                             modifier = Modifier.testTag("menu-photo-view"),
                         )
                     }
-                    if (picker != null) {
+                    if (onPickPhoto != null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(if (hasPhoto) Res.string.photo_replace else Res.string.photo_add)) },
                             onClick = {
                                 menuOpen = false
-                                picker.pickOne()
+                                onPickPhoto()
                             },
                             modifier = Modifier.testTag("menu-photo-pick"),
                         )
@@ -439,8 +439,8 @@ fun PersonContent(
                         onUnlink = { openDialog(MemoryDialog.Unlink(it)) },
                         face = FaceActions(
                             hasPhoto = hasPhoto,
-                            canPick = picker != null,
-                            onPick = { picker?.pickOne() },
+                            canPick = onPickPhoto != null,
+                            onPick = { onPickPhoto?.invoke() },
                             onView = onViewPhoto,
                             onRemove = { confirmRemovePhoto = true },
                         ),

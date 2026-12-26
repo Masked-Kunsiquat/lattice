@@ -18,7 +18,7 @@ The entry form's picker, on its own `PeopleListViewModel` with the list's rows a
 - Each tab shows its newest 5 entries, their text as the timeline shows it (`renderTokens` with `PersonUiState.names`), and "See all N in search", which opens search on the person (`onSearch`, wired in `App`).
 - "Add link" and "Stay in touch…" are in the ⋮ menu.
 - **The face** (#128): with a photo, a tap opens `PersonPhotoDestination` (the large view) and holding opens View, Replace and Remove. Without one, a tap or a hold picks one; with no picker it does nothing. The same options are in the ⋮ menu. Remove asks first.
-- **A picked photo** arrives through `ReceivePickedPhotos`, so one held across an activity recreation still reaches the same page. `PersonPhotoViewModel` reads and previews it, then `CropScreen` takes the page's place. Back leaves without saving, except while a save runs. The bytes live in the view model only: a rotation keeps the crop, a process death drops it.
+- **A picked photo** arrives through `rememberPhotoPicks`, so one held across an activity recreation still reaches the same page. `PersonPhotoViewModel` reads and previews it, then `CropScreen` takes the page's place. Back leaves without saving, except while a save runs. The bytes live in the view model only: a rotation keeps the crop, a process death drops it.
 
 ## Labels and categories (`LabelsAndCategoriesDestination(tab)`, #170)
 - One screen, a `PrimaryTabRow` over a `HorizontalPager`, the two tabs sharing its snackbar host. The route's `PeopleOrganizeTab` travels by name (`tabName`) and only starts the pager, whose state keeps the open tab.

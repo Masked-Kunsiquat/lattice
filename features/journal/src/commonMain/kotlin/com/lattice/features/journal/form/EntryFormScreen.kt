@@ -48,8 +48,7 @@ import com.lattice.core.ui.components.ConfirmDialog
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.PinnedSaveBar
 import com.lattice.core.ui.components.SectionCard
-import com.lattice.core.ui.photos.LocalPhotoPicker
-import com.lattice.core.ui.photos.ReceivePickedPhotos
+import com.lattice.core.ui.photos.rememberPhotoPicks
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.text.text
@@ -101,9 +100,7 @@ fun EntryFormScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // The screen may come back after midnight: "today" is read again.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDay() }
-    val picker = LocalPhotoPicker.current
-    // Picked photos come back here, even after the activity was recreated with the picker open.
-    ReceivePickedPhotos(picker, viewModel::addPhotos)
+    val photoPicks = rememberPhotoPicks(viewModel::addPhotos)
     LaunchedEffect(picked) {
         if (picked != null) {
             // Kept in the saved state until the form holds it: a kill while the form is still read loses nothing.
@@ -128,7 +125,7 @@ fun EntryFormScreen(
         actions = viewModel,
         now = viewModel.localNow(),
         today = viewModel.today(),
-        onAddPhotos = picker?.let { p -> { p.pick() } },
+        onAddPhotos = photoPicks?.pick,
         onPickPeople = onPickPeople,
         onClose = onDone,
         // Under the moment, the form is out of TalkBack's reach.

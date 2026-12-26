@@ -1,6 +1,10 @@
 package com.lattice.features.people.photo
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
@@ -58,8 +62,14 @@ class PersonScreenPhotoTest {
         Dispatchers.resetMain()
     }
 
-    /** Shows Sam's page, taking picked photos from [inbox]. */
-    private fun androidx.compose.ui.test.ComposeUiTest.showSam(inbox: PickedPhotoInbox) {
+    private val inbox = PickedPhotoInbox()
+
+    /** Whoever opened the picker last. */
+    private var asked: String? = null
+    private var shown by mutableStateOf(true)
+
+    /** Shows Sam's page while [shown], as the app does: its saved state outlives it. */
+    private fun androidx.compose.ui.test.ComposeUiTest.showSam() {
         val store = InMemoryPhotoStore()
         val journal = JournalRepository(db, clock, store)
         val people = PeopleRepository(db, journal, clock)
@@ -79,33 +89,44 @@ class PersonScreenPhotoTest {
 
         setContent {
             LatticeTheme {
-                CompositionLocalProvider(LocalPhotoPicker provides PhotoPicker({}, {}, inbox)) {
-                    PersonScreen(
-                        id = sam,
-                        onOpenEntry = {},
-                        onOpenPerson = {},
-                        onBack = {},
-                        onManageLabels = {},
-                        onManageCategories = {},
-                        onSearch = {},
-                        onViewPhoto = {},
-                        viewModel = person,
-                        photoViewModel = photo,
-                    )
+                val saved = rememberSaveableStateHolder()
+                CompositionLocalProvider(LocalPhotoPicker provides PhotoPicker({}, { asked = it }, inbox)) {
+                    if (shown) {
+                        saved.SaveableStateProvider("sam") {
+                            PersonScreen(
+                                id = sam,
+                                onOpenEntry = {},
+                                onOpenPerson = {},
+                                onBack = {},
+                                onManageLabels = {},
+                                onManageCategories = {},
+                                onSearch = {},
+                                onViewPhoto = {},
+                                viewModel = person,
+                                photoViewModel = photo,
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.openPicker(): String {
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("person-face") }
+        onNodeWithTag("person-face").performClick()
+        return checkNotNull(asked)
     }
 
     private fun picked() = listOf<suspend () -> ByteArray>({ byteArrayOf(1, 2, 3) })
 
     /** The crop takes the page's place, and the page comes back as it was left: here, on its second tab. */
     @Test fun thePageKeepsItsTabBehindTheCrop() = runComposeUiTest {
-        val inbox = PickedPhotoInbox()
-        showSam(inbox)
+        showSam()
+        val owner = openPicker()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Mentioned (0)").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Mentioned (0)").performClick().assertIsSelected()
-        inbox.deliver(picked())
+        inbox.deliver(owner, picked())
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("photo-save") }
         onNodeWithText("Mentioned (0)").assertDoesNotExist()
         onNodeWithContentDescription("Back").performClick()
@@ -114,12 +135,25 @@ class PersonScreenPhotoTest {
 
     /** A photo picked while Android recreated the activity waits in the inbox; the page, back again, takes it. */
     @Test fun aPickDeliveredBeforeThePageIsBackStillOpensTheCrop() = runComposeUiTest {
-        val inbox = PickedPhotoInbox()
-        inbox.deliver(picked())
-        showSam(inbox)
+        showSam()
+        val owner = openPicker()
+        shown = false
+        waitForIdle()
+        inbox.deliver(owner, picked())
+        shown = true
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("photo-save") }
         onNodeWithText("Photo of Sam").assertExists()
         onNodeWithTag("photo-save").assertExists()
+    }
+
+    /** A check-in opened over the picker, say: what was picked there is not Sam's. */
+    @Test fun aPhotoPickedElsewhereNeverBecomesTheirs() = runComposeUiTest {
+        showSam()
+        openPicker()
+        inbox.deliver("another screen", picked())
+        waitForIdle()
+        onNodeWithTag("photo-save").assertDoesNotExist()
+        onNodeWithTag("person-face").assertExists()
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.onAllNodesWithTagExists(tag: String) =

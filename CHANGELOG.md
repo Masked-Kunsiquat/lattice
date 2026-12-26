@@ -24,6 +24,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 - **A person's page** shows names in its entries, like the timeline, instead of `@handles`. Words keep the same colors while you type as after you save.
 
 ### Fixed
+- **A photo picked for someone** could end up in a new entry instead, if you opened the check-in reminder while still choosing it. It now always goes where you asked for it.
 - **Choosing a new backup folder** while a backup to the old one is still failing no longer switches automatic backup off.
 
 ---

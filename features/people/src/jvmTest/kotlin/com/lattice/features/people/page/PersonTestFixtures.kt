@@ -41,8 +41,6 @@ import com.lattice.core.data.repository.StayInTouchView
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.testing.InMemoryPhotoStore
 import com.lattice.core.ui.components.LocalPersonPhotos
-import com.lattice.core.ui.photos.LocalPhotoPicker
-import com.lattice.core.ui.photos.PhotoPicker
 import com.lattice.core.ui.photos.createPhotoImageLoader
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.theme.LatticeTheme
@@ -199,17 +197,17 @@ internal fun ComposeUiTest.showPerson(
     message: MutableState<UiText?> = mutableStateOf(null),
     // The person's photo (#128), the platform picker (null: none) and what the page did with them.
     photo: MutableState<PhotoRef?> = mutableStateOf(null),
-    picker: PhotoPicker? = null,
+    onPick: (() -> Unit)? = null,
     photoEvents: MutableList<String> = mutableListOf(),
 ) {
     setContent {
-        val photos = PhotoSetup(photo, picker, photoEvents)
+        val photos = PhotoSetup(photo, onPick, photoEvents)
         recreation?.Host { PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message, photos) }
             ?: PersonPage(state, actions, openedEntries, openedPeople, managed, tall, dialogSaves, moodLine, searched, message, photos)
     }
 }
 
-internal class PhotoSetup(val photo: MutableState<PhotoRef?>, val picker: PhotoPicker?, val events: MutableList<String>)
+internal class PhotoSetup(val photo: MutableState<PhotoRef?>, val onPick: (() -> Unit)?, val events: MutableList<String>)
 
 /**
  * Saves and restores saveable state as an Activity recreation (rotation) does.
@@ -257,7 +255,6 @@ private fun PersonPage(
     KoinApplication(application = { modules(module { single<ImageLoader> { loader } }) }) {
         CompositionLocalProvider(
             LocalPersonPhotos provides (photos.photo.value?.let { mapOf(1L to it) } ?: emptyMap()),
-            LocalPhotoPicker provides photos.picker,
         ) {
             LatticeTheme {
                 Box(if (tall) Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(2400.dp) else Modifier) {
@@ -277,6 +274,7 @@ private fun PersonPage(
                         moodLine = moodLine,
                         onSearch = { searched += it },
                         onViewPhoto = { photos.events += "view" },
+                        onPickPhoto = photos.onPick,
                         onRemovePhoto = { photos.events += "remove" },
                     )
                 }

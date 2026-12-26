@@ -8,8 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.search.SearchFilter
-import com.lattice.core.ui.photos.LocalPhotoPicker
-import com.lattice.core.ui.photos.ReceivePickedPhotos
+import com.lattice.core.ui.photos.rememberPhotoPicks
 import com.lattice.features.people.page.PersonContent
 import com.lattice.features.people.photo.CropScreen
 import com.lattice.features.people.photo.PersonPhotoViewModel
@@ -39,8 +38,7 @@ fun PersonScreen(
         viewModel.open(id)
         photoViewModel.open(id)
     }
-    // A photo picked while Android recreated the activity is held and handed over here (#128).
-    ReceivePickedPhotos(LocalPhotoPicker.current, photoViewModel::onPicked)
+    val photoPicks = rememberPhotoPicks(photoViewModel::onPicked)
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshDay()
         onPauseOrDispose { }
@@ -80,6 +78,7 @@ fun PersonScreen(
                 viewModel.clearMessage()
             },
             onViewPhoto = onViewPhoto,
+            onPickPhoto = photoPicks?.pickOne,
             onRemovePhoto = photoViewModel::remove,
             onOpenEntry = onOpenEntry,
             onOpenPerson = onOpenPerson,
