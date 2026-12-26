@@ -24,7 +24,7 @@ jetbrainsNavigation = "2.10.0"
 # Common back handling (NavigationBackHandler); the version navigation-compose already brings in.
 jetbrainsNavigationEvent = "1.1.0"
 kotlinxSerializationJson = "1.13.0"
-kotlinxDatetime = "0.8.0"
+kotlinxDatetime = "0.9.1"
 kotlinxCoroutines = "1.11.0"
 room = "2.8.5"
 # The androidx.sqlite version Room 2.8.5 requires; move it in step with Room.
@@ -35,7 +35,7 @@ androidxTestRunner = "1.7.0"
 exifinterface = "1.4.2"
 # The tracker emoji picker (#37): AppCompat only for the theme the picker view reads (`colorAccent`).
 emojipicker = "1.7.0"
-appcompat = "1.7.1"
+appcompat = "1.8.0"
 composeMultiplatform = "1.13.0"
 composeMultiplatformMaterial3 = "1.13.0"
 junit = "4.13.2"
