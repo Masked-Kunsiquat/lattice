@@ -7,6 +7,10 @@
     <!-- Reminders (notification channels, the digest's actions, the check-in reminder). -->
     <string name="channel_reminders">Reminders</string>
     <string name="channel_check_in">Check-in reminder</string>
+    <plurals name="reminders_count">
+        <item quantity="one">%1$d reminder</item>
+        <item quantity="other">%1$d reminders</item>
+    </plurals>
     <string name="snooze_tomorrow">Tomorrow</string>
     <string name="snooze_week">1 week</string>
     <string name="snooze_all_tomorrow">Snooze all until tomorrow</string>

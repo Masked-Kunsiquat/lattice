@@ -3,6 +3,7 @@ package com.lattice.architecture
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoClassDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -191,4 +192,28 @@ class HouseRulesTest {
         listOf("BackupDocument", "JournalRepository"),
         files.filter { file -> file.name != "PeopleEntities" && "EntryContactEntity(" in file.text }.map { it.name }.sorted(),
     )
+
+    /** Strings, the guide, the README and the changelog (the owner's rule). Not code: a comment is nobody's screen. */
+    @Test fun everythingToReadIsAmerican() {
+        val root = File(Konsist.projectRootPath)
+        val words = root.walkTopDown().onEnter { it.name !in setOf("build", ".git", ".gradle", "work", "superpowers") }.filter { file ->
+            val place = file.relativeTo(root).invariantSeparatorsPath
+            file.name == "strings.xml" || place == "README.md" || place == "CHANGELOG.md" || (place.startsWith("docs/site/") && file.extension == "md")
+        }.toList()
+        assertTrue(words.size >= 15, "found only ${words.map { it.name }}")
+        val british = Regex(
+            """licence|colour|favourite|behaviour|neighbour|honour|judgement|catalogue|dialogue|\bcentre|\bgrey|cancelled|travelling|""" +
+                """(organ|recogn|summar|custom|personal|synchron|optim|minim|maxim|normal|initial|apolog|emphas|real)is(e|es|ed|ing|ation)\b|analyse|whilst|learnt""",
+            RegexOption.IGNORE_CASE,
+        )
+        assertNone(
+            "Write it the American way:",
+            words.flatMap { file ->
+                // Code in backticks and a string's own name keep the names the code has.
+                file.readLines().map { it.replace(Regex("`[^`]*`|name=\"[^\"]*\""), "") }.withIndex()
+                    .filter { british.containsMatchIn(it.value) }
+                    .map { "${file.relativeTo(root).invariantSeparatorsPath}:${it.index + 1}: ${it.value.trim()}" }
+            },
+        )
+    }
 }

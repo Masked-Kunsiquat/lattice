@@ -97,7 +97,6 @@ class ReminderPlannerTest {
         assertEquals(LocalDate(2026, 12, 5), item.on)
         assertEquals(-1, item.daysUntil)
         assertEquals(36, item.turns)
-        assertEquals("🎂 Sam's birthday on Dec 5 · turns 36", DigestText.line(item))
         // Once the snooze has expired the date is outside its window again.
         assertTrue(plan(LocalDate(2026, 12, 12), listOf(d), snoozes = snoozes).let { it.items.isEmpty() && it.snoozed.isEmpty() })
     }

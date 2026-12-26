@@ -16,7 +16,6 @@ import com.lattice.ACTION_CHECK_IN
 import com.lattice.ACTION_OPEN_TODAY
 import com.lattice.MainActivity
 import com.lattice.R
-import com.lattice.core.data.reminders.DigestText
 import com.lattice.core.data.reminders.TodayItem
 import kotlinx.coroutines.sync.Mutex
 
@@ -72,15 +71,14 @@ object ReminderNotifications {
         return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    /** Posts the digest for [notify] (not empty). Returns false when posting is not permitted. */
-    fun postDigest(context: Context, notify: List<TodayItem>): Boolean {
-        val text = DigestText.build(notify)
+    /** Posts the digest for [notify] (not empty), one of [lines] each. Returns false when posting is not permitted. */
+    fun postDigest(context: Context, notify: List<TodayItem>, lines: List<String>): Boolean {
         val style = NotificationCompat.InboxStyle()
-        text.lines.forEach(style::addLine)
+        lines.forEach(style::addLine)
         val builder = NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(text.title)
-            .setContentText(text.lines.joinToString(" · "))
+            .setContentTitle(lines.singleOrNull() ?: count(context, lines.size))
+            .setContentText(lines.joinToString(" · "))
             .setStyle(style)
             .setContentIntent(openActivity(context, ACTION_OPEN_TODAY, REQUEST_OPEN_TODAY))
             .setAutoCancel(true)
@@ -105,10 +103,12 @@ object ReminderNotifications {
     private fun publicDigest(context: Context, count: Int): android.app.Notification =
         NotificationCompat.Builder(context, REMINDERS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Lattice")
-            .setContentText(if (count == 1) "1 reminder" else "$count reminders")
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(count(context, count))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
+
+    private fun count(context: Context, count: Int): String = context.resources.getQuantityString(R.plurals.reminders_count, count, count)
 
     /** Posts the check-in reminder. Returns false when posting is not permitted. */
     fun postCheckIn(context: Context): Boolean {

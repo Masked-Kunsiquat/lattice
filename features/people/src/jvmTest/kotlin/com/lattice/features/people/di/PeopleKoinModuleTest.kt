@@ -2,6 +2,7 @@ package com.lattice.features.people.di
 
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.insights.InsightsRepository
+import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.PersonPhotoRepository
@@ -19,7 +20,7 @@ class PeopleKoinModuleTest {
     fun peopleModuleVerifies() {
         peopleModule.verify(
             extraTypes = listOf(
-                PeopleRepository::class,
+                PeopleRepository::class, JournalRepository::class,
                 PersonMemoryRepository::class,
                 PersonPhotoRepository::class,
                 RelationshipRepository::class,

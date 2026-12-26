@@ -501,7 +501,7 @@ fun PersonContent(
                         )
                     }
                 }
-                items(items.take(PREVIEW), key = { "$tab-${it.id}" }) { TimelineRow(it, today) { onOpenEntry(it.id) } }
+                items(items.take(PREVIEW), key = { "$tab-${it.id}" }) { TimelineRow(it, today, state.names) { onOpenEntry(it.id) } }
                 if (items.size > PREVIEW) {
                     item(key = "see-all-$tab") {
                         val how = if (tab == 0) PersonFilter.How.WITH else PersonFilter.How.MENTIONED

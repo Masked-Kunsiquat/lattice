@@ -8,7 +8,7 @@ paths:
 The rules for using these (sub-pages, confirmations, colours, icons, text) are in the root `CLAUDE.md`, under UI.
 
 ## Theme
-- `LatticeTheme`: one accent, dark-first, dynamic colour on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`).
+- `LatticeTheme`: one accent, dark-first, dynamic colour on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`, also what the entry form colors words with as they are typed).
 - `theme/StatusColors` (#168): fixed good, working and attention tones as `LocalStatusColors`, never from the colour scheme; problem is `colorScheme.error`. `StatusColorsTest` holds 4.5:1 on `surface` and `surfaceContainerLow`, and ΔE ≥ 20 between the four.
 - `theme/MoodColors` (`LocalMoodColors`): every pair at least 8 L* apart (`MoodColorsTest`).
 

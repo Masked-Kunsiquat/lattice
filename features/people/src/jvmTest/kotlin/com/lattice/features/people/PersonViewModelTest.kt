@@ -62,7 +62,7 @@ class PersonViewModelTest {
         memory = PersonMemoryRepository(db, clock)
         relationships = RelationshipRepository(db)
         reminders = ReminderRepository(db, clock)
-        vm = viewModels.track(PersonViewModel(people, memory, relationships, reminders, InsightsRepository(db), clock))
+        vm = viewModels.track(PersonViewModel(people, journal, memory, relationships, reminders, InsightsRepository(db), clock))
         vm.state.onEach { }.launchIn(scope)
         vm.moodLine.onEach { }.launchIn(scope)
     }
@@ -120,7 +120,7 @@ class PersonViewModelTest {
             val brokenJournal = JournalRepository(broken, clock, InMemoryPhotoStore())
             assertEquals(sam, (await { PeopleRepository(broken, brokenJournal, clock).create("Sam", "sam") } as DataResult.Success).data)
             fullLine(sam, on = broken)
-            val failing = viewModels.track(PersonViewModel(people, memory, relationships, reminders, InsightsRepository(broken), clock))
+            val failing = viewModels.track(PersonViewModel(people, journal, memory, relationships, reminders, InsightsRepository(broken), clock))
             failing.moodLine.onEach { }.launchIn(scope)
             failing.open(sam)
             failing.refreshDay()

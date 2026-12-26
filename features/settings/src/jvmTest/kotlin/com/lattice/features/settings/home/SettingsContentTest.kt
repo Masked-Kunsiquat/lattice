@@ -201,7 +201,7 @@ class SettingsContentTest {
                 SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicences = if (bound) ({}) else null)
             }
         }
-        onNodeWithTag("settings-row-licences").assert(hasText("Open-source licences"))
+        onNodeWithTag("settings-row-licences").assert(hasText("Open-source licenses"))
         bound = false
         onNodeWithTag("settings-row-licences").assertDoesNotExist()
     }
