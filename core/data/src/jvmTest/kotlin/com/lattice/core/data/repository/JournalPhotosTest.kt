@@ -1,6 +1,5 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.Mood
@@ -59,7 +58,7 @@ class JournalPhotosTest {
     }
 
     @Test fun aCheckInWithoutAPhotoListHasNoPhotos() = runTest {
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, 0.0), emptyList(), emptyList(), "n")))
+        val id = ok(journal.saveEntry(null, EntryDraft("n", Mood(0.0, 0.0))))
         assertTrue(journal.item(id).first()!!.photos.isEmpty())
     }
 
@@ -96,7 +95,7 @@ class JournalPhotosTest {
     }
 
     @Test fun aCheckInKeepsPhotosWithoutANote() = runTest {
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, 0.0), emptyList(), emptyList(), "", listOf(ref("a")))))
+        val id = ok(journal.saveEntry(null, EntryDraft("", Mood(0.0, 0.0), photos = listOf(ref("a")))))
         assertEquals(1, journal.item(id).first()!!.photos.size)
     }
 

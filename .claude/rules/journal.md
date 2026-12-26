@@ -34,7 +34,7 @@ Photos, restored drafts and save markers are in `photos.md`; the search screens 
 
 ## Check-in (#129): `CheckInDestination(face, withPerson, entryId)`
 - With no face, only "How are you?" and the five faces, Save disabled. After a face, one page: energy, trackers, people, note and photos.
-- **Time:** a new check-in's chips follow the clock and it saves at save time until they are moved; then at that time (`CheckInDraft.occurredAt`), which counts as an extra and is carried by the save marker.
+- **Time:** a new check-in's chips follow the clock and it saves at save time until they are moved; then at that time (`EntryDraft.occurredAt`), which counts as an extra and is carried by the save marker.
 - **Trackers:** board order, the first `TRACKERS_SHOWN` and "N more". "Today so far" comes from `JournalRepository.trackerDay`, a count adding this check-in's taps; display only, and only for a new check-in on today.
 - **People:** the first 3 in `PeopleDao` order plus anyone selected or picked, who stay on the chips when unmarked (`picked` in `checkin_draft`, empty for older drafts). Each marked person has one `ContactModeRow`.
 - **"Someone else"** (#199) opens features/people's picker through `onPickPeople`, wired in `App`. The choice comes back in this entry's `savedStateHandle` (`PICKED_PEOPLE`, set by `returnPickedPeople` only while the picker is right on top of a check-in). `setPeople` makes exactly those ids "with", keeps the modes of those kept, and waits until a restored form is read.
@@ -46,5 +46,5 @@ Photos, restored drafts and save markers are in `photos.md`; the search screens 
 - A tracker's several taps fold into one: a count adds them (no value counts 1), a toggle is one tap, a value is the last.
 - Off-board or archived trackers it tapped follow the board's, and archived people it was with have chips; all are kept unless unmarked. Someone archived since the read is left out at save unless the check-in was already with them.
 - A face or energy step left as read keeps the stored value exactly.
-- Save calls `JournalRepository.updateCheckIn` (one transaction; only `source = tap` events and contacts are replaced) and returns to the read view flagged to suggest. No save moment and no save marker: a restored edit's marker is dropped, never looked up.
+- Save calls `JournalRepository.saveEntry` with every part given (one transaction; only `source = tap` events and contacts are replaced; a part left null, as the editor leaves taps and people, is kept) and returns to the read view flagged to suggest. No save moment and no save marker: a restored edit's marker is dropped, never looked up.
 - Close and Back ask "Discard changes?" only when the form differs from what was read. Delete closes the read view too. A new check-in requested over an edit opens on top of it.

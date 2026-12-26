@@ -40,7 +40,7 @@ The column goes with the next change that has to rebuild `entries` anyway. `Entr
 
 What follows from (1):
 - `BackupCodec` still accepts and writes `kind`, and still refuses a `checkin` without a mood. No such row can exist: a check-in that loses its mood is an edit, and an edit writes `entry`. So no backup holds one, and v0.4.0, which refuses it too, never meets one.
-- `JournalRepository` gets one draft and two calls: `EntryDraft` holds the mood, taps, people, text, time and photos, and `create(draft)` and `update(id, draft)` replace `saveCheckIn`, `updateCheckIn` and `saveEntry`. `InputProblem.CHECKIN_NEEDS_MOOD` goes.
+- `JournalRepository` gets one draft and one call: `EntryDraft` holds the mood, taps, people, text, time and photos, and `saveEntry(id, draft)` also replaces `saveCheckIn` and `updateCheckIn`. A part left null is kept on an update. `InputProblem.CHECKIN_NEEDS_MOOD` goes.
 - `findSaved` no longer asks for a kind.
 - The save moment counts "entries this week", every kind together.
 - A saved search or a restored search screen that still names a kind decodes, and the kind is ignored.

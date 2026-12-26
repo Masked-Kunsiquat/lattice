@@ -4,7 +4,6 @@ import androidx.room.useReaderConnection
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
@@ -41,7 +40,7 @@ class SearchRepositoryTest {
     private suspend fun checkIn(iso: String, taps: List<TrackerTap> = emptyList(), with: List<Long> = emptyList(), note: String = ""): Long =
         ok(
             JournalRepository(f.db, FixedAppClock(at(iso)), InMemoryPhotoStore())
-                .saveCheckIn(CheckInDraft(Mood(0.0, null), taps, with.map { WithPerson(it, null) }, note)),
+                .saveEntry(null, EntryDraft(note, Mood(0.0, null), taps = taps, with = with.map { WithPerson(it, null) }), EntryKind.CHECKIN),
         )
 
     private suspend fun ids(filter: SearchFilter): List<Long> = ok(search.search(filter)).map { it.id }

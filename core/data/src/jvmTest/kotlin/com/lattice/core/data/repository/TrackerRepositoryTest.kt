@@ -4,7 +4,7 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
-import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.util.AppError
@@ -44,7 +44,7 @@ class TrackerRepositoryTest {
 
     @Test fun archivedTrackerLeavesBoardButKeepsHistory() = runTest {
         val walkId = f.trackerId("walk")
-        val entryId = ok(f.journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(walkId, null)), emptyList(), "")))
+        val entryId = ok(f.journal.saveEntry(null, EntryDraft("", Mood(0.0, null), taps = listOf(TrackerTap(walkId, null)))))
         ok(trackers.setArchived(walkId, true))
         assertFalse(trackers.board().first().any { it.id == walkId })
         assertTrue(trackers.all().first().single { it.id == walkId }.archived)

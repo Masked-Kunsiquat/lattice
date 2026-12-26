@@ -3,7 +3,6 @@ package com.lattice.core.data.backup
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.inMemoryTestDb
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
@@ -53,13 +52,15 @@ class BackupCodecTest {
         val walk = f.trackerId("walk")
         val coffee = f.trackerId("coffee")
         ok(
-            f.journal.saveCheckIn(
-                CheckInDraft(
-                    Mood(0.5, -1.0),
-                    listOf(TrackerTap(walk, null), TrackerTap(coffee, 2.0)),
-                    listOf(WithPerson(sam, ContactMode.IN_PERSON)),
+            f.journal.saveEntry(
+                null,
+                EntryDraft(
                     "lunch with @alex +work ~cafe #sauna(20)",
+                    Mood(0.5, -1.0),
+                    taps = listOf(TrackerTap(walk, null), TrackerTap(coffee, 2.0)),
+                    with = listOf(WithPerson(sam, ContactMode.IN_PERSON)),
                 ),
+                EntryKind.CHECKIN,
             ),
         )
         ok(f.journal.saveEntry(null, EntryDraft("A long day.\n@sam said \"hi\" é ✓ +rest", null, NOON - 3.hours)))
@@ -149,7 +150,7 @@ class BackupCodecTest {
         val fresh = RepoFixture(clock)
         try {
             assertIs<DataResult.Success<Unit>>(BackupRepository(fresh.db, clock).replaceAll(bumped))
-            val newEntry = ok(fresh.journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(fresh.trackerId("walk"), null)), emptyList(), "")))
+            val newEntry = ok(fresh.journal.saveEntry(null, EntryDraft("", Mood(0.0, null), taps = listOf(TrackerTap(fresh.trackerId("walk"), null)))))
             assertTrue(newEntry > bumped.entries.maxOf { it.id }, "new entry id $newEntry collides with imported ids")
             val newPerson = ok(fresh.people.create("Jo", "jo"))
             assertTrue(newPerson > bumped.people.maxOf { it.id })
@@ -192,7 +193,7 @@ class BackupCodecTest {
 
     @Test fun importReplacesEverythingIncludingLaterCheckIns() = runTest {
         val exported = BackupCodec.encode(backup.snapshot())
-        ok(f.journal.saveCheckIn(CheckInDraft(Mood(-1.0, null), emptyList(), emptyList(), "added after export")))
+        ok(f.journal.saveEntry(null, EntryDraft("added after export", Mood(-1.0, null))))
         ok(f.people.create("Later", "later"))
         assertIs<DataResult.Success<Unit>>(backup.replaceAll(BackupCodec.decode(exported)))
         val after = backup.snapshot()

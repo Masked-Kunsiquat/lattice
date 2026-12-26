@@ -2,7 +2,6 @@ package com.lattice.core.data.insights
 
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
@@ -38,7 +37,7 @@ class InsightsRepositoryTest {
     private suspend fun checkIn(iso: String, mood: Mood = Mood(0.0, null), taps: List<TrackerTap> = emptyList(), with: List<Long> = emptyList()): Long =
         ok(
             JournalRepository(f.db, FixedAppClock(at(iso)), InMemoryPhotoStore())
-                .saveCheckIn(CheckInDraft(mood, taps, with.map { WithPerson(it, null) }, "")),
+                .saveEntry(null, EntryDraft("", mood, taps = taps, with = with.map { WithPerson(it, null) })),
         )
 
     private suspend fun load(from: String, to: String): InsightsData = ok(insights.load(day(from), day(to)))

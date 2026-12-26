@@ -1,7 +1,6 @@
 package com.lattice.core.data.repository
 
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
@@ -47,7 +46,7 @@ class ReminderRepositoryTest {
     @Test fun withResetsTouchByEntryDate() = runTest {
         ok(repo.setStayInTouch(sam, 3))
         val old = fixedClockRepo(Instant.parse("2026-11-28T10:00:00Z"))
-        ok(old.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "")))
+        ok(old.saveEntry(null, EntryDraft("", Mood(0.0, null), with = listOf(WithPerson(sam, ContactMode.IN_PERSON)))))
         assertEquals(LocalDate(2026, 11, 28), lastWith())
         val view = repo.stayInTouch(sam).first()!!
         assertEquals(LocalDate(2026, 12, 19), view.dueOn)

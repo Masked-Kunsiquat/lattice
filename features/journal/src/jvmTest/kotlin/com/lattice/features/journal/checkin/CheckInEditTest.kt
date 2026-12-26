@@ -6,7 +6,6 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TrackerTap
@@ -113,15 +112,22 @@ class CheckInEditTest {
         val at = clock.now() - 3.hours
         val id = await {
             ok(
-                journal.saveCheckIn(
-                    CheckInDraft(
-                        Mood(Face.GOOD.valence, EnergyStep.HIGH.energy),
-                        // Two taps on one count tracker (as Daylio writes them) and two values.
-                        listOf(TrackerTap(coffee, 2.0), TrackerTap(coffee, null), TrackerTap(walk, null), TrackerTap(sleep, 6.0), TrackerTap(sleep, 7.5)),
-                        listOf(WithPerson(sam, ContactMode.CALL)),
+                journal.saveEntry(
+                    null,
+                    EntryDraft(
                         "a quiet one",
-                        listOf(ref),
+                        Mood(Face.GOOD.valence, EnergyStep.HIGH.energy),
                         at,
+                        photos = listOf(ref),
+                        // Two taps on one count tracker (as Daylio writes them) and two values.
+                        taps = listOf(
+                            TrackerTap(coffee, 2.0),
+                            TrackerTap(coffee, null),
+                            TrackerTap(walk, null),
+                            TrackerTap(sleep, 6.0),
+                            TrackerTap(sleep, 7.5),
+                        ),
+                        with = listOf(WithPerson(sam, ContactMode.CALL)),
                     ),
                 ),
             )
@@ -148,7 +154,7 @@ class CheckInEditTest {
         val sam = await { ok(people.create("Sam", "sam")) }
         val zoe = await { ok(people.create("Zoe", "zoe")) }
         val id = await {
-            ok(journal.saveCheckIn(CheckInDraft(Mood(Face.GOOD.valence, null), emptyList(), listOf(WithPerson(sam, ContactMode.CALL)), "")))
+            ok(journal.saveEntry(null, EntryDraft("", Mood(Face.GOOD.valence, null), with = listOf(WithPerson(sam, ContactMode.CALL)))))
         }
         val vm = edit(id)
         await { vm.setPeople(listOf(sam, zoe)) }
@@ -165,7 +171,15 @@ class CheckInEditTest {
         val walk = trackerId("walk")
         val sam = await { ok(people.create("Sam", "sam")) }
         val mood = Mood(0.3, 0.2) // not a face's or a step's value
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(mood, listOf(TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "first"))) }
+        val id =
+            await {
+                ok(
+                    journal.saveEntry(
+                        null,
+                        EntryDraft("first", mood, taps = listOf(TrackerTap(walk, null)), with = listOf(WithPerson(sam, ContactMode.IN_PERSON))),
+                    ),
+                )
+            }
         // Since then, walk left the board and Sam was archived.
         await { ok(trackers.setArchived(walk, true)) }
         await { ok(people.setArchived(sam, true)) }
@@ -197,12 +211,13 @@ class CheckInEditTest {
         val ada = await { ok(people.create("Ada", "ada")) }
         val id = await {
             ok(
-                journal.saveCheckIn(
-                    CheckInDraft(
-                        Mood(0.5, null),
-                        listOf(TrackerTap(walk, null), TrackerTap(coffee, 1.0)),
-                        listOf(WithPerson(sam, null), WithPerson(ada, null)),
+                journal.saveEntry(
+                    null,
+                    EntryDraft(
                         "",
+                        Mood(0.5, null),
+                        taps = listOf(TrackerTap(walk, null), TrackerTap(coffee, 1.0)),
+                        with = listOf(WithPerson(sam, null), WithPerson(ada, null)),
                     ),
                 ),
             )
@@ -222,7 +237,7 @@ class CheckInEditTest {
     }
 
     @Test fun movingTheTimeMovesTheDate() {
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), ""))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null)))) }
         val vm = edit(id)
         vm.loaded()
         val yesterday = clock.now() - 24.hours
@@ -237,7 +252,7 @@ class CheckInEditTest {
     }
 
     @Test fun aRestoredEditDraftWins() {
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "saved"))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("saved", Mood(0.5, null)))) }
         val handle = SavedStateHandle(mapOf(CHECKIN_ENTRY_ARG to id))
         val first = edit(handle)
         first.loaded()
@@ -256,7 +271,7 @@ class CheckInEditTest {
     }
 
     @Test fun anUnchangedEditIsNotChangedAndKeepsNoDraft() {
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "saved"))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("saved", Mood(0.5, null)))) }
         val handle = SavedStateHandle(mapOf(CHECKIN_ENTRY_ARG to id))
         val vm = edit(handle)
         assertFalse(vm.loaded().changed)
@@ -274,10 +289,10 @@ class CheckInEditTest {
 
     /** Review focus: a restored edit's save marker is dropped, never looked up (it could match another check-in). */
     @Test fun aRestoredEditMarkerUnlocksWithoutALookup() {
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "same"))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("same", Mood(0.5, null)))) }
         // A new check-in with the same note and face, created after the marker's start: a lookup would find it.
         val since = clock.now().toEpochMilliseconds()
-        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "same"))) }
+        await { ok(journal.saveEntry(null, EntryDraft("same", Mood(0.5, null)))) }
         val marker = SaveMarker(since, "same".hashCode(), 0.5, null).encode()
         val handle = SavedStateHandle(mapOf(CHECKIN_ENTRY_ARG to id, "checkin_saving" to marker))
         val vm = edit(handle)
@@ -292,7 +307,7 @@ class CheckInEditTest {
     }
 
     @Test fun deleteRemovesTheEntry() {
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), ""))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null)))) }
         val vm = edit(id)
         vm.loaded()
         vm.delete()
@@ -305,7 +320,7 @@ class CheckInEditTest {
     }
 
     @Test fun anEditSavedAfterTheEntryWasDeletedShowsAnError() {
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), ""))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null)))) }
         val vm = edit(id)
         vm.loaded()
         await { ok(journal.delete(id)) }
@@ -319,7 +334,7 @@ class CheckInEditTest {
     @Test fun someoneArchivedDuringTheEditIsLeftOut() {
         val sam = await { ok(people.create("Sam", "sam")) }
         val ada = await { ok(people.create("Ada", "ada")) }
-        val id = await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, null)), ""))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), with = listOf(WithPerson(sam, null))))) }
         await { ok(people.setArchived(sam, true)) }
         val vm = edit(id)
         vm.until { st -> st.face != null && st.people.any { it.id == ada } && st.people.any { it.id == sam } }
@@ -336,7 +351,7 @@ class CheckInEditTest {
         val own = PhotoRef("own-photo", 10, 10)
         val id = await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), clock.now()))) }
         // The entry's own photo row names a file the store can't confirm right now: it is never dropped.
-        await { ok(journal.updateCheckIn(id, CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "", listOf(own)))) }
+        await { ok(journal.saveEntry(id, EntryDraft("", Mood(0.5, null), photos = listOf(own), taps = emptyList(), with = emptyList()))) }
         val added = ok(await { store.add(byteArrayOf(2)) })
         val staged = PhotoRef(added.fileName, added.width, added.height)
         val vm = edit(id, mapOf(STAGED_PHOTOS_KEY to listOf(own, staged).toSaved(), "checkin_draft" to """{"face":"GOOD","note":""}"""))

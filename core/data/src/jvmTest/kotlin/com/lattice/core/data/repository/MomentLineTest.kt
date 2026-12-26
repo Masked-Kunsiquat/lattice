@@ -2,7 +2,6 @@ package com.lattice.core.data.repository
 
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.inMemoryTestDb
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.Mood
@@ -39,10 +38,10 @@ class MomentLineTest {
 
     private suspend fun tracker(tag: String) = trackers.all().first().single { it.tag == tag }.id
 
-    /** A check-in on [date] with [taps], as [JournalRepository.saveCheckIn] writes one at now. */
+    /** A check-in on [date] with [taps], written at now. */
     private suspend fun checkIn(date: LocalDate, vararg taps: Long): Long {
         clock.instant = at(date)
-        return ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), taps.map { TrackerTap(it, 7.0) }, emptyList(), "")))
+        return ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = taps.map { TrackerTap(it, 7.0) }), EntryKind.CHECKIN))
     }
 
     private suspend fun entry(date: LocalDate, text: String = "a note"): Long {

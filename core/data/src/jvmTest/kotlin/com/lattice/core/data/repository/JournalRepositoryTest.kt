@@ -5,7 +5,6 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.TrackerKind
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerDay
 import com.lattice.core.data.model.TrackerTap
@@ -71,16 +70,14 @@ class JournalRepositoryTest {
     }
 
     @Test fun withTapIsContact() = runTest {
-        journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(samId, ContactMode.CALL)), ""))
+        journal.saveEntry(null, EntryDraft("", Mood(0.5, null), with = listOf(WithPerson(samId, ContactMode.CALL))))
         assertEquals(clock.today(), people.page(samId).first()!!.lastWith)
     }
 
     @Test fun contactModesReadsEachContactsMode() = runTest {
         val zoe = ok(people.create("Zoe", "zoe"))
         val id = ok(
-            journal.saveCheckIn(
-                CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(samId, ContactMode.CALL), WithPerson(zoe, null)), ""),
-            ),
+            journal.saveEntry(null, EntryDraft("", Mood(0.5, null), with = listOf(WithPerson(samId, ContactMode.CALL), WithPerson(zoe, null)))),
         )
         assertEquals(mapOf(samId to ContactMode.CALL, zoe to null), journal.contactModes(id).first())
     }
@@ -95,15 +92,16 @@ class JournalRepositoryTest {
         val at = Instant.parse("2026-12-05T03:30:00Z")
         val chicagoJournal = JournalRepository(f.db, FixedAppClock(at, TimeZone.of("America/Chicago")), InMemoryPhotoStore())
         val utcJournal = JournalRepository(f.db, FixedAppClock(at, TimeZone.UTC), InMemoryPhotoStore())
-        val draft = CheckInDraft(Mood(0.0, null), emptyList(), emptyList(), "")
-        val id = (chicagoJournal.saveCheckIn(draft) as DataResult.Success).data
+        val draft = EntryDraft("", Mood(0.0, null), taps = emptyList(), with = emptyList())
+        val id = (chicagoJournal.saveEntry(null, draft) as DataResult.Success).data
         assertEquals(LocalDate(2026, 12, 4), utcJournal.item(id).first()!!.localDate) // same db, UTC clock
     }
 
     @Test fun editRebuildsTextDerivedRowsOnly() = runTest {
         val id = ok(
-            journal.saveCheckIn(
-                CheckInDraft(Mood(0.0, 0.0), listOf(TrackerTap(walkId, null)), listOf(WithPerson(samId, null)), "@sam #coffee(2) +work ~home"),
+            journal.saveEntry(
+                null,
+                EntryDraft("@sam #coffee(2) +work ~home", Mood(0.0, 0.0), taps = listOf(TrackerTap(walkId, null)), with = listOf(WithPerson(samId, null))),
             ),
         )
         val before = journal.item(id).first()!!
@@ -146,18 +144,20 @@ class JournalRepositoryTest {
         assertEquals(EventSource.TEXT, use.source)
     }
 
-    @Test fun editingCheckInKeepsKindMoodAndContacts() = runTest {
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, -1.0), emptyList(), listOf(WithPerson(samId, ContactMode.IN_PERSON)), "a")))
+    @Test fun editingOnlyTheTextKeepsKindMoodTapsAndContacts() = runTest {
+        val draft = EntryDraft("a", Mood(0.5, -1.0), taps = listOf(TrackerTap(walkId, null)), with = listOf(WithPerson(samId, ContactMode.IN_PERSON)))
+        val id = ok(journal.saveEntry(null, draft, EntryKind.CHECKIN))
         journal.saveEntry(id, EntryDraft("b", Mood(0.5, -1.0), clock.now()))
         val item = journal.item(id).first()!!
         assertEquals(EntryKind.CHECKIN, item.kind)
         assertEquals(Mood(0.5, -1.0), item.mood)
         assertEquals("b", item.text)
         assertEquals(listOf(samId), item.withPeople.map { it.id })
+        assertEquals(listOf(walkId), item.trackers.map { it.trackerId })
     }
 
     @Test fun editingCheckInWithoutMoodIsRejected() = runTest {
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "a")))
+        val id = ok(journal.saveEntry(null, EntryDraft("a", Mood(0.5, null)), EntryKind.CHECKIN))
         val result = journal.saveEntry(id, EntryDraft("b", null, clock.now()))
         assertEquals(
             InputProblem.CHECKIN_NEEDS_MOOD,
@@ -217,7 +217,8 @@ class JournalRepositoryTest {
     }
 
     @Test fun deleteRemovesEntryAndMissingIsNotFound() = runTest {
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(walkId, null)), listOf(WithPerson(samId, null)), "@sam")))
+        val id =
+            ok(journal.saveEntry(null, EntryDraft("@sam", Mood(0.0, null), taps = listOf(TrackerTap(walkId, null)), with = listOf(WithPerson(samId, null)))))
         assertIs<DataResult.Success<Unit>>(journal.delete(id))
         assertNull(journal.item(id).first())
         assertTrue(journal.timeline().first().isEmpty())
@@ -226,7 +227,7 @@ class JournalRepositoryTest {
 
     @Test fun failedCheckInWritesNothing() = runTest {
         // Tracker 9999 does not exist: the FK fails after the entry row was written, so all of it rolls back.
-        val result = journal.saveCheckIn(CheckInDraft(Mood(0.0, null), listOf(TrackerTap(9999, null)), emptyList(), "#sauna @sam"))
+        val result = journal.saveEntry(null, EntryDraft("#sauna @sam", Mood(0.0, null), taps = listOf(TrackerTap(9999, null))))
         assertIs<DataResult.Error>(result)
         assertTrue(journal.timeline().first().isEmpty())
         assertFalse(trackers.all().first().any { it.tag == "sauna" })
@@ -237,8 +238,8 @@ class JournalRepositoryTest {
     @Test
     fun trackerDayAddsUpEveryEntryOnThatDay() = runTest {
         val coffee = f.trackerId("coffee")
-        ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0), TrackerTap(walkId, null)), emptyList(), "")))
-        ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 1.0)), emptyList(), "")))
+        ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = listOf(TrackerTap(coffee, 2.0), TrackerTap(walkId, null)))))
+        ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = listOf(TrackerTap(coffee, 1.0)))))
         // Yesterday's entry is not today's.
         ok(journal.saveEntry(null, EntryDraft("#coffee", null, NOON - 1.days)))
         val day = journal.trackerDay(clock.today()).first()
@@ -253,7 +254,7 @@ class JournalRepositoryTest {
     fun findSavedMatchesOnlyAnEntryCreatedSince() = runTest {
         val since = clock.now()
         assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "note")))
+        val id = ok(journal.saveEntry(null, EntryDraft("note", Mood(0.5, null)), EntryKind.CHECKIN))
         assertEquals(id, ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
         assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "other".hashCode(), 0.5, null)))
         assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), -0.5, null)))

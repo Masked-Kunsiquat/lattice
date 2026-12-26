@@ -9,21 +9,6 @@ import com.lattice.core.data.mood.Mood
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
-/**
- * A check-in as its form holds it: the mood, the taps, the explicit "with" people and an optional note.
- * [photos] null means none for a new check-in and keeps the current photos in an update; a list
- * (empty included) replaces them. [occurredAt] null is now for a new check-in and keeps the stored
- * time in an update.
- */
-data class CheckInDraft(
-    val mood: Mood,
-    val taps: List<TrackerTap>,
-    val with: List<WithPerson>,
-    val note: String,
-    val photos: List<PhotoRef>? = null,
-    val occurredAt: Instant? = null,
-)
-
 /** One tap on a tracker; [value] is null for toggles. */
 data class TrackerTap(val trackerId: Long, val value: Double?)
 
@@ -31,10 +16,19 @@ data class TrackerTap(val trackerId: Long, val value: Double?)
 data class WithPerson(val personId: Long, val mode: ContactMode?)
 
 /**
- * A long entry, or an edit of any entry's text (check-ins keep their mood, taps and contacts).
- * [photos] null keeps the entry's current photos untouched; a list (empty included) replaces them.
+ * What a form saves: any of a mood, [taps] on trackers, the explicit "with" people, text and photos.
+ *
+ * Null means "not this form's to say": a new entry then happens now and has none of it, and an update
+ * keeps the stored time, photos, taps or people. A list (empty included) replaces them.
  */
-data class EntryDraft(val text: String, val mood: Mood?, val occurredAt: Instant, val photos: List<PhotoRef>? = null)
+data class EntryDraft(
+    val text: String,
+    val mood: Mood?,
+    val occurredAt: Instant? = null,
+    val photos: List<PhotoRef>? = null,
+    val taps: List<TrackerTap>? = null,
+    val with: List<WithPerson>? = null,
+)
 
 /**
  * One tracker's events on a day, across every entry: how many there were, their [total] (an event

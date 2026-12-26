@@ -1,11 +1,11 @@
 package com.lattice.core.sample
 
 import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TrackerTap
@@ -223,7 +223,7 @@ private class Seeder(
             val note = if (random.nextDouble() < 0.3) CHECK_IN_NOTES.getValue(slot).let { it[random.nextInt(it.size)] } else ""
             writes += time to { t ->
                 clock.set(t)
-                journal.saveCheckIn(CheckInDraft(mood, taps, with, note)).getOrThrow()
+                journal.saveEntry(null, EntryDraft(note, mood, taps = taps, with = with), EntryKind.CHECKIN).getOrThrow()
                 checkIns++
             }
         }

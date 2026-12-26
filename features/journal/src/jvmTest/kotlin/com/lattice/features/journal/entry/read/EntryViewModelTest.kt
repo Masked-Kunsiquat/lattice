@@ -5,7 +5,6 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.db.testing.withWriterHeld
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
@@ -99,7 +98,7 @@ class EntryViewModelTest {
         val zoe = create("Zoe", "zoe")
         val dislikes = await { memory.categories().first() }.first { it.builtinKey == "dislikes" }
         ok(await { memory.setCategoryHidden(dislikes.id, true) })
-        val id = ok(await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, null)), "Saw @zoe too.")) })
+        val id = ok(await { journal.saveEntry(null, EntryDraft("Saw @zoe too.", Mood(0.5, null), with = listOf(WithPerson(sam, null)))) })
         vm.open(id, suggest = false)
         val s = until { it.loaded && it.people.size == 3 && it.categories.isNotEmpty() }
         assertEquals(listOf(sam, zoe), s.people.take(2).map { it.id })
@@ -108,7 +107,7 @@ class EntryViewModelTest {
 
     @Test fun loadsNamesAndContactModes() {
         val sam = create("Sam", "sam")
-        val id = ok(await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, ContactMode.IN_PERSON)), "Lunch.")) })
+        val id = ok(await { journal.saveEntry(null, EntryDraft("Lunch.", Mood(0.5, null), with = listOf(WithPerson(sam, ContactMode.IN_PERSON)))) })
         vm.open(id, suggest = false)
         // The entry is published together with its names and modes, never before them.
         val s = until { it.loaded }

@@ -16,7 +16,6 @@ import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.getDatabaseBuilder
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.db.testing.withWriterHeld
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
@@ -227,7 +226,7 @@ class SuggestionsTest {
     @Test fun withPeopleAskedBeforeMentioned() {
         create("Zoe", "zoe")
         val sam = create("Sam", "sam")
-        val id = ok(await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, null)), "Saw @zoe too.")) })
+        val id = ok(await { journal.saveEntry(null, EntryDraft("Saw @zoe too.", Mood(0.5, null), with = listOf(WithPerson(sam, null)))) })
         val vm = newVm()
         vm.openReady(id)
         vm.findDetails()
