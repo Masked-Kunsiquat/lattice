@@ -11,11 +11,6 @@ import kotlinx.datetime.LocalDate
 class TimelineDaysTest {
     private val today = LocalDate(2026, 12, 16)
 
-    @Test fun headingDatesDropTheYearOnlyThisYear() {
-        assertEquals("Tue 15 Dec", headingDate(LocalDate(2026, 12, 15), today))
-        assertEquals("Mon 15 Dec 2025", headingDate(LocalDate(2025, 12, 15), today))
-    }
-
     @Test fun weekPagesEndToday() {
         assertEquals((10..16).map { LocalDate(2026, 12, it) }, weekOf(0, today))
         assertEquals((3..9).map { LocalDate(2026, 12, it) }, weekOf(1, today))

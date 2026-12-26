@@ -36,6 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun GiftsCard(
     open: List<Gift>,
     given: List<Gift>,
+    today: LocalDate,
     onAdd: () -> Unit,
     onEdit: (Gift) -> Unit,
     onStep: (Long, GiftStatus) -> Unit,
@@ -48,10 +49,10 @@ internal fun GiftsCard(
         onAdd = onAdd,
         addDescription = stringResource(Res.string.section_add_to, title),
     ) {
-        open.forEach { gift -> GiftRow(gift, { onEdit(gift) }, onStep) }
+        open.forEach { gift -> GiftRow(gift, today, { onEdit(gift) }, onStep) }
         if (given.isNotEmpty()) {
             FoldedSection(stringResource(Res.string.gifts_given, given.size), modifier = Modifier.testTag("gifts-given")) {
-                given.forEach { gift -> GiftRow(gift, { onEdit(gift) }, onStep) }
+                given.forEach { gift -> GiftRow(gift, today, { onEdit(gift) }, onStep) }
             }
         }
     }
@@ -59,10 +60,10 @@ internal fun GiftsCard(
 
 /** A gift: its line (a tap edits it) and, until it is given, its next step ("Mark bought"). */
 @Composable
-private fun GiftRow(gift: Gift, onEdit: () -> Unit, onStep: (Long, GiftStatus) -> Unit) {
+private fun GiftRow(gift: Gift, today: LocalDate, onEdit: () -> Unit, onStep: (Long, GiftStatus) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            formatGiftRow(gift),
+            formatGiftRow(gift, today),
             style = MaterialTheme.typography.bodyLarge,
             color = if (gift.status == GiftStatus.GIVEN) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f).testTag("gift-${gift.id}").clickable(onClick = onEdit).padding(vertical = Spacing.item),

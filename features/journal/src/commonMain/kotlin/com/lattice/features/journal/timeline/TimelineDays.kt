@@ -1,16 +1,9 @@
 package com.lattice.features.journal.timeline
 
-import com.lattice.features.journal.entry.formatDate
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
-
-/** A day heading's date: "Tue 15 Dec", with the year only outside [today]'s year (#129). */
-internal fun headingDate(date: LocalDate, today: LocalDate): String {
-    val full = formatDate(date)
-    return if (date.year == today.year) full.substringBeforeLast(' ') else full
-}
 
 /** The strip's page [page]: page 0 is the 7 days ending [today], page n the 7 days 7·n days earlier, oldest first. */
 internal fun weekOf(page: Int, today: LocalDate): List<LocalDate> =
@@ -32,15 +25,4 @@ internal fun listIndexOf(date: LocalDate, days: List<DaySection>): Int? {
         index++
     }
     return null
-}
-
-private val MONTHS = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-)
-
-/** The timeline's title: [date]'s month, with the year only outside [today]'s year ("December", "October 2025"). */
-internal fun monthTitle(date: LocalDate, today: LocalDate): String {
-    val month = MONTHS[date.month.ordinal]
-    return if (date.year == today.year) month else "$month ${date.year}"
 }

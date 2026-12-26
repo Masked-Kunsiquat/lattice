@@ -412,12 +412,12 @@ class EntryFormContentTest {
 
     @Test fun theChipsShowNowOrTheChosenTime() = runComposeUiTest {
         show(everything)
-        onNodeWithTag("entry-date").assertTextContains("Mon 21 Dec")
-        onNodeWithTag("entry-time").assertTextContains("17:30")
+        onNodeWithTag("entry-date").assertTextContains("Mon, Dec 21")
+        onNodeWithTag("entry-time").assertTextContains("5:30 PM")
         state = everything.copy(occurredAt = Instant.parse("2026-12-20T21:05:00Z"))
         waitForIdle()
-        onNodeWithTag("entry-date").assertTextContains("Sun 20 Dec")
-        onNodeWithTag("entry-time").assertTextContains("21:05")
+        onNodeWithTag("entry-date").assertTextContains("Sun, Dec 20")
+        onNodeWithTag("entry-time").assertTextContains("9:05 PM")
     }
 
     @Test fun closingWithNothingToLoseLeavesAtOnce() = runComposeUiTest {

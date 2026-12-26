@@ -48,7 +48,7 @@
     <string name="input_tracker_label_blank">Label is blank</string>
     <string name="input_photo_cant_add">This photo can't be added.</string>
     <string name="input_photo_cant_add_now">This photo can't be added right now.</string>
-    <!-- The save moment (#125). Plain facts: never a missed day, a streak or a judgement. -->
+    <!-- The save moment (#125). Plain facts: never a missed day, a streak or a judgment. -->
     <string name="moment_logged">Logged · %1$s</string>
     <string name="moment_spoken">Logged, %1$s.</string>
     <string name="moment_spoken_line">Logged, %1$s. %2$s.</string>

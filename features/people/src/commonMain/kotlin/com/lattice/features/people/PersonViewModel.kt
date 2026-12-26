@@ -10,6 +10,7 @@ import com.lattice.core.data.model.PersonPage
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.RelationshipLabel
 import com.lattice.core.data.model.Relationships
+import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.RelationshipRepository
@@ -56,11 +57,14 @@ data class PersonUiState(
     val stayInTouch: StayInTouchView? = null,
     val allLabels: List<RelationshipLabel> = emptyList(),
     val others: List<PersonSummary> = emptyList(),
+    /** Handle to shown name, for the names in the entry rows. */
+    val names: Map<String, String> = emptyMap(),
     val loaded: Boolean = false,
 )
 
 class PersonViewModel(
     private val people: PeopleRepository,
+    private val journal: JournalRepository,
     private val memoryRepo: PersonMemoryRepository,
     private val relationshipRepo: RelationshipRepository,
     private val reminders: ReminderRepository,
@@ -106,8 +110,8 @@ class PersonViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<PersonUiState> = combine(personId.filterNotNull(), _today) { id, _ -> id }
         .flatMapLatest { id ->
-            val pickers = combine(relationshipRepo.labels(), people.people()) { labels, everyone ->
-                labels to everyone.filter { it.id != id }
+            val pickers = combine(relationshipRepo.labels(), people.people(), journal.handleNames()) { labels, everyone, names ->
+                Triple(labels, everyone.filter { it.id != id }, names)
             }
             combine(
                 people.page(id),
@@ -115,8 +119,8 @@ class PersonViewModel(
                 relationshipRepo.relationships(id),
                 reminders.stayInTouch(id),
                 pickers,
-            ) { page, memory, relationships, touch, (labels, others) ->
-                PersonUiState(page, memory, relationships, touch, labels, others, loaded = true)
+            ) { page, memory, relationships, touch, (labels, others, names) ->
+                PersonUiState(page, memory, relationships, touch, labels, others, names, loaded = true)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PersonUiState())

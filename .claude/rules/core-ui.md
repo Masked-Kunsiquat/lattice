@@ -8,7 +8,7 @@ paths:
 The rules for using these (sub-pages, confirmations, colours, icons, text) are in the root `CLAUDE.md`, under UI.
 
 ## Theme
-- `LatticeTheme`: one accent, dark-first, dynamic colour on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`).
+- `LatticeTheme`: one accent, dark-first, dynamic colour on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`, also what the entry form colors words with as they are typed).
 - `theme/StatusColors` (#168): fixed good, working and attention tones as `LocalStatusColors`, never from the colour scheme; problem is `colorScheme.error`. `StatusColorsTest` holds 4.5:1 on `surface` and `surfaceContainerLow`, and ΔE ≥ 20 between the four.
 - `theme/MoodColors` (`LocalMoodColors`): every pair at least 8 L* apart (`MoodColorsTest`).
 
@@ -47,7 +47,7 @@ The rules for using these (sub-pages, confirmations, colours, icons, text) are i
 - `PhotoImage`: Coil with a decrypting fetcher and a memory cache only (`photos.md`).
 
 ## Text and platform
-- `formatShortDate(date, today)`: "Dec 4" in today's year, "Dec 4, 2025" in any other.
+- `text/Dates.kt` (#208) is the one way to show a date or a time: `formatShortDate` ("Dec 4"), `formatWeekdayDate` ("Fri, Dec 4", an entry's day), `formatMonthDay` (a yearly day), `dayLabel`, `monthTitle`; a year shows only outside today's. `timeText` follows the phone's 12 or 24-hour clock (`LocalUses24HourClock`, provided by `App` from `systemUses24HourClock()` and read again on resume), and so do the time pickers (`rememberClockTimePickerState`, never `rememberTimePickerState`). A view model's message with a time uses `UiText.DateTime`.
 - `loggedWhen` (`text/DayPart`): "Saturday evening"; 00–05 is that day's early morning, never its night.
 - `tokenText`: the token colours and search marks of a rendered text, for the timeline row and the read view.
 - `platform/`: `NotificationAccess`, `reducedMotion`, `PrivateScreen` (no screenshots while it is composed), `rememberSecretCopy` (a copy Android's preview hides).

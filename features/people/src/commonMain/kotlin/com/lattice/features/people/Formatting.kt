@@ -6,6 +6,7 @@ import com.lattice.core.data.model.Gift
 import com.lattice.core.data.model.PersonDateView
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.data.repository.StayInTouchView
+import com.lattice.core.ui.text.formatMonthDay
 import com.lattice.core.ui.text.formatShortDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.date_in_days
@@ -24,17 +25,6 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-/** `Mar`, for month 3. */
-internal fun monthName(month: Int): String = MONTHS[month - 1]
-
-/** `Dec 4, 2026`. */
-internal fun formatDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}, ${date.year}"
-
-/** `Dec 4`. */
-internal fun formatShortDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}"
-
 /** `(today)`, `(in 1 day)`, `(in 99 days)`. */
 @Composable
 internal fun formatDaysUntil(days: Int): String =
@@ -42,19 +32,19 @@ internal fun formatDaysUntil(days: Int): String =
 
 /**
  * One date row: `🎂 Birthday · Mar 14 (in 99 days) · turns 37`. A yearly date shows its next
- * month and day; a once-date shows its full date, and no "in N days" once it has passed. Only a
+ * month and day; a once-date has its year when it is not [today]'s, and no "in N days" once it has passed. Only a
  * birthday "turns"; another dated yearly date shows its count of years.
  */
 @Composable
-internal fun formatDateRow(view: PersonDateView): String {
+internal fun formatDateRow(view: PersonDateView, today: LocalDate): String {
     val d = view.date
     val birthday = DateMath.isBirthday(d.label)
     val prefix = if (birthday) "🎂 " else ""
     val shown = view.next
     val whenText = when {
-        shown == null -> d.year?.let { formatDate(LocalDate(it, d.month, d.day)) } ?: "${monthName(d.month)} ${d.day}"
-        d.repeatsYearly -> "${formatShortDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
-        else -> "${formatDate(shown)} ${formatDaysUntil(view.daysUntil ?: 0)}"
+        shown == null -> d.year?.let { formatShortDate(LocalDate(it, d.month, d.day), today) } ?: formatMonthDay(d.month, d.day)
+        d.repeatsYearly -> "${formatMonthDay(shown.month.ordinal + 1, shown.day)} ${formatDaysUntil(view.daysUntil ?: 0)}"
+        else -> "${formatShortDate(shown, today)} ${formatDaysUntil(view.daysUntil ?: 0)}"
     }
     val age = view.turns?.takeIf { d.repeatsYearly }?.let {
         if (birthday) pluralStringResource(Res.plurals.date_turns, it, it) else pluralStringResource(Res.plurals.date_years, it, it)
@@ -69,13 +59,13 @@ internal fun GiftStatus.label(): String = when (this) {
     GiftStatus.GIVEN -> stringResource(Res.string.gift_given)
 }
 
-/** `Idea · That cookbook · Birthday`, or `Given · Board game · Christmas · Dec 25, 2026`. */
+/** `Idea · That cookbook · Birthday`, or `Given · Board game · Christmas · Dec 25` (with the year when it is not [today]'s). */
 @Composable
-internal fun formatGiftRow(gift: Gift): String {
+internal fun formatGiftRow(gift: Gift, today: LocalDate): String {
     val date = when (gift.status) {
         GiftStatus.IDEA -> null
-        GiftStatus.BOUGHT -> gift.boughtOn?.let(::formatDate)
-        GiftStatus.GIVEN -> gift.givenOn?.let(::formatDate)
+        GiftStatus.BOUGHT -> gift.boughtOn?.let { formatShortDate(it, today) }
+        GiftStatus.GIVEN -> gift.givenOn?.let { formatShortDate(it, today) }
     }
     return listOfNotNull(gift.status.label(), gift.text, gift.occasion, date).joinToString(" · ")
 }

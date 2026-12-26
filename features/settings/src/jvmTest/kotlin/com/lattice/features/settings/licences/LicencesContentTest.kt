@@ -34,7 +34,7 @@ class LicencesContentTest {
 
     @Test fun anUnreadableListSaysSo() = runComposeUiTest {
         setContent { LatticeTheme { LicencesContent(LicencesUiState.Failed, onOpen = {}, onBack = {}) } }
-        onNodeWithText("The licences couldn't be read.").assertExists()
+        onNodeWithText("The licenses couldn't be read.").assertExists()
     }
 
     @Test fun aLibraryShowsItsLicenceText() = runComposeUiTest {
@@ -74,9 +74,9 @@ class LicencesContentTest {
                 SettingsContent(SettingsHomeUiState(LocalDate(2026, 12, 24)), {}, {}, {}, {}, {}, onLicences = if (withList) ({ opened++ }) else null)
             }
         }
-        onNodeWithText("Open-source licences").performClick()
+        onNodeWithText("Open-source licenses").performClick()
         assertEquals(1, opened)
         withList = false
-        onNodeWithText("Open-source licences").assertDoesNotExist()
+        onNodeWithText("Open-source licenses").assertDoesNotExist()
     }
 }

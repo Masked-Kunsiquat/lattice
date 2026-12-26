@@ -20,6 +20,8 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 - **Five faces everywhere.** The mood grid in the editor is gone, and energy sits under the faces. Older entries keep their exact mood unless you pick another face.
 - **"Check in with…"** on Today opens the whole page with that person already chosen.
 - Search no longer asks for check-ins or entries, since everything is an entry now.
+- **Dates and times read the same everywhere:** "Dec 4", with the weekday on entries and the year only when it isn't this one. Times follow your phone's 12 or 24-hour setting.
+- **A person's page** shows names in its entries, like the timeline, instead of `@handles`. Words keep the same colors while you type as after you save.
 
 ### Fixed
 - **Choosing a new backup folder** while a backup to the old one is still failing no longer switches automatic backup off.
@@ -42,7 +44,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 - **Sort the People list** (#199): recently seen, longest ago, A–Z or Z–A. Lattice remembers your choice.
 - **Pick a tracker's emoji from a grid** (#37).
 - **Other files in a Daylio backup** can still be saved when that backup is already imported (#102).
-- **Open-source licences** in Settings (#134).
+- **Open-source licenses** in Settings (#134).
 - **[A user guide](https://masked-kunsiquat.github.io/lattice/)** (#80).
 
 ### Changed
@@ -86,7 +88,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ### Fixed
 - **A tiny difference that holds up** shows two decimals ("+0.04") instead of reading as "+0.0" (#126).
-- **Import errors** wrapped inside another error now show their real message: no double period on the Data screen, and the Daylio import recognises a problem with the file (#116, #118).
+- **Import errors** wrapped inside another error now show their real message: no double period on the Data screen, and the Daylio import recognizes a problem with the file (#116, #118).
 
 ### Upgrading
 - Installs over 0.2.x and keeps the journal; the database schema is unchanged.
@@ -95,7 +97,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ## [0.2.1] — 2026-12-16
 
-Fixes and hardening after the first release: safer imports (Lattice backups and Daylio), a mood grid you can see under wallpaper colours, and steadier "Find details".
+Fixes and hardening after the first release: safer imports (Lattice backups and Daylio), a mood grid you can see under wallpaper colors, and steadier "Find details".
 
 ### Fixed
 - **Leaving the Data screen during an import** no longer cancels it half-done: Back waits until the import is written and the app restarts (#28).
@@ -104,7 +106,7 @@ Fixes and hardening after the first release: safer imports (Lattice backups and 
   - a file that can't be read says so;
   - after the photos, progress shows "Adding entries…";
   - choosing "New tracker" for an activity that matches an existing toggle adds "(Daylio)" to its label instead of making a second tracker with the same name.
-- **The mood grid's axes and border** show under dynamic (wallpaper) colour, where they could vanish into the grid (#91).
+- **The mood grid's axes and border** show under dynamic (wallpaper) color, where they could vanish into the grid (#91).
 - **Find details:** leaving the entry just as suggestions arrive no longer replaces them with an error, and editing the entry drops the old suggestions before the new text shows.
 - **The editor** can't take typing while it is saving (that text was silently dropped before).
 - **Importing a Lattice backup:**

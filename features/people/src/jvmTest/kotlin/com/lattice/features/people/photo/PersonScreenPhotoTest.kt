@@ -67,6 +67,7 @@ class PersonScreenPhotoTest {
         val person = viewModels.track(
             PersonViewModel(
                 people,
+                journal,
                 PersonMemoryRepository(db, clock),
                 RelationshipRepository(db),
                 ReminderRepository(db, clock),

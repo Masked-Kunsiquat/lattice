@@ -13,4 +13,8 @@ tasks.test {
     inputs.files(fileTree(rootDir) { include("*/src/**/*.kt", "*/*/src/**/*.kt") })
         .withPropertyName("sources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ...and what people read (everythingToReadIsAmerican).
+    inputs.files(fileTree(rootDir) { include("*/src/**/strings.xml", "*/*/src/**/strings.xml", "docs/site/**/*.md", "README.md", "CHANGELOG.md") })
+        .withPropertyName("words")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

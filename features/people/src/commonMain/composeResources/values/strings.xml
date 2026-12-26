@@ -203,6 +203,14 @@
     <string name="today_last_with">last with %1$s</string>
     <string name="today_no_checkins">no entries with them yet</string>
     <string name="today_opener">“%1$s”</string>
+    <!-- The daily notification's lines: "Sam's birthday in 3 days", "ideas: cookbook", "every 3 weeks". -->
+    <string name="digest_date">%1$s's %2$s %3$s</string>
+    <string name="digest_ideas">ideas: %1$s</string>
+    <string name="digest_every_week">every week</string>
+    <plurals name="digest_every_weeks">
+        <item quantity="one">every %1$d week</item>
+        <item quantity="other">every %1$d weeks</item>
+    </plurals>
     <string name="today_check_in_with">Check in with %1$s</string>
     <string name="today_snooze_label">Snooze:</string>
     <plurals name="today_snoozed_count">

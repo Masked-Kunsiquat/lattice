@@ -4,7 +4,7 @@ Lattice is a private journal for Android. Tap a face to check in, write when you
 
 Everything stays on your phone. There is no account and no cloud, and the app has no permission to use the internet.
 
-![The timeline: a strip with this week's moods, entries with a coloured bar, and the five faces](images/timeline.png){ .phone }
+![The timeline: a strip with this week's moods, entries with a colored bar, and the five faces](images/timeline.png){ .phone }
 ![A check-in: a face, energy, trackers and people](images/checkin.png){ .phone }
 
 ## What it does

@@ -36,8 +36,8 @@ import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.chip_add_filter
 import com.lattice.features.journal.resources.chip_mentioned
@@ -97,7 +97,7 @@ internal fun datePresets(today: LocalDate): List<Pair<String, DateRange>> = list
 
 @Composable
 internal fun dateLabel(range: DateRange, today: LocalDate): String =
-    datePresets(today).firstOrNull { it.second == range }?.first ?: "${formatDate(range.from)} – ${formatDate(range.to)}"
+    datePresets(today).firstOrNull { it.second == range }?.first ?: "${formatShortDate(range.from, today)} – ${formatShortDate(range.to, today)}"
 
 private fun LocalDate.minusDays(n: Int): LocalDate = LocalDate.fromEpochDays(toEpochDays() - n)
 

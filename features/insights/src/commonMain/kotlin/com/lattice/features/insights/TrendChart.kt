@@ -25,16 +25,16 @@ import com.lattice.core.data.insights.Span
 import com.lattice.core.data.insights.TrendPoint
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.text.formatMonthDay
+import com.lattice.core.ui.text.shortMonth
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.insights.resources.Res
-import com.lattice.features.insights.resources.insights_months
 import com.lattice.features.insights.resources.insights_trend_described
 import com.lattice.features.insights.resources.insights_trend_described_latest
 import com.lattice.features.insights.resources.insights_trend_month
 import com.lattice.features.insights.resources.insights_trend_week
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 
 private val CHART_HEIGHT = 150.dp
@@ -53,8 +53,10 @@ internal fun TrendChart(span: Span, points: List<TrendPoint>) {
     } else {
         stringResource(Res.string.insights_trend_described_latest, title, latest)
     }
-    val months = stringArrayResource(Res.array.insights_months)
-    fun dateLabel(d: LocalDate): String = if (span == Span.D90) "${months[d.month.ordinal]} ${d.day}" else "${months[d.month.ordinal]} ${d.year}"
+    fun dateLabel(d: LocalDate): String {
+        val month = d.month.ordinal + 1
+        return if (span == Span.D90) formatMonthDay(month, d.day) else "${shortMonth(month)} ${d.year}"
+    }
     val line = LocalMoodColors.current.goodInk
     val grid = MaterialTheme.colorScheme.outlineVariant
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.item)) {

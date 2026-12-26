@@ -12,6 +12,7 @@ import com.lattice.core.data.reminders.decideDigest
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.getOrThrow
+import com.lattice.features.people.today.digestLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
@@ -101,8 +102,9 @@ class DigestWorker(
             Log.w(TAG, "snooze sweep failed", e)
         }
 
-        val plan = try {
-            reminders.planNow().getOrThrow()
+        val (plan, lines) = try {
+            val plan = reminders.planNow().getOrThrow()
+            plan to plan.notify.map { digestLine(it, today) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -129,7 +131,7 @@ class DigestWorker(
         // next run decides the new day on its own).
         val decision = DigestNotificationLock.mutex.withLock {
             val now = confirmSameDay(decided, decidedOn = today, today = clock.today())
-            if (now == DigestDecision.Send && !ReminderNotifications.postDigest(applicationContext, plan.notify)) {
+            if (now == DigestDecision.Send && !ReminderNotifications.postDigest(applicationContext, plan.notify, lines)) {
                 Log.w(TAG, "digest not posted: notifications are off")
             }
             now

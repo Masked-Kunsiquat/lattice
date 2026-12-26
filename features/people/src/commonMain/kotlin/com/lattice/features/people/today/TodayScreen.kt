@@ -34,7 +34,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.reminders.DateItem
 import com.lattice.core.data.reminders.DateMath
-import com.lattice.core.data.reminders.DigestText
 import com.lattice.core.data.reminders.TodayItem
 import com.lattice.core.data.reminders.TodayPlan
 import com.lattice.core.data.reminders.TouchItem
@@ -241,7 +240,7 @@ private fun TodayItem.name(): String = when (this) {
 private fun TodayItem.headline(): String = when (this) {
     is DateItem -> {
         val prefix = if (DateMath.isBirthday(label)) "🎂 " else ""
-        prefix + stringResource(Res.string.today_date_headline, personName, DigestText.labelInLine(label))
+        prefix + stringResource(Res.string.today_date_headline, personName, labelInLine(label))
     }
 
     is TouchItem -> stringResource(Res.string.today_touch_headline, personName)

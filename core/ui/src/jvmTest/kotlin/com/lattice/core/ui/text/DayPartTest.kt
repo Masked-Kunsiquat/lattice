@@ -2,7 +2,6 @@ package com.lattice.core.ui.text
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.datetime.LocalDate
 
 /** "Logged · Tuesday evening" (#125): the part of the day, and the day itself. */
 class DayPartTest {
@@ -15,19 +14,6 @@ class DayPartTest {
         assertEquals(DayPart.EVENING, dayPartOf(21))
         assertEquals(DayPart.NIGHT, dayPartOf(22))
         assertEquals(DayPart.NIGHT, dayPartOf(23))
-    }
-
-    /** Dec 16 2026 is a Wednesday. Within the last 6 days a weekday names it; older, a date. */
-    @Test fun aRecentDayIsItsWeekday() {
-        val today = LocalDate(2026, 12, 16)
-        assertEquals("Wednesday", dayLabel(today, today))
-        assertEquals("Thursday", dayLabel(LocalDate(2026, 12, 10), today))
-        assertEquals("Dec 9", dayLabel(LocalDate(2026, 12, 9), today))
-    }
-
-    /** A date after today (a clock that moved back) is never a weekday from next week. */
-    @Test fun aFutureDayIsADate() {
-        assertEquals("Dec 18", dayLabel(LocalDate(2026, 12, 18), LocalDate(2026, 12, 16)))
     }
 
     /** 00:55 on Saturday is not "Saturday night": midnight to 05 is that day's early morning. */

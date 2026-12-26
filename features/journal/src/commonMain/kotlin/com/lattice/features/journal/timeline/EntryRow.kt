@@ -34,13 +34,14 @@ import com.lattice.core.data.tokens.spaced
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.text.formatWeekdayDate
+import com.lattice.core.ui.text.timeText
 import com.lattice.core.ui.text.tokenText
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.entry.formatDate
-import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.TimelinePhotos
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -48,7 +49,7 @@ import kotlinx.datetime.toLocalDateTime
  * One entry or check-in in a list: the timeline's row, shared with search (#129). A bar in its
  * mood's colour on the leading edge (none without a mood), the time, the text with its tokens
  * shown as names in their own colours ([names]: handle to name), the photos, then chips for a
- * check-in's tapped trackers and "with" people. [showDate] adds the date before the time (search has no
+ * check-in's tapped trackers and "with" people. [datedFrom] adds the date before the time, named against that day (search has no
  * day headers); [text] replaces the entry's text with an already rendered excerpt whose
  * [Highlighted.ranges] are marked. [barGrows] draws the bar growing in once.
  */
@@ -60,14 +61,14 @@ internal fun EntryRow(
     photo: PhotoSlot,
     onClick: () -> Unit,
     names: Map<String, String>,
-    showDate: Boolean = false,
+    datedFrom: LocalDate? = null,
     text: Highlighted? = null,
     modifier: Modifier = Modifier,
     /** The bar grows to its full height once (a row just saved); the caller leaves it off under reduced motion. */
     barGrows: Boolean = false,
 ) {
     val time = item.occurredAt.toLocalDateTime(zone)
-    val clock = formatTime(time.hour, time.minute)
+    val clock = timeText(time.time)
     // Only a row that is growing in has an animation at all (search rows and old rows never do).
     val grown = if (barGrows) remember { Animatable(0f) } else null
     if (grown != null) LaunchedEffect(Unit) { grown.animateTo(1f, tween(BAR_GROW_MS)) }
@@ -94,7 +95,7 @@ internal fun EntryRow(
         ) {
             Text(
                 // The entry's stored day, as the timeline groups and date filters use it, not the viewing zone's.
-                if (showDate) "${formatDate(item.localDate)} · $clock" else clock,
+                datedFrom?.let { "${formatWeekdayDate(item.localDate, it)} · $clock" } ?: clock,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -26,7 +26,7 @@
     <string name="settings_labels_categories_summary">Relationship labels and detail categories</string>
     <string name="settings_backups_stopped">Backups stopped</string>
     <string name="settings_data_summary">Export or import everything</string>
-    <string name="licences_title">Open-source licences</string>
+    <string name="licences_title">Open-source licenses</string>
     <string name="settings_licences_summary">The libraries Lattice is built with</string>
     <!-- Settings home (#168): card titles, live subtitles and the footer -->
     <string name="settings_card_journal">Your journal</string>
@@ -62,7 +62,7 @@
     <string name="settings_backup_off">Automatic backups off</string>
     <string name="settings_version">Lattice %1$s</string>
     <string name="settings_stays_local">Everything stays on this phone.</string>
-    <string name="licences_failed">The licences couldn't be read.</string>
+    <string name="licences_failed">The licenses couldn't be read.</string>
     <string name="licences_full_terms">Full terms: %1$s</string>
     <string name="photo_recovery_title">Photos not restored yet</string>
     <string name="photo_recovery_text">Some photos from your last import are still being restored. Restart Lattice to try again.</string>

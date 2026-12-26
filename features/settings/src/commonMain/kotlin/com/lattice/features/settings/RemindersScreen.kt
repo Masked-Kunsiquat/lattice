@@ -24,7 +24,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,10 +45,12 @@ import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.StatusCard
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.components.rememberClockTimePickerState
 import com.lattice.core.ui.platform.AlwaysGrantedNotifications
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.text.resolve
+import com.lattice.core.ui.text.timeText
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.cancel
@@ -72,16 +73,13 @@ import com.lattice.features.settings.resources.reminders_time
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_reminders
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** 1140 -> "7:00 PM". */
-internal fun formatMinute(minute: Int): String {
-    val h = minute / 60
-    val m = minute % 60
-    val h12 = if (h % 12 == 0) 12 else h % 12
-    return "$h12:${m.toString().padStart(2, '0')} ${if (h < 12) "AM" else "PM"}"
-}
+/** A minute of the day as this phone shows times: 1140 is "7:00 PM", or "19:00". */
+@Composable
+internal fun minuteText(minute: Int): String = timeText(LocalTime(minute / 60, minute % 60))
 
 /** The Reminders page. [notifications] is null where there is no permission to ask (access counts as granted). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -241,7 +239,7 @@ private fun SwitchRow(label: String, tag: String, checked: Boolean, onChange: (B
 @Composable
 private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val time = formatMinute(minute)
+    val time = minuteText(minute)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +252,7 @@ private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Uni
         ) { Text(time) }
     }
     if (open) {
-        val picker = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = false)
+        val picker = rememberClockTimePickerState(minute / 60, minute % 60)
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(name) },

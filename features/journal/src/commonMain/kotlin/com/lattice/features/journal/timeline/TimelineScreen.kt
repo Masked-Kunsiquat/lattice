@@ -41,6 +41,8 @@ import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.core.ui.platform.reducedMotion
+import com.lattice.core.ui.text.formatWeekdayDate
+import com.lattice.core.ui.text.monthTitle
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.entry.UnknownHandlesSheet
 import com.lattice.features.journal.photos.PhotoSlot
@@ -278,7 +280,7 @@ private fun DayHeading(date: LocalDate, today: LocalDate, modifier: Modifier = M
     val text = when (date) {
         today -> stringResource(Res.string.timeline_today)
         today.minus(DatePeriod(days = 1)) -> stringResource(Res.string.timeline_yesterday)
-        else -> headingDate(date, today)
+        else -> formatWeekdayDate(date, today)
     }
     Text(
         text.uppercase(),
