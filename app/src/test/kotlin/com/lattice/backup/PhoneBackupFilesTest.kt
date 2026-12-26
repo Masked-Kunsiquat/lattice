@@ -68,6 +68,41 @@ class PhoneBackupFilesTest {
         make(whole = 90)
         make(whole = 501, small = 101)
         assertEquals(mapOf(FOR_TRANSFER to 501, FOR_CLOUD to 90), sizes())
+        assertEquals(GoogleCopy.WHOLE, state().google) // both are today's
+        make(whole = 501, small = 101, day = LocalDate(2026, 12, 26))
+        assertEquals(GoogleCopy.OLDER, state().google)
+    }
+
+    /** Android came to take less: the earlier one would be refused as well. */
+    @Test fun anEarlierOneOverALowerLimitIsNotOfferedEither() {
+        make(whole = 90)
+        runBlocking { files.make(today, 10, { true }) { photos, sink -> ByteArray(if (photos) 95 else 11).let { sink.write(it, 0, it.size) } } }
+        assertEquals(mapOf(FOR_TRANSFER to 95), sizes())
+    }
+
+    /** CodeRabbit on #220: a new one that can't be put in place must not cost the offer of what arrived. */
+    @Test fun aDeclinedOneIsOfferedUntilBothHaveTakenItsPlace() {
+        make(whole = 60)
+        arrive()
+        root.resolve(FOR_CLOUD).deleteRecursively()
+        runBlocking { files.decline() }
+        root.resolve(FOR_CLOUD).writeText("a file where the folder should be")
+        assertThrows(IOException::class.java) { make(whole = 7) }
+        assertEquals(60, files.arrived().length())
+        assertEquals(PhoneBackupState(arrived = PhoneCopy(today, photos = true), asks = false), state())
+    }
+
+    /** Stopped between the two renames, the note is about the file before: better no day than a wrong one. */
+    @Test fun aNoteAboutAnotherFileIsNotBelieved() {
+        make(whole = 101, small = 50)
+        val about = root.resolve("$FOR_CLOUD/about.txt")
+        val before = about.readText()
+        make(whole = 60)
+        about.writeText(before)
+        assertEquals(GoogleCopy.WHOLE, state().google)
+        arrive()
+        root.resolve(FOR_TRANSFER).deleteRecursively()
+        assertEquals(PhoneCopy(null, photos = true), state().arrived)
     }
 
     /** The point of it all: on the new phone, nothing may replace or delete it before its owner has seen it. */

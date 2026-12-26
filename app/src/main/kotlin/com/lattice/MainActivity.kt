@@ -36,6 +36,7 @@ import com.lattice.shared.App
 import com.lattice.shared.AppShortcut
 import com.lattice.shared.ShortcutRequest
 import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,8 +97,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             // The mood face style is read in the same wait, so the first draw already has it.
             val (unopenable, moodFaces) = withContext(Dispatchers.IO) { databaseUnopenable() to storedMoodFaces() }
-            // And whether a backup came along from another phone: it is the first thing to ask about.
-            val backupArrived = !unopenable && backupArrived() && freshStart
+            // And whether a backup came along from another phone: it is the first thing to ask about. App
+            // remembers that it asked, so an activity recreated during this wait still does.
+            val backupArrived = !unopenable && backupArrived()
             if (unopenable) {
                 keyLost = true
                 setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
@@ -189,6 +191,9 @@ class MainActivity : ComponentActivity() {
     /** "Start fresh": moves the old database and key files aside (never deletes them), restarts. */
     private fun startFresh(): Boolean {
         return try {
+            // The encrypted backup kept for Android may be the way back: ask about it, and keep it until then.
+            // First, and only on if it worked: the journal that comes next is empty, and would take its place.
+            Files.deleteIfExists(phoneBackupNote(noBackupFilesDir).toPath())
             LatticeDatabase.closeAndReset()
             LostDatabaseRecovery(
                 dropUnusableWrappingKey = {
@@ -205,8 +210,6 @@ class MainActivity : ComponentActivity() {
                 photoKeyFile = PhotoKeyStore.keyFile(this),
                 nowMillis = get<AppClock>().now().toEpochMilliseconds(),
             )
-            // The encrypted backup kept for Android may be the way back: ask about it, and keep it until then.
-            phoneBackupNote(noBackupFilesDir).delete()
             restartProcess()
             true
         } catch (e: Exception) {

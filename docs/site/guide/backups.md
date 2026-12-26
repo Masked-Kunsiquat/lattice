@@ -34,9 +34,9 @@ From then on the daily backup is encrypted and never asks for the password. An e
 Once encryption is on, Lattice also makes an encrypted backup every day for Android itself to carry. You don't need a backup folder for it.
 
 - **When you move to a new phone,** it can come along with your apps, photos included.
-- **If your phone backs up to Google,** a copy goes to your Google account. Google takes only about 25 MB for each app, so if your journal is larger, that copy has no photos. The page tells you.
+- **If your phone backs up to Google,** a copy goes to your Google account. Google takes only about 25 MB for each app, so if your journal is larger, that copy has no photos. In the rare case that it is too large even then, the copy there is an older one, or there is none. The page tells you.
 
-You can only have one of each, always the newest, and Android decides when it goes. So keep your own backups as well.
+There is only ever one of each, and Android decides when it goes. So keep your own backups as well.
 
 ### Later
 
@@ -94,7 +94,7 @@ It asks for the password. To use the recovery code, put `key-recovery-code.age` 
 
 ### If your backups are encrypted
 
-1. On the old phone, open **Settings → Backup & restore** and check that the **Encryption** card says Android can bring your journal along.
+1. On the old phone, open **Settings → Backup & restore** and check the **Encryption** card. It should say Android can bring your journal along, and from which day. If it says there is no copy yet, wait until there is.
 2. Set up the new phone, and choose to copy your apps and data from the old one.
 3. [Install Lattice](install.md) if it isn't there yet, and open it. It says **Your journal is here**.
 4. Tap **Open my journal** and type your password or recovery code.

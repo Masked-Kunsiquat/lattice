@@ -210,8 +210,9 @@
     <string name="phone_backup_day">When you move to a new phone, Android can bring your journal along, as of %1$s. If your phone backs up to Google, a copy goes there too. Both are encrypted.</string>
     <string name="phone_backup">When you move to a new phone, Android can bring your journal along. If your phone backs up to Google, a copy goes there too. Both are encrypted.</string>
     <string name="phone_backup_no_photos">The copy for Google has no photos, because the journal is too large for it.</string>
+    <string name="phone_backup_older">The copy for Google is from an earlier day, because the journal is now too large for it.</string>
     <string name="phone_backup_no_google">Your journal is too large for Google, so there is no copy there.</string>
-    <string name="phone_backup_soon">Android can bring your journal along to a new phone. The first copy for that is made within a day.</string>
+    <string name="phone_backup_soon">No copy for a new phone yet. Lattice makes the first one within a day.</string>
     <string name="arrived_title">Your journal is here</string>
     <string name="arrived_text_day">There's an encrypted backup from %1$s on this phone. Open it with your password or your recovery code.</string>
     <string name="arrived_text">There's an encrypted backup on this phone. Open it with your password or your recovery code.</string>

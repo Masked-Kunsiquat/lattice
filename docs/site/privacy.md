@@ -28,9 +28,9 @@ Your journal leaves the app only when you export it, share an encrypted backup, 
 
 Only encrypted backups, and only if you [turned encryption on](guide/backups.md#encrypt-your-backups). Android can then bring one along when you move to a new phone, and puts one in your Google account if your phone backs up to Google. They open with your password or your recovery code, which Lattice never stores, so neither Google nor anyone who gets into your account can read your journal. They can see that you use Lattice, the day the backup was made, whether it has photos, and its size.
 
-Without encryption, Android gets nothing. The journal itself, your photos and your settings always stay out: their keys can't leave your phone, so a copy could never be opened.
+Without encryption, Lattice makes nothing for Android to take. One exception: an encrypted backup that came along from another phone stays until a new one takes its place, even if you start with an empty journal. The journal itself, your photos and your settings always stay out: their keys can't leave your phone, so a copy could never be opened.
 
-Turning encryption off deletes these files from your phone. A copy already in your Google account may stay there until you delete it, in your Google account or your phone's backup settings. It stays encrypted.
+Turning encryption off deletes the ones made on this phone. A copy already in your Google account may stay there until you delete it, in your Google account or your phone's backup settings. It stays encrypted.
 
 ## Check it yourself
 

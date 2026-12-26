@@ -1,6 +1,7 @@
 package com.lattice.backup
 
 import android.content.Context
+import android.util.Log
 import com.lattice.core.data.backup.BackupEncryption
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.core.data.backup.BackupTransfer
@@ -10,12 +11,15 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.PhoneBackupState
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+
+private const val TAG = "PhoneBackup"
 
 /** [PhoneBackup] on Android: [PhoneBackupFiles], made only while backups are encrypted. */
 class AndroidPhoneBackup internal constructor(
@@ -25,6 +29,7 @@ class AndroidPhoneBackup internal constructor(
     private val encryption: BackupEncryption,
     private val scheduler: BackupScheduler?,
     private val clock: AppClock,
+    private val warn: (String) -> Unit,
 ) : PhoneBackup {
     constructor(context: Context, transfer: BackupTransfer, encryption: BackupEncryption, scheduler: BackupScheduler, clock: AppClock) : this(
         PhoneBackupFiles(File(context.applicationContext.filesDir, PHONE_BACKUP), context.applicationContext.noBackupFilesDir),
@@ -33,6 +38,7 @@ class AndroidPhoneBackup internal constructor(
         encryption,
         scheduler,
         clock,
+        { Log.w(TAG, it) },
     )
 
     private val _state = MutableStateFlow<PhoneBackupState?>(null)
@@ -52,8 +58,20 @@ class AndroidPhoneBackup internal constructor(
         scheduler?.runPhoneBackupNow()
     }
 
+    /** A failure may have changed something too, so what is shown is read again either way. */
     private suspend fun change(work: suspend () -> Unit) {
-        withContext(Dispatchers.IO) { work() }
+        try {
+            withContext(Dispatchers.IO) { work() }
+        } catch (e: Exception) {
+            if (e !is CancellationException) {
+                try {
+                    refresh()
+                } catch (again: Exception) {
+                    e.addSuppressed(again)
+                }
+            }
+            throw e
+        }
         refresh()
     }
 
@@ -69,20 +87,34 @@ class AndroidPhoneBackup internal constructor(
         }
     }
 
-    /** Keeps the daily job and the files in step with whether backups are encrypted, for as long as the process lives. */
+    /**
+     * Keeps the daily job and the files in step with whether backups are encrypted, for as long as the
+     * process lives. What fails is tried again at the next change, or the next start: the first [state]
+     * is always followed.
+     */
     suspend fun follow() {
         encryption.state.collect { state ->
-            when (state) {
-                is EncryptionState.On -> scheduler?.schedulePhoneBackup()
-
-                EncryptionState.Off -> {
-                    scheduler?.cancelPhoneBackup()
-                    change { files.remove() }
-                }
-
-                // What is there still opens with the password it was made with.
-                EncryptionState.Unreadable -> Unit
+            try {
+                follow(state)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                warn("could not follow the encryption setting: ${e::class.java.simpleName}")
             }
+        }
+    }
+
+    private suspend fun follow(state: EncryptionState) {
+        when (state) {
+            is EncryptionState.On -> scheduler?.schedulePhoneBackup()
+
+            EncryptionState.Off -> {
+                scheduler?.cancelPhoneBackup()
+                change { files.remove() }
+            }
+
+            // What is there still opens with the password it was made with.
+            EncryptionState.Unreadable -> Unit
         }
     }
 }

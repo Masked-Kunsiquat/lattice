@@ -13,11 +13,13 @@ import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,9 +66,12 @@ class AndroidPhoneBackupTest {
 
         override suspend fun discard(prepared: PreparedImport) = error("not used")
     }
+    private val warnings = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val root by lazy { phone.root.resolve("phone-backup") }
     private val backup by lazy {
-        PhoneBackupFiles(root, phone.newFolder("private")).let { AndroidPhoneBackup(it, { 5L }, transfer, encryption, null, FixedAppClock(now, TimeZone.UTC)) }
+        PhoneBackupFiles(root, phone.newFolder("private")).let {
+            AndroidPhoneBackup(it, { 5L }, transfer, encryption, null, FixedAppClock(now, TimeZone.UTC), warnings::add)
+        }
     }
 
     @Test fun itAsksForEncryptedOnesOnly() = runBlocking {
@@ -89,6 +94,25 @@ class AndroidPhoneBackupTest {
         transfer.encrypted = false
         assertThrows(IllegalStateException::class.java) { runBlocking { backup.make() } }
         assertFalse(root.exists())
+    }
+
+    /** CodeRabbit on #220: one failure must not stop it from following the next change. */
+    @Test fun aFailedCleanUpIsNotTheEndOfFollowing() = runBlocking {
+        backup.make()
+        val note = phone.root.resolve("private/phone-backup.note")
+        note.delete()
+        note.mkdirs() // can't be read
+        val following = launch(start = CoroutineStart.UNDISPATCHED) { backup.follow() }
+        encryption.state.value = EncryptionState.Off
+        withTimeout(10_000) { while (warnings.isEmpty()) delay(10) }
+        assertTrue(following.isActive && root.exists())
+        note.delete()
+        note.writeText("OWN")
+        encryption.state.value = on
+        yield()
+        encryption.state.value = EncryptionState.Off
+        withTimeout(10_000) { while (root.exists()) delay(10) }
+        following.cancel()
     }
 
     @Test fun turningEncryptionOffTakesThemAway() = runBlocking {

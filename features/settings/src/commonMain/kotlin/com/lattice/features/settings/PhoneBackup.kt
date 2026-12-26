@@ -47,6 +47,9 @@ enum class GoogleCopy {
     /** With them it would be more than Android takes. */
     NO_PHOTOS,
 
-    /** Even without them. */
+    /** An earlier day's: by now it is too large even without them. */
+    OLDER,
+
+    /** Too large even without them, from the start. */
     NONE,
 }

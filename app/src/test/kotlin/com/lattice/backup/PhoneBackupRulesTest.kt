@@ -1,5 +1,6 @@
 package com.lattice.backup
 
+import android.content.pm.PackageManager
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
@@ -36,6 +37,17 @@ class PhoneBackupRulesTest {
         val rules = xml("res/xml/backup_rules.xml")
         assertEquals("full-backup-content", rules.tagName)
         assertEquals(only(FOR_CLOUD), rules.rules())
+    }
+
+    /** Android ignores a name it doesn't know, and would then start [com.lattice.LatticeApp] in the middle of a restore. */
+    @Test fun latticeStaysOutOfTheWayMeanwhile() {
+        val android = "http://schemas.android.com/apk/res/android"
+        val app = xml("AndroidManifest.xml").children().single { it.tagName == "application" }
+        val properties = app.children().filter { it.tagName == "property" }.associate {
+            it.getAttributeNS(android, "name") to
+                it.getAttributeNS(android, "value")
+        }
+        assertEquals(mapOf(PackageManager.PROPERTY_USE_RESTRICTED_BACKUP_MODE to "true"), properties)
     }
 
     /** No build type or Android version may bring rules of its own, and the manifest must name these. */

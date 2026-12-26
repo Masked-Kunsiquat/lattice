@@ -73,21 +73,34 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
         val file = newest() ?: return PhoneBackupState()
         val copy = about(file)
         when (val whose = note()) {
-            Note.OWN -> PhoneBackupState(made = copy, google = backup(FOR_CLOUD).takeIf(File::isFile).let { if (it == null) GoogleCopy.NONE else kind(it) })
+            Note.OWN -> PhoneBackupState(made = copy, google = google(copy))
             else -> PhoneBackupState(arrived = copy, asks = whose == null)
         }
     }
 
-    private fun kind(file: File) = if (about(file).photos) GoogleCopy.WHOLE else GoogleCopy.NO_PHOTOS
+    /** What there is for the cloud, beside the last one [made]. */
+    private fun google(made: PhoneCopy): GoogleCopy {
+        val file = backup(FOR_CLOUD).takeIf(File::isFile) ?: return GoogleCopy.NONE
+        val copy = about(file)
+        return when {
+            copy.day != null && made.day != null && copy.day!! < made.day!! -> GoogleCopy.OLDER
+            copy.photos -> GoogleCopy.WHOLE
+            else -> GoogleCopy.NO_PHOTOS
+        }
+    }
 
-    /** What [file]'s note says. It only informs, so one that can't be read leaves the day out. */
+    /**
+     * What the note beside [file] says: its day, its size, and whether it lacks photos. It only informs, so
+     * one that can't be read, or that is about another file (the size differs), just leaves the day out.
+     */
     private fun about(file: File): PhoneCopy {
         val lines = try {
             File(file.parentFile, ABOUT).readLines()
         } catch (_: IOException) {
             emptyList()
         }
-        return PhoneCopy(lines.firstOrNull()?.let(LocalDate.Formats.ISO::parseOrNull), photos = NO_PHOTOS !in lines)
+        if (lines.getOrNull(1) != "${file.length()}") return PhoneCopy(day = null, photos = true)
+        return PhoneCopy(LocalDate.Formats.ISO.parseOrNull(lines[0]), photos = NO_PHOTOS !in lines)
     }
 
     /** The backup that arrived. */
@@ -107,7 +120,8 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
      * Android never finds half of one. Does nothing while a backup that arrived waits for an answer.
      *
      * One over [cloudLimit] is never offered for the cloud: Android refuses it, and may then not have the
-     * earlier one either. If it doesn't fit even without photos, the earlier one stays.
+     * earlier one either. If it doesn't fit even without photos, the earlier one stays, unless that is
+     * too large itself by now.
      */
     suspend fun make(
         today: LocalDate,
@@ -128,16 +142,22 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
         try {
             val whole = draft("whole") { export(true, it) }
             val small = if (whole.length() <= cloudLimit) null else draft("small") { export(false, it) }.takeIf { it.length() <= cloudLimit }
+            // All that needs room is done before anything changes: from here on it is renames.
+            val copy = if (whole.length() <= cloudLimit) whole.copyTo(File(drafts, "copy")) else null
             changes.withLock {
                 // Turned off while this ran: [remove] has been, and nothing may come after it.
                 if (waits() || !stillEncrypted()) return
-                // First: were it stopped halfway, these must not look like another phone's.
-                write(Note.OWN)
-                when {
-                    small != null -> place(small, FOR_CLOUD, about(today, photos = false))
-                    whole.length() <= cloudLimit -> place(whole.copyTo(File(drafts, "copy")), FOR_CLOUD, about(today, photos = true))
+                // With nothing there yet, first: were it stopped halfway, these must not look like another phone's.
+                if (newest() == null) write(Note.OWN)
+                val forCloud = small ?: copy
+                if (forCloud != null) {
+                    place(forCloud, FOR_CLOUD, about(today, forCloud, photos = small == null))
+                } else {
+                    backup(FOR_CLOUD).takeIf { it.length() > cloudLimit }?.delete()
                 }
-                place(whole, FOR_TRANSFER, about(today, photos = true))
+                place(whole, FOR_TRANSFER, about(today, whole, photos = true))
+                // What arrived and was declined is offered until both have taken its place.
+                if (note() != Note.OWN) write(Note.OWN)
             }
         } finally {
             drafts.deleteRecursively()
@@ -150,7 +170,7 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
         return file
     }
 
-    private fun about(day: LocalDate, photos: Boolean) = if (photos) "$day" else "$day\n$NO_PHOTOS"
+    private fun about(day: LocalDate, file: File, photos: Boolean) = "$day\n${file.length()}" + if (photos) "" else "\n$NO_PHOTOS"
 
     private fun place(draft: File, part: String, about: String) {
         val target = backup(part)

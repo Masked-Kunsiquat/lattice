@@ -5,6 +5,7 @@ import android.app.backup.BackupDataInput
 import android.app.backup.BackupDataOutput
 import android.app.backup.FullBackupDataOutput
 import android.content.Context
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import java.io.File
 import java.io.IOException
@@ -20,15 +21,17 @@ private const val PACKING = 256L * 1024
  */
 class PhoneBackupAgent : BackupAgent() {
     override fun onFullBackup(data: FullBackupDataOutput) {
-        note(data.quota)
+        // A phone-to-phone transfer allows far more, which says nothing about the cloud. Before Android 9
+        // the two can't be told apart; a limit noted too high is put right by the next one for the cloud.
+        val transfer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && data.transportFlags and FLAG_DEVICE_TO_DEVICE_TRANSFER != 0
+        if (!transfer) note(data.quota)
         super.onFullBackup(data)
     }
 
     override fun onQuotaExceeded(backupDataBytes: Long, quotaBytes: Long) = note(quotaBytes)
 
     private fun note(quota: Long) {
-        // A phone-to-phone transfer allows far more. That says nothing about the cloud.
-        if (quota !in 1..CLOUD_LIMIT) return
+        if (quota <= 0) return
         try {
             File(noBackupFilesDir, LIMIT).writeText(quota.toString())
         } catch (_: IOException) {

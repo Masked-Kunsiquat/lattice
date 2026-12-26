@@ -330,8 +330,13 @@ class DataContentTest {
         val on = EncryptionCard.On("Dec 25", "Dec 25", overdue = false)
         val made = PhoneCopy(LocalDate(2026, 12, 25), photos = true)
         val set = show(DataUiState(encryption = on, phone = PhoneBackupState()))
-        onNodeWithTag("phone-backup").assertTextContains("The first copy for that is made within a day.", substring = true)
-        val lacks = mapOf(GoogleCopy.WHOLE to null, GoogleCopy.NO_PHOTOS to "has no photos", GoogleCopy.NONE to "there is no copy there")
+        onNodeWithTag("phone-backup").assertTextContains("No copy for a new phone yet.", substring = true)
+        val lacks = mapOf(
+            GoogleCopy.WHOLE to null,
+            GoogleCopy.NO_PHOTOS to "has no photos",
+            GoogleCopy.OLDER to "from an earlier day",
+            GoogleCopy.NONE to "there is no copy there",
+        )
         for ((google, says) in lacks) {
             set(DataUiState(encryption = on, phone = PhoneBackupState(made = made, google = google), phoneDay = "Dec 25"))
             onNodeWithTag("phone-backup").assertTextContains("as of Dec 25", substring = true)

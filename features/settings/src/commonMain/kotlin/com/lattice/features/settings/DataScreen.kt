@@ -131,6 +131,7 @@ import com.lattice.features.settings.resources.phone_backup
 import com.lattice.features.settings.resources.phone_backup_day
 import com.lattice.features.settings.resources.phone_backup_no_google
 import com.lattice.features.settings.resources.phone_backup_no_photos
+import com.lattice.features.settings.resources.phone_backup_older
 import com.lattice.features.settings.resources.phone_backup_soon
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_backup_restore
@@ -513,6 +514,7 @@ private fun phoneCopyText(phone: PhoneBackupState, day: String?): String {
     return when (phone.google) {
         GoogleCopy.WHOLE -> text
         GoogleCopy.NO_PHOTOS -> text + " " + stringResource(Res.string.phone_backup_no_photos)
+        GoogleCopy.OLDER -> text + " " + stringResource(Res.string.phone_backup_older)
         GoogleCopy.NONE -> text + " " + stringResource(Res.string.phone_backup_no_google)
     }
 }
