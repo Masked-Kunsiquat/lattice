@@ -164,8 +164,9 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
      *   earlier one either. If it doesn't fit even without photos, the earlier one stays, unless that is too
      *   large itself by now.
      * - One too large to restore ([BackupTooLargeException]) is not made at all; the one without photos still is.
-     * - One that lacks photos the earlier one has does not take its place for [KEEP_BETTER_DAYS]: nothing
-     *   else here may have them, and the reason may pass.
+     * - One that could not read more photos than the earlier one does not take its place for
+     *   [KEEP_BETTER_DAYS]: nothing else here may have them, and the reason may pass. That is not for a
+     *   journal that outgrew the cloud: its photos are fine here, and the writing should stay up to date.
      */
     suspend fun make(
         today: LocalDate,
@@ -191,14 +192,16 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
                 if (waits() || !stillEncrypted()) return@withLock
                 // With nothing there yet, first: were it stopped halfway, these must not look like another phone's.
                 if (newest() == null) write(Note.OWN)
+                val keepsWhole = betterThere(FOR_TRANSFER, missing, today)
+                val keepsCloud = betterThere(FOR_CLOUD, missing, today)
                 leftOut.writeText("$missing")
                 // The whole one first. Once it is there, whatever arrived and was declined may go.
-                if (whole != null && !betterThere(FOR_TRANSFER, missing, today)) place(whole, FOR_TRANSFER, about(today, whole, missing))
+                if (whole != null && !keepsWhole) place(whole, FOR_TRANSFER, about(today, whole, missing))
                 if (whole != null && note() != Note.OWN) write(Note.OWN)
                 when {
                     forCloud == null -> keepForCloud(cloudLimit)
                     !fits -> place(forCloud, FOR_CLOUD, about(today, forCloud) + "\n$NO_PHOTOS")
-                    !betterThere(FOR_CLOUD, missing, today) -> place(forCloud, FOR_CLOUD, about(today, forCloud, missing))
+                    !keepsCloud -> place(forCloud, FOR_CLOUD, about(today, forCloud, missing))
                 }
                 if (note() != Note.OWN) write(Note.OWN)
             }
@@ -208,6 +211,8 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
     }
 
     private fun betterThere(part: String, missing: Int, today: LocalDate): Boolean {
+        // What arrived and was declined goes with the first new one, as its owner was told.
+        if (note() != Note.OWN) return false
         val there = backup(part).takeIf(File::isFile)?.let(::about) ?: return false
         val day = there.day ?: return false
         return there.photos == true && there.missing!! < missing && day.daysUntil(today) in 0..<KEEP_BETTER_DAYS
@@ -221,7 +226,9 @@ internal class PhoneBackupFiles(private val root: File, private val private: Fil
             return
         }
         val note = File(file.parentFile, ABOUT)
-        if (!about(file).older) putNote(if (note.isFile) note.readText() + "\n$OLDER" else "\n${fingerprint(file)}\n$OLDER", note)
+        val about = about(file)
+        // A note about another file can't be added to: a new one says at least this much.
+        if (!about.older) putNote(if (about.photos != null) note.readText() + "\n$OLDER" else "\n${fingerprint(file)}\n$OLDER", note)
     }
 
     private suspend fun draft(name: String, export: suspend (BackupSink) -> Unit): File {

@@ -156,6 +156,28 @@ class PhoneBackupFilesTest {
         assertEquals(mapOf(FOR_TRANSFER to 200, FOR_CLOUD to 6), sizes())
     }
 
+    /** Declined, it goes with the first new one: its owner was told so, and it is not this journal. */
+    @Test fun aDeclinedOneIsNotKeptForItsPhotos() {
+        make(whole = 60)
+        arrive()
+        runBlocking { files.decline() }
+        make(whole = 20, missing = 3)
+        assertEquals(mapOf(FOR_TRANSFER to 20, FOR_CLOUD to 20), sizes())
+        assertEquals(null, state().arrived)
+    }
+
+    /** Also when the note beside the one for Google is about the file before it. */
+    @Test fun anOlderOneIsSaidToBeEvenIfItsNoteWasLost() {
+        make(whole = 60)
+        val old = root.resolve("$FOR_CLOUD/about.txt").readText()
+        make(whole = 61)
+        root.resolve("$FOR_CLOUD/about.txt").writeText(old)
+        make(whole = 500, small = 200)
+        assertEquals(GoogleCopy.OLDER, state().google)
+        make(whole = 501, small = 201)
+        assertEquals(GoogleCopy.OLDER, state().google)
+    }
+
     /** A run that was killed just as encryption was turned off may have left a readable half behind. */
     @Test fun noDraftIsLeftOnceEncryptionIsOff() {
         private.resolve("phone-backup-drafts").mkdirs()

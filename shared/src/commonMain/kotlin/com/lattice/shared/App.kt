@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -107,9 +108,14 @@ fun App(
             askAboutBackup = false
         }
 
+        // A shortcut waits until that is answered: what it opens would cover the question, or a restore.
+        val entry by navController.currentBackStackEntryAsState()
+        val answered = remember(entry, askAboutBackup) {
+            !askAboutBackup && runCatching { navController.getBackStackEntry(ArrivedBackupDestination) }.isFailure
+        }
         val request by pendingShortcut.collectAsStateWithLifecycle()
-        LaunchedEffect(request) {
-            val r = request ?: return@LaunchedEffect
+        LaunchedEffect(request, answered) {
+            val r = request?.takeIf { answered } ?: return@LaunchedEffect
             when (r.shortcut) {
                 AppShortcut.CHECK_IN -> navController.navigateToCheckIn()
                 AppShortcut.TODAY -> navController.navigate(TodayDestination) { launchSingleTop = true }

@@ -216,8 +216,8 @@
     <string name="phone_backup_too_large">They have no photos, because the journal is over 2 GB.</string>
     <string name="phone_backup_stopped">Lattice hasn't made a new copy for Android in over 3 days. Check that your phone has free space.</string>
     <plurals name="phone_backup_left_out">
-        <item quantity="one">%1$d photo can't be read. The last copy that has it is kept for a week, then replaced.</item>
-        <item quantity="other">%1$d photos can't be read. The last copy that has them is kept for a week, then replaced.</item>
+        <item quantity="one">%1$d photo can't be read. If an earlier copy has it, that is kept for a week.</item>
+        <item quantity="other">%1$d photos can't be read. If an earlier copy has them, that is kept for a week.</item>
     </plurals>
     <string name="arrived_title">Your journal is here</string>
     <string name="arrived_text_day">There's an encrypted backup from %1$s on this phone. Open it with your password or your recovery code.</string>
@@ -229,7 +229,7 @@
     <string name="arrived_empty_text">The backup stays on this phone until Lattice makes its first new encrypted one, so you can still change your mind in Settings, under Backup &amp; restore.</string>
     <string name="arrived_empty_confirm">Start empty</string>
     <string name="arrived_empty_failed">That couldn't be saved. Try again.</string>
-    <string name="arrived_encryption">Your new backups will be encrypted too.</string>
+    <string name="arrived_encryption">If you open it, your new backups will be encrypted too.</string>
     <string name="data_arrived_day">There's an encrypted backup from %1$s on this phone.</string>
     <string name="data_arrived">There's an encrypted backup on this phone.</string>
     <string name="data_arrived_open">Restore that backup</string>
