@@ -6,15 +6,15 @@
 [![CodeQL](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/codeql)
 [![AI security scan](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/ai-scan/badge.svg?branch=main)](https://github.com/Masked-Kunsiquat/lattice/actions/workflows/github-code-scanning/ai-scan)
 
-A local-first Android journal: mood check-ins, free-text entries, people and trackers. No account, no cloud, no network permission. Everything stays on the phone, encrypted.
+A local-first Android journal: moods, words, people and trackers. No account, no cloud, no network permission. Everything stays on the phone, encrypted.
 
 **[Read the user guide](https://masked-kunsiquat.github.io/lattice/)**: installing, getting started, backups, privacy and troubleshooting.
 
 ## Features
 
-- **Journal**: a timeline of check-ins and free-text entries. `@person`, `~place` and `+context` in the text are picked up on save.
-- **Check-ins**: a mood face plus a board of trackers (toggles, counts and values such as hours of sleep), with "Today so far".
-- **Search**: entry text, people, mood range, places, contexts, kind, dates and tracker conditions.
+- **Journal**: a timeline of entries, each with any of a mood, energy, trackers, people, text and photos. `@person`, `~place` and `+context` in the text are picked up on save.
+- **Checking in**: tap a face and save. Below it is a board of trackers (toggles, counts and values such as hours of sleep), with "Today so far".
+- **Search**: entry text, people, mood range, places, contexts, dates and tracker conditions.
 - **People**: who you were with and who you mentioned, plus a photo, dates, gift ideas, notes, likes, dislikes and labels, and a daily Today digest.
 - **Insights**: what tends to go with better or worse days, worked out on the phone.
 - **Photos**: stripped of metadata and stored encrypted.

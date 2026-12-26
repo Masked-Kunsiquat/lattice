@@ -8,8 +8,6 @@
     <string name="chip_someone">Someone</string>
     <string name="chip_with">with %1$s</string>
     <string name="chip_mentioned">mentioned %1$s</string>
-    <string name="kind_check_ins">Check-ins</string>
-    <string name="kind_entries">Entries</string>
     <string name="dates_last_7">Last 7 days</string>
     <string name="dates_last_30">Last 30 days</string>
     <string name="dates_this_year">This year</string>
@@ -20,7 +18,6 @@
     <string name="filter_person">Person</string>
     <string name="filter_mood">Mood</string>
     <string name="filter_place">Place</string>
-    <string name="filter_kind">Kind</string>
     <string name="filter_dates">Dates</string>
     <string name="more_filters">More filters</string>
     <string name="places_none">No places yet. Add ~place to an entry.</string>
@@ -64,7 +61,6 @@
     <string name="section_places">Places</string>
     <string name="section_contexts">Contexts</string>
     <string name="contexts_none">No contexts yet. Add +context to an entry.</string>
-    <string name="kind_any">Any</string>
     <string name="dates_any">Any time</string>
     <string name="dates_custom">Custom…</string>
     <!-- Photos -->
@@ -83,7 +79,7 @@
     <string name="composer_send">Save entry</string>
     <string name="composer_open">Open in the full editor</string>
     <string name="timeline_how_are_you">How are you?</string>
-    <string name="timeline_empty">Nothing here yet. Tap a face to check in, or write an entry.</string>
+    <string name="timeline_empty">Nothing here yet. Tap a face to check in, or write something.</string>
     <string name="timeline_search">Search</string>
     <string name="timeline_today">Today</string>
     <string name="timeline_yesterday">Yesterday</string>

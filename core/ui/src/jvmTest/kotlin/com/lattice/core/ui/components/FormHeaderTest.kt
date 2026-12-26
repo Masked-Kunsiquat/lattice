@@ -9,7 +9,7 @@ import com.lattice.core.ui.theme.LatticeTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The Close-and-trailing row the check-in and the editor share (#165). */
+/** The Close-and-trailing row of a form (#165). */
 @OptIn(ExperimentalTestApi::class)
 class FormHeaderTest {
     @Test fun closeCallsOnCloseAndTrailingShows() = runComposeUiTest {

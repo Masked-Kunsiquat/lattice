@@ -256,7 +256,7 @@ fun NavGraphBuilder.entryScreen(
 ) {
     composable<EntryDestination> { entry ->
         val route = entry.toRoute<EntryDestination>()
-        // Set by the editor after an edit is saved: run Find details once, then clear it.
+        // Set by the form after an edit is saved: run Find details once, then clear it.
         val suggestAgain by entry.savedStateHandle.getStateFlow(SUGGEST_KEY, false).collectAsStateWithLifecycle()
         EntryScreen(
             id = route.id,

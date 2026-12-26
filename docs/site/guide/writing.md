@@ -17,6 +17,8 @@ Tap a face on the Journal tab to check in. The page shows everything:
 
 Use the box at the bottom of the Journal tab for something short. For more room, tap the two arrows beside it: your text comes first, then the mood and photos. **Trackers and people** opens the rest.
 
+![An entry started with words, with a mood under it](../images/writing.png){ .phone }
+
 Type `@` and pick a person from the list. "Shows as" previews how your text will look in the timeline, with names instead of `@handles`.
 
 !!! tip "With, or just mentioned?"

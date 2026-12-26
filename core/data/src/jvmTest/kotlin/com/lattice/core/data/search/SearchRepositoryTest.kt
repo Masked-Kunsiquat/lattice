@@ -1,11 +1,8 @@
 package com.lattice.core.data.search
 
-import androidx.room.execSQL
 import androidx.room.useReaderConnection
-import androidx.room.useWriterConnection
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.ContextKind
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.model.WithPerson
@@ -236,24 +233,20 @@ class SearchRepositoryTest {
         assertEquals(listOf(work), ids(SearchFilter(contexts = setOf("rain", "tired"))))
     }
 
-    @Test fun kindAndDatesNarrow() = runBlocking {
+    @Test fun datesNarrow() = runBlocking {
         val first = entry("first", "2026-12-01T10:00:00Z")
         val second = entry("second", "2026-12-02T10:00:00Z")
         val third = entry("third", "2026-12-03T10:00:00Z")
         val checkIn = checkIn("2026-12-02T09:00:00Z")
-        // As v0.4.0 stored it: nothing writes this kind any more (#180).
-        f.db.useWriterConnection { it.execSQL("UPDATE entries SET kind = 'checkin' WHERE id = $checkIn") }
         val dates = DateRange(LocalDate(2026, 12, 2), LocalDate(2026, 12, 3))
         assertEquals(listOf(third, second, checkIn), ids(SearchFilter(dates = dates)))
-        assertEquals(listOf(third, second), ids(SearchFilter(dates = dates, kind = EntryKind.ENTRY)))
-        assertEquals(listOf(checkIn), ids(SearchFilter(kind = EntryKind.CHECKIN)))
         assertTrue(first !in ids(SearchFilter(dates = dates)))
     }
 
     @Test fun countMatchesSearch() = runBlocking {
         repeat(120) { i -> entry("walk number $i", "2026-11-%02dT%02d:00:00Z".format(1 + i / 24, i % 24)) }
         repeat(10) { i -> entry("swim $i", "2026-10-01T00:00:00Z") }
-        val filter = SearchFilter(text = "walk", kind = EntryKind.ENTRY)
+        val filter = SearchFilter(text = "walk")
         assertEquals(120, ok(search.count(filter)))
         val pages = listOf(0, 50, 100).map { ok(search.search(filter, limit = 50, offset = it)) }
         assertEquals(listOf(50, 50, 20), pages.map { it.size })

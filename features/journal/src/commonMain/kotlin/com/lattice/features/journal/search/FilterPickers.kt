@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
@@ -22,12 +21,9 @@ import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.filter_dates
-import com.lattice.features.journal.resources.filter_kind
 import com.lattice.features.journal.resources.filter_mood
 import com.lattice.features.journal.resources.filter_person
 import com.lattice.features.journal.resources.filter_place
-import com.lattice.features.journal.resources.kind_check_ins
-import com.lattice.features.journal.resources.kind_entries
 import com.lattice.features.journal.resources.people_none_to_add
 import com.lattice.features.journal.resources.places_none
 import kotlinx.datetime.LocalDate
@@ -55,11 +51,6 @@ internal fun FilterPicker(
 
         Picker.PLACE -> stringResource(Res.string.filter_place) to
             state.places.filter { it !in f.places }.map { p -> "~$p" to { pick(f.copy(places = f.places + p)) } }
-
-        Picker.KIND -> stringResource(Res.string.filter_kind) to listOf(
-            stringResource(Res.string.kind_entries) to { pick(f.copy(kind = EntryKind.ENTRY)) },
-            stringResource(Res.string.kind_check_ins) to { pick(f.copy(kind = EntryKind.CHECKIN)) },
-        )
 
         Picker.DATES -> stringResource(Res.string.filter_dates) to datePresets(today).map { (label, range) -> label to { pick(f.copy(dates = range)) } }
     }

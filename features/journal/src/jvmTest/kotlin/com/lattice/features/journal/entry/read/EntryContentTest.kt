@@ -23,7 +23,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.DetailCategory
 import com.lattice.core.data.model.PersonRef
@@ -54,7 +53,6 @@ class EntryContentTest {
         loaded = true,
         entry = TimelineItem(
             id = 42,
-            kind = EntryKind.ENTRY,
             occurredAt = Instant.parse("2026-12-04T09:05:00Z"),
             localDate = LocalDate(2026, 12, 4),
             mood = Mood(0.8, null),

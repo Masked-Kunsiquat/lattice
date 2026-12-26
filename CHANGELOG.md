@@ -8,6 +8,19 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 
 ## [Unreleased]
 
+### Added
+- **Encrypted backups:** choose a password and keep the recovery code. From then on the daily backup is locked, and either one opens it. Backups you made before stay readable by anyone who has the file; Lattice offers to delete the ones in your backup folder. It's optional, and a plain export stays available behind a warning.
+- **Share a backup** straight to a cloud app or anywhere else, once it's encrypted.
+- **Moving to a new phone:** with encryption on, Android's own backup and phone-to-phone transfer can bring an encrypted copy along, and Lattice asks for the password or recovery code on the new phone. A large journal can arrive without its photos, so keep a backup of your own too (see the guide).
+- **Trackers and people on anything you write**, not only on a check-in.
+- **Names in a check-in's text:** type `@` for suggestions, see how the text will show, and add someone new after saving.
+
+### Changed
+- **One page for everything you log.** Start with a face and everything shows; start with words and they come first. Every part is optional, a mood too: tap the chosen face again to clear it.
+- **Five faces everywhere.** The mood grid in the editor is gone, and energy sits under the faces. Older entries keep their exact mood unless you pick another face.
+- **"Check in with…"** on Today opens the whole page with that person already chosen.
+- Search no longer asks for check-ins or entries, since everything is an entry now.
+
 ### Fixed
 - **Choosing a new backup folder** while a backup to the old one is still failing no longer switches automatic backup off.
 

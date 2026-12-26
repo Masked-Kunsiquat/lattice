@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
@@ -146,13 +145,13 @@ class EntryFormEditTest : EntryFormTest() {
     @Test fun anOldCheckInCanLoseItsMood() {
         val id = saved(EntryDraft("words", Mood(0.5, null)))
         await { db.useWriterConnection { it.execSQL("UPDATE entries SET kind = 'checkin'") } }
-        assertEquals(EntryKind.CHECKIN, item(id).kind)
+        assertEquals("checkin", kindOf(id))
         val vm = edit(id)
         vm.ready()
         vm.selectFace(Face.GOOD)
         assertTrue(vm.saveAndWait().saved)
         assertNull(item(id).mood)
-        assertEquals(EntryKind.ENTRY, item(id).kind)
+        assertEquals("entry", kindOf(id))
     }
 
     @Test fun emptyingAnEntryCannotBeSaved() {

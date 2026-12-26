@@ -1,6 +1,5 @@
 package com.lattice.core.data.search
 
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
@@ -23,17 +22,16 @@ data class SearchFilter(
     val places: Set<String> = emptySet(),
     /** All of them. Lowercase. */
     val contexts: Set<String> = emptySet(),
-    val kind: EntryKind? = null,
     val dates: DateRange? = null,
 ) {
     val isEmpty: Boolean
         get() = matchExpression(text) == null && people.isEmpty() && mood == null && trackers.isEmpty() &&
-            places.isEmpty() && contexts.isEmpty() && kind == null && dates == null
+            places.isEmpty() && contexts.isEmpty() && dates == null
 }
 
 @Serializable
 data class PersonFilter(val personId: Long, val how: How) {
-    /** WITH: a "with" tap in a check-in. MENTIONED: an `@handle` in the text. */
+    /** WITH: a "with" tap in the entry form. MENTIONED: an `@handle` in the text. */
     enum class How { WITH, MENTIONED, EITHER }
 }
 

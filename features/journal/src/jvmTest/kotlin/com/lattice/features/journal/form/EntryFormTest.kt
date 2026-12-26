@@ -1,6 +1,7 @@
 package com.lattice.features.journal.form
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.room.useReaderConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
@@ -112,6 +113,16 @@ abstract class EntryFormTest {
     protected fun trackerId(tag: String): Long = await { trackers.all().first().single { it.tag == tag }.id }
 
     protected fun entries() = await { journal.timeline().first() }
+
+    /** What the row's leftover `kind` says (#180). */
+    protected fun kindOf(id: Long): String = await {
+        db.useReaderConnection { c ->
+            c.usePrepared("SELECT kind FROM entries WHERE id = $id") { s ->
+                s.step()
+                s.getText(0)
+            }
+        }
+    }
 
     protected fun item(id: Long) = await { journal.item(id).first()!! }
 

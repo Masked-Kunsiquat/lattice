@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
@@ -56,14 +55,10 @@ import com.lattice.features.journal.resources.contexts_none
 import com.lattice.features.journal.resources.dates_any
 import com.lattice.features.journal.resources.dates_custom
 import com.lattice.features.journal.resources.filter_dates
-import com.lattice.features.journal.resources.filter_kind
 import com.lattice.features.journal.resources.filter_mood
 import com.lattice.features.journal.resources.how_either
 import com.lattice.features.journal.resources.how_mentioned
 import com.lattice.features.journal.resources.how_with
-import com.lattice.features.journal.resources.kind_any
-import com.lattice.features.journal.resources.kind_check_ins
-import com.lattice.features.journal.resources.kind_entries
 import com.lattice.features.journal.resources.mood_any
 import com.lattice.features.journal.resources.mood_from
 import com.lattice.features.journal.resources.mood_from_label
@@ -235,17 +230,6 @@ internal fun MoreFiltersContent(
             if (contexts.isEmpty()) EmptyState(stringResource(Res.string.contexts_none))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 contexts.forEach { c -> FilterChip(selected = c in f.contexts, onClick = { onEdit { it.toggleContext(c) } }, label = { Text("+$c") }) }
-            }
-
-            Section(stringResource(Res.string.filter_kind))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item)) {
-                listOf(
-                    null to stringResource(Res.string.kind_any),
-                    EntryKind.ENTRY to stringResource(Res.string.kind_entries),
-                    EntryKind.CHECKIN to stringResource(Res.string.kind_check_ins),
-                ).forEach { (kind, label) ->
-                    FilterChip(selected = f.kind == kind, onClick = { onEdit { it.copy(kind = kind) } }, label = { Text(label) })
-                }
             }
 
             Section(stringResource(Res.string.filter_dates))

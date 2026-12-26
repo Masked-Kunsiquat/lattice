@@ -16,7 +16,7 @@ The arrows beside the search box sort the list: recently seen, longest ago, A–
 - **Photo:** tap the initials to choose one, then drag and pinch until the face fits the circle. Later, a tap shows it large, and pressing and holding lets you replace or remove it.
 - **Labels:** Family, Friend, Work, or your own. The People list can filter by label.
 - **Links:** how people know each other, such as "Elsie Calder's sister".
-- **Last with, Days with, Mood those days:** from check-ins where you tapped them. [How to read the mood tile](insights.md#days-with-someone).
+- **Last with, Days with, Mood those days:** from entries where you tapped them under "Who were you with?" [How to read the mood tile](insights.md#days-with-someone).
 - **About:** birthdays and other dates, notes, likes and dislikes.
 - **Gift ideas:** an idea becomes "bought", then "given". Past gifts stay on the page, so you can see what you've already given.
 - **With and Mentioned:** the entries behind it all.
@@ -33,7 +33,7 @@ Choose **Stay in touch…** in the ⋮ menu and a number of weeks, from 1 to 52.
 
 ## Today
 
-**Today**, on the People tab, lists the dates and people that are due. Snooze one until tomorrow or for a week. "Check in with…" opens a check-in with that person already chosen.
+**Today**, on the People tab, lists the dates and people that are due. Snooze one until tomorrow or for a week. "Check in with…" opens a new entry with that person already chosen.
 
 ## Archive or delete
 

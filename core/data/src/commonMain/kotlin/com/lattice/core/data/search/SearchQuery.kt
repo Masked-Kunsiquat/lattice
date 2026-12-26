@@ -3,7 +3,6 @@ package com.lattice.core.data.search
 import androidx.room.RoomRawQuery
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.Converters
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.TrackerKind
 
 /** How the database stores [TrackerKind.VALUE], bound into the tracker conditions. */
@@ -135,10 +134,6 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
         args += context.lowercase()
     }
 
-    filter.kind?.let {
-        conditions += "e.kind = ?"
-        args += it.stored()
-    }
     filter.dates?.let { d ->
         conditions += "e.local_date BETWEEN ? AND ?"
         args += minOf(d.from, d.to).toString()
@@ -150,7 +145,6 @@ private fun parts(filter: SearchFilter, named: List<List<Long>>): Parts {
 }
 
 /** As `Converters` stores enums: the lowercase name. */
-private fun EntryKind.stored(): String = name.lowercase()
 private fun ContextKind.stored(): String = name.lowercase()
 
 private fun raw(sql: String, args: List<Any>): RoomRawQuery = RoomRawQuery(sql) { s ->

@@ -19,7 +19,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.PlatformContext
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.GiftStatus
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
@@ -75,7 +74,7 @@ internal fun gift(id: Long, text: String, status: GiftStatus, occasion: String? 
 
 /** A check-in with the person on [date]: the With them history the tiles count. */
 internal fun withEntry(id: Long, date: LocalDate, text: String = "") =
-    TimelineItem(id, EntryKind.CHECKIN, T0, date, null, text, emptyList(), emptyList(), emptyList())
+    TimelineItem(id, T0, date, null, text, emptyList(), emptyList(), emptyList())
 
 /** [n] entries, newest first, ids 1..n, each reading "<prefix> <id>". */
 internal fun entries(n: Int, prefix: String = "Entry") =

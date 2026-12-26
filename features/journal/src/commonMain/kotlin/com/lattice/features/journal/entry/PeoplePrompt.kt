@@ -6,7 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** The prompt state shared by the entry editor and timeline composer. */
+/** The prompt state shared by the entry form and the timeline composer. */
 data class PeoplePrompt(
     /** Unknown lowercase handles that still need an answer. */
     val pending: Set<String> = emptySet(),

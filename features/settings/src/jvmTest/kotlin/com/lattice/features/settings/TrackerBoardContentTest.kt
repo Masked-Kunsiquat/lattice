@@ -114,12 +114,12 @@ class TrackerBoardContentTest {
 
     @Test fun theCardsHoldTheirTrackers() = runComposeUiTest {
         board(state(board = 2, off = 1, archived = 1))
-        onNodeWithText("On the check-in").assertExists()
+        onNodeWithText("On the entry page").assertExists()
         onNodeWithText("Drag to reorder. The first 7 show at once; the rest under \"N more\".").assertExists()
-        onNodeWithContentDescription("Take Coffee off the check-in").assertExists()
-        onNodeWithContentDescription("Take Walk off the check-in").assertExists()
-        onNodeWithText("Not on the check-in").assertExists()
-        onNodeWithContentDescription("Put Sleep on the check-in").assertExists()
+        onNodeWithContentDescription("Take Coffee off the entry page").assertExists()
+        onNodeWithContentDescription("Take Walk off the entry page").assertExists()
+        onNodeWithText("Not on the entry page").assertExists()
+        onNodeWithContentDescription("Put Sleep on the entry page").assertExists()
         onNodeWithTag("tracker-handle-3", useUnmergedTree = true).assertDoesNotExist()
         // Archived: folded away until opened.
         onNodeWithText("Water").assertDoesNotExist()
@@ -130,9 +130,9 @@ class TrackerBoardContentTest {
 
     @Test fun theOffCardHidesWhenEmptyAndTheBoardSaysSo() = runComposeUiTest {
         board(state(board = 0))
-        onNodeWithText("Not on the check-in").assertDoesNotExist()
+        onNodeWithText("Not on the entry page").assertDoesNotExist()
         // Nothing below to put on from (feature review on #183).
-        onNodeWithText("Nothing yet: add a tracker to put it on the check-in.").assertExists()
+        onNodeWithText("Nothing yet: add a tracker to put it on the entry page.").assertExists()
     }
 
     @Test fun anEmptyBoardWithTrackersBelowPointsThere() = runComposeUiTest {
@@ -286,8 +286,8 @@ class TrackerBoardContentTest {
     @Test fun takeOffAndPutOn() = runComposeUiTest {
         val actions = RecordingBoardActions()
         board(state(board = 2, off = 1), actions)
-        onNodeWithContentDescription("Take Walk off the check-in").performClick()
-        onNodeWithContentDescription("Put Sleep on the check-in").performClick()
+        onNodeWithContentDescription("Take Walk off the entry page").performClick()
+        onNodeWithContentDescription("Put Sleep on the entry page").performClick()
         assertEquals(listOf("onBoard 2 false", "onBoard 3 true"), actions.calls)
     }
 
@@ -369,7 +369,7 @@ class TrackerBoardContentTest {
         assertEquals("archive 2 false", actions.calls.last())
         s = s.copy(offBoard = listOf(piano), archived = emptyList())
         waitForIdle()
-        onNodeWithContentDescription("Put Walk on the check-in").assertExists()
+        onNodeWithContentDescription("Put Walk on the entry page").assertExists()
         onNodeWithTag("tracker-handle-2", useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -400,7 +400,7 @@ class TrackerBoardContentTest {
             }
         }
         val rowBounds = row(1).getBoundsInRoot()
-        val minus = onNodeWithContentDescription("Take A tracker with a rather long name indeed off the check-in", useUnmergedTree = true).getBoundsInRoot()
+        val minus = onNodeWithContentDescription("Take A tracker with a rather long name indeed off the entry page", useUnmergedTree = true).getBoundsInRoot()
         val handle = onAllNodesWithTag("tracker-handle-1", useUnmergedTree = true)[0].getBoundsInRoot()
         for (b in listOf(minus, handle)) {
             assertTrue(b.right - b.left > 0.dp, "$b")

@@ -2,7 +2,6 @@ package com.lattice.features.journal.form
 
 import androidx.lifecycle.SavedStateHandle
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
@@ -67,7 +66,7 @@ class EntryFormViewModelTest : EntryFormTest() {
         assertEquals(Mood(0.5, null), item.mood)
         assertTrue(item.trackers.isEmpty() && item.withPeople.isEmpty() && item.photos.isEmpty())
         assertEquals("", item.text)
-        assertEquals(EntryKind.ENTRY, item.kind)
+        assertEquals("entry", kindOf(item.id))
     }
 
     /** A second tap on the chosen face takes the mood back, and its energy with it. */

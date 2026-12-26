@@ -40,7 +40,7 @@ import com.lattice.features.insights.resources.insights_calendar_described_empty
 import com.lattice.features.insights.resources.insights_face_count
 import com.lattice.features.insights.resources.insights_month_initials
 import com.lattice.features.insights.resources.insights_next_year
-import com.lattice.features.insights.resources.insights_no_checkin
+import com.lattice.features.insights.resources.insights_no_mood
 import com.lattice.features.insights.resources.insights_previous_year
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -115,7 +115,7 @@ internal fun MoodCalendar(year: Int, years: IntRange, calendar: Map<LocalDate, F
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item + Spacing.tight), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
             for (face in Face.entries) LegendItem(colors.of(face), face.label())
-            LegendItem(colors.none, stringResource(Res.string.insights_no_checkin))
+            LegendItem(colors.none, stringResource(Res.string.insights_no_mood))
         }
     }
 }

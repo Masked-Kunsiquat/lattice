@@ -18,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.search.Highlighted
@@ -36,8 +35,14 @@ class SearchContentTest {
     private val sam = PersonSummary(1, "Sam Ito", "sam", null)
     private val mira = PersonSummary(2, "Mira Calder", "mira", null)
     private val item = TimelineItem(
-        id = 7, kind = EntryKind.ENTRY, occurredAt = Instant.parse("2026-12-03T09:30:00Z"), localDate = LocalDate(2026, 12, 3),
-        mood = null, text = "Walked the dog", trackers = emptyList(), withPeople = emptyList(), mentioned = emptyList(),
+        id = 7,
+        occurredAt = Instant.parse("2026-12-03T09:30:00Z"),
+        localDate = LocalDate(2026, 12, 3),
+        mood = null,
+        text = "Walked the dog",
+        trackers = emptyList(),
+        withPeople = emptyList(),
+        mentioned = emptyList(),
     )
 
     private var filters = mutableListOf<SearchFilter>()
@@ -148,7 +153,7 @@ class SearchContentTest {
     @Test fun plusFilterOpensTheMenu() = runComposeUiTest {
         show(SearchUiState())
         onNodeWithText("Filter").performClick()
-        listOf("Person", "Mood", "Place", "Kind", "Dates").forEach { onNodeWithText(it).assertExists() }
+        listOf("Person", "Mood", "Place", "Dates").forEach { onNodeWithText(it).assertExists() }
     }
 
     @Test fun moreFiltersOpensScreenB() = runComposeUiTest {

@@ -16,7 +16,7 @@ import com.lattice.core.data.tokens.TokenSpan
 /** The token ranges in [text], using exactly the parser's rules. */
 fun tokenSpans(text: String): List<TokenSpan> = TokenParser.scan(text)
 
-/** The style of each token in [text], by its range: the editor and the read view share them. */
+/** The style of each token in [text], by its range: the entry form and the read view share them. */
 internal fun tokenStyles(text: String, colors: (TokenKind) -> Color): List<AnnotatedString.Range<SpanStyle>> =
     tokenSpans(text).map {
         AnnotatedString.Range(SpanStyle(color = colors(it.kind), fontWeight = FontWeight.Medium), it.start, it.endExclusive)
@@ -29,7 +29,7 @@ internal fun highlightTokens(text: String, colors: (TokenKind) -> Color): Annota
         tokenStyles(text, colors).forEach { addStyle(it.item, it.start, it.end) }
     }
 
-/** The theme colour for each token kind, shared by the editor and the read view. */
+/** The theme color for each token kind, shared by the entry form and the read view. */
 @Composable
 internal fun rememberTokenColors(): (TokenKind) -> Color {
     val scheme = MaterialTheme.colorScheme
@@ -45,7 +45,7 @@ internal fun rememberTokenColors(): (TokenKind) -> Color {
     }
 }
 
-/** Colours the editor's tokens as they are shown; the text, and so the cursor, is unchanged. */
+/** Colors the entry form's tokens as they are shown; the text, and so the cursor, is unchanged. */
 @Composable
 internal fun rememberTokenHighlighting(): OutputTransformation {
     val colors = rememberTokenColors()

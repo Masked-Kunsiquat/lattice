@@ -1,7 +1,6 @@
 package com.lattice.core.data.model
 
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.entities.PersonEntity
 import com.lattice.core.data.db.entities.PersonHandleEntity
@@ -47,7 +46,6 @@ data class PersonRef(val id: Long, val displayName: String)
 /** One entry as the timeline shows it. [localDate] is the date stored at write time. */
 data class TimelineItem(
     val id: Long,
-    val kind: EntryKind,
     val occurredAt: Instant,
     val localDate: LocalDate,
     val mood: Mood?,

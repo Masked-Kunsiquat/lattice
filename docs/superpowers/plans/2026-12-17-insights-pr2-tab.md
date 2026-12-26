@@ -127,7 +127,7 @@
   - `insights_estimate_mood` "about %1$s of a face (likely %2$s to %3$s)", `insights_estimate_energy` "about %1$s of a step (likely %2$s to %3$s)"
   - plurals `insights_row_days` "%1$d day with · %2$d without" / "%1$d days with · %2$d without" (keyed by days with)
   - `insights_footnote` (Global Constraints)
-  - `insights_calendar` "Mood by day", `insights_previous_year` "Previous year", `insights_next_year` "Next year", `insights_no_checkin` "No check-in"
+  - `insights_calendar` "Mood by day", `insights_previous_year` "Previous year", `insights_next_year` "Next year", `insights_no_mood` "No check-in"
   - `insights_trend_week` "Average mood, by week", `insights_trend_month` "Average mood, by month", `insights_trend_described` "%1$s, with the spread of days as a band"
   - `insights_empty` "Check in for a few weeks and Insights will start to fill in."
   - `insights_failed` "Couldn't load insights.", `insights_try_again` "Try again"

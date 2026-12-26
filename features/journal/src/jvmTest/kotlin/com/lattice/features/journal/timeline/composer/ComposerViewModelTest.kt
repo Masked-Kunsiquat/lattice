@@ -3,7 +3,6 @@ package com.lattice.features.journal.timeline.composer
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
@@ -98,7 +97,6 @@ class ComposerViewModelTest {
         c.send(c.state.value.text)
         c.until { it.newestSaved != null }
         val e = entries().single()
-        assertEquals(EntryKind.ENTRY, e.kind)
         assertEquals("Tea with @sam", e.text)
         assertEquals(Face.GOOD.valence, e.mood?.valence)
         assertEquals(now, e.occurredAt)

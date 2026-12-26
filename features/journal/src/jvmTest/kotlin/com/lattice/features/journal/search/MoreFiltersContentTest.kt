@@ -19,10 +19,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
@@ -32,6 +32,8 @@ import com.lattice.features.journal.composed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
+
+private val ANY_DAY = DateRange(LocalDate(2020, 1, 1), LocalDate(2030, 12, 31))
 
 @OptIn(ExperimentalTestApi::class)
 class MoreFiltersContentTest {
@@ -63,10 +65,10 @@ class MoreFiltersContentTest {
 
     @Test fun buttonCopy() {
         assertEquals("Done", composed { showLabel(SearchFilter(), null) })
-        assertEquals("Show entries", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), null) })
-        assertEquals("No entries match", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), 0) })
-        assertEquals("Show 1 entry", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), 1) })
-        assertEquals("Show 12 entries", composed { showLabel(SearchFilter(kind = EntryKind.ENTRY), 12) })
+        assertEquals("Show entries", composed { showLabel(SearchFilter(dates = ANY_DAY), null) })
+        assertEquals("No entries match", composed { showLabel(SearchFilter(dates = ANY_DAY), 0) })
+        assertEquals("Show 1 entry", composed { showLabel(SearchFilter(dates = ANY_DAY), 1) })
+        assertEquals("Show 12 entries", composed { showLabel(SearchFilter(dates = ANY_DAY), 12) })
     }
 
     @Test fun customRanges() {
@@ -74,20 +76,20 @@ class MoreFiltersContentTest {
         val dec5 = dec1 + 4 * 86_400_000L
         val one = LocalDate(2025, 12, 1)
         val five = LocalDate(2025, 12, 5)
-        assertEquals(com.lattice.core.data.search.DateRange(one, five), customRange(dec1, dec5))
-        assertEquals(com.lattice.core.data.search.DateRange(one, five), customRange(dec5, dec1))
-        assertEquals(com.lattice.core.data.search.DateRange(one, one), customRange(dec1, null))
-        assertEquals(com.lattice.core.data.search.DateRange(five, five), customRange(null, dec5))
+        assertEquals(DateRange(one, five), customRange(dec1, dec5))
+        assertEquals(DateRange(one, five), customRange(dec5, dec1))
+        assertEquals(DateRange(one, one), customRange(dec1, null))
+        assertEquals(DateRange(five, five), customRange(null, dec5))
         assertEquals(null, customRange(null, null))
     }
 
     @Test fun noMatchesDisablesTheButton() = runComposeUiTest {
-        show(MoreFiltersUiState(draft = SearchFilter(kind = EntryKind.ENTRY), count = 0))
+        show(MoreFiltersUiState(draft = SearchFilter(dates = ANY_DAY), count = 0))
         onNodeWithText("No entries match").assertIsNotEnabled()
     }
 
     @Test fun showHandsTheDraftBack() = runComposeUiTest {
-        val f = SearchFilter(text = "walk", kind = EntryKind.ENTRY)
+        val f = SearchFilter(text = "walk", dates = ANY_DAY)
         show(MoreFiltersUiState(draft = f, count = 3))
         onNodeWithText("Show 3 entries").assertIsEnabled().performClick()
         assertEquals(listOf(f), shown)
@@ -112,7 +114,7 @@ class MoreFiltersContentTest {
     }
 
     @Test fun clearCallsClear() = runComposeUiTest {
-        show(MoreFiltersUiState(draft = SearchFilter(kind = EntryKind.ENTRY)))
+        show(MoreFiltersUiState(draft = SearchFilter(dates = ANY_DAY)))
         onNodeWithText("Clear").performClick()
         assertEquals(1, cleared)
     }
@@ -160,7 +162,7 @@ class MoreFiltersContentTest {
     }
 
     @Test fun aFailedCountSaysSoAndStillShows() = runComposeUiTest {
-        val f = SearchFilter(kind = EntryKind.ENTRY)
+        val f = SearchFilter(dates = ANY_DAY)
         show(MoreFiltersUiState(draft = f, countFailed = true))
         onNodeWithText("Couldn't count. Show entries").assertIsEnabled().performClick()
         assertEquals(listOf(f), shown)

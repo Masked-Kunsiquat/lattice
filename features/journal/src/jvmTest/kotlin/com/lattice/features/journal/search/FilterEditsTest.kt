@@ -1,9 +1,9 @@
 package com.lattice.features.journal.search
 
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.mood.Face
+import com.lattice.core.data.search.DateRange
 import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
@@ -14,6 +14,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.datetime.LocalDate
+
+private val ANY_DAY = DateRange(LocalDate(2020, 1, 1), LocalDate(2030, 12, 31))
+private val MOODY = MoodRange(Face.AWFUL, Face.GREAT)
 
 class FilterEditsTest {
     private val sleep =
@@ -59,7 +62,7 @@ class FilterEditsTest {
     }
 
     @Test fun clearingKeepsTheText() {
-        val f = SearchFilter(text = "walk", kind = EntryKind.CHECKIN, places = setOf("park")).togglePerson(1)
+        val f = SearchFilter(text = "walk", mood = MOODY, places = setOf("park")).togglePerson(1)
         assertEquals(SearchFilter(text = "walk"), f.clearedKeepingText())
     }
 
@@ -91,18 +94,17 @@ class FilterEditsTest {
         assertEquals("A tracker at least 2", composed { trackerChipLabel(TrackerCondition(9, TrackerTest.AtLeast(2.0)), null) })
     }
 
-    @Test fun chipLabelsForPeopleKindAndDates() {
+    @Test fun chipLabelsForPeopleAndDates() {
         val f = SearchFilter(
             people = listOf(PersonFilter(1, PersonFilter.How.WITH), PersonFilter(2, PersonFilter.How.MENTIONED), PersonFilter(3, PersonFilter.How.EITHER)),
-            kind = EntryKind.CHECKIN,
-            dates = com.lattice.core.data.search.DateRange(LocalDate(2026, 12, 4), today),
+            dates = DateRange(LocalDate(2026, 12, 4), today),
         )
         val labels = composed { chipsFor(f, emptyList(), emptyList(), today).map { it.label } }
-        assertEquals(listOf("with Someone", "mentioned Someone", "Someone", "Check-ins", "Last 7 days"), labels)
+        assertEquals(listOf("with Someone", "mentioned Someone", "Someone", "Last 7 days"), labels)
     }
 
     @Test fun trackerChipsComeAfterMood() {
-        val f = SearchFilter(mood = MoodRange(Face.BAD, Face.GOOD), trackers = listOf(TrackerCondition(2, TrackerTest.Had)), kind = EntryKind.ENTRY)
+        val f = SearchFilter(mood = MoodRange(Face.BAD, Face.GOOD), trackers = listOf(TrackerCondition(2, TrackerTest.Had)), dates = ANY_DAY)
         val chips = composed { chipsFor(f, emptyList(), listOf(sleep, coffee), today) }
         assertEquals(3, chips.size)
         assertEquals("☕ Coffee", chips[1].label)
