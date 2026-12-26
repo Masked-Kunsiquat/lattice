@@ -90,12 +90,18 @@ class CompareDaysTest {
 
     @Test fun whatCarriesOverIsReadFromTheDays() {
         for (r in listOf(0.0, 0.3, 0.7)) {
-            val residuals = moods(3000, r).map { it.value }.toDoubleArray()
+            val residuals = moods(3000, r)
             assertEquals(r, carryOver(residuals), 0.07)
-            for (i in residuals.indices) if (i % 2 == 1) residuals[i] = Double.NaN
             // Only days two apart are left, which share r squared.
-            assertEquals(r * r, carryOver(residuals).let { it * it }, 0.07)
+            assertEquals(r * r, carryOver(residuals.filterIndexed { i, _ -> i % 2 == 0 }).let { it * it }, 0.07)
         }
+    }
+
+    /** A backup may hold any date: one thousands of years off must cost no more than any other day. */
+    @Test fun aDateFarAwayIsOnlyOneMoreDay() {
+        val days = moods(60, r = 0.3)
+        val far = days.take(29) + DayValue(LocalDate(999_999, 1, 1), 0.2)
+        assertTrue(compareDays(far, days.drop(30) + DayValue(LocalDate(-999_999, 1, 1), 0.1))!!.p in 0.0..1.0)
     }
 
     @Test fun nothingToCompareIsNull() {

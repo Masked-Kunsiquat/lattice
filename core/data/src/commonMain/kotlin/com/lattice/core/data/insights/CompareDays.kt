@@ -23,40 +23,42 @@ fun compareDays(with: List<DayValue>, without: List<DayValue>): Welch? {
     val a = Sample(with.map { it.value })
     val b = Sample(without.map { it.value })
     if (a.size < 2 || b.size < 2) return null
-    val first = minOf(with.minOf { it.date }, without.minOf { it.date }).toEpochDays()
-    val length = (maxOf(with.maxOf { it.date }, without.maxOf { it.date }).toEpochDays() - first + 1).toInt()
-    // By day from the first; NaN where the journal has none.
-    val residuals = DoubleArray(length) { Double.NaN }
-    val weights = DoubleArray(length)
-    for ((side, days, sign) in listOf(Triple(a, with, 1), Triple(b, without, -1))) {
-        for (day in days) {
-            val i = (day.date.toEpochDays() - first).toInt()
-            residuals[i] = day.value - side.mean
-            weights[i] = sign * sqrt(side.variance) / side.size
+    val residuals = (with.map { it.copy(value = it.value - a.mean) } + without.map { it.copy(value = it.value - b.mean) })
+    val weights = with.map { it.copy(value = sqrt(a.variance) / a.size) } + without.map { it.copy(value = -sqrt(b.variance) / b.size) }
+    return welch(a, b, inflation(weights, carryOver(residuals)))
+}
+
+/**
+ * Calls [block] with every two of these days that are 1 to [maxGap] days apart. It looks only at days that
+ * are there, never at the calendar between them: an imported entry may carry any date at all.
+ */
+private inline fun List<DayValue>.pairs(maxGap: Int, block: (gap: Int, product: Double) -> Unit) {
+    val sorted = sortedBy { it.date }
+    val days = sorted.map { it.date.toEpochDays().toLong() }
+    for (i in sorted.indices) {
+        var k = i + 1
+        while (k < sorted.size && days[k] - days[i] <= maxGap) {
+            block((days[k] - days[i]).toInt(), sorted[i].value * sorted[k].value)
+            k++
         }
     }
-    return welch(a, b, inflation(weights, carryOver(residuals)))
 }
 
 /**
  * How alike two days in a row are, from 0 (not at all) to [MAX_CARRY_OVER], as the correlation r for which
  * pairs one to [MAX_GAP] days apart are as alike as r, r² and r³ say. More than one gap, so writing every
- * other day still shows it. [residuals] are the days less their side's mean, NaN for no day. A small
- * sample reads too low, by about (1 + 3r) / n (Kendall 1954), which is added back.
+ * other day still shows it. [residuals] are the days less their side's mean. A small sample
+ * reads too low, by about (1 + 3r) / n (Kendall 1954), which is added back.
  */
-internal fun carryOver(residuals: DoubleArray): Double {
-    val n = residuals.count { !it.isNaN() }
-    val variance = residuals.sumOf { if (it.isNaN()) 0.0 else it * it } / n
+internal fun carryOver(residuals: List<DayValue>): Double {
+    val n = residuals.size
+    val variance = residuals.sumOf { it.value * it.value } / n
     if (n == 0 || variance == 0.0) return 0.0
     val pairs = IntArray(MAX_GAP + 1)
     var alike = 0.0
-    for (gap in 1..MAX_GAP) {
-        for (i in gap until residuals.size) {
-            val product = residuals[i] * residuals[i - gap]
-            if (product.isNaN()) continue
-            pairs[gap]++
-            alike += product / variance
-        }
+    residuals.pairs(MAX_GAP) { gap, product ->
+        pairs[gap]++
+        alike += product / variance
     }
     fun expected(r: Double) = (1..MAX_GAP).sumOf { pairs[it] * r.pow(it) }
     var low = 0.0
@@ -70,17 +72,13 @@ internal fun carryOver(residuals: DoubleArray): Double {
 }
 
 /** How much larger the variance of the sum of [weights] times its days is when each day shares [r] with the next. */
-private fun inflation(weights: DoubleArray, r: Double): Double {
-    val independent = weights.sumOf { it * it }
-    if (independent == 0.0) return 1.0
+private fun inflation(weights: List<DayValue>, r: Double): Double {
+    val independent = weights.sumOf { it.value * it.value }
+    if (independent == 0.0 || r == 0.0) return 1.0
+    // As far apart as two days still share anything worth counting.
+    val reach = generateSequence(r) { it * r }.takeWhile { it >= NEGLIGIBLE }.toList()
     var total = independent
-    var gap = 1
-    var share = r
-    while (share >= NEGLIGIBLE && gap < weights.size) {
-        for (i in gap until weights.size) total += 2 * share * weights[i] * weights[i - gap]
-        gap++
-        share *= r
-    }
+    weights.pairs(reach.size) { gap, product -> total += 2 * reach[gap - 1] * product }
     return maxOf(1.0, total / independent)
 }
 
