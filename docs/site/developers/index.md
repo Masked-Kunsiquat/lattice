@@ -39,7 +39,7 @@ Features don't depend on each other. `shared` joins them.
 ## Rules that shape the code
 
 - **Local only.** No internet permission and no network library. CI checks the built app.
-- **A mention is never contact.** `@sam` in a text writes a mention. Only tapping "with" in a check-in writes contact.
+- **A mention is never contact.** `@sam` in a text writes a mention. Only tapping someone under "Who were you with?" writes contact.
 - **Text is the source of truth.** Mentions, places and contexts are worked out from an entry's text, and rebuilt when it's saved.
 - **One clock.** Code asks `AppClock` for the time, never the system, so tests can set it.
 - **Insights never claims a cause.**

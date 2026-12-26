@@ -67,15 +67,6 @@
     <string name="kind_any">Any</string>
     <string name="dates_any">Any time</string>
     <string name="dates_custom">Custom…</string>
-    <!-- Mood grid -->
-    <string name="mood_excited">Excited</string>
-    <string name="mood_tense">Tense</string>
-    <string name="mood_down">Down</string>
-    <string name="mood_relaxed">Relaxed</string>
-    <string name="mood_pleasant">pleasant</string>
-    <string name="mood_unpleasant">unpleasant</string>
-    <string name="mood_grid_unset">Mood grid, not set. Across: unpleasant to pleasant. Up: calm to energetic.</string>
-    <string name="mood_grid_set">Mood grid, set: %1$s</string>
     <!-- Photos -->
     <!-- The count is the total (%2$d). -->
     <plurals name="photo_n_of">
@@ -88,7 +79,6 @@
     </plurals>
     <string name="photo_open">Open</string>
     <!-- Timeline -->
-    <string name="timeline_write">Write</string>
     <string name="composer_placeholder">Write something…</string>
     <string name="composer_send">Save entry</string>
     <string name="composer_open">Open in the full editor</string>
@@ -103,9 +93,7 @@
     <string name="timeline_strip_has_entries">has entries</string>
     <!-- Added to a strip day's spoken label when its moods differ: "Mon 14 Dec, Meh, from Awful to Great". -->
     <string name="timeline_strip_range">from %1$s to %2$s</string>
-    <string name="entry_kind_check_in">Check-in</string>
     <!-- Entry -->
-    <string name="entry_title">Entry</string>
     <string name="save_to">Save to…</string>
     <string name="find_details">Find details</string>
     <string name="edit">Edit</string>
@@ -115,8 +103,8 @@
     <string name="entry_no_mood">No mood set</string>
     <!-- The header's first line: the mood word, then the energy word ("Good · High energy"). -->
     <string name="entry_mood_energy">%1$s · %2$s</string>
-    <!-- The header's second line: the kind, the date and the time ("Entry · Fri 4 Dec, 09:05"). -->
-    <string name="entry_header_when">%1$s · %2$s, %3$s</string>
+    <!-- The header's second line: the date and the time ("Fri 4 Dec, 09:05"). -->
+    <string name="entry_header_when">%1$s, %2$s</string>
     <string name="entry_people">People</string>
     <!-- A person's note on the People card. -->
     <string name="entry_person_with">with</string>
@@ -145,40 +133,35 @@
     <string name="save_to_text">Text</string>
     <string name="save_to_no_people">Add someone on the People tab first.</string>
     <string name="save_to_category">Category</string>
-    <!-- Editor -->
+    <!-- Editing -->
     <string name="discard_title">Discard changes?</string>
     <string name="discard_text">Your changes to this entry haven't been saved.</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
-    <string name="editor_new_entry">New entry</string>
-    <string name="editor_edit_entry">Edit entry</string>
     <string name="delete">Delete</string>
     <string name="note">Note</string>
     <string name="editor_token_hint">@person  #tracker(value)  +context  ~place</string>
     <string name="more_options">More options</string>
     <string name="editor_shows_as">Shows as:</string>
-    <string name="editor_mood_optional">Mood (optional)</string>
+    <string name="form_mood_optional">Mood (optional)</string>
     <string name="delete_entry_title">Delete this entry?</string>
-    <string name="delete_check_in_title">Delete this check-in?</string>
     <string name="cant_be_undone">This can't be undone.</string>
     <string name="add_people_title">Add people?</string>
     <string name="add_people_text">These names aren't in your people yet.</string>
     <string name="add_as_person">Add as person</string>
     <string name="not_now">Not now</string>
-    <!-- Check-in -->
-    <string name="checkin_today_so_far">Today so far: %1$s</string>
-    <string name="checkin_who_with">Who were you with?</string>
-    <string name="checkin_close">Close</string>
-    <string name="checkin_energy_optional">Energy · optional</string>
-    <string name="checkin_form_pane">Check-in details</string>
-    <string name="checkin_trackers_title">What did today hold?</string>
-    <string name="checkin_extras_title">Anything else?</string>
-    <string name="checkin_someone_else">Someone else</string>
-    <string name="checkin_discard_title">Discard this check-in?</string>
-    <string name="checkin_discard_text">Your unsaved changes will be lost.</string>
-    <string name="checkin_discard">Discard</string>
-    <string name="checkin_keep_editing">Keep editing</string>
-    <plurals name="checkin_trackers_more">
+    <!-- The entry form -->
+    <string name="form_write_instead">Write instead</string>
+    <string name="form_trackers_and_people">Trackers and people</string>
+    <string name="form_today_so_far">Today so far: %1$s</string>
+    <string name="form_who_with">Who were you with?</string>
+    <string name="form_close">Close</string>
+    <string name="form_energy">Energy</string>
+    <string name="form_pane">Entry details</string>
+    <string name="form_trackers_title">What did today hold?</string>
+    <string name="form_extras_title">Anything else?</string>
+    <string name="form_someone_else">Someone else</string>
+    <plurals name="form_trackers_more">
         <item quantity="one">%1$d more tracker</item>
         <item quantity="other">%1$d more trackers</item>
     </plurals>
@@ -189,6 +172,7 @@
     <string name="contact_call">Call</string>
     <string name="contact_messages">Messages</string>
     <string name="contact_mode_description">%1$s: %2$s</string>
+    <string name="message_nothing_left">That person isn't in your people any more, so there's nothing to save.</string>
     <string name="message_could_not_save">Couldn't save. Please try again.</string>
     <string name="message_could_not_delete">Couldn't delete. Please try again.</string>
     <string name="message_could_not_add_person">Couldn't add this person. Please try again.</string>

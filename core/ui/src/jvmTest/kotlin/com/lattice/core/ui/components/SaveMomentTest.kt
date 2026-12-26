@@ -37,7 +37,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.MomentLine
 import com.lattice.core.ui.components.face.MoodFace
@@ -55,7 +54,7 @@ private val AT = LocalDateTime(2026, 12, 16, 20, 15)
 
 private fun moment(
     face: Face? = Face.GOOD,
-    line: MomentLine? = MomentLine.ThisWeek(EntryKind.CHECKIN, 3),
+    line: MomentLine? = MomentLine.ThisWeek(3),
     offer: Boolean = false,
 ) = MomentUi(face = face, photo = null, at = AT, line = line, offer = offer)
 
@@ -79,7 +78,7 @@ class SaveMomentTest {
 
     @Test fun itReadsAsOneAnnouncement() = runComposeUiTest {
         show(moment(), Calls())
-        onNodeWithContentDescription("Logged, Wednesday evening. 3 check-ins this week.").assertExists()
+        onNodeWithContentDescription("Logged, Wednesday evening. 3 entries this week.").assertExists()
         onNodeWithText("Logged · Wednesday evening", useUnmergedTree = true).assertExists()
     }
 
@@ -142,7 +141,7 @@ class SaveMomentTest {
     }
 
     @Test fun anEntryCountsEntries() = runComposeUiTest {
-        show(moment(line = MomentLine.ThisWeek(EntryKind.ENTRY, 1)), Calls())
+        show(moment(line = MomentLine.ThisWeek(1)), Calls())
         onNodeWithText("1 entry this week", useUnmergedTree = true).assertExists()
     }
 

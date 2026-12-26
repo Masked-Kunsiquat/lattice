@@ -16,7 +16,7 @@ You can also press and hold the Lattice icon on your home screen and choose **Ch
 
 Type in **Write something…** at the bottom of the Journal tab and tap the arrow to save. If you tap a face while there's text in the box, the note keeps that mood.
 
-For more room, photos, or a different time, tap the two arrows beside the box to open the full editor.
+For more room, photos, trackers or a different time, tap the two arrows beside the box.
 
 ## Names, tags and places
 

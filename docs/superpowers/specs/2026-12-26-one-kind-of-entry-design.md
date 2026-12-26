@@ -18,14 +18,14 @@ The owner approved the direction on 2026-12-24 and the clickable mockup ("One ki
 
 ## Non-goals
 
-- How the composer, the read view and the timeline look or behave (the read view's title does change, to "Entry", with the other words).
+- How the composer, the read view and the timeline look or behave (the read view's title drops the word "Check-in" or "Entry" and shows the date and time).
 - Suggestions from Nano, and anything in Insights beyond checking that nothing counts by kind (nothing does).
 
 ## Anti-goals (a failure even if it works)
 
 - An older entry's exact mood moves to a face's value because someone fixed a typo.
 - `@name` in text becomes contact. Only a tap under "Who were you with?" does.
-- A backup made before this no longer opens, or a draft is lost when the app updates.
+- A backup made before this no longer opens.
 - An interrupted save adds a second entry.
 
 ## What to do with the `kind` column
@@ -47,19 +47,21 @@ What follows from (1):
 
 ## The form
 
-- One destination, one view model, one screen, in `features/journal/.../form/`; `checkin/` and the editor's screen, view model and mood grid go. The cards (mood, trackers, people, text, photos) are their own files, and the screen talks to the view model through one actions interface instead of 17 callbacks.
+- One destination (`EntryFormDestination`), one view model, one screen, in `features/journal/.../form/`; `checkin/` and the editor's screen, view model and mood grid go. The cards (mood, trackers, people, text, photos) are their own files, and the screen talks to the view model through one actions interface instead of 17 callbacks.
 - `SaveSettler` (an interrupted save) and `PhotoStaging` (picked photos waiting their turn) are shared pieces the form and the composer use.
 - **After a save**, as today: a new entry from a face goes back to the timeline with its save moment; one from writing opens its read view, where "Find details" runs; an edit returns to the read view.
 - **New people:** text with an unknown `@handle` asks after the save, whichever way the form was opened. A check-in's note does not ask today.
-- **Leaving** asks first when a new form holds anything beyond what it was opened with (the face, or the person from Today), or an edit differs from what was read.
-- **Update safety:** if a check-in or editor was left open with unsaved writing when the app updates, that writing and its photos come back in the new form: it reads the old screens' drafts and save markers, and the old routes lead to it. The app never fails to start because a saved screen no longer exists. To be tried on a phone, from v0.4.0 to the new build.
+- **From Today,** the whole page shows at once with that person marked, since a mood is no longer required.
+- **Time:** as before, a check-in follows the clock until it is moved, and something opened for writing keeps the time it was opened, so what was begun before midnight stays on that day.
+- **Leaving** asks first when a new form holds anything beyond a face or the person from Today, or an edit differs from what was read. Text handed over by the composer always asks, since the composer has let go of it.
+- **Across the update, nothing to do.** Tried on a phone (Android 12): installing an update closes the app's screens and drops their saved state, so neither an old draft nor an old route ever reaches the new version. A form left open is lost by any update, as it was before.
 
 ## The order
 
 1. `SaveSettler`: one copy of the interrupted-save logic, nothing to see. Deleting an entry while it is being saved is refused in the editor too, as the check-in did already.
 2. `PhotoStaging`: the same for photos.
 3. The repository's one draft. `kind` is still written and read as today, since it decides which of the two screens ✎ opens.
-4. The form, replacing both screens. From here every save writes `entry` and nothing reads `kind`: not ✎, search's filter, the week line or `findSaved`.
-5. Words, the read view's title, the guide's pages and its screenshots.
+4. The form, replacing both screens. From here every save writes `entry`, and ✎, the week line, the read view's title and `findSaved` no longer ask. The guide's page on writing changes with it.
+5. Search's Kind filter goes, the last words, and the guide's screenshots.
 
 Each is its own PR, and the app works after every one.

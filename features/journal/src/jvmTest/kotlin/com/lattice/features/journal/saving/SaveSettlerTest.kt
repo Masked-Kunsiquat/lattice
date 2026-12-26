@@ -3,7 +3,6 @@ package com.lattice.features.journal.saving
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
@@ -54,7 +53,7 @@ class SaveSettlerTest {
         db.close()
     }
 
-    private fun settler(handle: SavedStateHandle) = SaveSettler(journal, handle, clock, KEY, EntryKind.ENTRY, scope) { steps.trySend(it) }
+    private fun settler(handle: SavedStateHandle) = SaveSettler(journal, handle, clock, KEY, scope) { steps.trySend(it) }
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 

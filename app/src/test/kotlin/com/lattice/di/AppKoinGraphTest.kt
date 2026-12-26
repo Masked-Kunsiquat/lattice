@@ -19,6 +19,8 @@ import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
+import com.lattice.features.journal.form.EntryFormViewModel
+import com.lattice.features.journal.form.FormStart
 import com.lattice.features.settings.encryption.EncryptionPurpose
 import com.lattice.features.settings.encryption.EncryptionViewModel
 import com.lattice.reminders.CheckInReminderWorker
@@ -57,6 +59,7 @@ class AppKoinGraphTest {
                 definition<ZipBackupTransfer>(Function0::class, Function1::class, BackupLock::class),
                 definition<StoredBackupEncryption>(File::class, BackupLock::class),
                 definition<EncryptionViewModel>(EncryptionPurpose::class),
+                definition<EntryFormViewModel>(FormStart::class),
             ),
         )
     }

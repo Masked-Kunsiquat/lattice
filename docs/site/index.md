@@ -9,7 +9,7 @@ Everything stays on your phone. There is no account and no cloud, and the app ha
 
 ## What it does
 
-- **[Check-ins and entries](guide/writing.md):** a check-in takes a face and a tap on Save. Longer entries can hold photos.
+- **[Writing and checking in](guide/writing.md):** a face and a tap on Save is enough. Add trackers, people, words and photos when you like.
 - **[Trackers](guide/trackers.md):** coffee, sleep, walks, or anything else you want to count.
 - **[People](guide/people.md):** who you were with, birthdays, gift ideas, and notes about what they like.
 - **[Reminders](guide/reminders.md):** a daily digest of dates and people to stay in touch with, and a nudge to check in.

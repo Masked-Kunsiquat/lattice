@@ -1,4 +1,4 @@
-package com.lattice.features.journal.entry
+package com.lattice.features.journal.form
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,9 +32,12 @@ import androidx.compose.ui.platform.testTag
 import com.lattice.core.ui.components.FormHeader
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.theme.Spacing
+import com.lattice.features.journal.entry.formatEntryDate
+import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.delete
+import com.lattice.features.journal.resources.form_close
 import com.lattice.features.journal.resources.more_options
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
@@ -46,17 +49,15 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The header of the entry editor and the check-in (#162): Close, the date and time chips (`entry-date`,
+ * The form's header (#162): Close, the date and time chips (`entry-date`,
  * `entry-time`, each opening its picker, which hands the new time to [onOccurredAt] in [zone]), and,
  * when [onDelete] is given, a ⋮ menu whose Delete calls it (the caller confirms). [local] is the time
  * shown, [today] the day the date is named against. While [timeEnabled] is false (a save runs, or is
- * done) the chips wait and an open picker closes, so a picked time is never dropped. Tags start with
- * [tagPrefix]: `-close`, `-more`, `-delete`.
+ * done) the chips wait and an open picker closes, so a picked time is never dropped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryFormHeader(
-    closeText: String,
     onClose: () -> Unit,
     local: LocalDateTime,
     zone: TimeZone,
@@ -64,7 +65,6 @@ internal fun EntryFormHeader(
     timeEnabled: Boolean,
     onOccurredAt: (Instant) -> Unit,
     onDelete: (() -> Unit)?,
-    tagPrefix: String,
 ) {
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
@@ -75,9 +75,9 @@ internal fun EntryFormHeader(
         }
     }
     FormHeader(
-        closeText = closeText,
+        closeText = stringResource(Res.string.form_close),
         onClose = onClose,
-        closeModifier = Modifier.testTag("$tagPrefix-close"),
+        closeModifier = Modifier.testTag("form-close"),
     ) {
         // With large text the chips scroll rather than squeeze out ⋮, the only way to Delete.
         Row(
@@ -101,7 +101,7 @@ internal fun EntryFormHeader(
         if (onDelete != null) {
             var menuOpen by remember { mutableStateOf(false) }
             Box {
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("$tagPrefix-more")) {
+                IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("form-more")) {
                     Icon(LatticeIcons.More, contentDescription = stringResource(Res.string.more_options))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -111,7 +111,7 @@ internal fun EntryFormHeader(
                             menuOpen = false
                             onDelete()
                         },
-                        modifier = Modifier.testTag("$tagPrefix-delete"),
+                        modifier = Modifier.testTag("form-delete"),
                     )
                 }
             }

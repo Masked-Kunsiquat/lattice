@@ -25,7 +25,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
 import com.lattice.core.data.mood.Face
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.components.MoodFaces
 import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.atPickText
@@ -34,13 +33,13 @@ import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.EditorDraft
+import com.lattice.features.journal.form.DRAFT_RESERVE
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.composer_open
 import com.lattice.features.journal.resources.composer_placeholder
 import com.lattice.features.journal.resources.composer_send
-import kotlin.time.Instant
+import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
+import com.lattice.features.journal.saving.escapedLength
 import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 
@@ -133,18 +132,10 @@ private const val MAX_SUGGESTIONS = 3
 private val LONGEST_FACE: Face = Face.entries.maxBy { ComposerDraft.of("", it).encode().length }
 
 /**
- * How much longer the editor's saved draft is than the composer's for the same text (its time and energy
- * fields; the text is escaped the same in both). ↗ hands the text to the editor, which keeps its form the
- * same way, so what the composer keeps must fit there too, or a kill in the editor loses it.
+ * What [text] takes of the budget: with it, the composer's own saved draft fits, and so does the form's after
+ * ↗ hands it over (which keeps [DRAFT_RESERVE] free), or a kill in the form would lose it.
  */
-private val HANDOFF_EXTRA: Int = maxOf(
-    0,
-    Face.entries.maxOf { EditorDraft.of("", Mood(it.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length } -
-        ComposerDraft.of("", LONGEST_FACE).encode().length,
-)
-
-/** The longer of the composer's saved draft and the editor's after a hand-off, for [text]. */
-private fun encodedLength(text: CharSequence): Int = ComposerDraft.of(text.toString(), LONGEST_FACE).encode().length + HANDOFF_EXTRA
+private fun encodedLength(text: CharSequence): Int = escapedLength(text) + maxOf(DRAFT_RESERVE, ComposerDraft.of("", LONGEST_FACE).encode().length)
 
 /** The worst JSON escape for one character (`\uXXXX`). */
 private const val WORST_ESCAPE = 6

@@ -8,7 +8,6 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
@@ -60,9 +59,9 @@ interface JournalDao {
     )
     suspend fun trackerDates(trackerId: Long, upTo: String): List<String>
 
-    /** How many entries of [kind] are dated [from] to [to], both included. */
-    @Query("SELECT COUNT(*) FROM entries WHERE kind = :kind AND local_date BETWEEN :from AND :to")
-    suspend fun countKindBetween(kind: EntryKind, from: String, to: String): Int
+    /** How many entries are dated [from] to [to], both included. */
+    @Query("SELECT COUNT(*) FROM entries WHERE local_date BETWEEN :from AND :to")
+    suspend fun countBetween(from: String, to: String): Int
 
     /** Every tracker event on entries dated [localDate] (`yyyy-MM-dd`), oldest entry first. */
     @Query(
@@ -71,9 +70,9 @@ interface JournalDao {
     )
     fun eventsOnDate(localDate: String): Flow<List<DayEventRow>>
 
-    /** Entries of [kind] created at or after [sinceMs], newest first. */
-    @Query("SELECT * FROM entries WHERE created_at >= :sinceMs AND kind = :kind ORDER BY id DESC")
-    suspend fun createdSince(sinceMs: Long, kind: EntryKind): List<EntryEntity>
+    /** Entries created at or after [sinceMs], newest first. */
+    @Query("SELECT * FROM entries WHERE created_at >= :sinceMs ORDER BY id DESC")
+    suspend fun createdSince(sinceMs: Long): List<EntryEntity>
 
     @Insert
     suspend fun insertEntry(entry: EntryEntity): Long

@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.photos.PhotoVariant
@@ -57,7 +56,6 @@ import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.photos.PhotoImage
 import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.resources.Res
-import com.lattice.core.ui.resources.moment_checkins_week
 import com.lattice.core.ui.resources.moment_close
 import com.lattice.core.ui.resources.moment_entries_week
 import com.lattice.core.ui.resources.moment_logged
@@ -103,17 +101,12 @@ private const val RING_MS = 700
 /** The smile opens within the grow-in, which the spring takes longer than this to settle. */
 private const val MOUTH_MS = 400
 
-/** The line in words: "First entry in 5 days. Welcome back", "😴 Sleep logged 4 days running", "3 check-ins this week". */
+/** The line in words: "First entry in 5 days. Welcome back", "😴 Sleep logged 4 days running", "3 entries this week". */
 @Composable
 fun momentLineText(line: MomentLine): String = when (line) {
     is MomentLine.WelcomeBack -> pluralStringResource(Res.plurals.moment_welcome_back, line.days, line.days)
-
     is MomentLine.Running -> pluralStringResource(Res.plurals.moment_running, line.days, line.emoji, line.label, line.days)
-
-    is MomentLine.ThisWeek -> when (line.kind) {
-        EntryKind.CHECKIN -> pluralStringResource(Res.plurals.moment_checkins_week, line.count, line.count)
-        EntryKind.ENTRY -> pluralStringResource(Res.plurals.moment_entries_week, line.count, line.count)
-    }
+    is MomentLine.ThisWeek -> pluralStringResource(Res.plurals.moment_entries_week, line.count, line.count)
 }
 
 /**

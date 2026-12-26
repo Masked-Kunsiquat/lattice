@@ -12,7 +12,7 @@ The page says whether your phone can do this. If it says "Not available on this 
 
 ## Use it
 
-Open an entry or check-in and tap **Find details**. Lattice also looks by itself when you save from the full editor or change something you wrote earlier. For each suggestion, choose a category and tap **Save**, or dismiss it.
+Open an entry and tap **Find details**. Lattice also looks by itself when you save something you started with words, or change an entry. For each suggestion, choose a category and tap **Save**, or dismiss it.
 
 - It looks for details about people you were with or mentioned, up to three of them.
 - Every suggestion is checked against the words in your entry. It can still get things wrong, so read before you save.

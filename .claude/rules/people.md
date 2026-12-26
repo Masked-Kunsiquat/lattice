@@ -11,7 +11,7 @@ paths:
 - The Today card (`TodayView`'s items on one line) is hidden while searching; a past date reads "on Dec 2". Search and chips show only when anyone exists at all.
 
 ## People picker (`PeoplePickerDestination(ids)`, #199)
-The check-in's picker, on its own `PeopleListViewModel` with the list's rows as checkboxes. The ticks are saveable. Archived people show only if the check-in was already with them. It can add a person, ticked. It writes no contact.
+The entry form's picker, on its own `PeopleListViewModel` with the list's rows as checkboxes. The ticks are saveable. Archived people show only if the entry was already with them. It can add a person, ticked. It writes no contact.
 
 ## Person page (#129)
 - Top to bottom: the profile header with label and link chips; the Last with, Days with and mood tiles (the mood tile's sheet holds the "Days with them" sentence, `insights.md`); the About card for dates and details; Likes and Dislikes as chips; Gift ideas and Stay in touch cards, only when they have something; then the With and Mentioned tabs.

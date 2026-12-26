@@ -35,18 +35,17 @@ import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.insights.InsightsDestination
 import com.lattice.features.insights.insightsScreen
 import com.lattice.features.journal.EntryDestination
-import com.lattice.features.journal.EntryEditorDestination
+import com.lattice.features.journal.EntryFormDestination
 import com.lattice.features.journal.SearchDestination
 import com.lattice.features.journal.TimelineDestination
-import com.lattice.features.journal.checkInScreen
-import com.lattice.features.journal.entryEditorScreen
+import com.lattice.features.journal.entryFormScreen
 import com.lattice.features.journal.entryScreen
 import com.lattice.features.journal.leaveMoreFilters
 import com.lattice.features.journal.leavePhotoViewer
 import com.lattice.features.journal.moreFiltersScreen
 import com.lattice.features.journal.navigateToCheckIn
-import com.lattice.features.journal.onEditorDeleted
-import com.lattice.features.journal.onEditorSaved
+import com.lattice.features.journal.onFormDeleted
+import com.lattice.features.journal.onFormSaved
 import com.lattice.features.journal.openEditor
 import com.lattice.features.journal.openMoreFilters
 import com.lattice.features.journal.openPhotoViewer
@@ -84,7 +83,7 @@ import org.jetbrains.compose.resources.stringResource
  * Platform-only behaviour comes in as parameters: [documents] are the file pickers for export and
  * import (null disables them), and [onImportCompleted] runs after an import replaced the
  * database; the platform must restart the app there so no stale database handle survives.
- * [photoPicker] is the platform photo picker for the editor and check-in (null hides "Add photos").
+ * [photoPicker] is the platform photo picker for the entry form (null hides "Add photos").
  * [backupArrived] opens the page about a backup that came along from another phone (#195), above the timeline.
  * [initialMoodFaces] is the stored mood face style, read before the first draw so the app never flicks from one style to another.
  */
@@ -180,7 +179,7 @@ fun App(
                     ) {
                         timelineScreen(
                             onFace = { navController.navigateToCheckIn(it) },
-                            onOpenEditor = { text, face -> navController.navigate(EntryEditorDestination(text = text, face = face)) },
+                            onOpenEditor = { text, face -> navController.navigate(EntryFormDestination.write(text, face)) },
                             onOpen = { navController.navigate(EntryDestination(it)) },
                             onSearch = { navController.navigate(SearchDestination()) { launchSingleTop = true } },
                             notifications = notifications,
@@ -195,26 +194,17 @@ fun App(
                             onBack = { navController.leaveMoreFilters() },
                         )
                         entryScreen(
-                            onEdit = { id, kind -> navController.openEditor(id, kind) },
+                            onEdit = { navController.openEditor(it) },
                             onOpenPerson = { navController.navigate(PersonDestination(it)) },
                             onOpenPhoto = { id, index -> navController.openPhotoViewer(id, index) },
                             onBack = { navController.popBackStack() },
                         )
                         photoViewerScreen(onBack = { navController.leavePhotoViewer() })
-                        // A new entry replaces the editor with its read view (suggest on); an edit returns
-                        // to the read view and flags it to suggest once. Delete or back without saving pops.
-                        entryEditorScreen(
-                            onSaved = { id, wasNew -> navController.onEditorSaved(id, wasNew) },
+                        entryFormScreen(
+                            onSaved = { form, id -> navController.onFormSaved(form, id) },
                             onDone = { navController.popBackStack() },
-                            onDeleted = { navController.onEditorDeleted(it) },
-                            notifications = notifications,
-                        )
-                        // An edit's save returns to its read view (asking it to suggest once); its delete leaves that too.
-                        checkInScreen(
-                            onDone = { navController.popBackStack() },
+                            onDeleted = { navController.onFormDeleted(it) },
                             onPickPeople = { navController.openPeoplePicker(it) },
-                            onEdited = { navController.onEditorSaved(it, wasNew = false) },
-                            onDeleted = { navController.onEditorDeleted(it) },
                             notifications = notifications,
                         )
                         peopleGraph(

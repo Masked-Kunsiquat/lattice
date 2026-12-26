@@ -6,6 +6,11 @@ import kotlinx.serialization.Serializable
 // The serial names are the database values (see Converters), so the export file stores what the
 // database stores.
 
+/**
+ * Left over from when a check-in and an entry were two kinds of thing (#180). Every save writes [ENTRY];
+ * rows and backups from before may hold [CHECKIN]. Nothing should ask it: the column goes with the next
+ * change that has to rebuild the `entries` table.
+ */
 @Serializable
 enum class EntryKind {
     @SerialName("checkin")

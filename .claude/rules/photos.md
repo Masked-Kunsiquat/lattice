@@ -5,7 +5,7 @@ paths:
   - "features/people/**/photo/**"
   - "app/**/data/**"
   - "features/journal/**/entry/**"
-  - "features/journal/**/checkin/**"
+  - "features/journal/**/form/**"
   - "features/journal/**/timeline/composer/**"
   - "features/journal/**/saving/**"
 ---
@@ -35,12 +35,12 @@ paths:
 
 ## Picking them
 - `PhotoPickerIo` has two launchers, for `pick()` and `pickOne()`. Both deliver to the process-wide `PickedPhotoInbox` (a Koin single in `appModule`), which holds a result that arrives while the activity is recreated until a screen registers again (`ReceivePickedPhotos`).
-- One `PhotoStaging` (`photos/`) per form queues picks until the draft is complete (loaded, its staged photos restored, no interrupted save still being checked) and stores them in order; the editor and check-in only hold the result (`PhotoForm`). Save waits for both, and no photo is added or removed during a save.
+- One `PhotoStaging` (`photos/`) per form queues picks until the draft is complete (loaded, its staged photos restored, no interrupted save still being checked) and stores them in order; the form only holds the result (`PhotoForm`). Save waits for both, and no photo is added or removed during a save.
 
 ## Unsaved writing survives a background kill
-- **Drafts:** the editor and check-in mirror their form into their `SavedStateHandle` on every change (`editor_draft`, `checkin_draft`; JSON, enums by name). It is not saved when the JSON is over `DRAFT_TEXT_CAP` (100,000 characters, more than a Bundle could carry). A restored form wins over the database, and a save clears it.
+- **Drafts:** the entry form mirrors its content into its `SavedStateHandle` on every change (`form_draft`, `FormDraft`; JSON, enums by name). It is not saved when the JSON is over `DRAFT_TEXT_CAP` (100,000 characters, more than a Bundle could carry). A restored form wins over the database, and a save clears it.
 - A restore keeps a staged photo whose file exists (`PhotoStore.exists`, never a decrypt check) and never drops the entry's own saved photos.
-- **Save markers** (`editor_saving`, `checkin_saving`, `composer_saving`) all come from one `SaveSettler` (`saving/`), which keeps the `SaveMarker`, takes it back after a failed save and looks for the save after a restore; a form only shows what it reports (`Settling`). A marker is kept from the start of a save until the form closes or the save fails: the first save's start time and the submitted text's hash, valence and time, so they hold even when the draft was over the cap.
+- **Save markers** (`form_saving`, `composer_saving`) all come from one `SaveSettler` (`saving/`), which keeps the `SaveMarker`, takes it back after a failed save and looks for the save after a restore; the form and the composer only show what it reports (`Settling`). A marker is kept from the start of a save until the form closes or the save fails: the first save's start time and the submitted text's hash, valence and time, so they hold even when the draft was over the cap.
 - A form restored with a marker, with or without a draft, is locked while `JournalRepository.findSaved` checks whether that save landed. If it did, the form closes as saved instead of offering a second save that would add a duplicate. If the check fails, it stays locked, and Save (enabled whatever the form holds) checks again.
 - Form edits are ignored while a save runs.
 - **The composer** does the same with `composer_draft` and `composer_saving`. It keeps the box until the unknown-handle prompts are answered: restored after a save that landed, it asks again and then clears; after one that never landed, it keeps the text unlocked.

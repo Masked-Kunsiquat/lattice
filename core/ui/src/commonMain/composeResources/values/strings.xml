@@ -44,7 +44,6 @@
     <string name="input_connection_blank">Say how they are connected.</string>
     <string name="input_stay_in_touch_range">Stay in touch must be between 1 and 52 weeks.</string>
     <string name="input_snooze_too_short">Snooze for at least one day</string>
-    <string name="input_checkin_needs_mood">A check-in needs a mood</string>
     <string name="input_tracker_tag_invalid">Tag may contain only letters, digits and _</string>
     <string name="input_tracker_label_blank">Label is blank</string>
     <string name="input_photo_cant_add">This photo can't be added.</string>
@@ -60,10 +59,6 @@
     <plurals name="moment_running">
         <item quantity="one">%1$s %2$s logged %3$d day running</item>
         <item quantity="other">%1$s %2$s logged %3$d days running</item>
-    </plurals>
-    <plurals name="moment_checkins_week">
-        <item quantity="one">%1$d check-in this week</item>
-        <item quantity="other">%1$d check-ins this week</item>
     </plurals>
     <plurals name="moment_entries_week">
         <item quantity="one">%1$d entry this week</item>

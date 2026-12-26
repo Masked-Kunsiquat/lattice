@@ -24,14 +24,15 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.Face
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.theme.LatticeTheme
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.EditorDraft
+import com.lattice.features.journal.form.DRAFT_RESERVE
+import com.lattice.features.journal.form.FormDraft
+import com.lattice.features.journal.form.textBudget
+import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
+import com.lattice.features.journal.saving.escapedLength
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class ComposerTest {
@@ -151,11 +152,8 @@ class ComposerTest {
         onNode(field).assertIsFocused()
     }
 
-    /** What the composer measures: its own draft or the editor's after a hand-off, whichever is longer. */
-    private fun encodedLength(text: String) = maxOf(
-        Face.entries.maxOf { ComposerDraft.of(text, it).encode().length },
-        Face.entries.maxOf { EditorDraft.of(text, Mood(it.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length },
-    )
+    /** What the composer measures: the text beside the room the form keeps for everything else. */
+    private fun encodedLength(text: String) = escapedLength(text) + DRAFT_RESERVE
 
     /** A huge paste is cut so the ENCODED draft still fits the cap (the view model stops saving past it). */
     @Test fun aPasteIsCutSoTheEncodedDraftFits() = runComposeUiTest {
@@ -181,15 +179,16 @@ class ComposerTest {
     }
 
     /**
-     * ↗ hands the text to the editor, whose saved draft is a little longer (a time and an energy field).
-     * What the composer keeps must fit there too, or a kill in the editor loses it (CodeRabbit on #148).
+     * ↗ hands the text to the form, which keeps its own draft.
+     * What the composer keeps must fit there too, or a kill in the form loses it (CodeRabbit on #148).
      */
-    @Test fun whatTheComposerKeepsAlsoFitsTheEditorsDraft() {
+    @Test fun whatTheComposerKeepsAlsoFitsTheFormsDraft() {
         for (face in Face.entries) {
             for (text in listOf("a".repeat(DRAFT_TEXT_CAP), "a\n\"".repeat(DRAFT_TEXT_CAP / 2))) {
                 val kept = text.take(composerTextCut(text))
-                val editor = EditorDraft.of(kept, Mood(face.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length
-                assertTrue(editor <= DRAFT_TEXT_CAP, "$face: the editor's draft is $editor")
+                val budget = FormDraft(face = face.name).textBudget(DRAFT_TEXT_CAP)
+                assertTrue(escapedLength(kept) <= budget, "$face: the form has room for $budget")
+                assertTrue(ComposerDraft.of(kept, face).encode().length <= DRAFT_TEXT_CAP)
             }
         }
     }

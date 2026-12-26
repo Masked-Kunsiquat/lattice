@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.Face
@@ -16,12 +15,12 @@ import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import com.lattice.features.journal.entry.PeoplePrompt
 import com.lattice.features.journal.entry.PeoplePromptActions
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
 import com.lattice.features.journal.saving.SETTLE_ERROR
 import com.lattice.features.journal.saving.SaveSettler
 import com.lattice.features.journal.saving.Settling
@@ -66,10 +65,10 @@ data class ComposerUiState(
 private val log = Logger.withTag("Composer")
 
 /**
- * The timeline composer's state (#129): a new ENTRY saved in place, never a check-in (so no "with" people
- * and no trackers). Its unsent box is mirrored into the [SavedStateHandle] (`composer_draft`) and each
+ * The timeline composer's state (#129): a new entry saved in place, with a mood and text only (the form
+ * holds the rest). Its unsent box is mirrored into the [SavedStateHandle] (`composer_draft`) and each
  * send keeps a save marker (`composer_saving`, [SaveSettler]) until the box clears, so a kill never leads to a second
- * entry (the same rules as the entry editor's).
+ * entry (the same rules as the form's).
  */
 class ComposerViewModel(
     private val journal: JournalRepository,
@@ -95,7 +94,7 @@ class ComposerViewModel(
     private var builtMoment: MomentUi? = null
 
     /** A restored composer was sent, or was being sent, when Android kept the state: the box is locked while this is checked. */
-    private val settler = SaveSettler(journal, savedState, clock, COMPOSER_SAVING_KEY, EntryKind.ENTRY, viewModelScope, ::onSettling)
+    private val settler = SaveSettler(journal, savedState, clock, COMPOSER_SAVING_KEY, viewModelScope, ::onSettling)
 
     private val peoplePromptActions by lazy {
         PeoplePromptActions(
