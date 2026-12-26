@@ -24,7 +24,7 @@ class SharedFilesTest {
         val second = write("a.zip", "two")
         assertEquals("two", second.readText())
         assertEquals("a.zip", second.name)
-        // Whoever was given the first must not find the second there (CodeRabbit on #219).
+        // Whoever was given the first must not find the second there.
         assertFalse(first.exists())
         assertEquals(1, folder.list()!!.size)
     }

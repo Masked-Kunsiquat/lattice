@@ -56,7 +56,7 @@ class AndroidPhotoStoreTest {
         assertTrue(!files.dir.exists() || files.dir.list().orEmpty().isEmpty(), "nothing written into photos/")
     }
 
-    /** CodeRabbit on #191: cancelled after the write, before the caller got the name, nobody else could delete the files. */
+    /** Cancelled after the write, before the caller got the name, nobody else could delete the files. */
     @Test fun cancellingWhileTheNameIsOnItsWayBackLeavesNoFile() = runTest {
         val job = launch { store.add(byteArrayOf(1, 2, 3)) }
         runCurrent()

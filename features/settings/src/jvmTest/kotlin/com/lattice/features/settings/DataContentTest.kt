@@ -129,7 +129,7 @@ class DataContentTest {
             val here = "data-result-${card.name.lowercase()}"
             val other = "data-result-${if (card == DataCard.Export) "import" else "export"}"
             inside(here, "Result ${card.name} ${kind.name}").assertExists()
-            // Read out when it appears (feature review on #184).
+            // Read out when it appears.
             onNodeWithTag(here).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
             iconInside(here, kind.name.lowercase()).assertExists()
             onNodeWithTag(other).assertDoesNotExist()

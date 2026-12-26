@@ -136,7 +136,7 @@ internal fun TrackerBoardContent(
         ?: state.board.map { it.id }
     // A drag's indices are into the order it started from: when that order changes mid-drag (a ⊖,
     // a save landing or failing), the drag is dropped, and until the effect runs its live order is
-    // used only while it holds the same rows (feature review on #183, as #182's categories).
+    // used only while it holds the same rows.
     LaunchedEffect(storedIds) { reorder.cancel() }
     val board = (reorder.order?.takeIf { it.toSet() == storedIds.toSet() } ?: storedIds).mapNotNull { byId[it] }
 

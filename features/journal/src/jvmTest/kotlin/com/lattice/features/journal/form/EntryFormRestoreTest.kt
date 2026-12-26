@@ -90,7 +90,7 @@ class EntryFormRestoreTest : EntryFormTest() {
         }
     }
 
-    /** The longest text the field takes, then everything else on top: the draft still fits (CodeRabbit on #225). */
+    /** The longest text the field takes, then everything else on top: the draft still fits. */
     @Test fun whatIsAddedToALongTextIsKeptToo() {
         val handle = SavedStateHandle()
         val sam = person("Sam")

@@ -89,7 +89,7 @@ class PhoneBackupFilesTest {
         assertEquals(mapOf(FOR_TRANSFER to 95), sizes())
     }
 
-    /** CodeRabbit on #220: only the one for the cloud arrived, and the new whole one can't be put in place. */
+    /** Only the one for the cloud arrived, and the new whole one can't be put in place. */
     @Test fun aDeclinedOneStaysUntilAWholeOneIsInPlace() {
         make(whole = 60)
         arrive()

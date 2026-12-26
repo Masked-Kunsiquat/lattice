@@ -234,7 +234,7 @@ class NavOptionsTest {
         assertEquals(FormStart(entryId = 5), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start)
     }
 
-    /** "Write instead" leads to the read view and its suggestions, like any other writing (CodeRabbit on #225). */
+    /** "Write instead" leads to the read view and its suggestions, like any other writing. */
     @Test fun aCheckInTurnedIntoWritingOpensItsReadView() = withNav { nav ->
         nav.navigateToCheckIn()
         nav.onFormSaved(EntryFormDestination.checkIn().savedAs(writing = true), id = 5)
@@ -248,7 +248,7 @@ class NavOptionsTest {
         assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<TimelineDestination>())
     }
 
-    /** Review focus: the shortcut over an edit opens a new check-in on top; closing it finds the edit as it was. */
+    /** The shortcut over an edit opens a new check-in on top; closing it finds the edit as it was. */
     @Test fun theShortcutOverAnEditOpensANewCheckInOnTop() = withNav { nav ->
         nav.navigate(EntryDestination(5))
         nav.openEditor(5)

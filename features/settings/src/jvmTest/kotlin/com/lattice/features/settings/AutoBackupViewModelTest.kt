@@ -140,7 +140,7 @@ class AutoBackupViewModelTest {
         assertEquals(false, vm.state.value.deleting)
     }
 
-    /** CodeRabbit on #219: neither a finished deletion nor a waiting one says anything about the next folder. */
+    /** Neither a finished deletion nor a waiting one says anything about the next folder. */
     @Test fun aDeletionsResultStaysWithItsFolder() {
         val at = Instant.parse("2026-12-01T03:30:00Z")
         settings.simulateFolder("content://tree/a", at)

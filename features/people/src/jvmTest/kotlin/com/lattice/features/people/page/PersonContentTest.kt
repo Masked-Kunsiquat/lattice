@@ -288,7 +288,7 @@ class PersonContentTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTextCount("Add a gift idea") >= 1 }
     }
 
-    /** On a phone-wide screen the three tiles keep one height, whichever caption wraps (#129 review). */
+    /** On a phone-wide screen the three tiles keep one height, whichever caption wraps. */
     @Test fun theTilesShareOneHeight() = runComposeUiTest {
         val page = state(lastWith = LocalDate(2026, 1, 10)).page!!
         setContent { LatticeTheme { Box(Modifier.width(360.dp)) { StatTiles(page, TODAY, PersonLine.Thin(9), onWith = {}) } } }
@@ -328,7 +328,7 @@ class PersonContentTest {
         onNodeWithTag("detail-open-entry").assertIsNotEnabled()
     }
 
-    /** Moving a detail to another category is an unsaved change too (#138 review). */
+    /** Moving a detail to another category is an unsaved change too. */
     @Test fun openEntryWaitsWhileTheCategoryIsChanged() = runComposeUiTest {
         show(
             state(

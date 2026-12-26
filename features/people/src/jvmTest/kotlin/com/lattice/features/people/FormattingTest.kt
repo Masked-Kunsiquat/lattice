@@ -64,7 +64,7 @@ class FormattingTest {
         )
     }
 
-    /** A date in another year says so: every 52 weeks, "next by" may be almost a year away (#129 review). */
+    /** A date in another year says so: every 52 weeks, "next by" may be almost a year away. */
     @Test fun nextByNamesTheYearWhenItIsNotThisYear() {
         assertEquals(
             "Stay in touch: every 52 weeks · next by Dec 17, 2027",
@@ -86,7 +86,7 @@ class FormattingTest {
         )
     }
 
-    /** Russian counts 21 as "one": the line must still say 21, never "every week" (#112 review). With no Russian
+    /** Russian counts 21 as "one": the line must still say 21, never "every week". With no Russian
      *  text yet, the English "one" form is used, so it reads "21 week". */
     @Test fun stayInTouchKeepsTheNumberWhereOneIsNotOne() {
         val before = Locale.getDefault()

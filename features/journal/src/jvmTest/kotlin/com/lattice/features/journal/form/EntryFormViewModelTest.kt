@@ -251,7 +251,7 @@ class EntryFormViewModelTest : EntryFormTest() {
         assertEquals(listOf(ada), entries().single().withPeople.map { it.id })
     }
 
-    /** Someone was the whole entry, and is deleted before the save: nothing empty is written (CodeRabbit on #225). */
+    /** Someone was the whole entry, and is deleted before the save: nothing empty is written. */
     @Test fun anEntryWhoseOnlyPersonIsGoneIsNotSaved() {
         val sam = person("Sam")
         val handle = SavedStateHandle()
@@ -294,7 +294,7 @@ class EntryFormViewModelTest : EntryFormTest() {
 
     // --- Time ---
 
-    /** CodeRabbit on #181: before the first emission the chips are live, so the state starts in the clock's zone. */
+    /** Before the first emission the chips are live, so the state starts in the clock's zone. */
     @Test fun theFirstFrameHasTheClocksZoneAndWhatTheFormWasOpenedWith() {
         val berlin = TimeZone.of("Europe/Berlin")
         val zoned = object : AppClock {
