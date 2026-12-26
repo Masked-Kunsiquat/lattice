@@ -47,9 +47,6 @@ internal fun foldCodePoint(cp: Int): Int {
     return if (i >= 0) INDEX_FOLD_TO[i] else cp
 }
 
-/** [c] as the search index sees it: lowercase, without its accent. */
-fun foldForSearch(c: Char): Char = foldCodePoint(c.code).let { if (it < 0x10000) it.toChar() else c }
-
 /** Whether [s] holds anything the index would keep as part of a word. */
 internal fun hasIndexWord(s: String): Boolean {
     var i = 0

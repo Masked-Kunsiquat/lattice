@@ -74,11 +74,3 @@ compose.resources {
     packageOfResClass = "com.lattice.shared.resources"
     publicResClass = false
 }
-
-// KMP creates no `test` task here, so the root `./gradlew test` would skip :shared.
-// This lifecycle task runs the Android host tests and the JVM tests.
-tasks.register("test") {
-    group = "verification"
-    description = "Runs :shared's Android host tests and JVM tests."
-    dependsOn("testAndroidHostTest", "jvmTest")
-}

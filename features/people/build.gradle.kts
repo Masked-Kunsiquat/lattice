@@ -89,11 +89,3 @@ compose.resources {
     packageOfResClass = "com.lattice.features.people.resources"
     publicResClass = false
 }
-
-// KMP creates no `test` task here, so the root `./gradlew test` would skip features.people.
-// This lifecycle task runs the Android host tests and the JVM tests.
-tasks.register("test") {
-    group = "verification"
-    description = "Runs features.people's Android host tests and JVM tests."
-    dependsOn("testAndroidHostTest", "jvmTest")
-}

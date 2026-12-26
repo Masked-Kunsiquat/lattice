@@ -55,7 +55,7 @@ class TrackerRepositoryTest {
 
     // --- Additional coverage ---
 
-    /** Nothing to archive is not a success (CodeRabbit on #214). */
+    /** Nothing to archive is not a success. */
     @Test fun archivingSomethingThatIsGoneIsAnError() = runTest {
         for (result in listOf(trackers.setArchived(9_999, true), f.people.setArchived(9_999, true))) {
             assertIs<AppError.DatabaseError.NotFound>(assertIs<DataResult.Error>(result).throwable)
@@ -126,7 +126,7 @@ class TrackerRepositoryTest {
 
     @Test fun ensureTagsReturnsExistingAndCreatesMissing() = runTest {
         val walkId = f.trackerId("walk")
-        val map = trackers.ensureTags(listOf("walk", "Sauna", "plunge"), valued = setOf("plunge"))
+        val map = f.ensureTags("walk", "Sauna", "plunge", valued = setOf("plunge"))
         assertEquals(walkId, map["walk"])
         val all = trackers.all().first()
         val sauna = all.single { it.tag == "sauna" }
@@ -138,7 +138,7 @@ class TrackerRepositoryTest {
         assertFalse(sauna.onBoard)
         assertFalse(plunge.onBoard)
         // Idempotent.
-        assertEquals(map, trackers.ensureTags(listOf("walk", "sauna", "plunge")))
+        assertEquals(map, f.ensureTags("walk", "sauna", "plunge"))
         assertEquals(14, trackers.all().first().size)
     }
 }

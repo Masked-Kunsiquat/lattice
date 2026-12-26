@@ -81,8 +81,6 @@ class PersonPhotoViewModel(private val photos: PersonPhotoRepository) : ViewMode
                 is DataResult.Error -> _state.update {
                     PersonPhotoUiState(message = preview.throwable.refusalText(InputProblem.PHOTO_CANT_ADD.text()))
                 }
-
-                DataResult.Loading -> Unit
             }
         }
     }
@@ -107,8 +105,6 @@ class PersonPhotoViewModel(private val photos: PersonPhotoRepository) : ViewMode
                         message = result.throwable.refusalText(uiText(Res.string.photo_could_not_save)),
                     )
                 }
-
-                DataResult.Loading -> Unit
             }
         }
     }

@@ -92,8 +92,8 @@ class MainActivity : ComponentActivity() {
                 ?.let(::ShortcutRequest)
         }
         enableEdgeToEdge()
-        // A plain surface while the database opens: the Keystore unwrap and SQLCipher's key
-        // derivation (and on first launch, creation and seeding) must not hold the main thread.
+        // A plain surface while the database opens: the Keystore unwrap and opening the file (and on
+        // first launch, creation and seeding) must not hold the main thread.
         setContent { LatticeTheme { Surface(Modifier.fillMaxSize()) {} } }
         val freshStart = savedInstanceState == null
         lifecycleScope.launch {

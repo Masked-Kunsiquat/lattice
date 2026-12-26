@@ -51,7 +51,6 @@ internal fun validateEdit(name: String, handle: String): EditError? = when {
 internal fun DataResult<*>.editErrorOrNull(): EditError? = when (this) {
     is DataResult.Success -> null
     is DataResult.Error -> if (throwable is AppError.ValidationError.HandleTaken) EditError.HandleTaken else EditError.Other
-    DataResult.Loading -> null
 }
 
 @Composable

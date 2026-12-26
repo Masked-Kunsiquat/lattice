@@ -24,7 +24,6 @@ buildscript {
 
 plugins {
     alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -78,6 +77,12 @@ subprojects {
                 // Test sources too (simulator only: same sources, so one target is enough).
                 "${subproject.path}:compileTestKotlinIosSimulatorArm64",
             )
+        }
+        // KMP makes no `test` task, so the root `./gradlew test` would skip these modules.
+        tasks.register("test") {
+            group = "verification"
+            description = "Runs this module's Android host tests and JVM tests."
+            dependsOn("testAndroidHostTest", "jvmTest")
         }
         // Coverage (#75): every KMP module measures its JVM tests, merged into the root report.
         pluginManager.apply("org.jetbrains.kotlinx.kover")

@@ -80,7 +80,7 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackerBoardUiState())
 
     /**
-     * One write at a time, in the order asked (feature review on #183): two quick ⊕ taps
+     * One write at a time, in the order asked: two quick ⊕ taps
      * or moves would otherwise each read the order before the other's write landed.
      */
     private val writes = Mutex()
@@ -120,23 +120,12 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
         }
     }
 
-    override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) =
-        edit(id, draft.label, draft.emoji, draft.kind, draft.unit, draft.onBoard, onDone)
-
     /**
      * Changes label, emoji, kind, unit and on-board; the tag stays, so text tokens keep matching.
      * A tracker going onto the board lands at its end, as [setOnBoard] puts it.
      */
-    fun edit(
-        id: Long,
-        label: String,
-        emoji: String,
-        kind: TrackerKind,
-        unit: String?,
-        onBoard: Boolean,
-        onDone: () -> Unit = {},
-    ) {
-        if (label.isBlank()) {
+    override fun edit(id: Long, draft: TrackerDraft, onDone: () -> Unit) {
+        if (draft.label.isBlank()) {
             _error.value = TrackerError.BlankLabel
             return
         }
@@ -148,16 +137,16 @@ class TrackerBoardViewModel(private val trackers: TrackerRepository) : ViewModel
                 return@write
             }
             // A failed move stops the edit: saving it anyway would put it on the board at its old slot.
-            if (onBoard && !before.onBoard && !guarded { trackers.reorder(endOfBoard(id)).getOrThrow() }) return@write
+            if (draft.onBoard && !before.onBoard && !guarded { trackers.reorder(endOfBoard(id)).getOrThrow() }) return@write
             // Read again: the row is written whole, and a reorder changed its board_order.
             val current = trackers.all().first().firstOrNull { it.id == id } ?: before
             val result = trackers.upsert(
                 current.copy(
-                    label = label.trim(),
-                    emoji = emoji.trim(),
-                    kind = kind,
-                    unit = unit.normalizedUnit(kind),
-                    onBoard = onBoard,
+                    label = draft.label.trim(),
+                    emoji = draft.emoji.trim(),
+                    kind = draft.kind,
+                    unit = draft.unit.normalizedUnit(draft.kind),
+                    onBoard = draft.onBoard,
                 ),
             )
             _error.value = result.trackerErrorOrNull()
@@ -252,7 +241,7 @@ private fun String?.normalizedUnit(kind: TrackerKind): String? =
     if (kind == TrackerKind.TOGGLE) null else this?.trim()?.takeIf { it.isNotEmpty() }
 
 internal fun DataResult<*>.trackerErrorOrNull(): TrackerError? = when (this) {
-    is DataResult.Success, DataResult.Loading -> null
+    is DataResult.Success -> null
 
     is DataResult.Error -> when (val e = throwable) {
         is AppError.ValidationError.TagTaken -> TrackerError.TagTaken

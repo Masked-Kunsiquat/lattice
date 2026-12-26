@@ -117,7 +117,7 @@ interface PersonActions {
 
     fun addGift(text: String, occasion: String?, onDone: (saved: Boolean) -> Unit = {})
 
-    /** The row dialog's save: text and occasion, then the status, then both dates as shown. */
+    /** The row dialog's save: text, occasion, status and both dates as shown, in one write. */
     fun editGift(
         id: Long,
         text: String,
@@ -128,7 +128,6 @@ interface PersonActions {
         onDone: (saved: Boolean) -> Unit = {},
     )
     fun setGiftStatus(id: Long, status: GiftStatus)
-    fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?)
     fun deleteGift(id: Long)
 
     /** Up to three gifts already given to this person, for the add-gift hint. */

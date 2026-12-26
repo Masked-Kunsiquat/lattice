@@ -610,8 +610,6 @@ class EntryViewModel(
                     log.e { "save to failed: ${result.throwable::class.simpleName}" }
                     result.throwable.refusalText(uiText(Res.string.message_could_not_save))
                 }
-
-                DataResult.Loading -> null
             }
             onResult(result is DataResult.Success)
             _state.update { it.copy(message = message) }

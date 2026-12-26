@@ -81,14 +81,6 @@ compose.resources {
     publicResClass = false
 }
 
-// KMP creates no `test` task here, so the root `./gradlew test` would skip core/ui.
-// This lifecycle task runs the Android host tests and the JVM tests.
-tasks.register("test") {
-    group = "verification"
-    description = "Runs core/ui's Android host tests and JVM tests."
-    dependsOn("testAndroidHostTest", "jvmTest")
-}
-
 // LatticeIconsTest.noControlIsAGlyph reads every module's screen code and strings (#123): make them inputs,
 // so an edit in a feature module re-runs it instead of reusing core/ui's last result.
 val screenSources = rootProject.layout.projectDirectory.asFileTree.matching {

@@ -16,7 +16,7 @@ data class Highlighted(val text: String, val ranges: List<IntRange>, val tokens:
  * phrase marks its words in a row. A text longer than [window] is cut to a [window]-long excerpt:
  * from the start, or around the first match when that lies further in, with `…` where it is cut.
  */
-fun highlight(text: String, query: String, window: Int = 160): Highlighted = excerpt(text, matchRanges(text, query), emptyList(), window)
+internal fun highlight(text: String, query: String, window: Int = 160): Highlighted = excerpt(text, matchRanges(text, query), emptyList(), window)
 
 /**
  * [highlight] on the text as the timeline shows it ([renderTokens] with [names]): matches are found

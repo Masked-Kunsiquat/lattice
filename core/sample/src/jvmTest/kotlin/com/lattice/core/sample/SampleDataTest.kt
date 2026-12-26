@@ -21,6 +21,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DatePeriod
@@ -41,6 +43,16 @@ class SampleDataTest {
 
     private fun seed(db: LatticeDatabase, store: PhotoStore = InMemoryPhotoStore()) = runBlocking {
         seedSampleData(db, store, now, zone, image = { byteArrayOf(it.toByte(), 1, 2) })
+    }
+
+    /** The debug command sent twice in a row. */
+    @Test fun twoRunsAtOnceFillItOnce() = runBlocking {
+        val db = db()
+        val runs = List(2) {
+            async(Dispatchers.Default) { seedSampleData(db, InMemoryPhotoStore(), now, zone, image = { byteArrayOf(it.toByte(), 1, 2) }) }
+        }.awaitAll()
+        assertEquals(1, runs.count { it is SampleDataResult.Added })
+        assertEquals(1, runs.count { it == SampleDataResult.Refused })
     }
 
     private data class Row(

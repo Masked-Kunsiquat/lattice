@@ -6,8 +6,6 @@ import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.add
 import com.lattice.core.ui.resources.add_circle
 import com.lattice.core.ui.resources.arrow_back
-import com.lattice.core.ui.resources.arrow_downward
-import com.lattice.core.ui.resources.arrow_upward
 import com.lattice.core.ui.resources.bar_chart
 import com.lattice.core.ui.resources.bar_chart_filled
 import com.lattice.core.ui.resources.book_2
@@ -58,8 +56,6 @@ object LatticeIcons {
 
     /** Marks something that came from elsewhere, such as a detail noted from an entry. */
     val FromElsewhere: Painter @Composable get() = painterResource(Res.drawable.north_east)
-    val MoveUp: Painter @Composable get() = painterResource(Res.drawable.arrow_upward)
-    val MoveDown: Painter @Composable get() = painterResource(Res.drawable.arrow_downward)
     val Journal: Painter @Composable get() = painterResource(Res.drawable.book_2)
     val JournalFilled: Painter @Composable get() = painterResource(Res.drawable.book_2_filled)
     val People: Painter @Composable get() = painterResource(Res.drawable.group)

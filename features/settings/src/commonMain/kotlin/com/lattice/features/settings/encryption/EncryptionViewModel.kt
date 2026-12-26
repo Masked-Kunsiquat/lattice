@@ -167,7 +167,6 @@ class EncryptionViewModel(
     private suspend fun setUp(password: String, code: String): DataResult<SecretCheck> = when (val done = encryption.setUp(password, code)) {
         is DataResult.Success -> DataResult.Success(SecretCheck.RIGHT)
         is DataResult.Error -> done
-        DataResult.Loading -> DataResult.Loading
     }
 
     /** Runs [work], then [then] if it says [SecretCheck.RIGHT]; anything else is shown. */
@@ -188,8 +187,6 @@ class EncryptionViewModel(
                 } else {
                     uiText(Res.string.encryption_failed, done.throwable.reasonText(uiText(Res.string.data_unknown_error)))
                 }
-
-                DataResult.Loading -> uiText(Res.string.encryption_failed, uiText(Res.string.data_unknown_error))
             }
             if (problem == null) then()
             _state.update { it.copy(busy = false, problem = problem) }

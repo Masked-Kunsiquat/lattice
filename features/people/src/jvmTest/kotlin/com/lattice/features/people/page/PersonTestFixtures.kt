@@ -153,9 +153,6 @@ internal class RecordingActions(private val given: List<String> = emptyList()) :
     override fun setGiftStatus(id: Long, status: GiftStatus) {
         calls += "setGiftStatus($id,$status)"
     }
-    override fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?) {
-        calls += "setGiftDate($id)"
-    }
     override fun deleteGift(id: Long) {
         calls += "deleteGift($id)"
     }

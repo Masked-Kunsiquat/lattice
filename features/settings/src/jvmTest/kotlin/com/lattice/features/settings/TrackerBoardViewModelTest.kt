@@ -101,7 +101,9 @@ class TrackerBoardViewModelTest {
         vm.setOnBoard(walk, true)
         assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
         vm.clearError()
-        vm.edit(walk, "Walk", "🚶", TrackerKind.TOGGLE, null, onBoard = true) { error("said it was saved") }
+        vm.edit(walk, TrackerDraft(tag = "", label = "Walk", emoji = "🚶", kind = TrackerKind.TOGGLE, unit = null, onBoard = true)) {
+            error("said it was saved")
+        }
         assertEquals(TrackerError.Other, await { vm.error.first { it != null } })
         assertEquals(before, await { trackers.all().first() })
     }
@@ -132,7 +134,7 @@ class TrackerBoardViewModelTest {
 
     @Test fun editChangesFieldsButKeepsTag() {
         val sleep = id("sleep")
-        vm.edit(sleep, label = "Rest", emoji = "🛌", kind = TrackerKind.COUNT, unit = null, onBoard = false)
+        vm.edit(sleep, TrackerDraft(tag = "ignored", label = "Rest", emoji = "🛌", kind = TrackerKind.COUNT, unit = null, onBoard = false))
         val t = await { trackers.all().first { all -> all.single { it.id == sleep }.label == "Rest" } }.single { it.id == sleep }
         assertEquals("sleep", t.tag)
         assertEquals("🛌", t.emoji)
@@ -183,7 +185,7 @@ class TrackerBoardViewModelTest {
         assertEquals(before - before[1], s.board.map { it.id })
     }
 
-    /** Feature review on #183: two quick ⊕ taps land in the order tapped (one write at a time). */
+    /** Two quick ⊕ taps land in the order tapped (one write at a time). */
     @Test fun twoQuickPutOnsLandInTapOrder() {
         val before = board()
         vm.setOnBoard(before[0], false)
@@ -195,7 +197,7 @@ class TrackerBoardViewModelTest {
         assertEquals(expected, await { vm.state.first { st -> st.offBoard.isEmpty() } }.board.map { it.id })
     }
 
-    /** Feature review on #183: two quick TalkBack moves both apply (each builds on the stored order). */
+    /** Two quick TalkBack moves both apply (each builds on the stored order). */
     @Test fun twoQuickMovesBothApply() {
         val before = board()
         vm.moveUp(before[2])
@@ -219,12 +221,12 @@ class TrackerBoardViewModelTest {
         val before = board()
         vm.setOnBoard(before[0], false)
         val off = await { vm.state.first { st -> st.offBoard.any { it.id == before[0] } } }.offBoard.single { it.id == before[0] }
-        vm.edit(off.id, off.label, off.emoji, off.kind, off.unit, onBoard = true)
+        vm.edit(off.id, TrackerDraft(off.tag, off.label, off.emoji, off.kind, off.unit, onBoard = true))
         val expected = before.drop(1) + before[0]
         assertEquals(expected, await { vm.state.first { st -> st.board.map { it.id } == expected } }.board.map { it.id })
         // An edit that leaves it on the board keeps its place.
         val t = await { vm.state.first { it.loaded } }.board[2]
-        vm.edit(t.id, "Renamed", t.emoji, t.kind, t.unit, onBoard = true)
+        vm.edit(t.id, TrackerDraft(t.tag, "Renamed", t.emoji, t.kind, t.unit, onBoard = true))
         val after = await { vm.state.first { st -> st.board.any { it.label == "Renamed" } } }
         assertEquals(expected, after.board.map { it.id })
     }

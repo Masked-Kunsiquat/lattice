@@ -47,7 +47,4 @@ interface PhotoDao {
 
     @Query("DELETE FROM person_photos WHERE person_id = :personId")
     suspend fun deletePersonPhoto(personId: Long): Int
-
-    @Query("SELECT * FROM entry_photos ORDER BY id")
-    suspend fun all(): List<EntryPhotoEntity>
 }

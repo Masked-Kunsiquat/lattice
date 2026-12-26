@@ -65,8 +65,8 @@ class PhotoSwap internal constructor(
      * True while an import's swap is unresolved: the marker exists, a staging folder carries the
      * `committing` sentinel (a commit is under way, or a committed folder whose marker was lost
      * could not be adopted), or `photos-old/` exists (outside a commit, only when recovery could
-     * not move it back or sort it: it may hold photos the rows name). Work that reads or writes
-     * `photos/` waits while it is true. A `photos-old.discard/` does not count: [discard] renames
+     * not move it back or sort it: it may hold photos the rows name). Nothing may
+     * read or write `photos/` while it is true. A `photos-old.discard/` does not count: [discard] renames
      * a folder only after [keepRowFiles] moved out everything still needed.
      */
     fun hasPendingSwap(): Boolean =

@@ -55,11 +55,4 @@ class TrackerRepository(private val db: LatticeDatabase) {
     suspend fun setArchived(id: Long, archived: Boolean): DataResult<Unit> = dataCall {
         if (dao.setArchived(id, archived) == 0) throw AppError.DatabaseError.NotFound()
     }
-
-    /**
-     * Returns the id of each tag (keys lowercased), creating unknown ones off the board as
-     * `toggle`, or as `value` when the tag is in [valued] (a value was written with it).
-     */
-    internal suspend fun ensureTags(tags: Collection<String>, valued: Set<String> = emptySet()): Map<String, Long> =
-        db.writeTransaction { ensureTrackerTags(dao, tags, valued) }
 }

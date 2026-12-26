@@ -42,11 +42,7 @@ data class TodayPlan(
     val items: List<TodayItem>,
     val notify: List<TodayItem>,
     val snoozed: List<Pair<TodayItem, LocalDate>>,
-) {
-    companion object {
-        val EMPTY = TodayPlan(emptyList(), emptyList(), emptyList())
-    }
-}
+)
 
 /** [giftIdeas] are the open Idea texts, already filtered to a birthday by the caller. */
 data class DateInput(

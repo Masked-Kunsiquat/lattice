@@ -34,8 +34,9 @@ class AndroidPhotoStore(
     /** Suspends until start-up recovery has finished (`PhotoMaintenance.awaitReady`). */
     private val awaitReady: suspend () -> Unit = {},
     /**
-     * True while an import's swap marker exists (an import is committing, or recovery could not
-     * finish it): a photo written into `photos/` then could be moved away with the old folder.
+     * True while an import's swap is unresolved (an import is committing, or recovery could not
+     * finish it): a photo written into `photos/` then could be moved away with the old folder, so
+     * adding one is refused.
      */
     private val hasPendingSwap: () -> Boolean = { false },
 ) : PhotoStore {

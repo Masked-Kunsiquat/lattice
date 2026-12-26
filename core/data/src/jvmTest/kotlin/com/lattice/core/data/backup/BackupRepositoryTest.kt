@@ -206,9 +206,9 @@ class BackupRepositoryTest {
 
     @Test fun replaceAllReplacesPhotos() = runTest {
         ok(backup.replaceAll(docWith(photo(1))))
-        assertEquals(listOf(nameA), f.db.photoDao().all().map { it.fileName })
+        assertEquals(listOf(nameA), f.db.photoDao().allFileNames())
         ok(backup.replaceAll(docWith(photo(7, fileName = nameB))))
-        assertEquals(listOf(nameB), f.db.photoDao().all().map { it.fileName })
+        assertEquals(listOf(nameB), f.db.photoDao().allFileNames())
         assertEquals(listOf(7L), backup.snapshot().photos.map { it.id })
     }
 
@@ -219,7 +219,7 @@ class BackupRepositoryTest {
         val bad = docWith(photo(2, fileName = nameB), photo(3, fileName = nameB, position = 1))
         assertIs<DataResult.Error>(backup.replaceAll(bad))
         assertEquals(before.undated(), backup.snapshot().undated())
-        assertEquals(listOf(nameA), f.db.photoDao().all().map { it.fileName })
+        assertEquals(listOf(nameA), f.db.photoDao().allFileNames())
     }
 
     private companion object {

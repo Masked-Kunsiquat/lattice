@@ -52,16 +52,3 @@ fun readableBackups(names: List<String>): List<String> {
     val (encrypted, readable) = names.filter(BACKUP_NAME::matches).partition { it.endsWith(ENCRYPTED_SUFFIX) }
     return if (encrypted.isEmpty()) emptyList() else readable
 }
-
-enum class FailureOutcome { RETRY, LOST }
-
-/**
- * What to do when the backup folder cannot be used. A missing persisted permission is lost at
- * once; any other failure is retried until the last attempt ([attempt] is zero-based), and only
- * then is the folder given up, so one transient provider error does not clear the setting.
- */
-fun failureOutcome(permissionPresent: Boolean, attempt: Int, maxAttempts: Int): FailureOutcome = when {
-    !permissionPresent -> FailureOutcome.LOST
-    attempt + 1 >= maxAttempts -> FailureOutcome.LOST
-    else -> FailureOutcome.RETRY
-}

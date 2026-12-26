@@ -78,7 +78,7 @@ class CheckInUpdateTest {
     ) = EntryDraft(note, mood, at, photos = photos, taps = taps, with = with)
 
     @Test fun aNoteOnlyUpdateKeepsAnOffBoardTapAndAnArchivedContact() = runTest {
-        val sauna = trackers.ensureTags(listOf("sauna")).getValue("sauna")
+        val sauna = f.ensureTags("sauna").getValue("sauna")
         val id =
             ok(
                 journal.saveEntry(

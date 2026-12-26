@@ -120,14 +120,6 @@ kotlin {
     }
 }
 
-// KMP creates no `test` task here, so the root `./gradlew test` would skip core/data.
-// This lifecycle task runs the Android host tests and the JVM tests.
-tasks.register("test") {
-    group = "verification"
-    description = "Runs core/data's Android host tests and JVM tests."
-    dependsOn("testAndroidHostTest", "jvmTest")
-}
-
 // OfficialAgeTest runs the program found through AGE_HOME: Gradle must know, or a run without it would
 // be reused once it is there.
 tasks.named<Test>("jvmTest") {
