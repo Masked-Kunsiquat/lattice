@@ -28,7 +28,18 @@ class PhoneBackupAgent : BackupAgent() {
         super.onFullBackup(data)
     }
 
-    override fun onQuotaExceeded(backupDataBytes: Long, quotaBytes: Long) = note(quotaBytes)
+    override fun onQuotaExceeded(backupDataBytes: Long, quotaBytes: Long) {
+        // It doesn't say what for: only a limit too low for a transfer is the cloud's.
+        if (isCloudLimit(quotaBytes)) note(quotaBytes)
+    }
+
+    /**
+     * What Android just put back came from elsewhere, also when Lattice was here already with files of its
+     * own: without the note it is asked about, and kept until then.
+     */
+    override fun onRestoreFinished() {
+        val _ = phoneBackupNote(noBackupFilesDir).delete()
+    }
 
     private fun note(quota: Long) {
         if (quota <= 0) return
@@ -44,6 +55,8 @@ class PhoneBackupAgent : BackupAgent() {
 
     override fun onRestore(data: BackupDataInput?, appVersionCode: Int, newState: ParcelFileDescriptor?) = Unit
 }
+
+internal fun isCloudLimit(quota: Long): Boolean = quota in 1..CLOUD_LIMIT
 
 /** The most a backup for the cloud may take: [CLOUD_LIMIT], or less if Android said so. */
 internal fun cloudLimit(context: Context): Long = cloudLimit(

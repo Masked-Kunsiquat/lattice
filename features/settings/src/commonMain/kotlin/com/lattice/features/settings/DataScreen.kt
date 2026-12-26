@@ -129,10 +129,13 @@ import com.lattice.features.settings.resources.encryption_unreadable
 import com.lattice.features.settings.resources.encryption_unreadable_explainer
 import com.lattice.features.settings.resources.phone_backup
 import com.lattice.features.settings.resources.phone_backup_day
+import com.lattice.features.settings.resources.phone_backup_left_out
 import com.lattice.features.settings.resources.phone_backup_no_google
 import com.lattice.features.settings.resources.phone_backup_no_photos
 import com.lattice.features.settings.resources.phone_backup_older
 import com.lattice.features.settings.resources.phone_backup_soon
+import com.lattice.features.settings.resources.phone_backup_stopped
+import com.lattice.features.settings.resources.phone_backup_too_large
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_backup_restore
 import org.jetbrains.compose.resources.StringResource
@@ -459,7 +462,7 @@ private fun EncryptionCard(card: EncryptionCard, state: DataUiState, actions: Da
             is EncryptionCard.On -> {
                 StatusLine(StatusKind.Good, stringResource(Res.string.encryption_on_since, card.since))
                 Muted(stringResource(Res.string.encryption_on_explainer, card.checked))
-                state.phone?.takeUnless { it.asks }?.let { Muted(phoneCopyText(it, state.phoneDay), Modifier.testTag("phone-backup")) }
+                state.phone?.takeUnless { it.asks }?.let { PhoneBackupLines(it, state) }
                 if (card.overdue) StatusLine(StatusKind.Attention, stringResource(Res.string.encryption_check_overdue))
                 if (state.working == DataCard.Encryption) WorkingBar("data-working-encryption")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
@@ -506,11 +509,24 @@ private fun arrivedText(copy: PhoneCopy, day: String?): String {
     return if (copy.photos) text else text + " " + stringResource(Res.string.arrived_no_photos)
 }
 
+/** What Android carries by itself, and what is wrong with it, if anything. */
+@Composable
+private fun PhoneBackupLines(phone: PhoneBackupState, state: DataUiState) {
+    // Never made and not being made: "within a day" is no longer true.
+    if (phone.made != null || !state.phoneStopped) Muted(phoneCopyText(phone, state.phoneDay), Modifier.testTag("phone-backup"))
+    if (state.phoneStopped) StatusLine(StatusKind.Attention, stringResource(Res.string.phone_backup_stopped))
+    if (phone.photosLeftOut > 0) {
+        StatusLine(StatusKind.Attention, pluralStringResource(Res.plurals.phone_backup_left_out, phone.photosLeftOut, phone.photosLeftOut))
+    }
+}
+
 /** What Android carries by itself, and what Google's copy lacks. */
 @Composable
 private fun phoneCopyText(phone: PhoneBackupState, day: String?): String {
     if (phone.made == null) return stringResource(Res.string.phone_backup_soon)
     val text = day?.let { stringResource(Res.string.phone_backup_day, it) } ?: stringResource(Res.string.phone_backup)
+    // Not even the one for a new phone has them: with photos it can't be restored.
+    if (!phone.made.photos) return text + " " + stringResource(Res.string.phone_backup_too_large)
     return when (phone.google) {
         GoogleCopy.WHOLE -> text
         GoogleCopy.NO_PHOTOS -> text + " " + stringResource(Res.string.phone_backup_no_photos)

@@ -3,12 +3,16 @@
   Android 12+: only the encrypted backups in files/phone-backup (PhoneBackupFiles, #195). An include
   leaves everything else out. The journal's own files could never be opened elsewhere: their keys are
   bound to this phone's Keystore.
+
+  The phone that receives applies its own rules, and drops what they don't name. So a transfer names
+  cloud/ too: it is all that Android 8 sends.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="phone-backup/cloud/" />
     </cloud-backup>
     <device-transfer>
+        <include domain="file" path="phone-backup/cloud/" />
         <include domain="file" path="phone-backup/transfer/" />
     </device-transfer>
 </data-extraction-rules>

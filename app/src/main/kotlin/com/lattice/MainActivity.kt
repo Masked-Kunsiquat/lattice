@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
+import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.phoneBackupNote
 import com.lattice.core.data.db.DatabaseKeyStore
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
@@ -194,6 +196,8 @@ class MainActivity : ComponentActivity() {
             // The encrypted backup kept for Android may be the way back: ask about it, and keep it until then.
             // First, and only on if it worked: the journal that comes next is empty, and would take its place.
             Files.deleteIfExists(phoneBackupNote(noBackupFilesDir).toPath())
+            // The same for the backups in the folder: the daily one keeps only seven.
+            runBlocking { get<BackupFolderStore>().stopAfterJournalLost() }
             LatticeDatabase.closeAndReset()
             LostDatabaseRecovery(
                 dropUnusableWrappingKey = {

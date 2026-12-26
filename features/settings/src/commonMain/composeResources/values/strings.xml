@@ -210,9 +210,15 @@
     <string name="phone_backup_day">When you move to a new phone, Android can bring your journal along, as of %1$s. If your phone backs up to Google, a copy goes there too. Both are encrypted.</string>
     <string name="phone_backup">When you move to a new phone, Android can bring your journal along. If your phone backs up to Google, a copy goes there too. Both are encrypted.</string>
     <string name="phone_backup_no_photos">The copy for Google has no photos, because the journal is too large for it.</string>
-    <string name="phone_backup_older">The copy for Google is from an earlier day, because the journal is now too large for it.</string>
+    <string name="phone_backup_older">The copy for Google is an older one, because the journal is now too large for it.</string>
     <string name="phone_backup_no_google">Your journal is too large for Google, so there is no copy there.</string>
     <string name="phone_backup_soon">No copy for a new phone yet. Lattice makes the first one within a day.</string>
+    <string name="phone_backup_too_large">They have no photos, because the journal is over 2 GB.</string>
+    <string name="phone_backup_stopped">Lattice hasn't made a new copy for Android in over 3 days. Check that your phone has free space.</string>
+    <plurals name="phone_backup_left_out">
+        <item quantity="one">%1$d photo can't be read. The last copy that has it is kept for a week, then replaced.</item>
+        <item quantity="other">%1$d photos can't be read. The last copy that has them is kept for a week, then replaced.</item>
+    </plurals>
     <string name="arrived_title">Your journal is here</string>
     <string name="arrived_text_day">There's an encrypted backup from %1$s on this phone. Open it with your password or your recovery code.</string>
     <string name="arrived_text">There's an encrypted backup on this phone. Open it with your password or your recovery code.</string>
@@ -223,7 +229,7 @@
     <string name="arrived_empty_text">The backup stays on this phone until Lattice makes its first new encrypted one, so you can still change your mind in Settings, under Backup &amp; restore.</string>
     <string name="arrived_empty_confirm">Start empty</string>
     <string name="arrived_empty_failed">That couldn't be saved. Try again.</string>
-    <string name="arrived_encryption">Your new backups will be encrypted too, with the same password and recovery code.</string>
+    <string name="arrived_encryption">Your new backups will be encrypted too.</string>
     <string name="data_arrived_day">There's an encrypted backup from %1$s on this phone.</string>
     <string name="data_arrived">There's an encrypted backup on this phone.</string>
     <string name="data_arrived_open">Restore that backup</string>

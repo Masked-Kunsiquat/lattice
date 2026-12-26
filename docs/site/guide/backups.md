@@ -12,7 +12,7 @@ Everything here is in **Settings → Backup & restore**.
 1. Tap **Choose backup folder** and pick one.
 2. That's all. About once a day, Lattice saves `lattice-backup-<date>.zip` there (`lattice-backup-<date>-encrypted.zip` if you encrypt them) and keeps the newest seven. It never touches your other files.
 
-A folder on the phone doesn't help if the phone is lost, so copy the files somewhere else now and then. If you [encrypt your backups](#encrypt-your-backups), **Share a backup…** does that in two taps.
+A folder on the phone doesn't help if the phone is lost, so [keep a copy somewhere else](#keep-a-copy-off-your-phone) too.
 
 The page shows when the last backup worked. If none has worked for three days, it says so there and in Settings.
 
@@ -36,7 +36,9 @@ Once encryption is on, Lattice also makes an encrypted backup every day for Andr
 - **When you move to a new phone,** it can come along with your apps, photos included.
 - **If your phone backs up to Google,** a copy goes to your Google account. Google takes only about 25 MB for each app, so if your journal is larger, that copy has no photos. In the rare case that it is too large even then, the copy there is an older one, or there is none. The page tells you.
 
-There is only ever one of each, and Android decides when it goes. So keep your own backups as well.
+There is only ever one of each, and Android decides when it goes. Not every phone's copying tool may bring it along, either. So keep your own backups as well.
+
+If your old phone runs Android 8, it can only send the copy made for Google, which may have no photos.
 
 ### Later
 
@@ -51,6 +53,15 @@ On the same page:
 | Stop encrypting | **⋮ → Turn off encryption** | New backups can be read by anyone who has the file. The encrypted ones stay encrypted |
 
 If the page says Lattice can't read its encryption settings, no backups are made until you tap **Set up again**. It never makes a readable one instead, unless you pick **Not encrypted** for an export yourself.
+
+## Keep a copy off your phone
+
+Lattice can't upload anything: it has no internet access. Another app can do it for you. [Encrypt your backups](#encrypt-your-backups) first, so the place you send them to can't read them.
+
+- **By hand:** tap **Share a backup…** and pick Google Drive, or any app that takes files.
+- **By itself:** use an app that uploads a folder on a schedule, and point it at your backup folder. FolderSync is one, and works with many cloud services. Let it copy one way only, from the phone to the cloud.
+
+The Google Drive app can't watch a folder for you. If the phone's folder is ever emptied by mistake, a one-way copy may empty the one in the cloud too, so keep older versions there if your service offers that.
 
 ## Export a backup
 
@@ -99,7 +110,7 @@ It asks for the password. To use the recovery code, put `key-recovery-code.age` 
 3. [Install Lattice](install.md) if it isn't there yet, and open it. It says **Your journal is here**.
 4. Tap **Open my journal** and type your password or recovery code.
 5. Set your reminders and backup folder again.
-6. Look through your journal on the new phone before you erase the old one.
+6. Look through your journal and its photos on the new phone before you erase the old one.
 
 If Lattice opens with an empty journal instead, nothing was brought along. Use the steps below.
 

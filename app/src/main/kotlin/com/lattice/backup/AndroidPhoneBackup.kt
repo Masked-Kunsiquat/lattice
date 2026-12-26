@@ -11,11 +11,16 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.PhoneBackupState
 import java.io.File
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -63,12 +68,14 @@ class AndroidPhoneBackup internal constructor(
         try {
             withContext(Dispatchers.IO) { work() }
         } catch (e: Exception) {
-            if (e !is CancellationException) {
-                try {
-                    refresh()
-                } catch (again: Exception) {
-                    e.addSuppressed(again)
-                }
+            if (e is CancellationException) throw e
+            try {
+                refresh()
+            } catch (again: CancellationException) {
+                again.addSuppressed(e)
+                throw again
+            } catch (again: Exception) {
+                e.addSuppressed(again)
             }
             throw e
         }
@@ -89,17 +96,22 @@ class AndroidPhoneBackup internal constructor(
 
     /**
      * Keeps the daily job and the files in step with whether backups are encrypted, for as long as the
-     * process lives. What fails is tried again at the next change, or the next start: the first [state]
-     * is always followed.
+     * process lives. What fails is tried again, ever more slowly, until it works or the setting changes.
      */
-    suspend fun follow() {
-        encryption.state.collect { state ->
-            try {
-                follow(state)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                warn("could not follow the encryption setting: ${e::class.java.simpleName}")
+    suspend fun follow(retryAfter: Duration = 1.minutes) {
+        encryption.state.collectLatest { state ->
+            var wait = retryAfter
+            while (true) {
+                try {
+                    follow(state)
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    warn("could not follow the encryption setting: ${e::class.java.simpleName}")
+                }
+                delay(wait)
+                wait = minOf(wait * 2, 1.hours)
             }
         }
     }

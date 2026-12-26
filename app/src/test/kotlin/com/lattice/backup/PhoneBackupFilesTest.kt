@@ -1,5 +1,7 @@
 package com.lattice.backup
 
+import com.lattice.core.data.backup.BackupPart
+import com.lattice.core.data.backup.BackupTooLargeException
 import com.lattice.features.settings.GoogleCopy
 import com.lattice.features.settings.PhoneBackupState
 import com.lattice.features.settings.PhoneCopy
@@ -7,6 +9,7 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -29,11 +32,15 @@ class PhoneBackupFilesTest {
         private.mkdirs()
     }
 
-    /** A whole backup of [whole] bytes, and one without photos of [small]. */
-    private fun make(whole: Int, small: Int = 1, day: LocalDate = today, encrypted: Boolean = true, on: PhoneBackupFiles = files) = runBlocking {
-        on.make(day, cloudLimit = 100, stillEncrypted = { encrypted }) { photos, sink ->
+    private var runs = 0
+
+    /** A whole backup of [whole] bytes that lacks [missing] photos, and one without any of [small]. No two are alike inside. */
+    private fun make(whole: Int, small: Int = 1, day: LocalDate = today, encrypted: Boolean = true, missing: Int = 0, limit: Long = 100) = runBlocking {
+        runs++
+        files.make(day, limit, stillEncrypted = { encrypted }) { photos, sink ->
             val size = if (photos) whole else small
-            sink.write(ByteArray(size), 0, size)
+            sink.write(ByteArray(size) { (runs * 2 + if (photos) 0 else 1).toByte() }, 0, size)
+            if (photos) missing else 0
         }
     }
 
@@ -68,41 +75,93 @@ class PhoneBackupFilesTest {
         make(whole = 90)
         make(whole = 501, small = 101)
         assertEquals(mapOf(FOR_TRANSFER to 501, FOR_CLOUD to 90), sizes())
-        assertEquals(GoogleCopy.WHOLE, state().google) // both are today's
-        make(whole = 501, small = 101, day = LocalDate(2026, 12, 26))
+        assertEquals(GoogleCopy.OLDER, state().google) // the same day, and yet not the last
+        make(whole = 502, small = 102, day = LocalDate(2026, 12, 26))
         assertEquals(GoogleCopy.OLDER, state().google)
+        make(whole = 91)
+        assertEquals(GoogleCopy.WHOLE, state().google)
     }
 
     /** Android came to take less: the earlier one would be refused as well. */
     @Test fun anEarlierOneOverALowerLimitIsNotOfferedEither() {
         make(whole = 90)
-        runBlocking { files.make(today, 10, { true }) { photos, sink -> ByteArray(if (photos) 95 else 11).let { sink.write(it, 0, it.size) } } }
+        make(whole = 95, small = 11, limit = 10)
         assertEquals(mapOf(FOR_TRANSFER to 95), sizes())
     }
 
-    /** CodeRabbit on #220: a new one that can't be put in place must not cost the offer of what arrived. */
-    @Test fun aDeclinedOneIsOfferedUntilBothHaveTakenItsPlace() {
+    /** CodeRabbit on #220: only the one for the cloud arrived, and the new whole one can't be put in place. */
+    @Test fun aDeclinedOneStaysUntilAWholeOneIsInPlace() {
         make(whole = 60)
         arrive()
-        root.resolve(FOR_CLOUD).deleteRecursively()
+        root.resolve(FOR_TRANSFER).deleteRecursively()
         runBlocking { files.decline() }
-        root.resolve(FOR_CLOUD).writeText("a file where the folder should be")
+        val kept = files.arrived().readBytes()
+        root.resolve("$FOR_TRANSFER/lattice-backup-encrypted.zip/in the way").mkdirs()
         assertThrows(IOException::class.java) { make(whole = 7) }
-        assertEquals(60, files.arrived().length())
+        assertArrayEquals(kept, files.arrived().readBytes())
         assertEquals(PhoneBackupState(arrived = PhoneCopy(today, photos = true), asks = false), state())
     }
 
     /** Stopped between the two renames, the note is about the file before: better no day than a wrong one. */
     @Test fun aNoteAboutAnotherFileIsNotBelieved() {
-        make(whole = 101, small = 50)
         val about = root.resolve("$FOR_CLOUD/about.txt")
-        val before = about.readText()
-        make(whole = 60)
-        about.writeText(before)
-        assertEquals(GoogleCopy.WHOLE, state().google)
+        // From one without photos to a whole one, back again, and between two of the same size.
+        for ((before, after, google) in listOf(
+            Triple(101 to 50, 60 to 1, GoogleCopy.WHOLE),
+            Triple(60 to 1, 101 to 50, GoogleCopy.NO_PHOTOS),
+            Triple(60 to 1, 101 to 60, GoogleCopy.NO_PHOTOS),
+        )) {
+            make(before.first, before.second)
+            val old = about.readText()
+            make(after.first, after.second)
+            about.writeText(old)
+            assertEquals("$before to $after", google, state().google)
+        }
         arrive()
         root.resolve(FOR_TRANSFER).deleteRecursively()
         assertEquals(PhoneCopy(null, photos = true), state().arrived)
+    }
+
+    /** One too large to restore is refused by the export itself. The writing in it still gets away. */
+    @Test fun withoutAWholeOneTheOtherIsStillMade() {
+        runBlocking {
+            files.make(today, 100, { true }) { photos, sink ->
+                sink.write(ByteArray(40), 0, 40)
+                if (photos) throw BackupTooLargeException(BackupPart.ZIP)
+                0
+            }
+        }
+        assertEquals(mapOf(FOR_CLOUD to 40), sizes())
+        assertEquals(PhoneBackupState(made = PhoneCopy(today, photos = false), google = GoogleCopy.NO_PHOTOS), state())
+    }
+
+    /** The photos' key failed or is gone: what is here may be the last to have them, and must not go the same night. */
+    @Test fun oneThatLacksPhotosDoesNotReplaceABetterOneForAWeek() {
+        make(whole = 60)
+        make(whole = 20, missing = 3, day = LocalDate(2026, 12, 26))
+        assertEquals(mapOf(FOR_TRANSFER to 60, FOR_CLOUD to 60), sizes())
+        assertEquals(PhoneCopy(today, photos = true) to 3, state().let { it.made to it.photosLeftOut })
+        // It passed.
+        make(whole = 61, day = LocalDate(2026, 12, 27))
+        assertEquals(61 to 0, sizes()[FOR_TRANSFER] to state().photosLeftOut)
+        // It did not: after a week the writing counts for more, and from then on it is no worse than the last.
+        make(whole = 20, missing = 3, day = LocalDate(2027, 1, 2))
+        assertEquals(61, sizes()[FOR_TRANSFER])
+        make(whole = 21, missing = 3, day = LocalDate(2027, 1, 3))
+        make(whole = 22, missing = 3, day = LocalDate(2027, 1, 4))
+        assertEquals(mapOf(FOR_TRANSFER to 22, FOR_CLOUD to 22), sizes())
+        // A large journal: Google's copy never had them, so it goes on as usual.
+        make(whole = 200, small = 5, day = LocalDate(2027, 1, 5))
+        make(whole = 150, small = 6, missing = 9, day = LocalDate(2027, 1, 6))
+        assertEquals(mapOf(FOR_TRANSFER to 200, FOR_CLOUD to 6), sizes())
+    }
+
+    /** A run that was killed just as encryption was turned off may have left a readable half behind. */
+    @Test fun noDraftIsLeftOnceEncryptionIsOff() {
+        private.resolve("phone-backup-drafts").mkdirs()
+        private.resolve("phone-backup-drafts/whole").writeText("readable")
+        runBlocking { files.remove() }
+        assertFalse(private.resolve("phone-backup-drafts").exists())
     }
 
     /** The point of it all: on the new phone, nothing may replace or delete it before its owner has seen it. */
@@ -173,7 +232,7 @@ class PhoneBackupFilesTest {
             }
         }
         assertEquals(mapOf(FOR_TRANSFER to 60, FOR_CLOUD to 60), sizes())
-        assertEquals(listOf("phone-backup.note"), private.list()!!.toList())
+        assertEquals(listOf("phone-backup.left-out", "phone-backup.note"), private.list()!!.sorted())
     }
 
     @Test fun turningEncryptionOffDeletesThem() {
@@ -202,6 +261,7 @@ class PhoneBackupFilesTest {
                 sink.write(ByteArray(30), 0, 30)
                 assertEquals(setOf("lattice-backup-encrypted.zip", "about.txt"), root.walk().filter(File::isFile).map { it.name }.toSet())
                 assertEquals(mapOf(FOR_TRANSFER to 60, FOR_CLOUD to 60), sizes())
+                0
             }
         }
         assertEquals(mapOf(FOR_TRANSFER to 30, FOR_CLOUD to 30), sizes())
@@ -213,5 +273,8 @@ class PhoneBackupFilesTest {
         assertEquals(CLOUD_LIMIT, cloudLimit((1L shl 40).toString()))
         assertTrue(cloudLimit("${2L * 1024 * 1024}\n") in 1L..<2L * 1024 * 1024)
         assertEquals(0, cloudLimit("10"))
+        // A refusal doesn't say what for. A transfer allows far more than the cloud.
+        assertTrue(isCloudLimit(2L * 1024 * 1024))
+        assertFalse(isCloudLimit(2L * 1024 * 1024 * 1024) || isCloudLimit(0))
     }
 }

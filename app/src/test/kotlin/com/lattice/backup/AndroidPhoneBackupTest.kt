@@ -11,6 +11,7 @@ import com.lattice.core.data.backup.ExportReport
 import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.time.FixedAppClock
 import com.lattice.core.data.util.DataResult
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,22 +96,19 @@ class AndroidPhoneBackupTest {
         assertFalse(root.exists())
     }
 
-    /** CodeRabbit on #220: one failure must not stop it from following the next change. */
-    @Test fun aFailedCleanUpIsNotTheEndOfFollowing() = runBlocking {
+    /** CodeRabbit on #220: a failed clean-up is tried again while encryption stays off, and does not end the watch. */
+    @Test fun aFailedCleanUpIsTriedAgain() = runBlocking {
         backup.make()
         val note = phone.root.resolve("private/phone-backup.note")
         note.delete()
         note.mkdirs() // can't be read
-        val following = launch(start = CoroutineStart.UNDISPATCHED) { backup.follow() }
         encryption.state.value = EncryptionState.Off
-        withTimeout(10_000) { while (warnings.isEmpty()) delay(10) }
-        assertTrue(following.isActive && root.exists())
+        val following = launch(start = CoroutineStart.UNDISPATCHED) { backup.follow(retryAfter = 10.milliseconds) }
+        withTimeout(10_000) { while (warnings.size < 2) delay(5) }
+        assertTrue(root.exists())
         note.delete()
         note.writeText("OWN")
-        encryption.state.value = on
-        yield()
-        encryption.state.value = EncryptionState.Off
-        withTimeout(10_000) { while (root.exists()) delay(10) }
+        withTimeout(10_000) { while (root.exists()) delay(5) }
         following.cancel()
     }
 

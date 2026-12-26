@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Android 11 and lower: only the encrypted backup made to fit the cloud (see data_extraction_rules.xml).
-  An include leaves everything else out. These versions can't tell a transfer from the cloud.
+  Android 8: only the encrypted backup made to fit the cloud (see data_extraction_rules.xml). An include
+  leaves everything else out. Android 8 can't tell a transfer from the cloud; xml-v28 has the rules for 9 to 11.
 -->
 <full-backup-content>
     <include domain="file" path="phone-backup/cloud/" />

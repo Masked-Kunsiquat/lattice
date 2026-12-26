@@ -668,6 +668,29 @@ class DataViewModelTest {
         assertEquals(listOf("read", "read", "decline"), phone.calls)
     }
 
+    /** Today is Dec 4 on this clock. */
+    @Test fun aCopyForAndroidThatIsNoLongerMadeIsNoticed() {
+        val phone = FakePhoneBackup()
+        withPhone(phone)
+        val stopped = { vm.state.value.phoneStopped }
+        encryption.state.value = EncryptionState.On(clock.now() - 10.days, clock.now())
+        assertFalse(stopped()) // not read yet
+        phone.state.value = PhoneBackupState()
+        assertTrue(stopped()) // never made one
+        phone.state.value = PhoneBackupState(made = PhoneCopy(LocalDate(2026, 12, 1), photos = true))
+        assertFalse(stopped())
+        phone.state.value = PhoneBackupState(made = PhoneCopy(LocalDate(2026, 11, 30), photos = true))
+        assertTrue(stopped())
+        encryption.state.value = EncryptionState.Off
+        assertFalse(stopped())
+        encryption.state.value = EncryptionState.On(clock.now(), clock.now())
+        phone.state.value = PhoneBackupState()
+        assertFalse(stopped()) // just turned on
+        encryption.state.value = EncryptionState.On(clock.now() - 10.days, clock.now())
+        phone.state.value = PhoneBackupState(arrived = PhoneCopy(LocalDate(2026, 11, 1), photos = true), asks = true)
+        assertFalse(stopped()) // one waits for an answer: none is meant to be made
+    }
+
     @Test fun restoringWhatArrivedSaysSo() {
         val phone = FakePhoneBackup(PhoneBackupState(arrived = PhoneCopy(null, photos = true), asks = true))
         withPhone(phone)

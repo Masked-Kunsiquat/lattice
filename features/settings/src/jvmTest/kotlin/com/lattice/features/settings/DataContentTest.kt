@@ -334,7 +334,7 @@ class DataContentTest {
         val lacks = mapOf(
             GoogleCopy.WHOLE to null,
             GoogleCopy.NO_PHOTOS to "has no photos",
-            GoogleCopy.OLDER to "from an earlier day",
+            GoogleCopy.OLDER to "is an older one",
             GoogleCopy.NONE to "there is no copy there",
         )
         for ((google, says) in lacks) {
@@ -346,6 +346,29 @@ class DataContentTest {
         }
         set(DataUiState(encryption = EncryptionCard.Off, phone = PhoneBackupState()))
         onNodeWithTag("phone-backup").assertDoesNotExist()
+    }
+
+    @Test fun theCardSaysWhenAndroidsCopyIsNotAsItShouldBe() = runComposeUiTest {
+        val on = EncryptionCard.On("Dec 1", "Dec 1", overdue = false)
+        val made = PhoneCopy(LocalDate(2026, 12, 20), photos = true)
+        val stopped = "Lattice hasn't made a new copy for Android in over 3 days."
+        val set = show(DataUiState(encryption = on, phone = PhoneBackupState(), phoneStopped = true))
+        onNodeWithText(stopped, substring = true).assertExists()
+        onNodeWithTag("phone-backup").assertDoesNotExist() // "within a day" would no longer be true
+        set(
+            DataUiState(
+                encryption = on,
+                phone = PhoneBackupState(made = made, google = GoogleCopy.WHOLE, photosLeftOut = 2),
+                phoneDay = "Dec 20",
+                phoneStopped = true,
+            ),
+        )
+        onNodeWithTag("phone-backup").assertTextContains("as of Dec 20", substring = true)
+        onNodeWithText(stopped, substring = true).assertExists()
+        onNodeWithText("2 photos can't be read.", substring = true).assertExists()
+        set(DataUiState(encryption = on, phone = PhoneBackupState(made = made.copy(photos = false), google = GoogleCopy.NO_PHOTOS), phoneDay = "Dec 20"))
+        onNodeWithTag("phone-backup").assertTextContains("over 2 GB", substring = true)
+        onNodeWithText(stopped, substring = true).assertDoesNotExist()
     }
 
     @Test fun aBackupThatArrivedCanStillBeRestored() = runComposeUiTest {

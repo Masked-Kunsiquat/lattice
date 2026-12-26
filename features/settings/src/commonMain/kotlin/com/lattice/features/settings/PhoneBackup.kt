@@ -36,6 +36,8 @@ data class PhoneBackupState(
     val made: PhoneCopy? = null,
     /** What there is for the Google account, once something was [made]. */
     val google: GoogleCopy = GoogleCopy.NONE,
+    /** How many photos the last run could not read. */
+    val photosLeftOut: Int = 0,
 )
 
 /** A backup made on [day] (null if that can't be read), with or without the [photos]. */
@@ -47,7 +49,7 @@ enum class GoogleCopy {
     /** With them it would be more than Android takes. */
     NO_PHOTOS,
 
-    /** An earlier day's: by now it is too large even without them. */
+    /** An earlier one: by now it is too large even without them. */
     OLDER,
 
     /** Too large even without them, from the start. */

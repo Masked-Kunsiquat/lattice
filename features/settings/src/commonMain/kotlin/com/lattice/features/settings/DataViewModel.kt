@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime
 
 /** Which photos a file lacks altogether, so an import would remove what is here now. */
@@ -193,6 +194,8 @@ data class DataUiState(
     val phone: PhoneBackupState? = null,
     /** The day of the one that arrived, or else of the last one made here, worded. */
     val phoneDay: String? = null,
+    /** None was made for longer than [STALE_BACKUP_AFTER], though backups are encrypted. */
+    val phoneStopped: Boolean = false,
 ) {
     /**
      * Back stays on the screen while an import is written and after it: leaving would cancel the
@@ -238,12 +241,20 @@ class DataViewModel(
         }
         if (phoneBackup != null) {
             viewModelScope.launch {
-                phoneBackup.state.collect { phone ->
+                combine(phoneBackup.state, encryption.state, again) { phone, encrypted, _ -> phone to encrypted }.collect { (phone, encrypted) ->
                     val day = (phone?.arrived ?: phone?.made)?.day?.let { formatShortDate(it, clock.today()) }
-                    _state.update { it.copy(phone = phone, phoneDay = day) }
+                    _state.update { it.copy(phone = phone, phoneDay = day, phoneStopped = phone != null && stopped(phone, encrypted)) }
                 }
             }
         }
+    }
+
+    /** A copy whose day isn't known is given the benefit of the doubt: the next one has it again. */
+    private fun stopped(phone: PhoneBackupState, encrypted: EncryptionState): Boolean {
+        if (encrypted !is EncryptionState.On || phone.asks) return false
+        val made = phone.made
+        val last = if (made == null) encrypted.since.toLocalDateTime(clock.timeZone()).date else made.day
+        return last != null && last.daysUntil(clock.today()) > STALE_BACKUP_AFTER.inWholeDays
     }
 
     private fun EncryptionState.card(): EncryptionCard = when (this) {
