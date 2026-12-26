@@ -35,7 +35,7 @@ When you write a name Lattice doesn't know, it asks whether to add that person.
 
 - **Journal:** your timeline, newest at the bottom, with the last seven days' moods on top.
 - **People:** everyone you've added, and today's reminders.
-- **Insights:** patterns, once you have a few weeks of entries.
+- **Insights:** patterns, once you have a few weeks of entries with a mood or energy.
 - **Settings:** trackers, mood faces, labels, reminders, suggestions and backups.
 
 ## Next
