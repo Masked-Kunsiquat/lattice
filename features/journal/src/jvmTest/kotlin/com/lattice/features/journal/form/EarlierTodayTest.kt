@@ -1,4 +1,4 @@
-package com.lattice.features.journal.checkin
+package com.lattice.features.journal.form
 
 import com.lattice.core.data.db.TrackerKind
 import kotlin.test.Test

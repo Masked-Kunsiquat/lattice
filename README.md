@@ -39,7 +39,7 @@ core/data          database, repositories, backup, search, insights, Daylio impo
 core/ui            theme and shared components
 core/ai            Nano contracts and prompts
 core/sample        debug-only sample data
-features/journal   timeline, editor, check-in, search, photos
+features/journal   timeline, entry form, search, photos
 features/people    people, Today digest
 features/insights  the Insights tab
 features/settings  settings, reminders, data

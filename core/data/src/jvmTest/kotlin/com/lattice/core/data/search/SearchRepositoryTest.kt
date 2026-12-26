@@ -1,6 +1,8 @@
 package com.lattice.core.data.search
 
+import androidx.room.execSQL
 import androidx.room.useReaderConnection
+import androidx.room.useWriterConnection
 import com.lattice.core.data.backup.BackupRepository
 import com.lattice.core.data.db.ContextKind
 import com.lattice.core.data.db.EntryKind
@@ -40,7 +42,7 @@ class SearchRepositoryTest {
     private suspend fun checkIn(iso: String, taps: List<TrackerTap> = emptyList(), with: List<Long> = emptyList(), note: String = ""): Long =
         ok(
             JournalRepository(f.db, FixedAppClock(at(iso)), InMemoryPhotoStore())
-                .saveEntry(null, EntryDraft(note, Mood(0.0, null), taps = taps, with = with.map { WithPerson(it, null) }), EntryKind.CHECKIN),
+                .saveEntry(null, EntryDraft(note, Mood(0.0, null), taps = taps, with = with.map { WithPerson(it, null) })),
         )
 
     private suspend fun ids(filter: SearchFilter): List<Long> = ok(search.search(filter)).map { it.id }
@@ -239,6 +241,8 @@ class SearchRepositoryTest {
         val second = entry("second", "2026-12-02T10:00:00Z")
         val third = entry("third", "2026-12-03T10:00:00Z")
         val checkIn = checkIn("2026-12-02T09:00:00Z")
+        // As v0.4.0 stored it: nothing writes this kind any more (#180).
+        f.db.useWriterConnection { it.execSQL("UPDATE entries SET kind = 'checkin' WHERE id = $checkIn") }
         val dates = DateRange(LocalDate(2026, 12, 2), LocalDate(2026, 12, 3))
         assertEquals(listOf(third, second, checkIn), ids(SearchFilter(dates = dates)))
         assertEquals(listOf(third, second), ids(SearchFilter(dates = dates, kind = EntryKind.ENTRY)))

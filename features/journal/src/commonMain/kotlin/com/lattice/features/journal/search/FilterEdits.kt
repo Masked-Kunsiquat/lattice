@@ -8,7 +8,7 @@ import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.TrackerCondition
 import com.lattice.core.data.search.TrackerTest
-import com.lattice.features.journal.checkin.formatValue
+import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.chip_a_tracker
 import com.lattice.features.journal.resources.chip_tracker_at_least
@@ -68,7 +68,7 @@ internal fun trackerChipLabel(c: TrackerCondition, tracker: TrackerEntity?): Str
     return when (val t = c.test) {
         TrackerTest.Had -> name
         TrackerTest.DidNotHave -> stringResource(Res.string.chip_tracker_not, name)
-        is TrackerTest.AtLeast -> stringResource(Res.string.chip_tracker_at_least, name, formatValue(t.n))
-        is TrackerTest.Below -> stringResource(Res.string.chip_tracker_under, name, formatValue(t.n))
+        is TrackerTest.AtLeast -> stringResource(Res.string.chip_tracker_at_least, name, formatTrackerValue(t.n))
+        is TrackerTest.Below -> stringResource(Res.string.chip_tracker_under, name, formatTrackerValue(t.n))
     }
 }

@@ -49,7 +49,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.mood.EnergyStep
@@ -63,6 +62,7 @@ import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.components.face.carriesColour
+import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.loggedWhen
@@ -71,7 +71,6 @@ import com.lattice.core.ui.text.tokenText
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.LocalMoodFaceStyle
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatEntryDate
 import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.photos.PhotoGrid
@@ -84,7 +83,6 @@ import com.lattice.features.journal.resources.entry_energy_high
 import com.lattice.features.journal.resources.entry_energy_low
 import com.lattice.features.journal.resources.entry_energy_ok
 import com.lattice.features.journal.resources.entry_header_when
-import com.lattice.features.journal.resources.entry_kind_check_in
 import com.lattice.features.journal.resources.entry_mood_energy
 import com.lattice.features.journal.resources.entry_no_mood
 import com.lattice.features.journal.resources.entry_people
@@ -93,7 +91,6 @@ import com.lattice.features.journal.resources.entry_person_with
 import com.lattice.features.journal.resources.entry_person_with_call
 import com.lattice.features.journal.resources.entry_person_with_in_person
 import com.lattice.features.journal.resources.entry_person_with_messages
-import com.lattice.features.journal.resources.entry_title
 import com.lattice.features.journal.resources.find_details
 import com.lattice.features.journal.resources.save_to
 import com.lattice.features.journal.resources.sentence_select
@@ -105,9 +102,9 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * The read view of entry [id]. [suggest] comes from the route; [suggestAgain] is set by the editor
+ * The read view of entry [id]. [suggest] comes from the route; [suggestAgain] is set by the form
  * after an edit is saved and cleared through [onSuggestAgainHandled]. Leaves via [onBack] when the
- * entry is gone (deleted in the editor). [onEdit] gets the entry's kind: a check-in is edited in the check-in screen. [onOpenPhoto] opens the viewer at a photo's index.
+ * entry is gone (deleted in the form). [onEdit] opens the form on it. [onOpenPhoto] opens the viewer at a photo's index.
  */
 @Composable
 fun EntryScreen(
@@ -115,7 +112,7 @@ fun EntryScreen(
     suggest: Boolean,
     suggestAgain: Boolean,
     onSuggestAgainHandled: () -> Unit,
-    onEdit: (EntryKind) -> Unit,
+    onEdit: () -> Unit,
     onOpenPerson: (Long) -> Unit,
     onOpenPhoto: (index: Int) -> Unit,
     onBack: () -> Unit,
@@ -148,8 +145,7 @@ fun EntryScreen(
     EntryContent(
         state = state,
         onBack = onBack,
-        // ✎ is enabled only once the entry is shown, so its kind is known.
-        onEdit = { state.entry?.kind?.let(onEdit) },
+        onEdit = onEdit,
         onOpenPerson = onOpenPerson,
         onOpenPhoto = onOpenPhoto,
         onSaveTo = viewModel::saveTo,
@@ -170,7 +166,7 @@ fun EntryScreen(
 /**
  * The entry, read-only: time, mood, trackers, people, then the text as sentences and the photos
  * (three to a row; a tap calls [onOpenPhoto]). Long-press a sentence to select it and offer
- * "Save to…"; ✎ opens the editor. [photo] draws one thumbnail (a seam for tests).
+ * "Save to…"; ✎ opens the form. [photo] draws one thumbnail (a seam for tests).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -242,7 +238,7 @@ internal fun EntryContent(
             modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.item),
         ) {
-            EntryHeader(entry.kind, entry.mood, local, state.today)
+            EntryHeader(entry.mood, local, state.today)
 
             val selectLabel = stringResource(Res.string.sentence_select)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
@@ -280,7 +276,7 @@ internal fun EntryContent(
                         TagChip(
                             buildString {
                                 append(t.emoji).append(' ').append(spaced(t.tag))
-                                t.value?.let { append(' ').append(formatValue(it)) }
+                                t.value?.let { append(' ').append(formatTrackerValue(it)) }
                             },
                         )
                     }
@@ -322,11 +318,10 @@ internal fun EntryContent(
 internal fun sheetClosesAfterSave(saved: Boolean, submittedFrom: Int, current: Int, open: Boolean): Boolean =
     saved && open && submittedFrom == current
 
-/** The header card: the face in its mood's colour, the mood and energy words, then the kind, date and time. */
+/** The header card: the face in its mood's colour, the mood and energy words, then the date and time. */
 @Composable
-private fun EntryHeader(kind: EntryKind, mood: Mood?, local: LocalDateTime, today: LocalDate) {
-    val kindWord = if (kind == EntryKind.CHECKIN) stringResource(Res.string.entry_kind_check_in) else stringResource(Res.string.entry_title)
-    val whenLine = stringResource(Res.string.entry_header_when, kindWord, formatEntryDate(local.date, today), formatTime(local.hour, local.minute))
+private fun EntryHeader(mood: Mood?, local: LocalDateTime, today: LocalDate) {
+    val whenLine = stringResource(Res.string.entry_header_when, formatEntryDate(local.date, today), formatTime(local.hour, local.minute))
     SectionCard(title = null, modifier = Modifier.testTag("entry-header").semantics(mergeDescendants = true) {}) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalAlignment = Alignment.CenterVertically) {
             if (mood != null) {

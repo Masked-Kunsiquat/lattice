@@ -6,7 +6,6 @@ import com.lattice.core.ui.resources.input_already_linked
 import com.lattice.core.ui.resources.input_category_builtin
 import com.lattice.core.ui.resources.input_category_name_blank
 import com.lattice.core.ui.resources.input_category_taken
-import com.lattice.core.ui.resources.input_checkin_needs_mood
 import com.lattice.core.ui.resources.input_connection_blank
 import com.lattice.core.ui.resources.input_date_label_blank
 import com.lattice.core.ui.resources.input_date_needs_year
@@ -63,7 +62,6 @@ fun InputProblem.text(): UiText = uiText(
         InputProblem.CONNECTION_BLANK -> Res.string.input_connection_blank
         InputProblem.STAY_IN_TOUCH_RANGE -> Res.string.input_stay_in_touch_range
         InputProblem.SNOOZE_TOO_SHORT -> Res.string.input_snooze_too_short
-        InputProblem.CHECKIN_NEEDS_MOOD -> Res.string.input_checkin_needs_mood
         InputProblem.TRACKER_TAG_INVALID -> Res.string.input_tracker_tag_invalid
         InputProblem.TRACKER_LABEL_BLANK -> Res.string.input_tracker_label_blank
         InputProblem.PHOTO_CANT_ADD -> Res.string.input_photo_cant_add

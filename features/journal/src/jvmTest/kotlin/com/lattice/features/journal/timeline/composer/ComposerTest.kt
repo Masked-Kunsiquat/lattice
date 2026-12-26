@@ -24,14 +24,12 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.Face
-import com.lattice.core.data.mood.Mood
 import com.lattice.core.ui.theme.LatticeTheme
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.EditorDraft
+import com.lattice.features.journal.form.FormDraft
+import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 class ComposerTest {
@@ -151,10 +149,10 @@ class ComposerTest {
         onNode(field).assertIsFocused()
     }
 
-    /** What the composer measures: its own draft or the editor's after a hand-off, whichever is longer. */
+    /** What the composer measures: its own draft or the form's after a hand-off, whichever is longer. */
     private fun encodedLength(text: String) = maxOf(
         Face.entries.maxOf { ComposerDraft.of(text, it).encode().length },
-        Face.entries.maxOf { EditorDraft.of(text, Mood(it.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length },
+        Face.entries.maxOf { FormDraft(face = it.name, text = text).encode().length },
     )
 
     /** A huge paste is cut so the ENCODED draft still fits the cap (the view model stops saving past it). */
@@ -181,15 +179,15 @@ class ComposerTest {
     }
 
     /**
-     * ↗ hands the text to the editor, whose saved draft is a little longer (a time and an energy field).
-     * What the composer keeps must fit there too, or a kill in the editor loses it (CodeRabbit on #148).
+     * ↗ hands the text to the form, which keeps its own draft.
+     * What the composer keeps must fit there too, or a kill in the form loses it (CodeRabbit on #148).
      */
-    @Test fun whatTheComposerKeepsAlsoFitsTheEditorsDraft() {
+    @Test fun whatTheComposerKeepsAlsoFitsTheFormsDraft() {
         for (face in Face.entries) {
             for (text in listOf("a".repeat(DRAFT_TEXT_CAP), "a\n\"".repeat(DRAFT_TEXT_CAP / 2))) {
                 val kept = text.take(composerTextCut(text))
-                val editor = EditorDraft.of(kept, Mood(face.valence, null), Instant.fromEpochMilliseconds(Long.MAX_VALUE)).encode().length
-                assertTrue(editor <= DRAFT_TEXT_CAP, "$face: the editor's draft is $editor")
+                val form = FormDraft(face = face.name, text = kept).encode().length
+                assertTrue(form <= DRAFT_TEXT_CAP, "$face: the form's draft is $form")
             }
         }
     }

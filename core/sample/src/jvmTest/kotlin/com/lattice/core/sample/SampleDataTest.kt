@@ -120,8 +120,11 @@ class SampleDataTest {
     @Test fun backdatesCheckIns() {
         val db = db()
         seed(db)
-        val days = entries(db).filter { it.kind == "checkin" }.map { it.localDate }.toSet()
-        assertTrue(days.size >= 40, "check-in days ${days.size}")
+        val days = count(
+            db,
+            "SELECT COUNT(DISTINCT e.local_date) FROM entries e JOIN tracker_events ev ON ev.entry_id = e.id WHERE ev.source = 'tap'",
+        )
+        assertTrue(days >= 40, "check-in days $days")
     }
 
     @Test fun mentionsAreNotContact() {
@@ -129,12 +132,11 @@ class SampleDataTest {
         seed(db)
         val mentionedOnly = count(
             db,
-            "SELECT COUNT(*) FROM entries e WHERE e.kind = 'entry' AND e.text LIKE '%@%' " +
+            "SELECT COUNT(*) FROM entries e WHERE e.text LIKE '%@%' " +
                 "AND EXISTS (SELECT 1 FROM entry_mentions m WHERE m.entry_id = e.id) " +
                 "AND NOT EXISTS (SELECT 1 FROM entry_contacts c WHERE c.entry_id = e.id)",
         )
         assertTrue(mentionedOnly > 0)
-        assertEquals(0, count(db, "SELECT COUNT(*) FROM entry_contacts c JOIN entries e ON e.id = c.entry_id WHERE e.kind = 'entry'"))
         assertTrue(count(db, "SELECT COUNT(*) FROM entry_contacts") > 0)
     }
 

@@ -1,7 +1,6 @@
 package com.lattice.features.journal.saving
 
 import androidx.lifecycle.SavedStateHandle
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.util.DataResult
@@ -31,7 +30,7 @@ internal data class SaveMarker(
     /** `hashCode()` of the submitted (trimmed) text; the text itself may be too long to keep. */
     val textHash: Int,
     val valence: Double?,
-    /** Null for a check-in saved at "now". */
+    /** Null for an entry saved at "now". */
     val occurredAtMs: Long?,
 ) {
     val since: Instant get() = Instant.fromEpochMilliseconds(startedMs)
@@ -74,7 +73,6 @@ internal class SaveSettler(
     private val savedState: SavedStateHandle,
     private val clock: AppClock,
     private val key: String,
-    private val kind: EntryKind,
     private val scope: CoroutineScope,
     private val onSettling: (Settling) -> Unit,
 ) {
@@ -102,7 +100,7 @@ internal class SaveSettler(
         unsettled = null
         onSettling(Settling.Checking)
         scope.launch {
-            val found = journal.findSaved(marker.since, kind, marker.textHash, marker.valence, marker.occurredAt)
+            val found = journal.findSaved(marker.since, marker.textHash, marker.valence, marker.occurredAt)
             if (found !is DataResult.Success) {
                 unsettled = marker
                 onSettling(Settling.Failed)

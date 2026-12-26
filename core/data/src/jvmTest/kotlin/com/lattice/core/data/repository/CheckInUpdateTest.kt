@@ -2,7 +2,6 @@ package com.lattice.core.data.repository
 
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
@@ -85,7 +84,6 @@ class CheckInUpdateTest {
                 journal.saveEntry(
                     null,
                     draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "first"),
-                    EntryKind.CHECKIN,
                 ),
             )
         ok(trackers.setArchived(walk, true))
@@ -98,7 +96,6 @@ class CheckInUpdateTest {
         assertEquals(setOf("$sam:call"), contacts(id))
         val item = journal.item(id).first()!!
         assertEquals("second", item.text)
-        assertEquals(EntryKind.CHECKIN, item.kind)
     }
 
     @Test fun unmarkingRemovesExactlyThoseRowsAndTextNeverBecomesTapOrContact() = runTest {
@@ -157,22 +154,16 @@ class CheckInUpdateTest {
     @Test fun aNewCheckInAtYesterdayLandsOnYesterdayAndFindSavedFindsIt() = runTest {
         val since = f.clock.now()
         val at = NOON - 1.days
-        val id = ok(journal.saveEntry(null, draft(note = "late", at = at), EntryKind.CHECKIN))
+        val id = ok(journal.saveEntry(null, draft(note = "late", at = at)))
         val item = journal.item(id).first()!!
         assertEquals(LocalDate(2026, 12, 3), item.localDate)
         assertEquals(at, item.occurredAt)
-        assertEquals(id, ok(journal.findSaved(since, EntryKind.CHECKIN, "late".hashCode(), 0.5, at)))
+        assertEquals(id, ok(journal.findSaved(since, "late".hashCode(), 0.5, at)))
     }
 
     @Test fun updatingAMissingEntryIsNotFound() = runTest {
         val result = journal.saveEntry(999, draft())
         assertIs<AppError.DatabaseError.NotFound>((result as DataResult.Error).throwable)
-    }
-
-    @Test fun theKindIsKeptAsStored() = runTest {
-        val id = ok(journal.saveEntry(null, EntryDraft("words", null, NOON)))
-        ok(journal.saveEntry(id, draft(note = "words")))
-        assertEquals(EntryKind.ENTRY, journal.item(id).first()!!.kind)
     }
 
     @Test fun aPhotoListReplacesAndNullKeeps() = runTest {

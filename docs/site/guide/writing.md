@@ -1,35 +1,30 @@
-# Check-ins and entries
+# Writing and checking in
 
-Your timeline holds two kinds of things:
+Everything in your timeline is an **entry**. It can hold a mood, your energy, trackers, who you were with, text and photos. All of it is optional, and any one of them is enough to save.
 
-- A **check-in** starts with a mood. It can also hold energy, trackers, who you were with, a note and photos.
-- An **entry** starts with text. It can also hold a mood and photos.
+There are two ways to start one, and both lead to the same page.
 
-## Check in
+## Start with a face
 
-Tap a face on the Journal tab. The page has:
+Tap a face on the Journal tab to check in. The page shows everything:
 
-- **How are you?** Awful, Bad, Meh, Good or Great.
-- **Energy:** Low, OK or High.
+- **How are you?** Awful, Bad, Meh, Good or Great. Tap the chosen face again to clear it. Once a face is chosen, you can add your **energy:** Low, OK or High.
 - **What did today hold?** Your [trackers](trackers.md). The first seven show, and the rest are under "more trackers". Press and hold one to clear it. "Today so far" shows what you've already logged that day.
 - **Who were you with?** Tap a name, then say how if you like: in person, a call or messages. **Someone else** lists everyone, so you can tick several people at once or add someone new.
-- **Anything else?** A note and photos.
+- **Anything else?** Text and photos.
 
-The date and time are at the top. Change them to log a check-in for last night, or last week.
+## Start with words
+
+Use the box at the bottom of the Journal tab for something short. For more room, tap the two arrows beside it: your text comes first, then the mood and photos. **Trackers and people** opens the rest.
+
+Type `@` and pick a person from the list. "Shows as" previews how your text will look in the timeline, with names instead of `@handles`.
 
 !!! tip "With, or just mentioned?"
-    "With" means you tapped someone in a check-in. Writing `@sam` in a note only mentions Sam. Lattice keeps the two apart, so Sam's page can tell you when you were last with them.
+    "With" means you tapped someone under **Who were you with?** Writing `@sam` in the text only mentions Sam. Lattice keeps the two apart, so Sam's page can tell you when you were last with them.
 
-## Write an entry
+## Another day or time
 
-Use the box at the bottom of the Journal tab, or open the full editor with the two arrows. In the editor you can:
-
-- type `@` and pick a person from the list;
-- set a mood on a grid, from unpleasant to pleasant and from calm to energetic;
-- add photos;
-- change the date and time.
-
-"Shows as" previews how your text will look in the timeline, with names instead of `@handles`.
+The date and time are at the top. Change them to log last night, or last week.
 
 ## Photos
 

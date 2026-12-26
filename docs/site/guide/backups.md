@@ -69,7 +69,7 @@ Tap **Export to file** and choose where to save `lattice-export-<date>.zip`. Do 
 
 ## What's inside
 
-Entries, check-ins, photos, trackers, people and everything on their pages.
+Entries, photos, trackers, people and everything on their pages.
 
 **Not inside:** your settings (reminders, mood faces, suggestions, the backup folder) and snoozed reminders. An encrypted backup also carries its own password and code to the phone you restore it on (see [below](#restore-a-backup)).
 

@@ -32,11 +32,11 @@ import com.lattice.core.data.search.Highlighted
 import com.lattice.core.data.tokens.renderTokens
 import com.lattice.core.data.tokens.spaced
 import com.lattice.core.ui.components.TagChip
+import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.text.tokenText
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.checkin.formatValue
 import com.lattice.features.journal.entry.formatDate
 import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.photos.PhotoSlot
@@ -115,7 +115,7 @@ internal fun EntryRow(
                         TagChip(
                             buildString {
                                 append(t.emoji).append(' ').append(spaced(t.tag))
-                                t.value?.let { append(' ').append(formatValue(it)) }
+                                t.value?.let { append(' ').append(formatTrackerValue(it)) }
                             },
                         )
                     }

@@ -1,6 +1,5 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.inMemoryTestDb
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
@@ -41,7 +40,7 @@ class MomentLineTest {
     /** A check-in on [date] with [taps], written at now. */
     private suspend fun checkIn(date: LocalDate, vararg taps: Long): Long {
         clock.instant = at(date)
-        return ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = taps.map { TrackerTap(it, 7.0) }), EntryKind.CHECKIN))
+        return ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = taps.map { TrackerTap(it, 7.0) })))
     }
 
     private suspend fun entry(date: LocalDate, text: String = "a note"): Long {
@@ -60,12 +59,12 @@ class MomentLineTest {
     @Test fun aGapOfTwoDaysFallsThrough() = runTest {
         checkIn(dec(2))
         val id = checkIn(dec(4))
-        assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 2), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(2), ok(journal.momentLine(id)))
     }
 
     @Test fun theFirstEntryCountsTheWeek() = runTest {
         val id = checkIn(dec(16))
-        assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 1), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(1), ok(journal.momentLine(id)))
     }
 
     @Test fun aTappedTrackerOnThreeDaysRuns() = runTest {
@@ -91,7 +90,7 @@ class MomentLineTest {
         checkIn(dec(15), sleep)
         val id = checkIn(dec(16))
         entry(dec(16), "#sleep(7)")
-        assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 3), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(4), ok(journal.momentLine(id)))
     }
 
     @Test fun aBrokenRunIsNotMentioned() = runTest {
@@ -100,7 +99,7 @@ class MomentLineTest {
         checkIn(dec(14), sleep)
         checkIn(dec(15))
         val id = checkIn(dec(16), sleep)
-        assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 3), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(3), ok(journal.momentLine(id)))
     }
 
     @Test fun theLongestRunWins() = runTest {
@@ -128,14 +127,14 @@ class MomentLineTest {
         checkIn(dec(13))
         checkIn(dec(14))
         val id = checkIn(dec(16))
-        assertEquals(MomentLine.ThisWeek(EntryKind.CHECKIN, 2), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(2), ok(journal.momentLine(id)))
     }
 
-    @Test fun entriesCountEntries() = runTest {
+    @Test fun everythingInTheWeekCounts() = runTest {
         checkIn(dec(14))
         checkIn(dec(15))
         val id = entry(dec(16))
-        assertEquals(MomentLine.ThisWeek(EntryKind.ENTRY, 1), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(3), ok(journal.momentLine(id)))
     }
 
     /** Written on Dec 16 about Dec 4 (a Friday): its own week, and its own gap. */
@@ -145,7 +144,7 @@ class MomentLineTest {
         entry(dec(14))
         clock.instant = at(dec(16))
         val id = ok(journal.saveEntry(null, EntryDraft("about the 4th", null, at(dec(4)))))
-        assertEquals(MomentLine.ThisWeek(EntryKind.ENTRY, 3), ok(journal.momentLine(id)))
+        assertEquals(MomentLine.ThisWeek(3), ok(journal.momentLine(id)))
     }
 
     @Test fun aMissingEntryHasNoLine() = runTest {

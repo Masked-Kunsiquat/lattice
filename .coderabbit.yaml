@@ -18,7 +18,7 @@ reviews:
         - Reading the clock directly: Clock.System, currentSystemDefault(), System.currentTimeMillis(),
           Instant.now(), LocalDate(Time).now(), java.util.Date(, Calendar.getInstance, SystemClock.
           All "now" and "today" reads go through AppClock (core/data .../time); AppClock.kt is the only exception.
-        - Writing entry_contacts from anything except an explicit "with" choice in a check-in.
+        - Writing entry_contacts from anything except an explicit "with" choice in the entry form.
           An @mention in text writes only entry_mentions: a mention is never contact.
         - Treating derived data (mentions, contexts, places) as the source of truth: they are rebuilt
           from entry text on save.

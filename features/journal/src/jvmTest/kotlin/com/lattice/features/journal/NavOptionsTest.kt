@@ -7,48 +7,21 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.savedstate.SavedState
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.search.SearchFilter
+import com.lattice.features.journal.form.FormStart
 import com.lattice.features.journal.photos.PhotoViewerDestination
-import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 
-/**
- * The common Navigation has no NavType for a nullable enum (Android finds one by reflection), so the
- * test graph names the check-in's face type itself.
- */
-private object FaceNavType : NavType<Face?>(isNullableAllowed = true) {
-    override fun put(bundle: SavedState, key: String, value: Face?) = NavType.StringType.put(bundle, key, value?.name)
-
-    override fun get(bundle: SavedState, key: String): Face? =
-        NavType.StringType[bundle, key]?.let { n -> Face.entries.firstOrNull { it.name == n } }
-
-    override fun parseValue(value: String): Face? = Face.entries.firstOrNull { it.name == value }
-
-    override fun serializeAsValue(value: Face?): String = value?.name ?: "null"
-}
-
 class NavOptionsTest {
-    @Test fun checkInOpensSingleTop() {
-        assertTrue(checkInNavOptions().shouldLaunchSingleTop())
-    }
-
-    @Test fun secondCheckInRequestIsIgnoredWhileOneIsOnTop() {
-        assertFalse(shouldNavigateToCheckIn(newCheckInOnTop = true))
-        assertTrue(shouldNavigateToCheckIn(newCheckInOnTop = false))
-    }
-
     /** A bare graph with the journal's routes, driven by the same lambdas App() uses. */
     @OptIn(ExperimentalTestApi::class)
     private fun withNav(block: (NavHostController) -> Unit) = runComposeUiTest {
@@ -57,8 +30,7 @@ class NavOptionsTest {
             nav = rememberNavController()
             NavHost(nav, startDestination = TimelineDestination) {
                 composable<TimelineDestination> {}
-                composable<EntryEditorDestination> {}
-                composable<CheckInDestination>(typeMap = mapOf(typeOf<Face?>() to FaceNavType)) {}
+                composable<EntryFormDestination> {}
                 composable<EntryDestination> {}
                 composable<PhotoViewerDestination> {}
                 composable<SearchDestination> {}
@@ -72,81 +44,81 @@ class NavOptionsTest {
 
     @Test fun aLongHandedTextArrivesWhole() = withNav { nav ->
         val text = "a".repeat(20_000)
-        nav.navigate(EntryEditorDestination(text = text, face = Face.MEH))
-        val route = nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>()
+        nav.navigate(EntryFormDestination.write(text, Face.MEH))
+        val route = nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start
         assertEquals(text, route.text)
         assertEquals(Face.MEH, route.face)
     }
 
     @Test fun handedTextWithRouteCharactersArrivesWhole() = withNav { nav ->
         val text = "Tea & cake 100% = fun #1 / ? @mira\nsecond line \uD83D\uDE00 {braces} \"quotes\" \\ slash"
-        nav.navigate(EntryEditorDestination(text = text, face = null))
-        assertEquals(text, nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>().text)
+        nav.navigate(EntryFormDestination.write(text))
+        assertEquals(text, nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start.text)
     }
 
     @Test fun theLiteralTextNullIsNotNull() = withNav { nav ->
-        nav.navigate(EntryEditorDestination(text = "null", face = Face.GOOD))
-        val route = nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>()
+        nav.navigate(EntryFormDestination.write("null", Face.GOOD))
+        val route = nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start
         assertEquals("null", route.text)
     }
 
     @Test fun noHandedTextStaysNull() = withNav { nav ->
-        nav.navigate(EntryEditorDestination())
-        assertEquals(null, nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>().text)
+        nav.navigate(EntryFormDestination.write())
+        assertEquals(null, nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start.text)
     }
 
     @Test fun newEntrySaveNavigatesToReadViewWithSuggest() = withNav { nav ->
-        nav.navigate(EntryEditorDestination())
-        nav.onEditorSaved(id = 5, wasNew = true)
+        nav.navigate(EntryFormDestination.write())
+        nav.onFormSaved(EntryFormDestination.write(), id = 5)
         val top = nav.currentBackStackEntry!!
         assertTrue(top.destination.hasRoute<EntryDestination>())
         assertEquals(EntryDestination(5, suggest = true), top.toRoute<EntryDestination>())
         // The editor is gone: back from the read view returns to the timeline.
-        assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryEditorDestination>() })
+        assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryFormDestination>() })
         assertTrue(nav.previousBackStackEntry!!.destination.hasRoute<TimelineDestination>())
     }
 
     @Test fun editSaveReturnsToReadViewAndAsksForSuggestions() = withNav { nav ->
         nav.navigate(EntryDestination(5))
-        nav.navigate(EntryEditorDestination(5))
-        nav.onEditorSaved(id = 5, wasNew = false)
+        nav.navigate(EntryFormDestination.edit(5))
+        nav.onFormSaved(EntryFormDestination.edit(5), id = 5)
         val top = nav.currentBackStackEntry!!
         assertEquals(EntryDestination(5), top.toRoute<EntryDestination>())
         assertEquals(true, top.savedStateHandle.get<Boolean>(SUGGEST_KEY))
-        assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryEditorDestination>() })
+        assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryFormDestination>() })
     }
 
     @Test fun deletingFromTheEditorLeavesTheReadViewToo() = withNav { nav ->
         nav.navigate(EntryDestination(5))
-        nav.navigate(EntryEditorDestination(5))
-        nav.onEditorDeleted(5)
+        nav.navigate(EntryFormDestination.edit(5))
+        nav.onFormDeleted(5)
         assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<TimelineDestination>())
         assertFalse(nav.currentBackStack.value.any { it.destination.hasRoute<EntryDestination>() })
     }
 
     @Test fun deletingFromAnEditorNotOverItsReadViewOnlyLeavesTheEditor() = withNav { nav ->
         nav.navigate(EntryDestination(7))
-        nav.navigate(EntryEditorDestination(5))
-        nav.onEditorDeleted(5)
+        nav.navigate(EntryFormDestination.edit(5))
+        nav.onFormDeleted(5)
         assertEquals(EntryDestination(7), nav.currentBackStackEntry!!.toRoute<EntryDestination>())
     }
 
     @Test fun thePickedPeopleGoBackToTheCheckInOnce() = withNav { nav ->
         // A check-in opened over a check-in's edit: only the one right under the picker gets the choice.
-        nav.navigate(CheckInDestination(entryId = 5))
-        nav.navigate(CheckInDestination())
+        nav.openEditor(5)
+        nav.navigateToCheckIn()
         nav.navigate("picker")
         nav.returnPickedPeople(listOf(3, 7))
         nav.returnPickedPeople(listOf(9))
         val top = nav.currentBackStackEntry!!
-        assertEquals(null, top.toRoute<CheckInDestination>().entryId)
+        assertTrue(top.toRoute<EntryFormDestination>().isCheckIn)
         assertEquals(listOf(3L, 7L), top.savedStateHandle.get<LongArray>(PICKED_PEOPLE)?.toList())
         assertEquals(null, nav.previousBackStackEntry!!.savedStateHandle.get<LongArray>(PICKED_PEOPLE))
     }
 
     @Test fun editorDoneWithoutSavingLeavesNoSuggestKey() = withNav { nav ->
         nav.navigate(EntryDestination(5))
-        nav.navigate(EntryEditorDestination(5))
+        nav.navigate(EntryFormDestination.edit(5))
         nav.popBackStack()
         assertFalse(nav.currentBackStackEntry!!.savedStateHandle.get<Boolean>(SUGGEST_KEY) == true)
     }
@@ -204,9 +176,9 @@ class NavOptionsTest {
 
     /** A late tap (another tab already on top) opens nothing over that tab. */
     @Test fun openSearchOnlyFromItsScreen() = withNav { nav ->
-        nav.navigate(EntryEditorDestination())
+        nav.navigate(EntryFormDestination.write())
         nav.openSearch(SearchFilter(text = "walk"), from = TimelineDestination::class)
-        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryEditorDestination>(), nav.onTop())
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryFormDestination>(), nav.onTop())
     }
 
     @Test fun oddCharactersSurviveTheMoreFiltersRoute() = withNav { nav ->
@@ -253,58 +225,37 @@ class NavOptionsTest {
         assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<EntryDestination>(), nav.onTop())
     }
 
-    // --- Editing a check-in in the check-in screen (#162) ---
+    // --- The entry form's ways in (#180) ---
 
-    @Test fun editingACheckInOpensTheCheckInScreen() = withNav { nav ->
-        nav.navigate(EntryDestination(5))
-        nav.openEditor(5, EntryKind.CHECKIN)
-        assertEquals(CheckInDestination(entryId = 5), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+    @Test fun whatAFormWasOpenedWithArrives() = withNav { nav ->
+        nav.navigateToCheckIn(Face.GOOD, withPerson = 3)
+        assertEquals(FormStart(face = Face.GOOD, withPerson = 3), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start)
+        nav.openEditor(5)
+        assertEquals(FormStart(entryId = 5), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start)
     }
 
-    @Test fun editingAnEntryOpensTheEditor() = withNav { nav ->
-        nav.navigate(EntryDestination(5))
-        nav.openEditor(5, EntryKind.ENTRY)
-        assertEquals(EntryEditorDestination(5), nav.currentBackStackEntry!!.toRoute<EntryEditorDestination>())
-    }
-
-    /** The check-in's view model reads the id from its saved state, where Navigation puts the route's arguments. */
-    @Test fun theEntryIdReachesTheSavedState() = withNav { nav ->
-        nav.openEditor(5, EntryKind.CHECKIN)
-        assertEquals(5L, nav.currentBackStackEntry!!.savedStateHandle.get<Any?>("entryId"))
+    @Test fun aSavedCheckInJustCloses() = withNav { nav ->
+        nav.navigateToCheckIn()
+        nav.onFormSaved(EntryFormDestination.checkIn(), id = 5)
+        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<TimelineDestination>())
     }
 
     /** Review focus: the shortcut over an edit opens a new check-in on top; closing it finds the edit as it was. */
     @Test fun theShortcutOverAnEditOpensANewCheckInOnTop() = withNav { nav ->
         nav.navigate(EntryDestination(5))
-        nav.openEditor(5, EntryKind.CHECKIN)
+        nav.openEditor(5)
         val edit = nav.currentBackStackEntry!!
         nav.navigateToCheckIn()
-        assertEquals(CheckInDestination(), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+        assertEquals(EntryFormDestination.checkIn(), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>())
         nav.popBackStack()
         assertEquals(edit.id, nav.currentBackStackEntry!!.id)
-        assertEquals(CheckInDestination(entryId = 5), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
+        assertEquals(EntryFormDestination.edit(5), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>())
     }
 
     @Test fun aNewCheckInOnTopSwallowsTheShortcut() = withNav { nav ->
         nav.navigateToCheckIn(Face.GOOD)
         nav.navigateToCheckIn()
-        assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<CheckInDestination>() })
-        assertEquals(CheckInDestination(Face.GOOD), nav.currentBackStackEntry!!.toRoute<CheckInDestination>())
-    }
-
-    @Test fun anEditSaveReturnsToTheReadViewAndAsksForSuggestions() = withNav { nav ->
-        nav.navigate(EntryDestination(5))
-        nav.openEditor(5, EntryKind.CHECKIN)
-        nav.onEditorSaved(id = 5, wasNew = false)
-        val top = nav.currentBackStackEntry!!
-        assertEquals(EntryDestination(5), top.toRoute<EntryDestination>())
-        assertEquals(true, top.savedStateHandle.get<Boolean>(SUGGEST_KEY))
-    }
-
-    @Test fun deletingFromACheckInEditLeavesTheReadViewToo() = withNav { nav ->
-        nav.navigate(EntryDestination(5))
-        nav.openEditor(5, EntryKind.CHECKIN)
-        nav.onEditorDeleted(5)
-        assertTrue(nav.currentBackStackEntry!!.destination.hasRoute<TimelineDestination>())
+        assertEquals(1, nav.currentBackStack.value.count { it.destination.hasRoute<EntryFormDestination>() })
+        assertEquals(EntryFormDestination.checkIn(Face.GOOD), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>())
     }
 }

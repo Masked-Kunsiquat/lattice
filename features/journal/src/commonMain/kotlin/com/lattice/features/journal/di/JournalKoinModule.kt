@@ -1,8 +1,7 @@
 package com.lattice.features.journal.di
 
-import com.lattice.features.journal.checkin.CheckInViewModel
-import com.lattice.features.journal.entry.EntryEditorViewModel
 import com.lattice.features.journal.entry.read.EntryViewModel
+import com.lattice.features.journal.form.EntryFormViewModel
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.PhotoViewerViewModel
 import com.lattice.features.journal.search.MoreFiltersViewModel
@@ -15,10 +14,9 @@ import org.koin.dsl.module
 
 val journalModule = module {
     singleOf(::SaveMoments)
-    viewModelOf(::CheckInViewModel)
+    viewModelOf(::EntryFormViewModel)
     viewModelOf(::TimelineViewModel)
     viewModelOf(::ComposerViewModel)
-    viewModelOf(::EntryEditorViewModel)
     viewModelOf(::EntryViewModel)
     viewModelOf(::PhotoViewerViewModel)
     viewModelOf(::SearchViewModel)

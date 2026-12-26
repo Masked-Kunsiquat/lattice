@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.MomentLine
 import com.lattice.core.ui.components.MomentUi
@@ -29,7 +28,7 @@ class ComposerMomentTest {
     private fun moment(line: MomentLine?, offer: Boolean) =
         MomentUi(Face.GOOD, null, LocalDateTime(2026, 12, 16, 20, 15), line, offer)
 
-    private val week = MomentLine.ThisWeek(EntryKind.ENTRY, 3)
+    private val week = MomentLine.ThisWeek(3)
 
     @Test fun theLineShowsThenGoes() = runComposeUiTest {
         var shown = 0

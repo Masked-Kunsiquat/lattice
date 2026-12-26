@@ -1,5 +1,7 @@
 package com.lattice.core.data.backup
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.inMemoryTestDb
@@ -51,7 +53,7 @@ class BackupCodecTest {
         ok(f.people.setArchived(alex, true))
         val walk = f.trackerId("walk")
         val coffee = f.trackerId("coffee")
-        ok(
+        val lunch = ok(
             f.journal.saveEntry(
                 null,
                 EntryDraft(
@@ -60,9 +62,10 @@ class BackupCodecTest {
                     taps = listOf(TrackerTap(walk, null), TrackerTap(coffee, 2.0)),
                     with = listOf(WithPerson(sam, ContactMode.IN_PERSON)),
                 ),
-                EntryKind.CHECKIN,
             ),
         )
+        // As a journal from v0.4.0 holds it: nothing writes this kind any more (#180), and it must keep restoring.
+        f.db.useWriterConnection { it.execSQL("UPDATE entries SET kind = 'checkin' WHERE id = $lunch") }
         ok(f.journal.saveEntry(null, EntryDraft("A long day.\n@sam said \"hi\" é ✓ +rest", null, NOON - 3.hours)))
         ok(f.trackers.setArchived(f.trackerId("meds"), true))
     }
@@ -255,6 +258,8 @@ class BackupCodecTest {
             json.replace("\"formatVersion\":2", "\"formatVersion\":0"),
             json.replace("\"formatVersion\":2", "\"formatVersion\":\"2\""),
             json.replace("\"kind\":\"checkin\"", "\"kind\":\"dream\""),
+            // v0.4.0 refuses a check-in without a mood too; an edit that takes the mood away writes an entry.
+            json.replaceFirst("\"valence\":0.5", "\"valence\":null"),
             json.replace("{\"app\":\"lattice\",", "{\"app\":\"lattice\",\"extra\":1,"),
             json.replaceFirst(Regex("\"id\":\\d+"), "\"id\":0"),
             json.replaceFirst(Regex("\"localDate\":\"[^\"]*\""), "\"localDate\":\"yesterday\""),

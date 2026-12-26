@@ -18,10 +18,10 @@ import com.lattice.core.data.util.DataResult
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.TestViewModels
 import com.lattice.features.journal.english
-import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
 import com.lattice.features.journal.saving.SETTLE_ERROR
 import com.lattice.features.journal.saving.SaveMarker
 import kotlin.test.AfterTest
@@ -197,7 +197,7 @@ class ComposerViewModelTest {
         assertTrue(s.generation > before)
         assertEquals(entries().single().id, s.newestSaved)
         assertEquals(Face.MEH, s.moment!!.face)
-        assertEquals(MomentLine.ThisWeek(EntryKind.ENTRY, 1), s.moment!!.line)
+        assertEquals(MomentLine.ThisWeek(1), s.moment!!.line)
         awaitSaved(handle, COMPOSER_DRAFT_KEY) { it == null }
         assertNull(handle.get<String>(COMPOSER_SAVING_KEY))
         c.momentShown(s.moment!!)

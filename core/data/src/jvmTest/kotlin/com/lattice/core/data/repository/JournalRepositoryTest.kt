@@ -1,6 +1,8 @@
 package com.lattice.core.data.repository
 
+import androidx.room.execSQL
 import androidx.room.useReaderConnection
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
@@ -144,35 +146,25 @@ class JournalRepositoryTest {
         assertEquals(EventSource.TEXT, use.source)
     }
 
-    @Test fun editingOnlyTheTextKeepsKindMoodTapsAndContacts() = runTest {
+    @Test fun editingOnlyTheTextKeepsTapsAndContacts() = runTest {
         val draft = EntryDraft("a", Mood(0.5, -1.0), taps = listOf(TrackerTap(walkId, null)), with = listOf(WithPerson(samId, ContactMode.IN_PERSON)))
-        val id = ok(journal.saveEntry(null, draft, EntryKind.CHECKIN))
+        val id = ok(journal.saveEntry(null, draft))
         journal.saveEntry(id, EntryDraft("b", Mood(0.5, -1.0), clock.now()))
         val item = journal.item(id).first()!!
-        assertEquals(EntryKind.CHECKIN, item.kind)
         assertEquals(Mood(0.5, -1.0), item.mood)
         assertEquals("b", item.text)
         assertEquals(listOf(samId), item.withPeople.map { it.id })
         assertEquals(listOf(walkId), item.trackers.map { it.trackerId })
     }
 
-    @Test fun editingCheckInWithoutMoodIsRejected() = runTest {
-        val id = ok(journal.saveEntry(null, EntryDraft("a", Mood(0.5, null)), EntryKind.CHECKIN))
-        val result = journal.saveEntry(id, EntryDraft("b", null, clock.now()))
-        assertEquals(
-            InputProblem.CHECKIN_NEEDS_MOOD,
-            assertIs<AppError.ValidationError.Refused>((result as DataResult.Error).throwable).problem,
-        )
-        assertEquals("a", journal.item(id).first()!!.text)
-    }
-
-    @Test fun aNewCheckInWithoutMoodIsRejected() = runTest {
-        val result = journal.saveEntry(null, EntryDraft("a", null), EntryKind.CHECKIN)
-        assertEquals(
-            InputProblem.CHECKIN_NEEDS_MOOD,
-            assertIs<AppError.ValidationError.Refused>((result as DataResult.Error).throwable).problem,
-        )
-        assertEquals(emptyList(), journal.timeline().first())
+    /** Any part of any entry may go, a check-in's mood from before #180 included: it is stored as an entry then. */
+    @Test fun anOldCheckInCanLoseItsMood() = runTest {
+        val id = ok(journal.saveEntry(null, EntryDraft("a", Mood(0.5, null))))
+        f.db.useWriterConnection { it.execSQL("UPDATE entries SET kind = 'checkin'") }
+        ok(journal.saveEntry(id, EntryDraft("a", null)))
+        val item = journal.item(id).first()!!
+        assertEquals(null, item.mood)
+        assertEquals(EntryKind.ENTRY, item.kind)
     }
 
     @Test fun editKeepsStoredLocalDateWhenOccurredAtUnchanged() = runTest {
@@ -262,13 +254,12 @@ class JournalRepositoryTest {
     @Test
     fun findSavedMatchesOnlyAnEntryCreatedSince() = runTest {
         val since = clock.now()
-        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
-        val id = ok(journal.saveEntry(null, EntryDraft("note", Mood(0.5, null)), EntryKind.CHECKIN))
-        assertEquals(id, ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
-        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "other".hashCode(), 0.5, null)))
-        assertNull(ok(journal.findSaved(since, EntryKind.CHECKIN, "note".hashCode(), -0.5, null)))
-        assertNull(ok(journal.findSaved(since + 1.milliseconds, EntryKind.CHECKIN, "note".hashCode(), 0.5, null)))
-        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "note".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, "note".hashCode(), 0.5, null)))
+        val id = ok(journal.saveEntry(null, EntryDraft("note", Mood(0.5, null))))
+        assertEquals(id, ok(journal.findSaved(since, "note".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, "other".hashCode(), 0.5, null)))
+        assertNull(ok(journal.findSaved(since, "note".hashCode(), -0.5, null)))
+        assertNull(ok(journal.findSaved(since + 1.milliseconds, "note".hashCode(), 0.5, null)))
     }
 
     @Test
@@ -276,8 +267,8 @@ class JournalRepositoryTest {
         val since = clock.now()
         val at = NOON - 2.days
         val id = ok(journal.saveEntry(null, EntryDraft("words", null, at)))
-        assertEquals(id, ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at)))
-        assertNull(ok(journal.findSaved(since, EntryKind.ENTRY, "words".hashCode(), null, at + 1.milliseconds)))
+        assertEquals(id, ok(journal.findSaved(since, "words".hashCode(), null, at)))
+        assertNull(ok(journal.findSaved(since, "words".hashCode(), null, at + 1.milliseconds)))
     }
 
     /** Every handle names its person, aliases and archived people included (#129: rows show names). */

@@ -64,16 +64,15 @@ class JournalRepository(
     private val photoDao = db.photoDao()
 
     /**
-     * Creates an entry (`id == null`, stored as [kind]) or rewrites an existing one from [draft], in one
-     * transaction. What the draft leaves null is kept (see [EntryDraft]), and an existing entry keeps its
-     * kind; one stored as a check-in must keep a mood. `local_date` comes from the entry's time and moves
+     * Creates an entry (`id == null`) or rewrites an existing one from [draft], in one
+     * transaction. What the draft leaves null is kept (see [EntryDraft]). `local_date` comes from the entry's time and moves
      * only if that does. Returns the entry's id, or [AppError.DatabaseError.NotFound] if [id] does not exist.
      */
-    suspend fun saveEntry(id: Long?, draft: EntryDraft, kind: EntryKind = EntryKind.ENTRY): DataResult<Long> = dataCall {
+    suspend fun saveEntry(id: Long?, draft: EntryDraft): DataResult<Long> = dataCall {
         val (savedId, orphans) = journalPhotoLock.withLock {
             db.writeTransaction {
                 val nowMs = clock.now().toEpochMilliseconds()
-                val entryId = if (id == null) insert(draft, kind, nowMs) else id.also { rewrite(it, draft, nowMs) }
+                val entryId = if (id == null) insert(draft, nowMs) else id.also { rewrite(it, draft, nowMs) }
                 rebuildTextRows(entryId, draft.text)
                 replaceTaps(entryId, draft.taps)
                 replaceContacts(entryId, draft.with)
@@ -84,18 +83,12 @@ class JournalRepository(
         savedId
     }
 
-    /** A check-in needs a mood: a backup holding one without is refused. */
-    private fun checkMood(kind: EntryKind, draft: EntryDraft) {
-        if (kind == EntryKind.CHECKIN && draft.mood == null) throw AppError.ValidationError.Refused(InputProblem.CHECKIN_NEEDS_MOOD)
-    }
-
     /** Inserts [draft]'s row and returns its id. Inside a write transaction. */
-    private suspend fun insert(draft: EntryDraft, kind: EntryKind, nowMs: Long): Long {
-        checkMood(kind, draft)
+    private suspend fun insert(draft: EntryDraft, nowMs: Long): Long {
         val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: nowMs
         return dao.insertEntry(
             EntryEntity(
-                kind = kind,
+                kind = EntryKind.ENTRY,
                 occurredAt = occurredMs,
                 localDate = localDateOf(Instant.fromEpochMilliseconds(occurredMs), clock.timeZone()).toString(),
                 valence = draft.mood?.valence,
@@ -110,10 +103,11 @@ class JournalRepository(
     /** Rewrites the row of entry [id] from [draft]. Inside a write transaction. */
     private suspend fun rewrite(id: Long, draft: EntryDraft, nowMs: Long) {
         val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
-        checkMood(existing.kind, draft)
         val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: existing.occurredAt
         dao.updateEntry(
             existing.copy(
+                // A backup holding a "checkin" with no mood is refused, and an edit may clear the mood.
+                kind = EntryKind.ENTRY,
                 occurredAt = occurredMs,
                 // The stored date never shifts unless the time itself was edited.
                 localDate = if (occurredMs == existing.occurredAt) {
@@ -217,13 +211,13 @@ class JournalRepository(
     }
 
     /**
-     * The newest entry of [kind] created at or after [since] whose text has [textHash]
+     * The newest entry created at or after [since] whose text has [textHash]
      * (`String.hashCode()`) and with [valence] and (when given) [occurredAt]; null if none. Tells
      * whether a save that started at [since] went through when the form that ran it was kept from
      * before it finished. A hash, because the submitted text may be too long to keep in that state.
      */
-    suspend fun findSaved(since: Instant, kind: EntryKind, textHash: Int, valence: Double?, occurredAt: Instant?): DataResult<Long?> = dataCall {
-        dao.createdSince(since.toEpochMilliseconds(), kind).firstOrNull { e ->
+    suspend fun findSaved(since: Instant, textHash: Int, valence: Double?, occurredAt: Instant?): DataResult<Long?> = dataCall {
+        dao.createdSince(since.toEpochMilliseconds()).firstOrNull { e ->
             e.text.hashCode() == textHash && e.valence == valence &&
                 (occurredAt == null || e.occurredAt == occurredAt.toEpochMilliseconds())
         }?.id
@@ -247,7 +241,7 @@ class JournalRepository(
                 .firstOrNull()
             if (run != null) return@readTransaction MomentLine.Running(run.first.emoji, run.first.label, run.second)
             val monday = date.minus(DatePeriod(days = date.dayOfWeek.isoDayNumber - 1))
-            MomentLine.ThisWeek(entry.kind, dao.countKindBetween(entry.kind, monday.toString(), entry.localDate))
+            MomentLine.ThisWeek(dao.countBetween(monday.toString(), entry.localDate))
         }
     }
 
