@@ -3,7 +3,7 @@ package com.lattice.core.sample
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
-import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.photos.PhotoStore
 import com.lattice.core.data.repository.JournalRepository
@@ -148,7 +148,7 @@ class SampleDataTest {
         val db = db()
         runBlocking {
             JournalRepository(db, FixedAppClock(now, zone), InMemoryPhotoStore())
-                .saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), ""))
+                .saveEntry(null, EntryDraft("", Mood(0.5, null)))
         }
         assertIs<SampleDataResult.Refused>(seed(db))
         assertEquals(1, entries(db).size)

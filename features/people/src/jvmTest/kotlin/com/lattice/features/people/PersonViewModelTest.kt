@@ -7,7 +7,6 @@ import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.db.testing.withWriterHeld
 import com.lattice.core.data.insights.InsightsRepository
 import com.lattice.core.data.insights.PersonLine
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
@@ -84,8 +83,8 @@ class PersonViewModelTest {
         val noon = Instant.parse("2026-12-04T12:00:00Z")
         repeat(n) { k ->
             val at = noon - (endDaysAgo + n - 1 - k).days
-            val draft = CheckInDraft(Mood(listOf(-0.5, 0.0, 0.5)[k % 3], null), emptyList(), with.map { WithPerson(it, null) }, "")
-            assertIs<DataResult.Success<*>>(JournalRepository(on, FixedAppClock(at), InMemoryPhotoStore()).saveCheckIn(draft))
+            val draft = EntryDraft("", Mood(listOf(-0.5, 0.0, 0.5)[k % 3], null), taps = emptyList(), with = with.map { WithPerson(it, null) })
+            assertIs<DataResult.Success<*>>(JournalRepository(on, FixedAppClock(at), InMemoryPhotoStore()).saveEntry(null, draft))
         }
     }
 
@@ -157,7 +156,7 @@ class PersonViewModelTest {
 
     @Test fun tabsSeparateWithFromMentioned() {
         val sam = create("Sam", "sam")
-        await { journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), listOf(WithPerson(sam, null)), "")) }
+        await { journal.saveEntry(null, EntryDraft("", Mood(0.5, null), with = listOf(WithPerson(sam, null)))) }
         await { journal.saveEntry(null, EntryDraft("thinking of @sam", null, Instant.parse("2026-12-03T09:00:00Z"))) }
         vm.open(sam)
         val page = await { vm.state.first { (it.page?.withHistory?.size == 1) && (it.page.mentionedIn.size == 1) } }.page

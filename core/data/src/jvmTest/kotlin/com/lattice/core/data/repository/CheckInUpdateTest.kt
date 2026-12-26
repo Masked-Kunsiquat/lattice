@@ -4,7 +4,6 @@ import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TrackerTap
@@ -29,7 +28,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
-/** `JournalRepository.updateCheckIn` (#162): only tap events and contacts are replaced, text rows rebuilt. */
+/** `JournalRepository.saveEntry` with taps and people, on an existing entry (#162): only tap events and contacts are replaced, text rows rebuilt. */
 class CheckInUpdateTest {
     private lateinit var f: RepoFixture
     private val journal get() = f.journal
@@ -77,16 +76,23 @@ class CheckInUpdateTest {
         mood: Mood = Mood(0.5, null),
         photos: List<PhotoRef>? = null,
         at: Instant? = null,
-    ) = CheckInDraft(mood, taps, with, note, photos, at)
+    ) = EntryDraft(note, mood, at, photos = photos, taps = taps, with = with)
 
     @Test fun aNoteOnlyUpdateKeepsAnOffBoardTapAndAnArchivedContact() = runTest {
         val sauna = trackers.ensureTags(listOf("sauna")).getValue("sauna")
-        val id = ok(journal.saveCheckIn(draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "first")))
+        val id =
+            ok(
+                journal.saveEntry(
+                    null,
+                    draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "first"),
+                    EntryKind.CHECKIN,
+                ),
+            )
         ok(trackers.setArchived(walk, true))
         ok(people.setArchived(sam, true))
         val before = events(id)
 
-        ok(journal.updateCheckIn(id, draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "second")))
+        ok(journal.saveEntry(id, draft(listOf(TrackerTap(sauna, null), TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "second")))
 
         assertEquals(before, events(id))
         assertEquals(setOf("$sam:call"), contacts(id))
@@ -97,11 +103,12 @@ class CheckInUpdateTest {
 
     @Test fun unmarkingRemovesExactlyThoseRowsAndTextNeverBecomesTapOrContact() = runTest {
         val id = ok(
-            journal.saveCheckIn(
+            journal.saveEntry(
+                null,
                 draft(listOf(TrackerTap(walk, null), TrackerTap(coffee, 2.0)), listOf(WithPerson(sam, null), WithPerson(ada, ContactMode.IN_PERSON))),
             ),
         )
-        ok(journal.updateCheckIn(id, draft(listOf(TrackerTap(walk, null)), listOf(WithPerson(ada, ContactMode.IN_PERSON)), "#coffee(2) @sam")))
+        ok(journal.saveEntry(id, draft(listOf(TrackerTap(walk, null)), listOf(WithPerson(ada, ContactMode.IN_PERSON)), "#coffee(2) @sam")))
 
         assertEquals(listOf("tap:walk:-", "text:coffee:2.0"), events(id).sorted())
         assertEquals(setOf("$ada:in_person"), contacts(id))
@@ -112,18 +119,18 @@ class CheckInUpdateTest {
     }
 
     @Test fun aSecondUpdateWithTheSameValuesWritesTheSameRows() = runTest {
-        val id = ok(journal.saveCheckIn(draft(listOf(TrackerTap(coffee, 3.0)), listOf(WithPerson(sam, ContactMode.MESSAGES)), "#walk")))
+        val id = ok(journal.saveEntry(null, draft(listOf(TrackerTap(coffee, 3.0)), listOf(WithPerson(sam, ContactMode.MESSAGES)), "#walk")))
         val d = draft(listOf(TrackerTap(coffee, 3.0)), listOf(WithPerson(sam, ContactMode.MESSAGES)), "#walk")
-        ok(journal.updateCheckIn(id, d))
+        ok(journal.saveEntry(id, d))
         val once = events(id).sorted() to contacts(id)
-        ok(journal.updateCheckIn(id, d))
+        ok(journal.saveEntry(id, d))
         assertEquals(once, events(id).sorted() to contacts(id))
         assertEquals(1, journal.timeline().first().size)
     }
 
     @Test fun movingTheTimeAcrossMidnightMovesTheDate() = runTest {
-        val id = ok(journal.saveCheckIn(draft()))
-        ok(journal.updateCheckIn(id, draft(at = NOON - 13.hours)))
+        val id = ok(journal.saveEntry(null, draft()))
+        ok(journal.saveEntry(id, draft(at = NOON - 13.hours)))
         val item = journal.item(id).first()!!
         assertEquals(LocalDate(2026, 12, 3), item.localDate)
         assertEquals(NOON - 13.hours, item.occurredAt)
@@ -132,16 +139,16 @@ class CheckInUpdateTest {
     @Test fun keepingTheTimeKeepsTheStoredDate() = runTest {
         val at = Instant.parse("2026-12-05T03:30:00Z")
         val utc = JournalRepository(f.db, FixedAppClock(at, TimeZone.UTC), InMemoryPhotoStore())
-        val id = ok(utc.saveCheckIn(draft()))
+        val id = ok(utc.saveEntry(null, draft()))
         // The same instant is the 4th in Chicago, but an edit that keeps the time keeps the stored date.
         val chicago = JournalRepository(f.db, FixedAppClock(at, TimeZone.of("America/Chicago")), InMemoryPhotoStore())
-        ok(chicago.updateCheckIn(id, draft(note = "edited", at = at)))
+        ok(chicago.saveEntry(id, draft(note = "edited", at = at)))
         assertEquals(LocalDate(2026, 12, 5), chicago.item(id).first()!!.localDate)
     }
 
     @Test fun aNullTimeKeepsTheStoredTime() = runTest {
-        val id = ok(journal.saveCheckIn(draft(at = NOON - 2.days)))
-        ok(journal.updateCheckIn(id, draft(note = "x")))
+        val id = ok(journal.saveEntry(null, draft(at = NOON - 2.days)))
+        ok(journal.saveEntry(id, draft(note = "x")))
         val item = journal.item(id).first()!!
         assertEquals(NOON - 2.days, item.occurredAt)
         assertEquals(LocalDate(2026, 12, 2), item.localDate)
@@ -150,7 +157,7 @@ class CheckInUpdateTest {
     @Test fun aNewCheckInAtYesterdayLandsOnYesterdayAndFindSavedFindsIt() = runTest {
         val since = f.clock.now()
         val at = NOON - 1.days
-        val id = ok(journal.saveCheckIn(draft(note = "late", at = at)))
+        val id = ok(journal.saveEntry(null, draft(note = "late", at = at), EntryKind.CHECKIN))
         val item = journal.item(id).first()!!
         assertEquals(LocalDate(2026, 12, 3), item.localDate)
         assertEquals(at, item.occurredAt)
@@ -158,13 +165,13 @@ class CheckInUpdateTest {
     }
 
     @Test fun updatingAMissingEntryIsNotFound() = runTest {
-        val result = journal.updateCheckIn(999, draft())
+        val result = journal.saveEntry(999, draft())
         assertIs<AppError.DatabaseError.NotFound>((result as DataResult.Error).throwable)
     }
 
     @Test fun theKindIsKeptAsStored() = runTest {
         val id = ok(journal.saveEntry(null, EntryDraft("words", null, NOON)))
-        ok(journal.updateCheckIn(id, draft(note = "words")))
+        ok(journal.saveEntry(id, draft(note = "words")))
         assertEquals(EntryKind.ENTRY, journal.item(id).first()!!.kind)
     }
 
@@ -175,18 +182,18 @@ class CheckInUpdateTest {
         val b = ok(store.add(byteArrayOf(2)))
         val refA = PhotoRef(a.fileName, a.width, a.height)
         val refB = PhotoRef(b.fileName, b.width, b.height)
-        val id = ok(repo.saveCheckIn(draft(photos = listOf(refA, refB))))
-        ok(repo.updateCheckIn(id, draft(note = "kept")))
+        val id = ok(repo.saveEntry(null, draft(photos = listOf(refA, refB))))
+        ok(repo.saveEntry(id, draft(note = "kept")))
         assertEquals(listOf(refA, refB), repo.item(id).first()!!.photos)
-        ok(repo.updateCheckIn(id, draft(photos = listOf(refB))))
+        ok(repo.saveEntry(id, draft(photos = listOf(refB))))
         assertEquals(listOf(refB), repo.item(id).first()!!.photos)
         assertFalse(store.exists(a.fileName))
         assertTrue(store.exists(b.fileName))
     }
 
     @Test fun aFailedUpdateChangesNothing() = runTest {
-        val id = ok(journal.saveCheckIn(draft(listOf(TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "kept")))
-        val result = journal.updateCheckIn(id, draft(listOf(TrackerTap(9_999, null)), emptyList(), "lost #sauna"))
+        val id = ok(journal.saveEntry(null, draft(listOf(TrackerTap(walk, null)), listOf(WithPerson(sam, ContactMode.CALL)), "kept")))
+        val result = journal.saveEntry(id, draft(listOf(TrackerTap(9_999, null)), emptyList(), "lost #sauna"))
         assertIs<DataResult.Error>(result)
         assertEquals(listOf("tap:walk:-"), events(id))
         assertEquals(setOf("$sam:call"), contacts(id))

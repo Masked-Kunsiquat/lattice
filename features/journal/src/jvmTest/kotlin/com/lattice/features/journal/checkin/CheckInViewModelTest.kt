@@ -7,7 +7,7 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
-import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.TrackerTap
 import com.lattice.core.data.mood.EnergyStep
 import com.lattice.core.data.mood.Face
@@ -389,7 +389,7 @@ class CheckInViewModelTest {
         loaded()
         val coffee = trackerId("coffee")
         val walk = trackerId("walk")
-        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0), TrackerTap(walk, null)), emptyList(), ""))) }
+        await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = listOf(TrackerTap(coffee, 2.0), TrackerTap(walk, null))))) }
         val s = until { it.earlierToday.size == 2 }
         assertEquals(mapOf(coffee to 2.0, walk to null), s.earlierToday.associate { it.id to it.amount })
         // A count's day so far adds this check-in's taps; the chip counts only this check-in's.
@@ -439,7 +439,7 @@ class CheckInViewModelTest {
             override fun timeZone() = TimeZone.UTC
         }
         val coffee = trackerId("coffee")
-        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
+        await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = listOf(TrackerTap(coffee, 2.0))))) }
         val c = CheckInViewModel(
             journal,
             trackers,
@@ -478,7 +478,7 @@ class CheckInViewModelTest {
         }
         val coffee = trackerId("coffee")
         // Saved on the 4th (the repository's clock).
-        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
+        await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = listOf(TrackerTap(coffee, 2.0))))) }
         assertTrue(await { c.state.first { it.board.isNotEmpty() } }.earlierToday.isEmpty())
         late.at = clock.now()
         c.refreshDay()
@@ -760,7 +760,7 @@ class CheckInViewModelTest {
     @Test fun todaySoFarIsHiddenForAnotherDay() {
         loaded()
         val coffee = trackerId("coffee")
-        await { ok(journal.saveCheckIn(CheckInDraft(Mood(0.5, null), listOf(TrackerTap(coffee, 2.0)), emptyList(), ""))) }
+        await { ok(journal.saveEntry(null, EntryDraft("", Mood(0.5, null), taps = listOf(TrackerTap(coffee, 2.0))))) }
         until { it.earlierToday.isNotEmpty() }
         vm.setOccurredAt(clock.now() - kotlin.time.Duration.parse("1d"))
         assertFalse(until { it.occurredAt != null && it.earlierToday.isEmpty() }.isToday)

@@ -9,7 +9,7 @@ import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.insights.InsightsRepository
 import com.lattice.core.data.insights.Metric
 import com.lattice.core.data.insights.Span
-import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.testing.InMemoryPhotoStore
@@ -73,7 +73,7 @@ class InsightsViewModelTest {
     /** A check-in [daysAgo] days before today, at noon UTC. */
     private fun checkIn(daysAgo: Int, valence: Double = 0.5) = runBlocking {
         val at = now - daysAgo.days
-        val r = JournalRepository(db, FixedAppClock(at), InMemoryPhotoStore()).saveCheckIn(CheckInDraft(Mood(valence, null), emptyList(), emptyList(), ""))
+        val r = JournalRepository(db, FixedAppClock(at), InMemoryPhotoStore()).saveEntry(null, EntryDraft("", Mood(valence, null)))
         assertIs<DataResult.Success<*>>(r)
     }
 

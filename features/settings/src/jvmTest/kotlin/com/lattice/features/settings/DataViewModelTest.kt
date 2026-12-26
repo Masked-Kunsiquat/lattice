@@ -18,7 +18,6 @@ import com.lattice.core.data.backup.PreparedImport
 import com.lattice.core.data.backup.lock.BackupLocks
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.mood.Mood
@@ -78,7 +77,7 @@ class DataViewModelTest {
         vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false }, encryption, { photosFreed++ })
         await {
             PeopleRepository(db, journal, clock).create("Sam", "sam")
-            journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "first"))
+            journal.saveEntry(null, EntryDraft("first", Mood(0.5, null)))
         }
     }
 

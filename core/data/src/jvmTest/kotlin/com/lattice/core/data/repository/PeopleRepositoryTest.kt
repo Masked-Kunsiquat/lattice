@@ -1,6 +1,5 @@
 package com.lattice.core.data.repository
 
-import com.lattice.core.data.model.CheckInDraft
 import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.WithPerson
 import com.lattice.core.data.mood.Mood
@@ -72,7 +71,7 @@ class PeopleRepositoryTest {
     }
 
     @Test fun deletePersonKeepsEntryText() = runTest {
-        val id = ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "@sam was here")))
+        val id = ok(journal.saveEntry(null, EntryDraft("@sam was here", Mood(0.0, null), with = listOf(WithPerson(samId, null)))))
         assertIs<DataResult.Success<Unit>>(people.delete(samId))
         val item = journal.item(id).first()!!
         assertEquals("@sam was here", item.text)
@@ -161,8 +160,8 @@ class PeopleRepositoryTest {
         val zedId = ok(people.create("Zed", "zed"))
         // Jo seen yesterday, Sam today, Al and Zed never.
         val yesterday = JournalRepository(f.db, FixedAppClock(NOON - 24.hours), InMemoryPhotoStore())
-        ok(yesterday.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(joId, null)), "")))
-        ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "")))
+        ok(yesterday.saveEntry(null, EntryDraft("", Mood(0.0, null), with = listOf(WithPerson(joId, null)))))
+        ok(journal.saveEntry(null, EntryDraft("", Mood(0.0, null), with = listOf(WithPerson(samId, null)))))
         val list = people.people().first()
         assertEquals(listOf(samId, joId, alId, zedId), list.map { it.id })
         assertEquals(LocalDate(2026, 12, 4), list[0].lastWith)
@@ -182,8 +181,8 @@ class PeopleRepositoryTest {
 
     @Test fun pageLastWithIsLatestContact() = runTest {
         val yesterday = JournalRepository(f.db, FixedAppClock(NOON - 24.hours), InMemoryPhotoStore())
-        ok(yesterday.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "")))
-        ok(journal.saveCheckIn(CheckInDraft(Mood(0.0, null), emptyList(), listOf(WithPerson(samId, null)), "")))
+        ok(yesterday.saveEntry(null, EntryDraft("", Mood(0.0, null), with = listOf(WithPerson(samId, null)))))
+        ok(journal.saveEntry(null, EntryDraft("", Mood(0.0, null), with = listOf(WithPerson(samId, null)))))
         val page = people.page(samId).first()!!
         assertEquals(2, page.withHistory.size)
         assertEquals(LocalDate(2026, 12, 4), page.lastWith)

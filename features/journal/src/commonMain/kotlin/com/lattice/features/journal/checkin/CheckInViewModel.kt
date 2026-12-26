@@ -7,7 +7,7 @@ import com.lattice.core.data.db.ContactMode
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.TrackerKind
-import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TrackerTap
@@ -543,15 +543,15 @@ class CheckInViewModel(
             // chip left to unmark: they're left out, or the contact row would break its foreign key. The
             // list is read now, not taken from the screen's state, which may be stale after a stop.
             val live = livePeopleIds(keepArchived = emptySet())
-            val draft = CheckInDraft(
+            val draft = EntryDraft(
+                text = note,
                 mood = Mood(face.valence, f.energy?.energy),
+                occurredAt = f.occurredAt,
+                photos = f.photos.refs,
                 taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
                 with = f.with.filterKeys { id -> live?.contains(id) ?: true }.map { (id, mode) -> WithPerson(id, mode) },
-                note = note,
-                photos = f.photos.refs,
-                occurredAt = f.occurredAt,
             )
-            val result = journal.saveCheckIn(draft)
+            val result = journal.saveEntry(null, draft, EntryKind.CHECKIN)
             if (result !is DataResult.Success) settler.failed()
             // The moment is read after the save is confirmed; its read never blocks the close.
             val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.refs.firstOrNull(), f.occurredAt ?: startedAt) }
@@ -576,15 +576,15 @@ class CheckInViewModel(
             val live = livePeopleIds(keepArchived = loaded.with.keys)
             val valence = loaded.mood?.valence?.takeIf { face == loaded.face } ?: face.valence
             val energy = if (f.energy == loaded.energy) loaded.mood?.energy else f.energy?.energy
-            val draft = CheckInDraft(
+            val draft = EntryDraft(
+                text = f.note.trim(),
                 mood = Mood(valence, energy),
+                occurredAt = f.occurredAt ?: loaded.occurredAt,
+                photos = f.photos.refs,
                 taps = f.taps.map { (trackerId, v) -> TrackerTap(trackerId, v) },
                 with = f.with.filterKeys { person -> live?.contains(person) ?: true }.map { (person, mode) -> WithPerson(person, mode) },
-                note = f.note.trim(),
-                photos = f.photos.refs,
-                occurredAt = f.occurredAt ?: loaded.occurredAt,
             )
-            val result = journal.updateCheckIn(id, draft)
+            val result = journal.saveEntry(id, draft)
             form.update {
                 if (result is DataResult.Success) {
                     it.copy(saving = false, saved = true)

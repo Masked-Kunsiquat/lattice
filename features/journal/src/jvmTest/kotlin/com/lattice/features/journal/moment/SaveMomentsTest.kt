@@ -4,7 +4,7 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
-import com.lattice.core.data.model.CheckInDraft
+import com.lattice.core.data.model.EntryDraft
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.JournalRepository
@@ -36,7 +36,7 @@ class SaveMomentsTest {
     private val moments = SaveMoments(journal, reminders, clock)
 
     private fun checkIn(): Long = runBlocking {
-        (journal.saveCheckIn(CheckInDraft(Mood(0.5, null), emptyList(), emptyList(), "")) as DataResult.Success).data
+        (journal.saveEntry(null, EntryDraft("", Mood(0.5, null)), EntryKind.CHECKIN) as DataResult.Success).data
     }
 
     @Test fun itCarriesTheEntryAndItsLine() = runBlocking {
