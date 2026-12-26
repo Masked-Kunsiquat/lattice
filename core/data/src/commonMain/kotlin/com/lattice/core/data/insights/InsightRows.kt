@@ -60,7 +60,7 @@ internal fun Metric.unit(): Double = if (this == Metric.MOOD) 0.5 else 1.0
 
 internal fun Metric.of(day: DayFacts): Double? = if (this == Metric.MOOD) day.mood else day.energy
 
-private class Candidate(val subject: RowSubject, val with: List<Double>, val without: List<Double>)
+private class Candidate(val subject: RowSubject, val with: List<DayValue>, val without: List<DayValue>)
 
 /**
  * The ranked list for [data], which is already the span's days. Rows that pass Benjamini–Hochberg
@@ -70,7 +70,7 @@ private class Candidate(val subject: RowSubject, val with: List<Double>, val wit
 fun buildRows(data: InsightsData, metric: Metric, span: Span): InsightRows {
     val unit = metric.unit()
     val population = data.days.filter { metric.of(it) != null }
-    val value = { d: DayFacts -> metric.of(d)!! / unit }
+    val value = { d: DayFacts -> DayValue(d.date, metric.of(d)!! / unit) }
     val candidates = mutableListOf<Candidate>()
     val thin = mutableListOf<ThinRow>()
 
@@ -109,7 +109,7 @@ fun buildRows(data: InsightsData, metric: Metric, span: Span): InsightRows {
             thin += ThinRow(c.subject, have)
             continue
         }
-        family += c to welch(c.with, c.without)
+        family += c to compareDays(c.with, c.without)
     }
     val pass = benjaminiHochberg(family.map { it.second?.p ?: 1.0 })
     val better = mutableListOf<InsightRow>()
@@ -117,7 +117,7 @@ fun buildRows(data: InsightsData, metric: Metric, span: Span): InsightRows {
     val unclear = mutableListOf<InsightRow>()
     family.forEachIndexed { i, (c, w) ->
         if (w == null) {
-            val estimate = c.with.average() - c.without.average()
+            val estimate = Sample(c.with.map { it.value }).mean - Sample(c.without.map { it.value }).mean
             unclear += InsightRow(c.subject, c.with.size, c.without.size, estimate, estimate, estimate)
             return@forEachIndexed
         }

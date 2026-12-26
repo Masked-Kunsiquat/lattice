@@ -9,31 +9,38 @@ data class Welch(val estimate: Double, val low: Double, val high: Double, val p:
 /**
  * Welch's two-sample comparison of [with] against [without]: their difference in means, its 95%
  * interval and the two-sided p. Null when either side has fewer than 2 values or the standard error
- * is 0 (every day the same, up to rounding noise), so such a row is never claimed.
+ * is 0 (every day the same, up to rounding noise), so such a row is never claimed. It takes every
+ * value as independent; days are compared with [compareDays].
  */
-fun welch(with: List<Double>, without: List<Double>): Welch? {
+fun welch(with: List<Double>, without: List<Double>): Welch? = welch(Sample(with), Sample(without), inflation = 1.0)
+
+/** [inflation] is how much larger the difference's variance is than independent values would give. */
+internal fun welch(with: Sample, without: Sample, inflation: Double): Welch? {
     if (with.size < 2 || without.size < 2) return null
-    val (meanA, varA) = meanAndVariance(with)
-    val (meanB, varB) = meanAndVariance(without)
-    val a = varA / with.size
-    val b = varB / without.size
-    val se = sqrt(a + b)
+    val a = with.variance / with.size
+    val b = without.variance / without.size
+    val independent = sqrt(a + b)
     // Below 1e-9 is rounding noise, not variation: day means such as 0.3 do not sum exactly, so a constant
     // side's variance comes out near 1e-33. Moods keep 2 decimals, so real variation is many orders above this.
-    if (se.isNaN() || se < MIN_STANDARD_ERROR) return null
+    if (independent.isNaN() || independent < MIN_STANDARD_ERROR) return null
+    val se = independent * sqrt(inflation)
     val df = (a + b) * (a + b) / (a * a / (with.size - 1) + b * b / (without.size - 1))
-    val estimate = meanA - meanB
-    val half = StudentT.quantile(0.975, df) * se
-    val p = 2 * (1 - StudentT.cdf(abs(estimate) / se, df))
+    // As many fewer independent values, but never so few that the interval says nothing at all.
+    val t = if (inflation > 1) maxOf(df / inflation, minOf(df, MIN_INFLATED_DF)) else df
+    val estimate = with.mean - without.mean
+    val half = StudentT.quantile(0.975, t) * se
+    val p = 2 * (1 - StudentT.cdf(abs(estimate) / se, t))
     return Welch(estimate, estimate - half, estimate + half, p.coerceIn(0.0, 1.0))
 }
 
 private const val MIN_STANDARD_ERROR = 1e-9
+private const val MIN_INFLATED_DF = 3.0
 
-/** The mean and the sample variance (n − 1). */
-private fun meanAndVariance(values: List<Double>): Pair<Double, Double> {
+/** Values with their mean and sample variance (n − 1). */
+internal class Sample(values: List<Double>) {
+    val size = values.size
     val mean = values.average()
-    return mean to values.sumOf { (it - mean) * (it - mean) } / (values.size - 1)
+    val variance = values.sumOf { (it - mean) * (it - mean) } / (size - 1)
 }
 
 /**

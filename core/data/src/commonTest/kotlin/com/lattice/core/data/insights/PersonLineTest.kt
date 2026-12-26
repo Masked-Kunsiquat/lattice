@@ -1,5 +1,7 @@
 package com.lattice.core.data.insights
 
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -46,6 +48,12 @@ class PersonLineTest {
         assertEquals(20, holds.withDays)
         assertEquals(2.0, holds.estimate, 1e-9)
         assertEquals(true, holds.low > 0)
+    }
+
+    /** One visit during a good stretch: the days of it say one thing, not twenty (#235). */
+    @Test fun oneLongVisitIsUnclear() {
+        val line = personLine(data(200, { it in 0..19 || it == 199 }, { i -> cos(2 * PI * i / 66) * 0.5 + if (i % 2 == 0) 0.1 else -0.1 }), sam)
+        assertEquals(PersonLine.Unclear(21), line)
     }
 
     @Test fun personIgnoresDaysBeforeFirstContact() {
