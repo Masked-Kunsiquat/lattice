@@ -8,6 +8,7 @@ import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.time.AppClock
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -42,22 +43,26 @@ class BackupSharing(context: Context, private val clock: AppClock) {
     suspend fun sweep() = withContext(Dispatchers.IO) { files.sweep(clock.now()) }
 }
 
-/** The files in [folder]: one at a time, since each is as large as the whole journal. */
+/**
+ * The files in [folder]: one at a time, since each is as large as the whole journal. Each is in a
+ * folder of its own, so no path is used twice: an app that was given the last one can't read the next.
+ */
 internal class SharedFiles(private val folder: File) {
     suspend fun write(name: String, write: suspend (BackupSink) -> Unit): File {
-        folder.listFiles()?.forEach { it.delete() }
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("no room to prepare the backup")
-        val file = File(folder, name)
+        folder.listFiles()?.forEach { it.deleteRecursively() }
+        val own = File(folder, UUID.randomUUID().toString())
+        if (!own.mkdirs()) throw IOException("no room to prepare the backup")
+        val file = File(own, name)
         try {
             file.outputStream().buffered().use { out -> write(BackupSink { bytes, offset, length -> out.write(bytes, offset, length) }) }
         } catch (e: Throwable) {
-            file.delete()
+            own.deleteRecursively()
             throw e
         }
         return file
     }
 
     fun sweep(now: Instant) {
-        folder.listFiles()?.filter { now - Instant.fromEpochMilliseconds(it.lastModified()) > KEEP_SHARED }?.forEach { it.delete() }
+        folder.listFiles()?.filter { now - Instant.fromEpochMilliseconds(it.lastModified()) > KEEP_SHARED }?.forEach { it.deleteRecursively() }
     }
 }

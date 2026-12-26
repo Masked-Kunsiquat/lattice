@@ -68,7 +68,7 @@ class DataContentTest {
         onEncryption = { calls += it.name },
         onTurnOffEncryption = { calls += "encryption off" },
         onShare = { calls += "share" },
-        onDeleteReadable = { calls += "delete readable" },
+        onDeleteReadable = { calls += "delete readable in $it" },
         onTurnedOnSeen = { calls += "seen" },
         onUnlockSecret = { calls += "typed $it" },
         onUnlock = { calls += "unlock" },
@@ -330,7 +330,7 @@ class DataContentTest {
             assertEquals(emptyList(), calls)
             onNodeWithTag(button).performClick()
         }
-        assertEquals(listOf("delete readable"), calls)
+        assertEquals(listOf("delete readable in $folder"), calls)
     }
 
     @Test fun turningEncryptionOffAsksFirst() = runComposeUiTest {

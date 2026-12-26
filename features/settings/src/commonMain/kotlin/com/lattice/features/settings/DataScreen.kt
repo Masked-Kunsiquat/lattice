@@ -144,7 +144,7 @@ class DataActions(
     val onTurnOffEncryption: () -> Unit,
     /** Null where files can't be shared. */
     val onShare: (() -> Unit)?,
-    val onDeleteReadable: () -> Unit,
+    val onDeleteReadable: (folder: String) -> Unit,
     val onTurnedOnSeen: () -> Unit,
     val onUnlockSecret: (String) -> Unit,
     val onUnlock: () -> Unit,
@@ -387,7 +387,9 @@ private fun AutoBackupCard(auto: AutoBackupUiState, available: Boolean, actions:
 /** The older backups in the folder that anyone can read, and deleting them (#195). */
 @Composable
 private fun ReadableBackups(auto: AutoBackupUiState, actions: DataActions) {
-    var asking by remember { mutableStateOf(false) }
+    val folder = auto.folderUri ?: return
+    // The question names the folder: another one needs asking again.
+    var asking by remember(folder) { mutableStateOf(false) }
     if (auto.readable > 0) {
         StatusLine(StatusKind.Attention, pluralStringResource(Res.plurals.data_readable, auto.readable, auto.readable))
         OutlinedButton(onClick = { asking = true }, enabled = !auto.deleting) { Text(stringResource(Res.string.data_readable_delete)) }
@@ -396,11 +398,11 @@ private fun ReadableBackups(auto: AutoBackupUiState, actions: DataActions) {
     if (asking && auto.readable > 0) {
         ConfirmDialog(
             title = pluralStringResource(Res.plurals.data_readable_title, auto.readable, auto.readable),
-            text = stringResource(Res.string.data_readable_text, folderLabel(auto.folderUri.orEmpty())),
+            text = stringResource(Res.string.data_readable_text, folderLabel(folder)),
             confirmText = pluralStringResource(Res.plurals.data_readable_confirm, auto.readable, auto.readable),
             onConfirm = {
                 asking = false
-                actions.onDeleteReadable()
+                actions.onDeleteReadable(folder)
             },
             onDismiss = { asking = false },
         )

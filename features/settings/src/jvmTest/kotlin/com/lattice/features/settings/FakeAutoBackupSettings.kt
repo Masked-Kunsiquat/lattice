@@ -1,6 +1,7 @@
 package com.lattice.features.settings
 
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -54,9 +55,14 @@ class FakeAutoBackupSettings : AutoBackupSettings {
     var stuck = 0
     var failReadable: Exception? = null
 
-    override suspend fun readableBackups(): Int = failReadable?.let { throw it } ?: readable
+    override suspend fun readableBackups(folder: String): Int = failReadable?.let { throw it } ?: readable
 
-    override suspend fun deleteReadableBackups(): ReadableDeleted {
+    /** Set: a deletion waits for it, as it does for a backup under way. */
+    var holdDelete: CompletableDeferred<Unit>? = null
+
+    override suspend fun deleteReadableBackups(folder: String): ReadableDeleted {
+        holdDelete?.await()
+        if (folder != this.folder.value) return ReadableDeleted(0, 0)
         failReadable?.let { throw it }
         return ReadableDeleted(readable - stuck, stuck).also { readable = stuck }
     }

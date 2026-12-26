@@ -17,6 +17,7 @@ internal val oneAtATime = Mutex()
 internal interface BackupFolder<F> {
     class Item<F>(val file: F, val name: String)
 
+    /** Its files; never a folder in it. */
     fun list(): List<Item<F>>
     fun create(name: String, mime: String): F
     fun read(file: F): InputStream
@@ -94,9 +95,11 @@ internal fun <F> BackupFolder<F>.countReadable(): Int = readableBackups(list().m
 /** Deletes those. The folder is asked again after: what counts is what is still there. */
 internal fun <F> BackupFolder<F>.deleteReadable(): ReadableDeleted {
     val items = list()
-    val doomed = readableBackups(items.map { it.name }).toSet()
-    items.filter { it.name in doomed }.forEach { deleteQuietly(it.file) }
-    val left = list().count { it.name in doomed }
+    val names = readableBackups(items.map { it.name }).toSet()
+    // By file, not by name: Drive, for one, allows two files with the same name.
+    val doomed = items.filter { it.name in names }.map { it.file }.toSet()
+    doomed.forEach { deleteQuietly(it) }
+    val left = list().count { it.file in doomed }
     return ReadableDeleted(deleted = doomed.size - left, left = left)
 }
 

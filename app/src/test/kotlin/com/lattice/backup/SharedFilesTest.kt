@@ -5,6 +5,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -19,9 +20,13 @@ class SharedFilesTest {
     private fun write(name: String, text: String) = runBlocking { files.write(name) { it.write(text.toByteArray(), 0, text.length) } }
 
     @Test fun eachShareReplacesTheLast() {
-        write("first.zip", "one")
-        assertEquals("two", write("second.zip", "two").readText())
-        assertEquals(listOf("second.zip"), folder.list()!!.toList())
+        val first = write("a.zip", "one")
+        val second = write("a.zip", "two")
+        assertEquals("two", second.readText())
+        assertEquals("a.zip", second.name)
+        // Whoever was given the first must not find the second there (CodeRabbit on #219).
+        assertFalse(first.exists())
+        assertEquals(1, folder.list()!!.size)
     }
 
     @Test fun aFailureLeavesNoFile() {
@@ -44,6 +49,7 @@ class SharedFilesTest {
         files.sweep(at + 23.hours)
         assertTrue(shared.exists())
         files.sweep(at + 25.hours)
-        assertTrue(!shared.exists())
+        assertFalse(shared.exists())
+        assertTrue(folder.list()!!.isEmpty())
     }
 }

@@ -120,15 +120,19 @@ class BackupFolderStore internal constructor(
         }
     }
 
-    override suspend fun readableBackups(): Int = inFolderOfEncrypted { it.countReadable() } ?: 0
+    override suspend fun readableBackups(folder: String): Int = inFolderOfEncrypted(folder) { it.countReadable() } ?: 0
 
-    override suspend fun deleteReadableBackups(): ReadableDeleted = inFolderOfEncrypted { it.deleteReadable() } ?: ReadableDeleted(0, 0)
+    override suspend fun deleteReadableBackups(folder: String): ReadableDeleted =
+        inFolderOfEncrypted(folder) { it.deleteReadable() } ?: ReadableDeleted(0, 0)
 
-    /** Runs [work] on the folder between two backups; null when there is none, or its last backup wasn't encrypted. */
-    private suspend fun <T> inFolderOfEncrypted(work: (BackupFolder<*>) -> T): T? = withContext(Dispatchers.IO) {
+    /**
+     * Runs [work] on [folder] between two backups; null when another folder was chosen meanwhile (the
+     * wait can be long), or the last backup wasn't encrypted.
+     */
+    private suspend fun <T> inFolderOfEncrypted(folder: String, work: (BackupFolder<*>) -> T): T? = withContext(Dispatchers.IO) {
         oneAtATime.withLock {
             val now = data.first()
-            now[FOLDER]?.takeIf { now[ENCRYPTED] == true }?.let { work(system.open(it)) }
+            if (now[FOLDER] == folder && now[ENCRYPTED] == true) work(system.open(folder)) else null
         }
     }
 

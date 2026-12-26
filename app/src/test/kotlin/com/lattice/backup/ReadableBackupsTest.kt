@@ -19,22 +19,24 @@ class ReadableBackupsTest {
         "photo.jpg",
     )
 
-    private class Folder(names: List<String>, private val stuck: Set<String> = emptySet()) : BackupFolder<String> {
-        val names = names.toMutableList()
+    /** A file is its place in [all]: two may share a name, as in Google Drive. */
+    private class Folder(private val all: List<String>, private val stuck: Set<String> = emptySet()) : BackupFolder<Int> {
+        private val files = all.indices.toMutableList()
+        val names get() = files.map(all::get)
 
-        override fun list() = names.map { BackupFolder.Item(it, it) }
+        override fun list() = files.map { BackupFolder.Item(it, all[it]) }
 
         override fun create(name: String, mime: String) = error("not used")
 
-        override fun read(file: String) = ByteArrayInputStream(ByteArray(0))
+        override fun read(file: Int) = ByteArrayInputStream(ByteArray(0))
 
-        override fun write(file: String) = ByteArrayOutputStream()
+        override fun write(file: Int) = ByteArrayOutputStream()
 
-        override fun rename(file: String, name: String) = error("not used")
+        override fun rename(file: Int, name: String) = error("not used")
 
-        override fun delete(file: String) {
-            if (file in stuck) throw IOException("no")
-            names -= file
+        override fun delete(file: Int) {
+            if (all[file] in stuck) throw IOException("no")
+            files.remove(file)
         }
     }
 
@@ -51,6 +53,12 @@ class ReadableBackupsTest {
         assertEquals(0, folder.countReadable())
         assertEquals(ReadableDeleted(0, 0), folder.deleteReadable())
         assertEquals(old + others, folder.names)
+    }
+
+    @Test fun twoWithOneNameAreTwo() {
+        val folder = Folder(listOf(old.first(), old.first(), encrypted))
+        assertEquals(2, folder.countReadable())
+        assertEquals(ReadableDeleted(deleted = 2, left = 0), folder.deleteReadable())
     }
 
     @Test fun oneThatWontGoIsCountedAndTheRestStillGo() {

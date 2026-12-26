@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -119,21 +120,48 @@ class AutoBackupViewModelTest {
     }
 
     @Test fun deletingSaysWhatIsLeft() {
+        val folder = "content://tree/b"
+        settings.simulateFolder(folder, Instant.parse("2026-12-01T03:30:00Z"))
         settings.readable = 7
         vm.recheckHealth()
         settings.stuck = 2
-        vm.deleteReadable()
+        vm.deleteReadable(folder)
         assertEquals(2, vm.state.value.readable)
         assertEquals(StatusKind.Problem, vm.state.value.deleted?.kind)
         assertEquals("2 unencrypted backups couldn't be deleted. Try again, or delete them with your files app.", vm.state.value.deleted?.text.english())
         settings.stuck = 0
-        vm.deleteReadable()
+        vm.deleteReadable(folder)
         assertEquals(0, vm.state.value.readable)
         assertEquals("2 unencrypted backups deleted.", vm.state.value.deleted?.text.english())
         settings.failReadable = IllegalStateException("no access")
-        vm.deleteReadable()
+        vm.deleteReadable(folder)
         assertEquals("Couldn't delete the old backups: no access.", vm.state.value.deleted?.text.english())
         assertEquals(false, vm.state.value.deleting)
+    }
+
+    /** CodeRabbit on #219: neither a finished deletion nor a waiting one says anything about the next folder. */
+    @Test fun aDeletionsResultStaysWithItsFolder() {
+        val at = Instant.parse("2026-12-01T03:30:00Z")
+        settings.simulateFolder("content://tree/a", at)
+        settings.readable = 3
+        vm.recheckHealth()
+        vm.deleteReadable("content://tree/a")
+        assertEquals("3 unencrypted backups deleted.", vm.state.value.deleted?.text.english())
+        vm.recheckHealth()
+        assertEquals("3 unencrypted backups deleted.", vm.state.value.deleted?.text.english())
+        vm.turnOff()
+        assertEquals(null, vm.state.value.deleted)
+
+        vm.chooseFolder("content://tree/a")
+        settings.readable = 3
+        settings.holdDelete = CompletableDeferred()
+        vm.deleteReadable("content://tree/a")
+        vm.chooseFolder("content://tree/b")
+        assertEquals(true, vm.state.value.deleting)
+        settings.holdDelete!!.complete(Unit)
+        assertEquals(false, vm.state.value.deleting)
+        assertEquals(null, vm.state.value.deleted)
+        assertEquals(3, vm.state.value.readable)
     }
 
     /** #171: the card's words for each state, with times in the clock's zone (03:30 UTC is 21:30 the day before in Chicago). */
