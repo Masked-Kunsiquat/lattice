@@ -35,7 +35,7 @@ paths:
 
 ## Picking them
 - `PhotoPickerIo` has two launchers, for `pick()` and `pickOne()`. Both deliver to the process-wide `PickedPhotoInbox` (a Koin single in `appModule`), which holds a result that arrives while the activity is recreated until a screen registers again (`ReceivePickedPhotos`).
-- The editor and check-in queue picks until the draft is complete (loaded, and its staged photos restored) and stage them in order. Save waits for both, and no photo is added or removed during a save.
+- One `PhotoStaging` (`photos/`) per form queues picks until the draft is complete (loaded, its staged photos restored, no interrupted save still being checked) and stores them in order; the editor and check-in only hold the result (`PhotoForm`). Save waits for both, and no photo is added or removed during a save.
 
 ## Unsaved writing survives a background kill
 - **Drafts:** the editor and check-in mirror their form into their `SavedStateHandle` on every change (`editor_draft`, `checkin_draft`; JSON, enums by name). It is not saved when the JSON is over `DRAFT_TEXT_CAP` (100,000 characters, more than a Bundle could carry). A restored form wins over the database, and a save clears it.

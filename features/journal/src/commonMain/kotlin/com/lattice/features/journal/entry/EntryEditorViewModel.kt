@@ -19,13 +19,9 @@ import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.moment.SaveMoments
-import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
-import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
-import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
-import com.lattice.features.journal.photos.mergeRestored
-import com.lattice.features.journal.photos.restoreStaged
-import com.lattice.features.journal.photos.stagePhotos
-import com.lattice.features.journal.photos.toSaved
+import com.lattice.features.journal.photos.DraftPhotos
+import com.lattice.features.journal.photos.PhotoForm
+import com.lattice.features.journal.photos.PhotoStaging
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
@@ -112,7 +108,7 @@ class EntryEditorViewModel(
     private val journal: JournalRepository,
     private val people: PeopleRepository,
     private val clock: AppClock,
-    private val photoStore: PhotoStore,
+    photoStore: PhotoStore,
     private val savedState: SavedStateHandle,
     private val moments: SaveMoments,
 ) : ViewModel() {
@@ -183,9 +179,8 @@ class EntryEditorViewModel(
                     baseline = EditorBaseline(it.text, it.mood, now),
                 )
             }
-            restoreStagedPhotos()
-            // Picks held across a recreation can arrive before this; with no restore running they go in now.
-            stageQueuedPhotos()
+            // Picks held across a recreation can arrive before this: they go in after the restored ones.
+            photos.restore()
             settler.restore()
             return
         }
@@ -193,12 +188,7 @@ class EntryEditorViewModel(
         settler.forget()
         viewModelScope.launch {
             val item = journal.item(id).first()
-            // Photos staged before a recreation win over the saved ones (they hold the user's unsaved changes).
-            val staged = restoreStaged(
-                savedState.get<List<String>>(STAGED_PHOTOS_KEY),
-                photoStore,
-                kept = item?.photos.orEmpty().mapTo(HashSet()) { it.fileName },
-            )
+            val staged = photos.restoredOr(item?.photos.orEmpty())
             _state.update {
                 if (item == null) {
                     it.copy(loaded = true, notFound = true, zone = clock.timeZone())
@@ -210,13 +200,13 @@ class EntryEditorViewModel(
                         mood = if (draft != null) draft.mood else item.mood,
                         occurredAt = draft?.occurredAt ?: item.occurredAt,
                         zone = clock.timeZone(),
-                        photos = staged ?: item.photos,
+                        photos = staged,
                         baseline = EditorBaseline(item.text, item.mood, item.occurredAt, item.photos),
                     )
                 }
             }
             // Picks that came in while the entry was read go after its photos.
-            stageQueuedPhotos()
+            photos.stageQueued()
         }
     }
 
@@ -232,71 +222,27 @@ class EntryEditorViewModel(
     private fun edit(change: (EntryEditorUiState) -> EntryEditorUiState) =
         _state.update { if (it.settling || it.saving || it.deleted) it else change(it) }
 
-    private fun restoreStagedPhotos() {
-        val saved = savedState.get<List<String>>(STAGED_PHOTOS_KEY) ?: return
-        _state.update { it.copy(restoringPhotos = true) }
-        viewModelScope.launch {
-            try {
-                val staged = restoreStaged(saved, photoStore) ?: return@launch
-                _state.update { it.copy(photos = it.photos.mergeRestored(staged)) }
-                savedState[STAGED_PHOTOS_KEY] = _state.value.photos.toSaved()
-            } finally {
-                _state.update { it.copy(restoringPhotos = false) }
+    private val photos = PhotoStaging(
+        photoStore,
+        savedState,
+        viewModelScope,
+        object : PhotoForm {
+            override val draftPhotos get() = _state.value.run { DraftPhotos(photos, addingPhotos, restoringPhotos) }
+            override val photosEditable get() = _state.value.photosEditable
+            override val photosRefused get() = _state.value.run { saving || saved }
+
+            override fun changePhotos(change: (DraftPhotos) -> DraftPhotos) = _state.update { s ->
+                val p = change(DraftPhotos(s.photos, s.addingPhotos, s.restoringPhotos))
+                s.copy(photos = p.refs, addingPhotos = p.adding, restoringPhotos = p.restoring)
             }
-            stageQueuedPhotos()
-        }
-    }
 
-    /** Picks waiting for the draft to be complete (loaded, restored) or for the batch before them. */
-    private val queuedPhotos = mutableListOf<suspend () -> ByteArray>()
+            override fun showPhotoError(error: UiText?) = _state.update { it.copy(error = error) }
+        },
+    )
 
-    /**
-     * Stores each picked photo and appends it to the draft, in the order picked. Picks that arrive
-     * before the draft is complete, or while a batch is stored, wait their turn. A refused or
-     * unreadable one shows [PHOTO_ADD_ERROR]; the rest still go in. During a save none are added.
-     */
-    fun addPhotos(sources: List<suspend () -> ByteArray>) {
-        if (sources.isEmpty()) return
-        val s = _state.value
-        if (s.saving || s.saved) {
-            _state.update { it.copy(error = PHOTO_SAVING_ERROR) }
-            return
-        }
-        queuedPhotos += sources
-        stageQueuedPhotos()
-    }
+    fun addPhotos(sources: List<suspend () -> ByteArray>) = photos.add(sources)
 
-    private fun stageQueuedPhotos() {
-        val s = _state.value
-        if (queuedPhotos.isEmpty() || !s.photosEditable || s.restoringPhotos || s.addingPhotos) return
-        val sources = queuedPhotos.toList()
-        queuedPhotos.clear()
-        _state.update { it.copy(addingPhotos = true, error = null) }
-        viewModelScope.launch {
-            val batch = try {
-                stagePhotos(sources, photoStore)
-            } catch (e: Throwable) {
-                _state.update { it.copy(addingPhotos = false) }
-                throw e
-            }
-            _state.update {
-                it.copy(
-                    photos = it.photos + batch.added,
-                    addingPhotos = false,
-                    error = if (batch.refused) PHOTO_ADD_ERROR else null,
-                )
-            }
-            savedState[STAGED_PHOTOS_KEY] = _state.value.photos.toSaved()
-            stageQueuedPhotos()
-        }
-    }
-
-    /** Drops the photo from the draft only; a saved photo's file goes when the entry is saved. Ignored during a save. */
-    fun removePhoto(fileName: String) {
-        if (!_state.value.photosEditable) return
-        _state.update { s -> s.copy(photos = s.photos.filterNot { it.fileName == fileName }) }
-        savedState[STAGED_PHOTOS_KEY] = _state.value.photos.toSaved()
-    }
+    fun removePhoto(fileName: String) = photos.remove(fileName)
 
     /** A new entry's editor restored in the middle of a save closes as saved if that save landed; the form is locked while this is checked. */
     private val settler = SaveSettler(journal, savedState, clock, EDITOR_SAVING_KEY, EntryKind.ENTRY, viewModelScope, ::onSettling)
@@ -307,7 +253,10 @@ class EntryEditorViewModel(
 
             Settling.Failed -> _state.update { it.copy(saving = false, error = SETTLE_ERROR) }
 
-            Settling.NotSaved -> _state.update { it.copy(saving = false, settling = false) }
+            Settling.NotSaved -> {
+                _state.update { it.copy(saving = false, settling = false) }
+                photos.stageQueued()
+            }
 
             is Settling.Saved -> {
                 entryId = step.id

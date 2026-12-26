@@ -1,6 +1,8 @@
 package com.lattice.features.journal.entry
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.PhotoRef
@@ -17,6 +19,7 @@ import com.lattice.features.journal.english
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.STAGED_PHOTOS_KEY
 import com.lattice.features.journal.photos.toSaved
+import com.lattice.features.journal.saving.SaveMarker
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -261,6 +264,27 @@ class EntryEditorPhotosTest {
         slow.complete(Unit)
         val done = await { vm.state.first { it.photos.size == 2 && !it.addingPhotos } }
         assertEquals(listOf(1.toByte(), 2.toByte()), done.photos.map { await { store.read(it.fileName, PhotoVariant.THUMB) }!!.single() })
+    }
+
+    /** While a restored save can't be checked the form is locked, so a pick waits; it must go in once the form is the owner's again. */
+    @Test fun aPickWhileARestoredSaveCannotBeCheckedGoesInAfterwards() {
+        val now = clock.now().toEpochMilliseconds()
+        val staged = stored(1)
+        val handle = stagedHandle(staged.fileName)
+        handle["editor_saving"] = SaveMarker(now, "never landed".hashCode(), null, now).encode()
+        await { db.useWriterConnection { it.execSQL("ALTER TABLE entries RENAME TO entries_gone") } }
+        val vm = editor(handle)
+        vm.load(null)
+        await { vm.state.first { it.error != null && !it.restoringPhotos } }
+        vm.addPhotos(listOf(source(2)))
+        vm.removePhoto(staged.fileName)
+        assertEquals(listOf(staged), vm.state.value.photos)
+
+        await { db.useWriterConnection { it.execSQL("ALTER TABLE entries_gone RENAME TO entries") } }
+        vm.save()
+        val done = await { vm.state.first { it.photos.size == 2 && !it.addingPhotos } }
+        assertFalse(done.settling)
+        assertEquals(staged, done.photos.first())
     }
 
     @Test fun photosCannotChangeOnceSaved() {
