@@ -18,7 +18,7 @@ The owner approved the direction on 2026-12-24 and the clickable mockup ("One ki
 
 ## Non-goals
 
-- The composer's own look, the read view, the timeline.
+- How the composer, the read view and the timeline look or behave (the read view's title does change, to "Entry", with the other words).
 - Suggestions from Nano, and anything in Insights beyond checking that nothing counts by kind (nothing does).
 
 ## Anti-goals (a failure even if it works)
@@ -36,10 +36,10 @@ The owner approved the direction on 2026-12-24 and the clickable mockup ("One ki
 2. **Drop it now.** Cleaner to read. But SQLite makes us rebuild the `entries` table, which every other table and the search index hang off, in an encrypted journal, only to remove a word nobody sees. The backup format would go to 3.
 3. **Keep it as "how it was made".** That invents a meaning nothing needs, and an entry changed from the other side would say the wrong thing.
 
-The column goes with the next change that has to rebuild `entries` anyway; `Enums.kt` says so.
+The column goes with the next change that has to rebuild `entries` anyway. `EntryKind` gets a comment saying that.
 
 What follows from (1):
-- `BackupCodec` still accepts and writes `kind`. It stops refusing a `checkin` without a mood, and an edit writes `entry`, so v0.4.0, which does refuse that, never meets one in a new backup.
+- `BackupCodec` still accepts and writes `kind`, and still refuses a `checkin` without a mood. No such row can exist: a check-in that loses its mood is an edit, and an edit writes `entry`. So no backup holds one, and v0.4.0, which refuses it too, never meets one.
 - `JournalRepository` gets one draft and two calls: `EntryDraft` holds the mood, taps, people, text, time and photos, and `create(draft)` and `update(id, draft)` replace `saveCheckIn`, `updateCheckIn` and `saveEntry`. `InputProblem.CHECKIN_NEEDS_MOOD` goes.
 - `findSaved` no longer asks for a kind.
 - The save moment counts "entries this week", every kind together.
@@ -52,14 +52,14 @@ What follows from (1):
 - **After a save**, as today: a new entry from a face goes back to the timeline with its save moment; one from writing opens its read view, where "Find details" runs; an edit returns to the read view.
 - **New people:** text with an unknown `@handle` asks after the save, whichever way the form was opened. A check-in's note does not ask today.
 - **Leaving** asks first when a new form holds anything beyond what it was opened with (the face, or the person from Today), or an edit differs from what was read.
-- **Update safety:** a form left open in the background across the update comes back or closes cleanly, and the app never fails to start because its saved screen no longer exists. To be tried on a phone, from v0.4.0 to the new build.
+- **Update safety:** if a check-in or editor was left open with unsaved writing when the app updates, that writing and its photos come back in the new form: it reads the old screens' drafts and save markers, and the old routes lead to it. The app never fails to start because a saved screen no longer exists. To be tried on a phone, from v0.4.0 to the new build.
 
 ## The order
 
 1. `SaveSettler`: one copy of the interrupted-save logic, nothing to see. Deleting an entry while it is being saved is refused in the editor too, as the check-in did already.
 2. `PhotoStaging`: the same for photos.
-3. The repository's one draft, and `kind` no longer read or shown (search filter, week line, backup check).
-4. The form, replacing both screens.
-5. Words, the guide's pages and its screenshots.
+3. The repository's one draft. `kind` is still written and read as today, since it decides which of the two screens ✎ opens.
+4. The form, replacing both screens. From here every save writes `entry` and nothing reads `kind`: not ✎, search's filter, the week line or `findSaved`.
+5. Words, the read view's title, the guide's pages and its screenshots.
 
 Each is its own PR, and the app works after every one.
