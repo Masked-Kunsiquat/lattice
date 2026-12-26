@@ -12,9 +12,9 @@ import com.lattice.core.data.tokens.TokenKind
 import com.lattice.core.ui.theme.tokenColor
 
 /**
- * [text] (already rendered, see core/data `renderTokens`) with each token in its own colour and each
+ * [text] (already rendered, see core/data `renderTokens`) with each token in its own color and each
  * of [marks] (inclusive ranges, search matches) styled over it: the timeline's rows and the read view
- * share this look (#164). A match takes the colour made for its background, over a token's colour too
+ * share this look (#164). A match takes the color made for its background, over a token's color too
  * (amber on amber is unreadable).
  */
 @Composable

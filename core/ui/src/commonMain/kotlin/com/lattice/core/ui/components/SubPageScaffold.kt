@@ -25,7 +25,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The frame of every sub-page: a top bar with a ← Back icon button (read aloud as "Back"), the [title] and [actions],
  * over [content]. The app's outer Scaffold already applies the system bar insets, so neither this
- * Scaffold nor its top bar adds them again. [backColor] colours the arrow (the photo viewer's white);
+ * Scaffold nor its top bar adds them again. [backColor] colors the arrow (the photo viewer's white);
  * [backTag] tags it for tests.
  */
 @OptIn(ExperimentalMaterial3Api::class)

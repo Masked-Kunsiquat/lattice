@@ -61,7 +61,7 @@ class PhotoImageTest {
         setContent {
             LatticeTheme {
                 Column {
-                    // The labelled one shows when the failure has been drawn.
+                    // The labeled one shows when the failure has been drawn.
                     PhotoImage(PhotoRef("gone", 10, 10), PhotoVariant.THUMB, "Photo", imageLoader = loader)
                     Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "2 photos" }) {
                         PhotoImage(PhotoRef("gone", 10, 10), PhotoVariant.THUMB, null, imageLoader = loader)

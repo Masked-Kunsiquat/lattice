@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.theme.Spacing
 
 /**
- * A [StatusLine] on its own card, bordered in the [kind]'s colour, with an optional trailing
+ * A [StatusLine] on its own card, bordered in the [kind]'s color, with an optional trailing
  * [action] (a text button): a state that stands above a page's cards, such as Reminders'
  * "Notifications are off" or the Data screen's unfinished photo recovery (#171). The text takes
  * the room the action leaves, so the action keeps its width at large text sizes.
@@ -29,7 +29,7 @@ fun StatusCard(
 ) {
     OutlinedCard(
         modifier = modifier.fillMaxWidth(),
-        border = BorderStroke(1.dp, kind.colour()),
+        border = BorderStroke(1.dp, kind.color()),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(

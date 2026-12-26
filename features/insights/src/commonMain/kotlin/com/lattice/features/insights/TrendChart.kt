@@ -82,7 +82,7 @@ internal fun TrendChart(span: Span, points: List<TrendPoint>) {
                 }
                 for (run in runs) {
                     if (run.size == 1) {
-                        // A lone period (empty neighbours) still shows its middle half: a short upright band.
+                        // A lone period (empty neighbors) still shows its middle half: a short upright band.
                         val i = run.single()
                         val p = points[i]
                         val half = 4.dp.toPx()

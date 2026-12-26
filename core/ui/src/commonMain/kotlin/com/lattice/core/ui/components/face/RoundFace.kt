@@ -9,16 +9,16 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.LocalMoodFaceColors
 
-/** A circle in the mood colour with bold features and a little blush on the good ones. */
+/** A circle in the mood color with bold features and a little blush on the good ones. */
 internal object RoundFace : MoodFaceArt {
-    override val carriesColour = true
+    override val carriesColor = true
 
     @Composable
     override fun Draw(face: Face, size: Dp, progress: Float) {
-        val colours = LocalMoodFaceColors.current
+        val colors = LocalMoodFaceColors.current
         val body = LocalMoodColors.current.of(face)
         Canvas(Modifier.size(size)) {
-            drawSolidFace(face, circleBody, body, colours.edge(face), colours.ink(face), colours.blush, 0f, progress)
+            drawSolidFace(face, circleBody, body, colors.edge(face), colors.ink(face), colors.blush, 0f, progress)
         }
     }
 }

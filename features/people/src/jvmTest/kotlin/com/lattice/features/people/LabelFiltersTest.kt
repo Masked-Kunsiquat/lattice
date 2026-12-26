@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class LabelFiltersTest {
-    private val labels = listOf(RelationshipLabel(1, "Family", "family", 0), RelationshipLabel(4, "Neighbour", null, 3))
+    private val labels = listOf(RelationshipLabel(1, "Family", "family", 0), RelationshipLabel(4, "Neighbor", null, 3))
 
     @Test fun aChipSelectsItsLabelAndAllClearsIt() = runComposeUiTest {
         val picks = mutableListOf<Long?>()

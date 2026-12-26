@@ -61,7 +61,7 @@ import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.components.TagChip
 import com.lattice.core.ui.components.face.MoodFace
-import com.lattice.core.ui.components.face.carriesColour
+import com.lattice.core.ui.components.face.carriesColor
 import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
@@ -318,7 +318,7 @@ internal fun EntryContent(
 internal fun sheetClosesAfterSave(saved: Boolean, submittedFrom: Int, current: Int, open: Boolean): Boolean =
     saved && open && submittedFrom == current
 
-/** The header card: the face in its mood's colour, the mood and energy words, then the date and time. */
+/** The header card: the face in its mood's color, the mood and energy words, then the date and time. */
 @Composable
 private fun EntryHeader(mood: Mood?, local: LocalDateTime, today: LocalDate) {
     val whenLine = stringResource(Res.string.entry_header_when, formatWeekdayDate(local.date, today), timeText(local.time))
@@ -326,8 +326,8 @@ private fun EntryHeader(mood: Mood?, local: LocalDateTime, today: LocalDate) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalAlignment = Alignment.CenterVertically) {
             if (mood != null) {
                 val face = Face.nearest(mood.valence)
-                // The words say it: the face is decoration for a screen reader. A drawn face wears its own colour; Emoji gets the ring.
-                if (LocalMoodFaceStyle.current.carriesColour) {
+                // The words say it: the face is decoration for a screen reader. A drawn face wears its own color; Emoji gets the ring.
+                if (LocalMoodFaceStyle.current.carriesColor) {
                     MoodFace(face, HEADER_FACE, Modifier.clearAndSetSemantics {})
                 } else {
                     Box(

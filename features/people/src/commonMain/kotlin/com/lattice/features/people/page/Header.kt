@@ -214,7 +214,7 @@ private fun AddLabelChip(onClick: () -> Unit) {
         leadingIcon = { Icon(LatticeIcons.Add, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
         border = null,
         modifier = Modifier.testTag("add-label").semantics { contentDescription = description }.drawBehind {
-            // If the chip sits centred in a larger touch area, outline the chip, not the area.
+            // If the chip sits centered in a larger touch area, outline the chip, not the area.
             val chip = minOf(AssistChipDefaults.Height.toPx(), size.height)
             drawRoundRect(
                 color = outline,

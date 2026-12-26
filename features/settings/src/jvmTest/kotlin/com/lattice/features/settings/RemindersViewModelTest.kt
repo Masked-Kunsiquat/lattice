@@ -173,7 +173,7 @@ class RemindersViewModelTest {
         assertNull(vm.state.value.pausedUntil)
     }
 
-    /** CodeRabbit on #179: with the page left open across midnight, a pause that ends gives way to the chips with no resume. */
+    /** With the page left open across midnight, a pause that ends gives way to the chips with no resume. */
     @Test fun aPauseThatEndsWhileThePageIsOpenStopsShowing() {
         val moving = MovingClock(Instant.parse("2026-12-04T12:00:00Z"))
         val vm = vms.track(RemindersViewModel(settings, moving)).also { it.state.onEach { }.launchIn(scope) }

@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class MoodColorsTest {
-    @Test fun everyMoodColourDiffersInLightness() {
+    @Test fun everyMoodColorDiffersInLightness() {
         for ((name, palette) in listOf("dark" to darkMoodColors, "light" to lightMoodColors)) {
             val all = with(palette) { listOf("awful" to awful, "bad" to bad, "meh" to meh, "good" to good, "great" to great, "none" to none) }
             for (i in all.indices) {

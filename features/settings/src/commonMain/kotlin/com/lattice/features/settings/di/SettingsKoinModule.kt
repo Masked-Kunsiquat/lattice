@@ -18,7 +18,7 @@ import com.lattice.features.settings.encryption.EncryptionPurpose
 import com.lattice.features.settings.encryption.EncryptionViewModel
 import com.lattice.features.settings.faces.MoodFacesViewModel
 import com.lattice.features.settings.home.SettingsHomeViewModel
-import com.lattice.features.settings.licences.LicencesViewModel
+import com.lattice.features.settings.licenses.LicensesViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -38,8 +38,8 @@ val settingsModule = module {
     viewModel {
         SettingsHomeViewModel(get(), get(), get(), get(), get(), getOrNull<AutoBackupSettings>(), getOrNull<AppInfo>(), getOrNull<AppearanceSettings>(), get())
     }
-    // LicenceSource is bound on Android only; the licence pages are reachable only there.
-    viewModelOf(::LicencesViewModel)
+    // LicenseSource is bound on Android only; the license pages are reachable only there.
+    viewModelOf(::LicensesViewModel)
     // ZipWalker is bound on Android only; elsewhere the Daylio import is hidden.
     viewModel { DaylioImportViewModel(get(), get(), getOrNull<ZipWalker>()) }
     // One per process: the start-up "photos not restored yet" notice is shown once.

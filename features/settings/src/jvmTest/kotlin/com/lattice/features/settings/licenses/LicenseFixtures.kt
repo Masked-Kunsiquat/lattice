@@ -1,7 +1,7 @@
-package com.lattice.features.settings.licences
+package com.lattice.features.settings.licenses
 
-/** A small export in the plugin's shape (#134): two licences with text, one terms link, one id with no entry. */
-internal val LICENCES_JSON = """
+/** A small export in the plugin's shape (#134): two licenses with text, one terms link, one id with no entry. */
+internal val LICENSES_JSON = """
 {
   "libraries": [
     {"uniqueId": "b:zeta", "artifactVersion": "2.0", "name": "zeta", "website": "https://zeta.example", "licenses": ["Apache-2.0"], "funding": []},

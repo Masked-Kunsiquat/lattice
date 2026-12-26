@@ -39,7 +39,7 @@ class CropStateTest {
     @Test fun zoomingKeepsTheMiddleOfTheWindow() {
         val s = CropState(400, 300)
         s.transform(2f, Offset.Zero, 300f)
-        // The crop is 150 px: centred on (200, 150) it starts at (125, 75).
+        // The crop is 150 px: centered on (200, 150) it starts at (125, 75).
         assertCrop(125f / 400f, 75f / 300f, 0.5f, s.crop)
     }
 

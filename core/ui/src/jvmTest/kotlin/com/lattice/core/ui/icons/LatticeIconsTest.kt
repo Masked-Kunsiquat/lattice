@@ -54,7 +54,7 @@ class LatticeIconsTest {
         "Messages" to { LatticeIcons.Messages },
     )
 
-    /** A colour, drawable or attr reference builds, then crashes on Android at first draw (#123). */
+    /** A color, drawable or attr reference builds, then crashes on Android at first draw (#123). */
     @Test fun iconFilesArePlain() {
         val folder = File("src/commonMain/composeResources/drawable")
         val files = folder.listFiles().orEmpty().filter { it.extension == "xml" }
@@ -115,8 +115,8 @@ class LatticeIconsTest {
         assertEquals(emptyList(), inCode + inStrings)
     }
 
-    /** Apache 2.0 4(a): the licence travels with the icons, as a Compose resource packaged into the APK. */
-    @Test fun theIconLicenceShipsAsAResource() = runBlocking {
+    /** Apache 2.0 4(a): the license travels with the icons, as a Compose resource packaged into the APK. */
+    @Test fun theIconLicenseShipsAsAResource() = runBlocking {
         val text = Res.readBytes("files/licenses/material-symbols-LICENSE.txt").decodeToString()
         assertTrue(text.contains("Apache License") && text.contains("Version 2.0, January 2004") && text.contains("END OF TERMS AND CONDITIONS"))
     }

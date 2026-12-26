@@ -19,23 +19,23 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 
-/** A strip day's face wears its mood colour (#129), the same colour as the rows' bars. */
+/** A strip day's face wears its mood color (#129), the same color as the rows' bars. */
 @OptIn(ExperimentalTestApi::class)
 class WeekStripTest {
     private val today = LocalDate(2026, 12, 16)
     private val day = LocalDate(2026, 12, 14)
 
-    /** Renders the strip with [mark] on [day] and counts the pixels of each of [faces]' colours in that cell. */
+    /** Renders the strip with [mark] on [day] and counts the pixels of each of [faces]' colors in that cell. */
     private fun ComposeUiTest.count(mark: DayMark, vararg faces: Face): List<Int> {
-        var colours = emptyList<Color>()
+        var colors = emptyList<Color>()
         setContent {
             LatticeTheme {
-                colours = faces.map { LocalMoodColors.current.of(it) }
+                colors = faces.map { LocalMoodColors.current.of(it) }
                 WeekStrip(today, firstDay = day, marks = mapOf(day to mark), onDay = {})
             }
         }
         val m = onNodeWithTag("strip-day-$day").captureToImage().toPixelMap()
-        return colours.map { c ->
+        return colors.map { c ->
             var n = 0
             for (x in 0 until m.width) {
                 for (y in 0 until m.height) {
@@ -47,22 +47,22 @@ class WeekStripTest {
         }
     }
 
-    /** The ring alone: the day's face is Meh, so the awful colour can only come from the ring. */
-    @Test fun aStripRingWearsItsMoodColour() = runComposeUiTest {
+    /** The ring alone: the day's face is Meh, so the awful color can only come from the ring. */
+    @Test fun aStripRingWearsItsMoodColor() = runComposeUiTest {
         val n = count(DayMark.Mood(Face.MEH, listOf(Face.AWFUL)), Face.AWFUL).single()
-        assertTrue(n > 20, "awful-coloured pixels: $n")
+        assertTrue(n > 20, "awful-colored pixels: $n")
     }
 
-    /** The face itself: the ring is Meh's, so the awful colour can only come from the face's body. */
+    /** The face itself: the ring is Meh's, so the awful color can only come from the face's body. */
     @Test fun aStripFaceIsDrawnInsideItsRing() = runComposeUiTest {
         val n = count(DayMark.Mood(Face.AWFUL, listOf(Face.MEH)), Face.AWFUL).single()
-        assertTrue(n > 20, "awful-coloured pixels: $n")
+        assertTrue(n > 20, "awful-colored pixels: $n")
     }
 
-    @Test fun aSwingShowsBothColours() = runComposeUiTest {
+    @Test fun aSwingShowsBothColors() = runComposeUiTest {
         val (awful, great) = count(DayMark.Mood(Face.MEH, listOf(Face.AWFUL, Face.GREAT)), Face.AWFUL, Face.GREAT)
-        assertTrue(awful > 20, "awful-coloured pixels: $awful")
-        assertTrue(great > 20, "great-coloured pixels: $great")
+        assertTrue(awful > 20, "awful-colored pixels: $awful")
+        assertTrue(great > 20, "great-colored pixels: $great")
     }
 
     /** Angles are clockwise from 3 o'clock, so -90 is 12 o'clock. */

@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.face.MoodFace
-import com.lattice.core.ui.components.face.carriesColour
+import com.lattice.core.ui.components.face.carriesColor
 import com.lattice.core.ui.resources.Res
 import com.lattice.core.ui.resources.face_awful
 import com.lattice.core.ui.resources.face_bad
@@ -47,8 +47,8 @@ fun Face.label(): String = when (this) {
  * A row of five face buttons, worst to best. Each is a 48dp+ touch target. [selected] is
  * highlighted; tapping a face calls [onSelect] (the timeline uses it to start a check-in).
  * [label] names the row for TalkBack when a screen has more than one ("From mood: Good").
- * [colored] rings each face in its mood colour (the timeline's, so its row bars can be learned); a drawn
- * style already wears its colour, so only Emoji is ringed. A selected face keeps its highlight and ring in every style.
+ * [colored] rings each face in its mood color (the timeline's, so its row bars can be learned); a drawn
+ * style already wears its color, so only Emoji is ringed. A selected face keeps its highlight and ring in every style.
  * [enabled] false turns every face off (the composer, while it saves).
  * [dimOthers] fades the faces that aren't [selected] once one is (the check-in); they stay tappable.
  */
@@ -72,8 +72,8 @@ fun MoodFaces(
             val isSelected = face == selected
             val spoken = face.label()
             val description = label?.let { "$it: $spoken" } ?: spoken
-            // A drawn face carries its own colour, so it needs no disc and no ring until it is selected.
-            val drawnFace = style.carriesColour
+            // A drawn face carries its own color, so it needs no disc and no ring until it is selected.
+            val drawnFace = style.carriesColor
             Surface(
                 modifier = Modifier
                     .alpha(if (dimOthers && selected != null && !isSelected) DIMMED_ALPHA else 1f)

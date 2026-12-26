@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class TokenTextTest {
-    @Test fun tokenTextColoursTokensAndMarks() = runComposeUiTest {
+    @Test fun tokenTextColorsTokensAndMarks() = runComposeUiTest {
         var marked: AnnotatedString? = null
         var plain: AnnotatedString? = null
         var personColor = Color.Unspecified
@@ -37,7 +37,7 @@ class TokenTextTest {
         assertTrue(plain!!.spanStyles.none { it.item.fontWeight == FontWeight.Bold })
     }
 
-    @Test fun aMarkOverATokenTakesTheMarksColour() = runComposeUiTest {
+    @Test fun aMarkOverATokenTakesTheMarksColor() = runComposeUiTest {
         var marked: AnnotatedString? = null
         var markColor = Color.Unspecified
         setContent {
@@ -49,7 +49,7 @@ class TokenTextTest {
             }
         }
         val start = marked!!.text.indexOf("Sam Lee")
-        // Later spans win: the last one covering the name is the mark, in the mark's own colour.
+        // Later spans win: the last one covering the name is the mark, in the mark's own color.
         val last = marked!!.spanStyles.last { it.start <= start && it.end > start }
         assertEquals(markColor, last.item.color)
     }

@@ -20,9 +20,9 @@ import com.lattice.features.settings.encryption.EncryptionResult
 import com.lattice.features.settings.encryption.EncryptionScreen
 import com.lattice.features.settings.faces.MoodFacesScreen
 import com.lattice.features.settings.home.SettingsHomeViewModel
-import com.lattice.features.settings.licences.LicenceScreen
-import com.lattice.features.settings.licences.LicenceSource
-import com.lattice.features.settings.licences.LicencesScreen
+import com.lattice.features.settings.licenses.LicenseScreen
+import com.lattice.features.settings.licenses.LicenseSource
+import com.lattice.features.settings.licenses.LicensesScreen
 import kotlinx.serialization.Serializable
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
@@ -64,13 +64,13 @@ data class EncryptionDestination(val purpose: String)
 /** Where the backup page finds what those pages came to: an [EncryptionResult] by its name, nothing that was typed. */
 private const val ENCRYPTION_RESULT = "encryption_result"
 
-/** The open-source licences (#134). */
+/** The open-source licenses (#134). */
 @Serializable
-object LicencesDestination
+object LicensesDestination
 
-/** One library's licence texts, by its id in the licence list. */
+/** One library's license texts, by its id in the license list. */
 @Serializable
-data class LicenceDestination(val id: String)
+data class LicenseDestination(val id: String)
 
 /**
  * The Settings tab and its pages. [documents] is null where there are no file pickers (export and
@@ -89,8 +89,8 @@ fun NavGraphBuilder.settingsGraph(
         // Read again on each resume: days can pass with the settings unchanged.
         val home = koinViewModel<SettingsHomeViewModel>()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { home.refresh() }
-        // The licence list is generated into the Android build; elsewhere the row is hidden.
-        val licences = getKoin().getOrNull<LicenceSource>() != null
+        // The license list is generated into the Android build; elsewhere the row is hidden.
+        val licenses = getKoin().getOrNull<LicenseSource>() != null
         // The mood face choice is stored by the Android app; elsewhere the row is hidden.
         val faces = getKoin().getOrNull<AppearanceSettings>() != null
         SettingsScreen(
@@ -101,7 +101,7 @@ fun NavGraphBuilder.settingsGraph(
             onReminders = { navController.navigate(RemindersDestination) },
             onSuggestions = { navController.navigate(SuggestionsDestination) },
             onData = { navController.navigate(DataDestination()) },
-            onLicences = if (licences) ({ navController.navigate(LicencesDestination) }) else null,
+            onLicenses = if (licenses) ({ navController.navigate(LicensesDestination) }) else null,
         )
     }
     composable<RemindersDestination> {
@@ -152,11 +152,11 @@ fun NavGraphBuilder.settingsGraph(
             onBack = { navController.popBackStack() },
         )
     }
-    composable<LicencesDestination> {
-        LicencesScreen(onOpen = { navController.navigate(LicenceDestination(it)) }, onBack = { navController.popBackStack() })
+    composable<LicensesDestination> {
+        LicensesScreen(onOpen = { navController.navigate(LicenseDestination(it)) }, onBack = { navController.popBackStack() })
     }
-    composable<LicenceDestination> { entry ->
-        LicenceScreen(id = entry.toRoute<LicenceDestination>().id, onBack = { navController.popBackStack() })
+    composable<LicenseDestination> { entry ->
+        LicenseScreen(id = entry.toRoute<LicenseDestination>().id, onBack = { navController.popBackStack() })
     }
     composable<DaylioImportDestination> {
         DaylioImportScreen(

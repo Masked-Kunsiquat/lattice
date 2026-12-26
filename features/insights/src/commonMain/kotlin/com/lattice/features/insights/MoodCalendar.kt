@@ -59,7 +59,7 @@ internal fun calendarDays(year: Int, through: LocalDate): List<LocalDate> =
 
 /**
  * "Mood by day" (#58): one calendar [year], a column per month and a cell per day, each its face's
- * colour or "No check-in". The arrows run over [years]; the span picker does not apply here.
+ * color or "No check-in". The arrows run over [years]; the span picker does not apply here.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

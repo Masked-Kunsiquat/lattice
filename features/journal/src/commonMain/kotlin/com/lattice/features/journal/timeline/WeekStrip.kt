@@ -104,12 +104,12 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
         Text(formatWeekdayDate(date, today).take(1), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.clearAndSetSemantics {})
         Box(Modifier.height(MARK_HEIGHT), contentAlignment = Alignment.Center) {
             when (mark) {
-                // Ringed in its mood colours, one arc per mood in logged order, as the rows' bars are coloured.
+                // Ringed in its mood colors, one arc per mood in logged order, as the rows' bars are colored.
                 is DayMark.Mood -> {
                     val moodColors = LocalMoodColors.current
-                    val colours = mark.slices.map { moodColors.of(it) }
+                    val colors = mark.slices.map { moodColors.of(it) }
                     Box(Modifier.size(MARK_HEIGHT), contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.matchParentSize()) { drawRing(colours, RING.toPx()) }
+                        Canvas(Modifier.matchParentSize()) { drawRing(colors, RING.toPx()) }
                         // The day's words are on the column; the face is decoration.
                         MoodFace(mark.face, FACE_SIZE)
                     }
@@ -130,19 +130,19 @@ private val MARK_HEIGHT = 28.dp
 /** A day's face inside its ring: small, but its eyes and mouth still show. */
 private val FACE_SIZE = 18.dp
 
-/** The mood-colour ring around a day's face. */
+/** The mood-color ring around a day's face. */
 private val RING = 2.dp
 
 /** A day with entries but no mood. */
 private val DOT = 6.dp
 
-/** Draws [colours] as the arcs [ringArcs] gives, inside the box. */
-private fun DrawScope.drawRing(colours: List<Color>, stroke: Float) {
+/** Draws [colors] as the arcs [ringArcs] gives, inside the box. */
+private fun DrawScope.drawRing(colors: List<Color>, stroke: Float) {
     val inset = stroke / 2
     val box = Size(size.width - stroke, size.height - stroke)
-    ringArcs(colours.size).forEachIndexed { i, (start, sweep) ->
+    ringArcs(colors.size).forEachIndexed { i, (start, sweep) ->
         drawArc(
-            color = colours[i],
+            color = colors[i],
             startAngle = start,
             sweepAngle = sweep,
             useCenter = false,
@@ -155,7 +155,7 @@ private fun DrawScope.drawRing(colours: List<Color>, stroke: Float) {
 
 /**
  * The ring's arcs for [n] moods as (start, sweep) in degrees, clockwise from 12 o'clock (-90; angles
- * run clockwise from 3 o'clock). Each gets an equal share, less [GAP_DEGREES] centred on its edges
+ * run clockwise from 3 o'clock). Each gets an equal share, less [GAP_DEGREES] centered on its edges
  * while there are 2 to [MAX_GAPPED]; one mood is a whole ring, more than [MAX_GAPPED] touch.
  */
 internal fun ringArcs(n: Int): List<Pair<Float, Float>> {

@@ -150,7 +150,7 @@ class SaveMomentTest {
         onAllNodesWithText("\uD83D\uDCD3", useUnmergedTree = true).assertCountEquals(1)
     }
 
-    /** Never a debt, never a judgement, never a cause (spec anti-goals, CLAUDE.md copy rule). */
+    /** Never a debt, never a judgment, never a cause (spec anti-goals, CLAUDE.md copy rule). */
     @Test fun theCopyStaysKind() {
         val xml = File("src/commonMain/composeResources/values/strings.xml").readText()
         val moment = Regex("""<(?:string|plurals) name="(?:moment|day)_[^"]*"[\s\S]*?</(?:string|plurals)>""").findAll(xml).map { it.value }.toList()
@@ -162,7 +162,7 @@ class SaveMomentTest {
         }
     }
 
-    /** While it asks, a tap on the background reaches nothing underneath (#138 review). */
+    /** While it asks, a tap on the background reaches nothing underneath. */
     @Test fun theOfferBlocksTheFormUnderneath() = runComposeUiTest {
         var under = 0
         mainClock.autoAdvance = false
@@ -179,19 +179,19 @@ class SaveMomentTest {
         assertEquals(0, under)
     }
 
-    /** TalkBack: "double tap to close" without the offer; never "disabled" while it asks (#138 review). */
+    /** TalkBack: "double tap to close" without the offer; never "disabled" while it asks. */
     @Test fun itNeverReadsAsDisabled() = runComposeUiTest {
         var offer by mutableStateOf(false)
         mainClock.autoAdvance = false
         setContent { LatticeTheme { SaveMoment(moment(offer = offer), TODAY, onFinished = {}, onRemindMe = {}, onNotNow = {}) } }
-        onNodeWithTag("save-moment").assert(SemanticsMatcher("labelled Close") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Close" })
+        onNodeWithTag("save-moment").assert(SemanticsMatcher("labeled Close") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Close" })
         offer = true
         mainClock.advanceTimeBy(100)
         onNodeWithTag("save-moment").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Disabled))
         onNodeWithTag("save-moment").assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
     }
 
-    /** With TalkBack on, the moment stays as long as the system recommends, so it can be read (#138 review). */
+    /** With TalkBack on, the moment stays as long as the system recommends, so it can be read. */
     @Test fun itWaitsForTheAccessibilityTimeout() = runComposeUiTest {
         val calls = Calls()
         val slow = object : AccessibilityManager {
@@ -214,7 +214,7 @@ class SaveMomentTest {
         assertEquals(1, calls.finished)
     }
 
-    /** A press that moves a little inside an offer button still answers (#140 review). */
+    /** A press that moves a little inside an offer button still answers. */
     @Test fun aPressThatMovesInsideAButtonStillAnswers() = runComposeUiTest {
         val calls = Calls()
         mainClock.autoAdvance = false
@@ -228,7 +228,7 @@ class SaveMomentTest {
         assertEquals(1, calls.remind)
     }
 
-    /** On a short window with large text, the offer scrolls so both answers stay reachable (#140 review). */
+    /** On a short window with large text, the offer scrolls so both answers stay reachable. */
     @Test fun theOfferScrollsOnASmallScreen() = runComposeUiTest {
         val calls = Calls()
         // The offer has no timer, so the clock may run: scrolling needs it.

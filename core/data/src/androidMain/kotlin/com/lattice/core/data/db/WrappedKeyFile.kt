@@ -26,7 +26,7 @@ internal class WrappedKeyFile(
     /** The final `.tmp` → [file] rename (replaces atomically on Android); injectable for tests. */
     private val move: (File, File) -> Boolean = { from, to -> from.renameTo(to) },
     /**
-     * Photo key only (the database key keeps its behaviour): a complete `.tmp` is the newest write
+     * Photo key only (the database key keeps its behavior): a complete `.tmp` is the newest write
      * of the key when [file] does not unwrap, so [load] finishes that write instead of letting a
      * new key be made; and a write never overwrites an existing `.tmp`: one that still unwraps
      * makes the write refuse, and only a broken one is set aside (`.stale-N`).

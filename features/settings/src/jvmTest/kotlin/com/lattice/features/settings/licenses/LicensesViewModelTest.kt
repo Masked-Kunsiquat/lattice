@@ -1,4 +1,4 @@
-package com.lattice.features.settings.licences
+package com.lattice.features.settings.licenses
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -7,18 +7,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
-class LicencesViewModelTest {
+class LicensesViewModelTest {
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(5_000) { block() } }
 
     @Test fun theListIsReadFromTheSource() {
-        val vm = LicencesViewModel { LICENCES_JSON }
-        val loaded = await { vm.state.first { it !is LicencesUiState.Loading } }
-        assertIs<LicencesUiState.Loaded>(loaded)
+        val vm = LicensesViewModel { LICENSES_JSON }
+        val loaded = await { vm.state.first { it !is LicensesUiState.Loading } }
+        assertIs<LicensesUiState.Loaded>(loaded)
         assertEquals(3, loaded.libraries.size)
     }
 
     @Test fun anUnreadableListSaysSo() {
-        val vm = LicencesViewModel { error("no resource") }
-        assertIs<LicencesUiState.Failed>(await { vm.state.first { it !is LicencesUiState.Loading } })
+        val vm = LicensesViewModel { error("no resource") }
+        assertIs<LicensesUiState.Failed>(await { vm.state.first { it !is LicensesUiState.Loading } })
     }
 }

@@ -50,7 +50,7 @@ class ComposerTest {
         onNodeWithContentDescription("Save entry").assertIsEnabled()
     }
 
-    @Test fun theFacesAreColouredAndSelectable() = runComposeUiTest {
+    @Test fun theFacesAreColoredAndSelectable() = runComposeUiTest {
         val picked = mutableListOf<Face>()
         setContent {
             LatticeTheme {
@@ -180,7 +180,7 @@ class ComposerTest {
 
     /**
      * ↗ hands the text to the form, which keeps its own draft.
-     * What the composer keeps must fit there too, or a kill in the form loses it (CodeRabbit on #148).
+     * What the composer keeps must fit there too, or a kill in the form loses it.
      */
     @Test fun whatTheComposerKeepsAlsoFitsTheFormsDraft() {
         for (face in Face.entries) {

@@ -8,7 +8,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.MoodFaceStyle
 
 /**
- * The colours the drawn mood faces add to the mood colour itself (the body is always
+ * The colors the drawn mood faces add to the mood color itself (the body is always
  * [MoodColors.of]). Lists run awful to great. Checked in `MoodFaceColorsTest`: [ink] at least 3:1 on
  * the body, [line] on [lineBody], and [edge] and [line] at least 3:1 on the background and on `surfaceVariant`.
  */
@@ -29,7 +29,7 @@ class MoodFaceColors(
     fun ink(face: Face): Color = inks[face.ordinal]
     fun line(face: Face): Color = lines[face.ordinal]
 
-    /** Line's inside: a light tint of its own colour, opaque (a selected face sits on the highlight). */
+    /** Line's inside: a light tint of its own color, opaque (a selected face sits on the highlight). */
     fun lineBody(face: Face): Color = line(face).copy(alpha = LINE_TINT).compositeOver(paper)
 
     private companion object {
@@ -56,7 +56,7 @@ val lightMoodFaceColors = MoodFaceColors(
     blush = faceBlush,
 )
 
-/** The face colours of the current [LatticeTheme]. */
+/** The face colors of the current [LatticeTheme]. */
 val LocalMoodFaceColors = staticCompositionLocalOf { darkMoodFaceColors }
 
 /** How the mood faces are drawn, as chosen in Settings. */

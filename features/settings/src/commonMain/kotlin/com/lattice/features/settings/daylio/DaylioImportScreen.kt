@@ -259,7 +259,7 @@ internal fun DaylioImportContent(
     }
 }
 
-/** "1 File  2 Match  3 Import", the [current] one in the accent colour and bold; read as "Step N of 3". */
+/** "1 File  2 Match  3 Import", the [current] one in the accent color and bold; read as "Step N of 3". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StepIndicator(current: Int) {
@@ -274,23 +274,23 @@ private fun StepIndicator(current: Int) {
         labels.forEachIndexed { i, label ->
             val n = i + 1
             val on = n == current
-            val colour = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             val weight = if (on) FontWeight.Bold else null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.tight)) {
                 val dot = Modifier.sizeIn(minWidth = StepDot, minHeight = StepDot).clip(CircleShape)
                 Box(
-                    if (on) dot.background(colour) else dot.border(1.dp, colour, CircleShape),
+                    if (on) dot.background(color) else dot.border(1.dp, color, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         n.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = weight,
-                        color = if (on) MaterialTheme.colorScheme.onPrimary else colour,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else color,
                         modifier = Modifier.padding(horizontal = Spacing.tight),
                     )
                 }
-                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = weight, color = colour)
+                Text(stringResource(label), style = MaterialTheme.typography.labelLarge, fontWeight = weight, color = color)
             }
         }
     }

@@ -26,7 +26,7 @@ import com.lattice.core.ui.theme.Spacing
 enum class CardEdge { Top, Middle, Bottom }
 
 /**
- * Draws this item as one part of a card ([SectionCard]'s colour, border and corner), so a list's
+ * Draws this item as one part of a card ([SectionCard]'s color, border and corner), so a list's
  * rows can be lazy items, keyed and draggable, and still read as one card (#170): a [CardTop], the
  * rows each with `cardPart(CardEdge.Middle)`, then a [CardBottom]. Each part paints a rounded
  * rectangle stretched past its open edges and clipped to itself, so stacked parts join seamlessly.

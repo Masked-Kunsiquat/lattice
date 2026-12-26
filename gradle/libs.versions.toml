@@ -1,7 +1,7 @@
 [versions]
 koin-bom = "4.2.2"
 agp = "9.5.3"
-# Open-source licences screen (#134): a build-time plugin only, nothing of it ships.
+# Open-source licenses screen (#134): a build-time plugin only, nothing of it ships.
 aboutlibraries = "15.3.0"
 kotlin = "2.4.21"
 ksp = "2.3.16"

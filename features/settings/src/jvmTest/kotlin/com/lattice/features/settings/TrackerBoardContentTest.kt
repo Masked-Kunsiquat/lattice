@@ -131,7 +131,7 @@ class TrackerBoardContentTest {
     @Test fun theOffCardHidesWhenEmptyAndTheBoardSaysSo() = runComposeUiTest {
         board(state(board = 0))
         onNodeWithText("Not on the entry page").assertDoesNotExist()
-        // Nothing below to put on from (feature review on #183).
+        // Nothing below to put on from.
         onNodeWithText("Nothing yet: add a tracker to put it on the entry page.").assertExists()
     }
 
@@ -195,7 +195,7 @@ class TrackerBoardContentTest {
         assertTrue(divider.bottom <= row(7).getBoundsInRoot().top, "the new 8th row is below it")
     }
 
-    /** Feature review on #183: a save that fails shows the stored order again. */
+    /** A save that fails shows the stored order again. */
     @Test fun aFailedReorderShowsTheStoredOrderAgain() = runComposeUiTest {
         val actions = RecordingBoardActions()
         board(state(board = 3), actions)
@@ -208,7 +208,7 @@ class TrackerBoardContentTest {
         assertTrue(middleOf(1) < middleOf(2), "the unsaved order stayed")
     }
 
-    /** CodeRabbit on #183: the first of two drags landing keeps the second's order on screen until its own save lands. */
+    /** The first of two drags landing keeps the second's order on screen until its own save lands. */
     @Test fun anEarlierSaveKeepsALaterDragsOrder() = runComposeUiTest {
         val actions = RecordingBoardActions()
         var s by mutableStateOf(state(board = 3))
@@ -236,7 +236,7 @@ class TrackerBoardContentTest {
         assertTrue(middleOf(1) < middleOf(2) && middleOf(2) < middleOf(3), "a settled drag still held its order")
     }
 
-    /** CodeRabbit on #183: an archive that fails keeps the sheet, and never says it worked. */
+    /** An archive that fails keeps the sheet, and never says it worked. */
     @Test fun aFailedArchiveSaysNothingAndKeepsTheSheet() = runComposeUiTest {
         val actions = RecordingBoardActions().apply { archiveSaves = false }
         board(state(board = 2), actions)
@@ -249,7 +249,7 @@ class TrackerBoardContentTest {
         onNodeWithText("Walk archived").assertDoesNotExist()
     }
 
-    /** Feature review on #183 (as #182): the board changing mid-drag drops the drag instead of saving or crashing. */
+    /** The board changing mid-drag drops the drag instead of saving or crashing. */
     @Test fun aBoardChangeDuringADragDropsTheDrag() = runComposeUiTest {
         val actions = RecordingBoardActions()
         var s by mutableStateOf(state(board = 4))
@@ -340,7 +340,7 @@ class TrackerBoardContentTest {
         assertEquals(listOf("clear", "archive 2 true"), actions.calls)
     }
 
-    /** Feature review on #183: a second archive's message replaces the first's at once. */
+    /** A second archive's message replaces the first's at once. */
     @Test fun aSecondArchiveReplacesTheFirstsMessage() = runComposeUiTest {
         val actions = RecordingBoardActions()
         board(state(board = 3), actions)

@@ -736,7 +736,7 @@ class DataViewModelTest {
         assertEquals(ExportForm.entries.toList(), transfer.exportedForms)
     }
 
-    /** Turned off while the place was being picked: a readable file named "encrypted" must not be left (CodeRabbit on #218). */
+    /** Turned off while the place was being picked: a readable file named "encrypted" must not be left. */
     @Test fun anExportThatIsNotWhatItsNameSaysFails() {
         encryption.state.value = EncryptionState.On(clock.now(), clock.now())
         val export = vm.newExport(ExportForm.AS_SET)

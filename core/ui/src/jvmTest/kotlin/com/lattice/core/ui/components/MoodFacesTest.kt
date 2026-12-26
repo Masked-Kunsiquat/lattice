@@ -30,7 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The timeline's faces wear their mood colours (#129), so the row bars' colours can be learned. */
+/** The timeline's faces wear their mood colors (#129), so the row bars' colors can be learned. */
 @OptIn(ExperimentalTestApi::class)
 class MoodFacesTest {
     private fun ImageBitmap.pixelsOf(c: Color): Int {
@@ -45,7 +45,7 @@ class MoodFacesTest {
         return n
     }
 
-    @Test fun emojiKeepsItsDiscAndColouredRing() = runComposeUiTest {
+    @Test fun emojiKeepsItsDiscAndColoredRing() = runComposeUiTest {
         var awful = Color.Unspecified
         setContent {
             LatticeTheme(moodFaces = MoodFaceStyle.EMOJI) {
@@ -67,8 +67,8 @@ class MoodFacesTest {
         assertEquals(0, onNodeWithContentDescription("Awful").captureToImage().pixelsOf(awful))
     }
 
-    /** A drawn face already wears its colour: no grey disc behind it and no mood ring round it (#132). */
-    @Test fun aDrawnStyleHasNoDiscOrColouredRing() = runComposeUiTest {
+    /** A drawn face already wears its color: no gray disc behind it and no mood ring round it (#132). */
+    @Test fun aDrawnStyleHasNoDiscOrColoredRing() = runComposeUiTest {
         var background = Color.Unspecified
         setContent {
             LatticeTheme(darkTheme = true, dynamicColor = false, moodFaces = MoodFaceStyle.SHAPES) {
