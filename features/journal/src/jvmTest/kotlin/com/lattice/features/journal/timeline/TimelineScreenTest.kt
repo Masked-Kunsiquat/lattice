@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
+import com.lattice.core.ui.text.formatWeekdayDate
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.features.journal.timeline.composer.Composer
@@ -105,7 +106,7 @@ class TimelineScreenTest {
             )
         }
         show(list)
-        for (heading in listOf("TODAY", "YESTERDAY", "THU 10 DEC", "MON 15 DEC 2025")) onNodeWithText(heading).assertExists()
+        for (heading in listOf("TODAY", "YESTERDAY", "THU, DEC 10", "MON, DEC 15, 2025")) onNodeWithText(heading).assertExists()
     }
 
     @Test fun theTitleFollowsTheScroll() = runComposeUiTest {
@@ -253,7 +254,7 @@ class TimelineScreenTest {
         onNodeWithTag("strip-day-$first").performClick()
         waitForIdle()
         onNodeWithText("Entry for $first").assertIsDisplayed()
-        onNodeWithText(headingDate(first, today).uppercase()).assertIsDisplayed()
+        onNodeWithText(formatWeekdayDate(first, today).uppercase()).assertIsDisplayed()
     }
 
     /** TalkBack hears which day is today and which days hold entries without a mood (the dot). */
@@ -263,9 +264,12 @@ class TimelineScreenTest {
         assertTrue(todayLabel.endsWith("today"), todayLabel)
         val yesterday = today.minus(DatePeriod(days = 1))
         val plain = onNodeWithTag("strip-day-$yesterday").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
-        assertEquals("${headingDate(yesterday, today)}, has entries", plain)
+        assertEquals("${formatWeekdayDate(yesterday, today)}, has entries", plain)
         val empty = today.minus(DatePeriod(days = 5))
-        assertEquals(headingDate(empty, today), onNodeWithTag("strip-day-$empty").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
+        assertEquals(
+            formatWeekdayDate(empty, today),
+            onNodeWithTag("strip-day-$empty").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single(),
+        )
     }
 
     @Test fun dayHeadingsAreHeadingsReadInTheirOwnCase() = runComposeUiTest {

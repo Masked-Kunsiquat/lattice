@@ -10,8 +10,6 @@ import com.lattice.core.ui.resources.day_night
 import com.lattice.core.ui.resources.day_part
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.daysUntil
-import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -27,13 +25,6 @@ fun dayPartOf(hour: Int): DayPart = when (hour) {
     in 17..21 -> DayPart.EVENING
     else -> DayPart.NIGHT
 }
-
-private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-/** [date]'s weekday when it is [today] or up to 6 days before, otherwise "Dec 4" (a later date too). */
-fun dayLabel(date: LocalDate, today: LocalDate): String =
-    if (date.daysUntil(today) in 0..6) WEEKDAYS[date.dayOfWeek.isoDayNumber - 1] else "${MONTHS[date.month.ordinal]} ${date.day}"
 
 /** "Tuesday evening" or "Dec 4 evening", for the save moment's "Logged · …". */
 @Composable

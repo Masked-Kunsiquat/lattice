@@ -65,6 +65,7 @@ import com.lattice.features.journal.resources.mood_from_label
 import com.lattice.features.journal.resources.mood_to
 import com.lattice.features.journal.resources.mood_to_label
 import com.lattice.features.journal.resources.more_filters
+import com.lattice.features.journal.resources.ok
 import com.lattice.features.journal.resources.people_none
 import com.lattice.features.journal.resources.places_none
 import com.lattice.features.journal.resources.search_none
@@ -276,7 +277,7 @@ internal fun MoreFiltersContent(
                 TextButton(onClick = {
                     customRange(picker.selectedStartDateMillis, picker.selectedEndDateMillis)?.let { range -> onEdit { it.copy(dates = range) } }
                     pickingDates = false
-                }) { Text("OK") }
+                }) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { pickingDates = false }) { Text(stringResource(Res.string.cancel)) } },
         ) { DateRangePicker(state = picker, modifier = Modifier.weight(1f)) }

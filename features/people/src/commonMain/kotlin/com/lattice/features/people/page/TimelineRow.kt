@@ -18,17 +18,18 @@ import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.components.label
-import com.lattice.features.people.formatDate
+import com.lattice.core.ui.text.formatWeekdayDate
+import kotlinx.datetime.LocalDate
 
 /** An entry in the With them or Mentioned list: its date and mood, then up to three lines of text. */
 @Composable
-internal fun TimelineRow(item: TimelineItem, onClick: () -> Unit) {
+internal fun TimelineRow(item: TimelineItem, today: LocalDate, onClick: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(formatDate(item.localDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatWeekdayDate(item.localDate, today), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             item.mood?.let {
                 val face = Face.nearest(it.valence)
                 val name = face.label()

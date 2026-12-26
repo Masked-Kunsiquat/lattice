@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PersonDate
 import com.lattice.core.data.reminders.DateMath
 import com.lattice.core.ui.components.ConfirmDialog
-import com.lattice.features.people.monthName
+import com.lattice.core.ui.text.shortMonth
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.cancel
 import com.lattice.features.people.resources.date_add
@@ -124,11 +124,11 @@ internal fun DateDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box {
                         OutlinedButton(onClick = { monthMenu = true }, enabled = !saving, modifier = Modifier.testTag("date-month")) {
-                            Text(monthName(month))
+                            Text(shortMonth(month))
                         }
                         DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
                             (1..12).forEach { m ->
-                                DropdownMenuItem(text = { Text(monthName(m)) }, onClick = {
+                                DropdownMenuItem(text = { Text(shortMonth(m)) }, onClick = {
                                     month = m
                                     monthMenu = false
                                 })

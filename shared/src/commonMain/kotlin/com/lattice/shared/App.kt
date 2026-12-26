@@ -31,6 +31,8 @@ import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.photos.LocalPhotoPicker
 import com.lattice.core.ui.photos.PhotoPicker
 import com.lattice.core.ui.platform.NotificationAccess
+import com.lattice.core.ui.platform.systemUses24HourClock
+import com.lattice.core.ui.text.LocalUses24HourClock
 import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.features.insights.InsightsDestination
 import com.lattice.features.insights.insightsScreen
@@ -170,7 +172,7 @@ fun App(
                 }
             },
         ) { padding ->
-            CompositionLocalProvider(LocalPhotoPicker provides photoPicker) {
+            CompositionLocalProvider(LocalPhotoPicker provides photoPicker, LocalUses24HourClock provides systemUses24HourClock()) {
                 ProvidePersonPhotos {
                     NavHost(
                         navController = navController,

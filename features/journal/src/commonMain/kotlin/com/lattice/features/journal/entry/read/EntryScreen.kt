@@ -65,14 +65,14 @@ import com.lattice.core.ui.components.face.carriesColour
 import com.lattice.core.ui.components.formatTrackerValue
 import com.lattice.core.ui.components.label
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.formatWeekdayDate
 import com.lattice.core.ui.text.loggedWhen
 import com.lattice.core.ui.text.text
+import com.lattice.core.ui.text.timeText
 import com.lattice.core.ui.text.tokenText
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.LocalMoodFaceStyle
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.entry.formatEntryDate
-import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.photos.PhotoGrid
 import com.lattice.features.journal.photos.PhotoSlot
 import com.lattice.features.journal.photos.ThumbnailSlot
@@ -321,7 +321,7 @@ internal fun sheetClosesAfterSave(saved: Boolean, submittedFrom: Int, current: I
 /** The header card: the face in its mood's colour, the mood and energy words, then the date and time. */
 @Composable
 private fun EntryHeader(mood: Mood?, local: LocalDateTime, today: LocalDate) {
-    val whenLine = stringResource(Res.string.entry_header_when, formatEntryDate(local.date, today), formatTime(local.hour, local.minute))
+    val whenLine = stringResource(Res.string.entry_header_when, formatWeekdayDate(local.date, today), timeText(local.time))
     SectionCard(title = null, modifier = Modifier.testTag("entry-header").semantics(mergeDescendants = true) {}) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalAlignment = Alignment.CenterVertically) {
             if (mood != null) {

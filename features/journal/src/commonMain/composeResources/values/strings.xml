@@ -99,8 +99,8 @@
     <string name="entry_no_mood">No mood set</string>
     <!-- The header's first line: the mood word, then the energy word ("Good · High energy"). -->
     <string name="entry_mood_energy">%1$s · %2$s</string>
-    <!-- The header's second line: the date and the time ("Fri 4 Dec, 09:05"). -->
-    <string name="entry_header_when">%1$s, %2$s</string>
+    <!-- The header's second line: the date and the time ("Fri, Dec 4 · 9:05 AM"). -->
+    <string name="entry_header_when">%1$s · %2$s</string>
     <string name="entry_people">People</string>
     <!-- A person's note on the People card. -->
     <string name="entry_person_with">with</string>
@@ -135,6 +135,7 @@
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
     <string name="delete">Delete</string>
+    <string name="ok">OK</string>
     <string name="note">Note</string>
     <string name="editor_token_hint">@person  #tracker(value)  +context  ~place</string>
     <string name="more_options">More options</string>

@@ -31,14 +31,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.lattice.core.ui.components.FormHeader
 import com.lattice.core.ui.icons.LatticeIcons
+import com.lattice.core.ui.text.LocalUses24HourClock
+import com.lattice.core.ui.text.formatWeekdayDate
+import com.lattice.core.ui.text.timeText
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.entry.formatEntryDate
-import com.lattice.features.journal.entry.formatTime
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.cancel
 import com.lattice.features.journal.resources.delete
 import com.lattice.features.journal.resources.form_close
 import com.lattice.features.journal.resources.more_options
+import com.lattice.features.journal.resources.ok
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -88,13 +90,13 @@ internal fun EntryFormHeader(
             AssistChip(
                 onClick = { pickingDate = true },
                 enabled = timeEnabled,
-                label = { Text(formatEntryDate(local.date, today)) },
+                label = { Text(formatWeekdayDate(local.date, today)) },
                 modifier = Modifier.testTag("entry-date"),
             )
             AssistChip(
                 onClick = { pickingTime = true },
                 enabled = timeEnabled,
-                label = { Text(formatTime(local.time.hour, local.time.minute)) },
+                label = { Text(timeText(local.time)) },
                 modifier = Modifier.testTag("entry-time"),
             )
         }
@@ -129,21 +131,21 @@ internal fun EntryFormHeader(
                         onOccurredAt(LocalDateTime(date, local.time).toInstant(zone))
                     }
                     pickingDate = false
-                }) { Text("OK") }
+                }) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(Res.string.cancel)) } },
         ) { DatePicker(state = pickerState, modifier = Modifier.testTag("entry-date-picker")) }
     }
 
     if (pickingTime && timeEnabled) {
-        val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = true)
+        val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = LocalUses24HourClock.current)
         AlertDialog(
             onDismissRequest = { pickingTime = false },
             confirmButton = {
                 TextButton(onClick = {
                     onOccurredAt(LocalDateTime(local.date, LocalTime(pickerState.hour, pickerState.minute)).toInstant(zone))
                     pickingTime = false
-                }) { Text("OK") }
+                }) { Text(stringResource(Res.string.ok)) }
             },
             dismissButton = { TextButton(onClick = { pickingTime = false }) { Text(stringResource(Res.string.cancel)) } },
             text = { TimePicker(state = pickerState) },

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lattice.core.ui.components.face.MoodFace
 import com.lattice.core.ui.components.label
+import com.lattice.core.ui.text.formatWeekdayDate
 import com.lattice.core.ui.theme.LocalMoodColors
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.journal.resources.Res
@@ -76,7 +77,7 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
         stringResource(Res.string.timeline_strip_range, faces.first().label(), faces.last().label())
     }
     val spoken = buildString {
-        append(headingDate(date, today))
+        append(formatWeekdayDate(date, today))
         when (mark) {
             is DayMark.Mood -> {
                 append(", ").append(face)
@@ -100,7 +101,7 @@ private fun StripDay(date: LocalDate, mark: DayMark?, isToday: Boolean, onClick:
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(headingDate(date, today).take(1), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.clearAndSetSemantics {})
+        Text(formatWeekdayDate(date, today).take(1), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.clearAndSetSemantics {})
         Box(Modifier.height(MARK_HEIGHT), contentAlignment = Alignment.Center) {
             when (mark) {
                 // Ringed in its mood colours, one arc per mood in logged order, as the rows' bars are coloured.

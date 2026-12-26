@@ -175,9 +175,9 @@ private fun remindersText(r: RemindersSummary, today: LocalDate): String {
     val digest = when {
         r.digestMinute == null -> stringResource(Res.string.settings_digest_off)
         r.pausedUntil != null -> stringResource(Res.string.settings_digest_paused, formatShortDate(r.pausedUntil, today))
-        else -> stringResource(Res.string.settings_digest_at, formatMinute(r.digestMinute))
+        else -> stringResource(Res.string.settings_digest_at, minuteText(r.digestMinute))
     }
-    val checkIn = r.checkInMinute?.let { stringResource(Res.string.settings_checkin_at, formatMinute(it)) }
+    val checkIn = r.checkInMinute?.let { stringResource(Res.string.settings_checkin_at, minuteText(it)) }
         ?: stringResource(Res.string.settings_checkin_off)
     return stringResource(Res.string.settings_two_parts, digest, checkIn)
 }

@@ -112,7 +112,7 @@ class EntryContentTest {
         onNodeWithText("Lunch with Zoe.").assertExists()
         onNodeWithText("@zoe", substring = true).assertDoesNotExist()
         onNodeWithText("She starts a new job Monday!").assertExists()
-        onNodeWithText("Fri 4 Dec, 09:05").assertExists()
+        onNodeWithText("Fri, Dec 4 · 9:05 AM").assertExists()
         onNodeWithTag("person-with-7").assertExists()
         onNodeWithTag("person-mentioned-8").performClick()
         waitForIdle()

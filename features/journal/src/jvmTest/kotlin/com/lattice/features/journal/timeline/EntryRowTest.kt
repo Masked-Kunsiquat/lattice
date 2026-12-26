@@ -53,21 +53,25 @@ class EntryRowTest {
     )
 
     @Test fun showsTheDateWhenAsked() = runComposeUiTest {
-        setContent { LatticeTheme { EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), showDate = true) } }
-        onNodeWithText("Thu 3 Dec 2026", substring = true).assertExists()
-        onNodeWithText("09:30", substring = true).assertExists()
+        setContent {
+            LatticeTheme { EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), datedFrom = LocalDate(2026, 12, 4)) }
+        }
+        onNodeWithText("Thu, Dec 3", substring = true).assertExists()
+        onNodeWithText("9:30 AM", substring = true).assertExists()
     }
 
     @Test fun theDateIsTheEntrysOwnDay() = runComposeUiTest {
         // Written late on the 3rd somewhere west of UTC: the stored day wins over the viewing zone's.
         val late = item.copy(occurredAt = Instant.parse("2026-12-04T03:00:00Z"), localDate = LocalDate(2026, 12, 3))
-        setContent { LatticeTheme { EntryRow(late, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), showDate = true) } }
-        onNodeWithText("Thu 3 Dec 2026", substring = true).assertExists()
+        setContent {
+            LatticeTheme { EntryRow(late, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), datedFrom = LocalDate(2026, 12, 4)) }
+        }
+        onNodeWithText("Thu, Dec 3", substring = true).assertExists()
     }
 
     @Test fun withoutTheDateItShowsOnlyTheTime() = runComposeUiTest {
         setContent { LatticeTheme { EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap()) } }
-        onNodeWithText("09:30").assertExists()
+        onNodeWithText("9:30 AM").assertExists()
         onNodeWithText("Dec 2026", substring = true).assertDoesNotExist()
     }
 

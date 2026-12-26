@@ -185,7 +185,7 @@ internal fun SearchContent(
                     else -> {
                         items(state.results, key = { it.item.id }) { r ->
                             // The excerpt is already rendered with names, so the row needs none of its own.
-                            EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, names = emptyMap(), showDate = true, text = r.text)
+                            EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, names = emptyMap(), datedFrom = today, text = r.text)
                         }
                         if (state.moreFailed) {
                             item(key = "more-failed") {

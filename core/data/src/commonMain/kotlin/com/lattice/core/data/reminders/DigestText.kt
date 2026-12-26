@@ -1,12 +1,11 @@
 package com.lattice.core.data.reminders
 
+import com.lattice.core.data.time.SHORT_MONTHS
 import kotlinx.datetime.LocalDate
 
 data class DigestNotification(val title: String, val lines: List<String>)
 
 object DigestText {
-    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
     /** The labels the date dialog offers as chips; written mid-sentence they read lowercase. */
     private val COMMON_LABELS = setOf("birthday", "anniversary")
 
@@ -20,7 +19,7 @@ object DigestText {
     }
 
     /** English "MMM d", for example "Nov 28". */
-    internal fun shortDate(date: LocalDate): String = "${MONTHS[date.month.ordinal]} ${date.day}"
+    internal fun shortDate(date: LocalDate): String = "${SHORT_MONTHS[date.month.ordinal]} ${date.day}"
 
     fun build(notify: List<TodayItem>): DigestNotification {
         val lines = notify.map(::line)

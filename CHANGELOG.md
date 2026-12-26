@@ -20,6 +20,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 - **Five faces everywhere.** The mood grid in the editor is gone, and energy sits under the faces. Older entries keep their exact mood unless you pick another face.
 - **"Check in with…"** on Today opens the whole page with that person already chosen.
 - Search no longer asks for check-ins or entries, since everything is an entry now.
+- **Dates and times read the same everywhere:** "Dec 4", with the weekday on entries and the year only when it isn't this one. Times follow your phone's 12 or 24-hour setting.
 
 ### Fixed
 - **Choosing a new backup folder** while a backup to the old one is still failing no longer switches automatic backup off.

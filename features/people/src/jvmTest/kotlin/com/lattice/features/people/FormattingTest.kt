@@ -14,6 +14,8 @@ import kotlinx.datetime.LocalDate
 
 /** The person page's rows, read from the string resources as the screen reads them. */
 @OptIn(ExperimentalTestApi::class)
+private val TODAY = LocalDate(2026, 12, 5)
+
 class FormattingTest {
     private fun text(content: @Composable () -> String): String {
         var out = ""
@@ -30,21 +32,21 @@ class FormattingTest {
     @Test fun birthdayInDaysAndTurns() {
         assertEquals(
             "\uD83C\uDF82 Birthday · Mar 14 (in 99 days) · turns 37",
-            text { formatDateRow(view("Birthday", 1990, LocalDate(2027, 3, 14), 99, 37)) },
+            text { formatDateRow(view("Birthday", 1990, LocalDate(2027, 3, 14), 99, 37), TODAY) },
         )
     }
 
     @Test fun todayAndNoYear() {
-        assertEquals("\uD83C\uDF82 birthday · Mar 14 (today)", text { formatDateRow(view("birthday", null, LocalDate(2027, 3, 14), 0, null)) })
+        assertEquals("\uD83C\uDF82 birthday · Mar 14 (today)", text { formatDateRow(view("birthday", null, LocalDate(2027, 3, 14), 0, null), TODAY) })
     }
 
     @Test fun otherDatesCountYears() {
-        assertEquals("Anniversary · Mar 14 (in 1 day) · 1 year", text { formatDateRow(view("Anniversary", 2026, LocalDate(2027, 3, 14), 1, 1)) })
-        assertEquals("Anniversary · Mar 14 (in 1 day) · 5 years", text { formatDateRow(view("Anniversary", 2022, LocalDate(2027, 3, 14), 1, 5)) })
+        assertEquals("Anniversary · Mar 14 (in 1 day) · 1 year", text { formatDateRow(view("Anniversary", 2026, LocalDate(2027, 3, 14), 1, 1), TODAY) })
+        assertEquals("Anniversary · Mar 14 (in 1 day) · 5 years", text { formatDateRow(view("Anniversary", 2022, LocalDate(2027, 3, 14), 1, 5), TODAY) })
     }
 
     @Test fun pastOnceDateShowsItsDate() {
-        assertEquals("Move · Mar 14, 2020", text { formatDateRow(view("Move", 2020, null, null, null, yearly = false)) })
+        assertEquals("Move · Mar 14, 2020", text { formatDateRow(view("Move", 2020, null, null, null, yearly = false), TODAY) })
     }
 
     @Test fun daysUntil() {
@@ -57,7 +59,7 @@ class FormattingTest {
         assertEquals(
             "Idea · That cookbook · Birthday",
             text {
-                formatGiftRow(com.lattice.core.data.model.Gift(1, 1, "That cookbook", "Birthday", GiftStatus.IDEA, null, null))
+                formatGiftRow(com.lattice.core.data.model.Gift(1, 1, "That cookbook", "Birthday", GiftStatus.IDEA, null, null), TODAY)
             },
         )
     }

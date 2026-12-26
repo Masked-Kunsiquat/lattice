@@ -1,6 +1,7 @@
 package com.lattice.features.people
 
 import androidx.compose.runtime.Composable
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.features.people.resources.Res
 import com.lattice.features.people.resources.last_with_days
 import com.lattice.features.people.resources.last_with_months
@@ -28,6 +29,6 @@ internal fun formatLastWith(date: LocalDate?, today: LocalDate): String {
         days < 14 -> pluralStringResource(Res.plurals.last_with_days, days, days)
         days < 60 -> (days / 7).let { pluralStringResource(Res.plurals.last_with_weeks, it, it) }
         days < 365 -> (days / 30).let { pluralStringResource(Res.plurals.last_with_months, it, it) }
-        else -> formatDate(date)
+        else -> formatShortDate(date, today)
     }
 }

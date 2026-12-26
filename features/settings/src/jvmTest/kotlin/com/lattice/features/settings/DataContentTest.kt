@@ -157,15 +157,15 @@ class DataContentTest {
         val cases = listOf(
             BackupSummary.FolderLost to ("problem" to "Backup folder no longer available — choose it again"),
             BackupSummary.Stopped(last, failed) to
-                ("problem" to "Automatic backups have stopped. Last backup: 2026-12-21 09:00. The last try failed on 2026-12-22."),
-            BackupSummary.LastTryFailed(last, failed) to ("attention" to "Last backup: 2026-12-21 09:00. The last try failed on 2026-12-22."),
-            BackupSummary.PhotosLeftOut(last, 3) to ("attention" to "Last backup: 2026-12-21 09:00 · 3 photos couldn't be included"),
-            BackupSummary.Ok(last) to ("good" to "Last backup: 2026-12-21 09:00"),
+                ("problem" to "Automatic backups have stopped. Last backup: Dec 21, 9:00 AM. The last try failed on Dec 22."),
+            BackupSummary.LastTryFailed(last, failed) to ("attention" to "Last backup: Dec 21, 9:00 AM. The last try failed on Dec 22."),
+            BackupSummary.PhotosLeftOut(last, 3) to ("attention" to "Last backup: Dec 21, 9:00 AM · 3 photos couldn't be included"),
+            BackupSummary.Ok(last) to ("good" to "Last backup: Dec 21, 9:00 AM"),
             BackupSummary.FirstSoon to (null to "Last backup: none yet"),
         )
         for ((summary, expected) in cases) {
             runComposeUiTest {
-                show(auto = AutoBackupUiState(folder.takeIf { summary != BackupSummary.FolderLost }, summary))
+                show(auto = AutoBackupUiState(folder.takeIf { summary != BackupSummary.FolderLost }, summary, today = LocalDate(2026, 12, 22)))
                 val (kind, text) = expected
                 inside("auto-backup-status", text).assertExists()
                 for (k in listOf("good", "working", "attention", "problem")) {
@@ -385,7 +385,7 @@ class DataContentTest {
     }
 
     @Test fun oldReadableBackupsAreDeletedOnlyAfterAsking() = runComposeUiTest {
-        show(auto = AutoBackupUiState(folder, BackupSummary.Ok(last), encrypted = true, readable = 7))
+        show(auto = AutoBackupUiState(folder, BackupSummary.Ok(last), encrypted = true, readable = 7, today = LocalDate(2026, 12, 22)))
         onNodeWithText("7 older backups here are not encrypted.").assertExists()
         for (button in listOf("confirm-cancel", "confirm-delete")) {
             onNodeWithText("Delete them\u2026").performClick()

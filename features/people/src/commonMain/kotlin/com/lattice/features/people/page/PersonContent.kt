@@ -469,6 +469,7 @@ fun PersonContent(
                             GiftsCard(
                                 open = memory.openGifts,
                                 given = memory.giftHistory,
+                                today = today,
                                 onAdd = { openDialog(MemoryDialog.AddGift) },
                                 onEdit = { openDialog(MemoryDialog.EditGift(it)) },
                                 onStep = actions::setGiftStatus,
@@ -500,7 +501,7 @@ fun PersonContent(
                         )
                     }
                 }
-                items(items.take(PREVIEW), key = { "$tab-${it.id}" }) { TimelineRow(it) { onOpenEntry(it.id) } }
+                items(items.take(PREVIEW), key = { "$tab-${it.id}" }) { TimelineRow(it, today) { onOpenEntry(it.id) } }
                 if (items.size > PREVIEW) {
                     item(key = "see-all-$tab") {
                         val how = if (tab == 0) PersonFilter.How.WITH else PersonFilter.How.MENTIONED

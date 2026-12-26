@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
 /** The "Automatic backup" card: the folder, how backups are doing, and what went wrong. */
@@ -54,6 +56,8 @@ data class AutoBackupUiState(
     val deleting: Boolean = false,
     /** What came of that. */
     val deleted: AutoBackupStatus? = null,
+    /** The day the status names its dates against. */
+    val today: LocalDate = LocalDate(1970, 1, 1),
 ) {
     /** The card's state line (#171); null when backups are off or the settings aren't read. */
     val status: AutoBackupStatus?
@@ -62,26 +66,30 @@ data class AutoBackupUiState(
 
             BackupSummary.FolderLost -> AutoBackupStatus(StatusKind.Problem, uiText(Res.string.data_folder_lost))
 
-            is BackupSummary.Stopped -> AutoBackupStatus(StatusKind.Problem, stoppedText(summary))
+            is BackupSummary.Stopped -> AutoBackupStatus(StatusKind.Problem, stoppedText(summary, today))
 
             is BackupSummary.LastTryFailed -> AutoBackupStatus(
                 StatusKind.Attention,
-                uiText(Res.string.data_backup_failed_since, lastText(summary.lastBackup), summary.failure.date.toString()),
+                uiText(Res.string.data_backup_failed_since, lastText(summary.lastBackup, today), formatShortDate(summary.failure.date, today)),
             )
 
             is BackupSummary.PhotosLeftOut -> AutoBackupStatus(
                 StatusKind.Attention,
-                uiText(Res.string.settings_two_parts, uiText(Res.string.data_last_backup, lastText(summary.lastBackup)), photosLeftOutText(summary.count)),
+                uiText(
+                    Res.string.settings_two_parts,
+                    uiText(Res.string.data_last_backup, lastText(summary.lastBackup, today)),
+                    photosLeftOutText(summary.count),
+                ),
             )
 
             is BackupSummary.Ok -> AutoBackupStatus(
                 StatusKind.Good,
-                uiText(Res.string.data_last_backup, lastText(summary.lastBackup)).let { last ->
+                uiText(Res.string.data_last_backup, lastText(summary.lastBackup, today)).let { last ->
                     if (encrypted) uiText(Res.string.settings_two_parts, last, uiText(Res.string.data_encrypted)) else last
                 },
             )
 
-            BackupSummary.FirstSoon -> AutoBackupStatus(null, uiText(Res.string.data_last_backup, lastText(null)))
+            BackupSummary.FirstSoon -> AutoBackupStatus(null, uiText(Res.string.data_last_backup, lastText(null, today)))
         }
 }
 
@@ -89,17 +97,14 @@ data class AutoBackupUiState(
 data class AutoBackupStatus(val kind: StatusKind?, val text: UiText)
 
 /** When the last backup was, and the last failed try if it came after it. */
-private fun stoppedText(stopped: BackupSummary.Stopped): UiText {
-    val head = stopped.lastBackup?.let { uiText(Res.string.data_backup_stopped, dateAndTime(it)) }
+private fun stoppedText(stopped: BackupSummary.Stopped, today: LocalDate): UiText {
+    val head = stopped.lastBackup?.let { uiText(Res.string.data_backup_stopped, UiText.DateTime(it, today)) }
         ?: uiText(Res.string.data_backup_none_yet)
-    return stopped.failure?.let { uiText(Res.string.data_backup_last_try, head, it.date.toString()) } ?: head
+    return stopped.failure?.let { uiText(Res.string.data_backup_last_try, head, formatShortDate(it.date, today)) } ?: head
 }
 
-private fun lastText(last: LocalDateTime?): UiText =
-    last?.let { UiText.Raw(dateAndTime(it)) } ?: uiText(Res.string.data_last_backup_none)
-
-private fun dateAndTime(at: LocalDateTime): String =
-    "${at.date} ${at.hour.toString().padStart(2, '0')}:${at.minute.toString().padStart(2, '0')}"
+private fun lastText(last: LocalDateTime?, today: LocalDate): UiText =
+    last?.let { UiText.DateTime(it, today) } ?: uiText(Res.string.data_last_backup_none)
 
 /** The backup page's automatic backup: its folder and how it is doing. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -147,6 +152,7 @@ class AutoBackupViewModel(
                 readable = here?.count ?: 0,
                 deleting = readable.deleting,
                 deleted = here?.deleted,
+                today = clock.today(),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())

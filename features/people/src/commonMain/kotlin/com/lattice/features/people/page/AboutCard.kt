@@ -113,7 +113,7 @@ internal fun AboutCard(
         }
         dates.forEach { view ->
             Text(
-                formatDateRow(view),
+                formatDateRow(view, today),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth().testTag("date-${view.date.id}")
                     .clickable { onEditDate(view.date) }.padding(vertical = Spacing.tight),

@@ -24,7 +24,7 @@ class TimelineRowTest {
             emptyList(),
             emptyList(),
         )
-        setContent { LatticeTheme { TimelineRow(item, onClick = {}) } }
+        setContent { LatticeTheme { TimelineRow(item, today = LocalDate(2026, 12, 5), onClick = {}) } }
         onNodeWithContentDescription("Good").assertExists()
     }
 }
