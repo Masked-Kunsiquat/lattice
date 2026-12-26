@@ -3,6 +3,7 @@ package com.lattice.features.journal.checkin
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.useReaderConnection
 import com.lattice.core.data.db.ContactMode
+import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
@@ -289,10 +290,10 @@ class CheckInEditTest {
 
     /** Review focus: a restored edit's save marker is dropped, never looked up (it could match another check-in). */
     @Test fun aRestoredEditMarkerUnlocksWithoutALookup() {
-        val id = await { ok(journal.saveEntry(null, EntryDraft("same", Mood(0.5, null)))) }
+        val id = await { ok(journal.saveEntry(null, EntryDraft("same", Mood(0.5, null)), EntryKind.CHECKIN)) }
         // A new check-in with the same note and face, created after the marker's start: a lookup would find it.
         val since = clock.now().toEpochMilliseconds()
-        await { ok(journal.saveEntry(null, EntryDraft("same", Mood(0.5, null)))) }
+        await { ok(journal.saveEntry(null, EntryDraft("same", Mood(0.5, null)), EntryKind.CHECKIN)) }
         val marker = SaveMarker(since, "same".hashCode(), 0.5, null).encode()
         val handle = SavedStateHandle(mapOf(CHECKIN_ENTRY_ARG to id, "checkin_saving" to marker))
         val vm = edit(handle)

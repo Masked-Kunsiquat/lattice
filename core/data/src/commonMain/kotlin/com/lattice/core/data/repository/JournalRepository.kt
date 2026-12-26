@@ -84,8 +84,14 @@ class JournalRepository(
         savedId
     }
 
+    /** A check-in needs a mood: a backup holding one without is refused. */
+    private fun checkMood(kind: EntryKind, draft: EntryDraft) {
+        if (kind == EntryKind.CHECKIN && draft.mood == null) throw AppError.ValidationError.Refused(InputProblem.CHECKIN_NEEDS_MOOD)
+    }
+
     /** Inserts [draft]'s row and returns its id. Inside a write transaction. */
     private suspend fun insert(draft: EntryDraft, kind: EntryKind, nowMs: Long): Long {
+        checkMood(kind, draft)
         val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: nowMs
         return dao.insertEntry(
             EntryEntity(
@@ -104,9 +110,7 @@ class JournalRepository(
     /** Rewrites the row of entry [id] from [draft]. Inside a write transaction. */
     private suspend fun rewrite(id: Long, draft: EntryDraft, nowMs: Long) {
         val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
-        if (existing.kind == EntryKind.CHECKIN && draft.mood == null) {
-            throw AppError.ValidationError.Refused(InputProblem.CHECKIN_NEEDS_MOOD)
-        }
+        checkMood(existing.kind, draft)
         val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: existing.occurredAt
         dao.updateEntry(
             existing.copy(

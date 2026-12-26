@@ -166,6 +166,15 @@ class JournalRepositoryTest {
         assertEquals("a", journal.item(id).first()!!.text)
     }
 
+    @Test fun aNewCheckInWithoutMoodIsRejected() = runTest {
+        val result = journal.saveEntry(null, EntryDraft("a", null), EntryKind.CHECKIN)
+        assertEquals(
+            InputProblem.CHECKIN_NEEDS_MOOD,
+            assertIs<AppError.ValidationError.Refused>((result as DataResult.Error).throwable).problem,
+        )
+        assertEquals(emptyList(), journal.timeline().first())
+    }
+
     @Test fun editKeepsStoredLocalDateWhenOccurredAtUnchanged() = runTest {
         // Written in UTC at 03:30Z on the 5th: local date 2026-12-05.
         val at = Instant.parse("2026-12-05T03:30:00Z")
