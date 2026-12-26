@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,8 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.lattice.core.ui.components.FormHeader
+import com.lattice.core.ui.components.rememberClockTimePickerState
 import com.lattice.core.ui.icons.LatticeIcons
-import com.lattice.core.ui.text.LocalUses24HourClock
 import com.lattice.core.ui.text.formatWeekdayDate
 import com.lattice.core.ui.text.timeText
 import com.lattice.core.ui.theme.Spacing
@@ -138,7 +137,7 @@ internal fun EntryFormHeader(
     }
 
     if (pickingTime && timeEnabled) {
-        val pickerState = rememberTimePickerState(initialHour = local.time.hour, initialMinute = local.time.minute, is24Hour = LocalUses24HourClock.current)
+        val pickerState = rememberClockTimePickerState(local.time.hour, local.time.minute)
         AlertDialog(
             onDismissRequest = { pickingTime = false },
             confirmButton = {

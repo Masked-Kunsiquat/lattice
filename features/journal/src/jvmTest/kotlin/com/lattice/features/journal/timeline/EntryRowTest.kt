@@ -56,8 +56,7 @@ class EntryRowTest {
         setContent {
             LatticeTheme { EntryRow(item, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), datedFrom = LocalDate(2026, 12, 4)) }
         }
-        onNodeWithText("Thu, Dec 3", substring = true).assertExists()
-        onNodeWithText("9:30 AM", substring = true).assertExists()
+        onNodeWithText("Thu, Dec 3 · 9:30 AM").assertExists()
     }
 
     @Test fun theDateIsTheEntrysOwnDay() = runComposeUiTest {
@@ -66,7 +65,7 @@ class EntryRowTest {
         setContent {
             LatticeTheme { EntryRow(late, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = emptyMap(), datedFrom = LocalDate(2026, 12, 4)) }
         }
-        onNodeWithText("Thu, Dec 3", substring = true).assertExists()
+        onNodeWithText("Thu, Dec 3 · 3:00 AM").assertExists()
     }
 
     @Test fun withoutTheDateItShowsOnlyTheTime() = runComposeUiTest {

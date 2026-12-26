@@ -24,7 +24,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,9 +45,9 @@ import com.lattice.core.ui.components.SectionCard
 import com.lattice.core.ui.components.StatusCard
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.components.SubPageScaffold
+import com.lattice.core.ui.components.rememberClockTimePickerState
 import com.lattice.core.ui.platform.AlwaysGrantedNotifications
 import com.lattice.core.ui.platform.NotificationAccess
-import com.lattice.core.ui.text.LocalUses24HourClock
 import com.lattice.core.ui.text.formatShortDate
 import com.lattice.core.ui.text.resolve
 import com.lattice.core.ui.text.timeText
@@ -253,7 +252,7 @@ private fun TimeRow(tag: String, name: String, minute: Int, onPick: (Int) -> Uni
         ) { Text(time) }
     }
     if (open) {
-        val picker = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = LocalUses24HourClock.current)
+        val picker = rememberClockTimePickerState(minute / 60, minute % 60)
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(name) },
