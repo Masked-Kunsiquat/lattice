@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -44,7 +46,8 @@ class AppearanceStoreTest {
 
     @Test fun aChoiceIsReadBackByANewStore() = runBlocking {
         AppearanceStore(dataStore()).setMoodFaces(MoodFaceStyle.LINE)
-        scope.cancel()
+        // Waits for the end: DataStore lets go of the file only once its scope is done, and refuses a second store until then.
+        scope.coroutineContext.job.cancelAndJoin()
         val reopened = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
             folder.root.resolve("appearance.preferences_pb")
         }
