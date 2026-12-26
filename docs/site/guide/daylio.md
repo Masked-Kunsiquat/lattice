@@ -20,7 +20,7 @@ Lattice restarts when it's done.
 
 Each activity starts with a suggested match. **Set all to…** changes a whole group at once.
 
-New trackers aren't put on the check-in, so it won't fill up. Add the ones you want in [Tracker board](trackers.md#choose-what-shows-on-the-check-in).
+New trackers aren't put on the entry page, so it won't fill up. Add the ones you want in [Tracker board](trackers.md#choose-what-shows-on-the-entry-page).
 
 ## What comes across
 
@@ -29,7 +29,7 @@ New trackers aren't put on the check-in, so it won't fill up. Add the ones you w
 - **Photos.** A photo Lattice can't read is left out, and you're told how many.
 - **Other files,** such as voice notes: Lattice can't show these. It offers to save them to a folder you choose, unencrypted.
 
-Imported check-ins never count as "with" anyone, even if you had an activity for a person.
+Imported entries never count as "with" anyone, even if you had an activity for a person.
 
 ## Only once
 

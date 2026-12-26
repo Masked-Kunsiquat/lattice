@@ -164,7 +164,7 @@ class JournalRepositoryTest {
         ok(journal.saveEntry(id, EntryDraft("a", null)))
         val item = journal.item(id).first()!!
         assertEquals(null, item.mood)
-        assertEquals(EntryKind.ENTRY, item.kind)
+        assertEquals(EntryKind.ENTRY, f.db.journalDao().getEntry(id)?.kind)
     }
 
     @Test fun editKeepsStoredLocalDateWhenOccurredAtUnchanged() = runTest {
@@ -189,7 +189,6 @@ class JournalRepositoryTest {
     @Test fun newEntryUsesDraftOccurredAtForLocalDate() = runTest {
         val id = ok(journal.saveEntry(null, EntryDraft("x", null, NOON - 24.hours)))
         val item = journal.item(id).first()!!
-        assertEquals(EntryKind.ENTRY, item.kind)
         assertNull(item.mood)
         assertEquals(LocalDate(2026, 12, 3), item.localDate)
     }

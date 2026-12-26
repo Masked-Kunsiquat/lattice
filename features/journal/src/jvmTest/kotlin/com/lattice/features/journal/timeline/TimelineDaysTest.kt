@@ -1,6 +1,5 @@
 package com.lattice.features.journal.timeline
 
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.TimelineItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +28,7 @@ class TimelineDaysTest {
     }
 
     private fun item(id: Long, date: LocalDate) =
-        TimelineItem(id, EntryKind.ENTRY, Instant.parse("2026-12-01T12:00:00Z"), date, null, "x", emptyList(), emptyList(), emptyList())
+        TimelineItem(id, Instant.parse("2026-12-01T12:00:00Z"), date, null, "x", emptyList(), emptyList(), emptyList())
 
     @Test fun aTapScrollsToThatDayOrTheNearestEarlier() {
         // Newest first; in the flipped list each day is its rows then its heading.

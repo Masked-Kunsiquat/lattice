@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.search.DateRange
@@ -51,12 +50,9 @@ import com.lattice.features.journal.resources.dates_last_30
 import com.lattice.features.journal.resources.dates_last_7
 import com.lattice.features.journal.resources.dates_this_year
 import com.lattice.features.journal.resources.filter_dates
-import com.lattice.features.journal.resources.filter_kind
 import com.lattice.features.journal.resources.filter_mood
 import com.lattice.features.journal.resources.filter_person
 import com.lattice.features.journal.resources.filter_place
-import com.lattice.features.journal.resources.kind_check_ins
-import com.lattice.features.journal.resources.kind_entries
 import com.lattice.features.journal.resources.more_filters
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -88,20 +84,6 @@ internal fun chipsFor(filter: SearchFilter, people: List<PersonSummary>, tracker
     }
     filter.places.sorted().forEach { add(FilterChip("~$it", filter.copy(places = filter.places - it))) }
     filter.contexts.sorted().forEach { add(FilterChip("+$it", filter.copy(contexts = filter.contexts - it))) }
-    filter.kind?.let {
-        add(
-            FilterChip(
-                if (it ==
-                    EntryKind.CHECKIN
-                ) {
-                    stringResource(Res.string.kind_check_ins)
-                } else {
-                    stringResource(Res.string.kind_entries)
-                },
-                filter.copy(kind = null),
-            ),
-        )
-    }
     filter.dates?.let { add(FilterChip(dateLabel(it, today), filter.copy(dates = null))) }
 }
 
@@ -120,7 +102,7 @@ internal fun dateLabel(range: DateRange, today: LocalDate): String =
 private fun LocalDate.minusDays(n: Int): LocalDate = LocalDate.fromEpochDays(toEpochDays() - n)
 
 /** Which quick picker is open. */
-internal enum class Picker { PERSON, MOOD, PLACE, KIND, DATES }
+internal enum class Picker { PERSON, MOOD, PLACE, DATES }
 
 /** The chip row: each active filter with a ×, then "+ Filter" and "More filters" (screen B). */
 @Composable
@@ -163,7 +145,6 @@ internal fun SearchChips(
                     stringResource(Res.string.filter_person) to Picker.PERSON,
                     stringResource(Res.string.filter_mood) to Picker.MOOD,
                     stringResource(Res.string.filter_place) to Picker.PLACE,
-                    stringResource(Res.string.filter_kind) to Picker.KIND,
                     stringResource(Res.string.filter_dates) to Picker.DATES,
                 )
                     .forEach { (label, picker) ->

@@ -3,13 +3,15 @@ package com.lattice.features.journal.search
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.DateRange
+import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
@@ -34,7 +36,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
+
+private val ANY_DAY = DateRange(LocalDate(2020, 1, 1), LocalDate(2030, 12, 31))
+private val MOODY = MoodRange(Face.AWFUL, Face.GREAT)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MoreFiltersViewModelTest {
@@ -81,25 +87,25 @@ class MoreFiltersViewModelTest {
         entry("Dog park", 5)
         val v = vm(handleFor(SearchFilter(text = "dog")))
         assertEquals(2, v.settled { it.count == 2 }.count)
-        v.edit { it.copy(kind = EntryKind.CHECKIN) }
+        v.edit { it.copy(mood = MOODY) }
         // Never the old count beside the new draft.
-        assertEquals(null, v.state.value.count.takeIf { v.state.value.draft.kind == EntryKind.CHECKIN && it == 2 })
+        assertEquals(null, v.state.value.count.takeIf { v.state.value.draft.mood == MOODY && it == 2 })
         assertEquals(0, v.settled { it.count == 0 }.count)
-        v.edit { it.copy(kind = EntryKind.ENTRY) }
-        assertEquals(2, v.settled { it.count == 2 && it.draft.kind == EntryKind.ENTRY }.count)
+        v.edit { it.copy(mood = null, dates = ANY_DAY) }
+        assertEquals(2, v.settled { it.count == 2 && it.draft.dates == ANY_DAY }.count)
     }
 
     @Test fun anEditShowsAtOnceWithoutWaitingForACount() {
         entry("Walked the dog")
         val v = vm(handleFor(SearchFilter(text = "dog")))
         // Straight away: no count, people or trackers query has finished yet.
-        v.edit { it.copy(kind = EntryKind.CHECKIN) }
-        assertEquals(EntryKind.CHECKIN, v.state.value.draft.kind)
+        v.edit { it.copy(mood = MOODY) }
+        assertEquals(MOODY, v.state.value.draft.mood)
     }
 
     @Test fun emptyDraftHasNoCount() {
         entry("Walked the dog")
-        val v = vm(handleFor(SearchFilter(kind = EntryKind.ENTRY)))
+        val v = vm(handleFor(SearchFilter(dates = ANY_DAY)))
         v.settled { it.count == 1 }
         v.clear()
         val s = v.settled { it.draft.isEmpty }
@@ -107,18 +113,18 @@ class MoreFiltersViewModelTest {
     }
 
     @Test fun clearKeepsText() {
-        val v = vm(handleFor(SearchFilter(text = "walk", kind = EntryKind.ENTRY)))
+        val v = vm(handleFor(SearchFilter(text = "walk", dates = ANY_DAY)))
         v.clear()
-        assertEquals(SearchFilter(text = "walk"), v.settled { it.draft.kind == null }.draft)
+        assertEquals(SearchFilter(text = "walk"), v.settled { it.draft.dates == null }.draft)
     }
 
     @Test fun draftSurvivesProcessDeath() {
         val handle = handleFor(SearchFilter(text = "walk"))
         val first = vm(handle)
-        first.edit { it.copy(kind = EntryKind.CHECKIN) }
-        first.settled { it.draft.kind == EntryKind.CHECKIN }
+        first.edit { it.copy(mood = MOODY) }
+        first.settled { it.draft.mood == MOODY }
         val again = vm(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
-        assertEquals(SearchFilter(text = "walk", kind = EntryKind.CHECKIN), again.settled { true }.draft)
+        assertEquals(SearchFilter(text = "walk", mood = MOODY), again.settled { true }.draft)
     }
 
     @Test fun aBrokenArgumentStartsEmpty() {

@@ -169,7 +169,7 @@
         <item quantity="one">Mentioned (%1$d)</item>
         <item quantity="other">Mentioned (%1$d)</item>
     </plurals>
-    <string name="person_with_empty">No check-ins with them yet.</string>
+    <string name="person_with_empty">No entries with them yet.</string>
     <string name="person_mentioned_empty">Not mentioned in any entry yet.</string>
     <string name="detail_add_to">Add to %1$s</string>
     <string name="detail_edit">Edit detail</string>
@@ -201,7 +201,7 @@
         <item quantity="other">Every %1$d weeks</item>
     </plurals>
     <string name="today_last_with">last with %1$s</string>
-    <string name="today_no_checkins">no check-ins with them yet</string>
+    <string name="today_no_checkins">no entries with them yet</string>
     <string name="today_opener">“%1$s”</string>
     <string name="today_check_in_with">Check in with %1$s</string>
     <string name="today_snooze_label">Snooze:</string>

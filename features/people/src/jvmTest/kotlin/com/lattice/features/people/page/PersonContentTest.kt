@@ -463,7 +463,7 @@ class PersonContentTest {
 
     @Test fun noLineForNone() = runComposeUiTest {
         showLine(PersonLine.None)
-        onNode(hasText("No check-ins with them yet.") and hasAnyAncestor(hasTestTag("mood-sheet"))).assertExists()
+        onNode(hasText("No entries with them yet.") and hasAnyAncestor(hasTestTag("mood-sheet"))).assertExists()
         onNodeWithText("tend to go with", substring = true).assertDoesNotExist()
         onNodeWithText("Not enough days", substring = true).assertDoesNotExist()
         onNodeWithText("No clear difference", substring = true).assertDoesNotExist()
@@ -516,7 +516,7 @@ class PersonContentTest {
         onNodeWithText("Mentioned (0)").performScrollTo().performClick()
         onNodeWithText("Not mentioned in any entry yet.").assertExists()
         onNodeWithTag("tile-days-with").performScrollTo().performClick()
-        onNodeWithText("No check-ins with them yet.").assertExists()
+        onNodeWithText("No entries with them yet.").assertExists()
     }
 
     /** The tabs show the last few times; older ones are a tap away in search (#129). */

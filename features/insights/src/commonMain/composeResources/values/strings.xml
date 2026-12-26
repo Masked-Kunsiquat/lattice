@@ -47,11 +47,11 @@
     <string name="insights_calendar">Mood by day</string>
     <!-- %1$d is the year, %2$s the days by face, best first: "Good 20, Meh 12". -->
     <string name="insights_calendar_described">Mood by day, %1$d: %2$s</string>
-    <string name="insights_calendar_described_empty">Mood by day, %1$d: no check-ins</string>
+    <string name="insights_calendar_described_empty">Mood by day, %1$d: no moods</string>
     <string name="insights_face_count">%1$s %2$d</string>
     <string name="insights_previous_year">Previous year</string>
     <string name="insights_next_year">Next year</string>
-    <string name="insights_no_checkin">No check-in</string>
+    <string name="insights_no_mood">No mood</string>
 
     <!-- Trend -->
     <string name="insights_trend_week">Average mood, by week</string>

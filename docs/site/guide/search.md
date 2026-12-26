@@ -15,7 +15,7 @@ Type one or more words. An entry matches when it has all of them.
 
 ## Filters
 
-**Filter** adds one quickly: a person, a mood, a place, check-ins or entries, or dates. **More filters** has them all, and shows how many entries match before you look.
+**Filter** adds one quickly: a person, a mood, a place or dates. **More filters** has them all, and shows how many entries match before you look.
 
 | Filter | What it finds |
 |---|---|
@@ -24,10 +24,9 @@ Type one or more words. An entry matches when it has all of them.
 | **Trackers** | Days when you had something, didn't, or had at least or under an amount |
 | **Places** | Entries with any of the places you choose |
 | **Contexts** | Entries with all of the contexts you choose |
-| **Kind** | Check-ins or entries |
 | **Dates** | The last 7 or 30 days, this year, or your own range |
 
-Filters work together: "with Sam" and "Good to Great" finds the check-ins with Sam where you felt good or great.
+Filters work together: "with Sam" and "Good to Great" finds the entries with Sam where you felt good or great.
 
 !!! note "Trackers look at the whole day"
-    "Coffee at least 2" finds every entry from a day with two or more coffees, even if you logged them in separate check-ins.
+    "Coffee at least 2" finds every entry from a day with two or more coffees, even if you logged them in separate entries.

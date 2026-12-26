@@ -306,7 +306,6 @@ class JournalRepository(
     internal fun toTimelineItem(row: EntryWithRelations): TimelineItem = with(row) {
         TimelineItem(
             id = entry.id,
-            kind = entry.kind,
             occurredAt = Instant.fromEpochMilliseconds(entry.occurredAt),
             localDate = LocalDate.parse(entry.localDate),
             mood = entry.valence?.let { Mood(it, entry.energy) },
@@ -341,7 +340,7 @@ class JournalRepository(
     ): Long {
         val id = dao.insertEntry(
             EntryEntity(
-                kind = EntryKind.CHECKIN,
+                kind = EntryKind.ENTRY,
                 occurredAt = occurredAtMs,
                 localDate = localDate.toString(),
                 valence = mood.valence,

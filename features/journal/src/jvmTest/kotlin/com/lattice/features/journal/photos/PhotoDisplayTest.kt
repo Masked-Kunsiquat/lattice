@@ -25,7 +25,6 @@ import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.PhotoRef
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.ui.theme.LatticeTheme
@@ -48,7 +47,6 @@ class PhotoDisplayTest {
 
     private fun item(photos: List<PhotoRef>) = TimelineItem(
         id = 42,
-        kind = EntryKind.ENTRY,
         occurredAt = Instant.parse("2026-12-04T09:05:00Z"),
         localDate = day,
         mood = null,

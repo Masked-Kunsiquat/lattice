@@ -1,6 +1,5 @@
 package com.lattice.core.data.search
 
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.mood.Face
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,7 +69,6 @@ class SearchFilterTest {
             ),
             places = setOf("park"),
             contexts = setOf("work", "rain"),
-            kind = EntryKind.CHECKIN,
             dates = DateRange(LocalDate(2026, 1, 1), LocalDate(2026, 12, 31)),
         )
         assertEquals(filter, Json.decodeFromString<SearchFilter>(Json.encodeToString(filter)))
@@ -127,7 +125,7 @@ class SearchFilterTest {
         assertTrue(SearchFilter().isEmpty)
         assertTrue(SearchFilter(text = "  \"\" ").isEmpty)
         assertFalse(SearchFilter(text = "walk").isEmpty)
-        assertFalse(SearchFilter(kind = EntryKind.CHECKIN).isEmpty)
+        assertFalse(SearchFilter(contexts = setOf("work")).isEmpty)
         assertFalse(SearchFilter(mood = MoodRange(Face.BAD, Face.BAD)).isEmpty)
         assertFalse(SearchFilter(trackers = listOf(TrackerCondition(1, TrackerTest.Had))).isEmpty)
         assertFalse(SearchFilter(people = listOf(PersonFilter(1, PersonFilter.How.EITHER))).isEmpty)

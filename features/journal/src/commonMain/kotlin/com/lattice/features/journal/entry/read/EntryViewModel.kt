@@ -257,7 +257,7 @@ class EntryViewModel(
             }
         }
         viewModelScope.launch {
-            // Follows the entry, so an edit or a delete made in the editor shows on return.
+            // Follows the entry, so an edit or a delete made in the form shows on return.
             combine(journal.item(id), people.people(), memory.categories()) { item, everyone, categories ->
                 Triple(item, everyone, categories)
             }.collect { (item, everyone, categories) ->

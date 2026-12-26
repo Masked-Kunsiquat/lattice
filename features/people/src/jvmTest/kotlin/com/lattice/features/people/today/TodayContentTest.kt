@@ -135,7 +135,7 @@ class TodayContentTest {
         onNodeWithText("Stay in touch with Alex").assertExists()
         onNodeWithText("Every 2 weeks · last with Nov 1").assertExists()
         onNodeWithText("“Ask about the move”").assertExists()
-        onNodeWithText("Every week · no check-ins with them yet").assertExists()
+        onNodeWithText("Every week · no entries with them yet").assertExists()
         assertEquals(1, onAllNodesWithText("“", substring = true).fetchSemanticsNodes().size)
     }
 

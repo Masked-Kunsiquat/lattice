@@ -42,4 +42,4 @@ One form for every entry, new or saved before (design: `docs/superpowers/specs/2
 - **Save** (`JournalRepository.saveEntry`): then "Add people?" for unknown handles, then a new entry's save moment, then `onFormSaved`: a check-in closes, a new written entry shows its read view, an edit returns to it flagged to suggest. The form is locked from the save on. An edit has no moment and no save marker.
 - **Leaving:** Close and Back ask "Discard changes?" when an edit differs from what was read, or a new entry holds more than it was opened with (a face alone never asks; a handed text always does). Delete is in the ⋮ menu of an edit and closes the read view too.
 - A new check-in requested over another form opens on top of it; over a new check-in it is ignored.
-- **`entries.kind`** is left over: every save writes `entry`, and nothing but search's Kind filter reads it. An app update closes any open form, so no draft crosses versions.
+- **`entries.kind`** is left over: every save and the Daylio import write `entry`, old rows may hold `checkin`, and nothing reads it but the backup. An app update closes any open form, so no draft crosses versions.

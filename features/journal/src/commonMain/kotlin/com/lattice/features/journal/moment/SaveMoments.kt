@@ -24,7 +24,7 @@ private val log = Logger.withTag("SaveMoment")
 internal fun roundedMinute(at: LocalDateTime): Int = ((at.hour * 60 + at.minute + 2) / 5 * 5).coerceAtMost(23 * 60 + 55)
 
 /**
- * The save moment's data (#125), shared by the check-in and the editor: the moment for a new entry,
+ * The save moment's data (#125), shared by the entry form and the composer: the moment for a new entry,
  * and the answers to the once-only check-in reminder offer. The answers finish even if the form
  * closes meanwhile (the moment ends as they are given).
  */

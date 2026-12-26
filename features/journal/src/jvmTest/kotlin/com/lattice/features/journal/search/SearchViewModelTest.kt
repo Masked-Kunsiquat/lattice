@@ -6,10 +6,12 @@ import androidx.room.useWriterConnection
 import com.lattice.core.data.db.LatticeDatabase
 import com.lattice.core.data.db.testing.inMemoryLatticeDatabase
 import com.lattice.core.data.model.EntryDraft
+import com.lattice.core.data.mood.Face
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.search.DateRange
+import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
@@ -37,8 +39,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+private val ANY_DAY = DateRange(LocalDate(2020, 1, 1), LocalDate(2030, 12, 31))
+private val MOODY = MoodRange(Face.AWFUL, Face.GREAT)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SearchViewModelTest {
@@ -190,8 +196,8 @@ class SearchViewModelTest {
         v.onScreenResumed()
         v.onScreenPaused()
         // The hand-back is taken (and its key cleared) before the screen resumes.
-        v.takeHandBack(SearchFilter(text = "dog", kind = com.lattice.core.data.db.EntryKind.ENTRY))
-        v.settled { it.filter.kind != null }
+        v.takeHandBack(SearchFilter(text = "dog", dates = ANY_DAY))
+        v.settled { it.filter.dates != null }
         entry("Dog park again")
         v.onScreenResumed()
         assertEquals(1, v.settled { true }.results.size, "the resume searched again")
@@ -227,9 +233,9 @@ class SearchViewModelTest {
         v.settled { it.results.size == 1 }
         val seen = mutableListOf<SearchUiState>()
         v.state.onEach { seen += it }.launchIn(scope)
-        v.setFilter(SearchFilter(text = "dog", kind = com.lattice.core.data.db.EntryKind.CHECKIN))
-        v.settled { it.filter.kind != null }
-        assertTrue(seen.none { it.filter.kind != null && it.results.isNotEmpty() }, "the old filter's rows were shown under the new one")
+        v.setFilter(SearchFilter(text = "dog", mood = MOODY))
+        v.settled { it.filter.mood != null }
+        assertTrue(seen.none { it.filter.mood != null && it.results.isNotEmpty() }, "the old filter's rows were shown under the new one")
     }
 
     @Test fun aFailedPageSaysSo() {

@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.db.EventSource
 import com.lattice.core.data.model.PersonRef
 import com.lattice.core.data.model.TimelineItem
@@ -43,8 +42,14 @@ import kotlinx.datetime.TimeZone
 @OptIn(ExperimentalTestApi::class)
 class EntryRowTest {
     private val item = TimelineItem(
-        id = 1, kind = EntryKind.ENTRY, occurredAt = Instant.parse("2026-12-03T09:30:00Z"), localDate = LocalDate(2026, 12, 3),
-        mood = null, text = "Walked the dog by the river", trackers = emptyList(), withPeople = emptyList(), mentioned = emptyList(),
+        id = 1,
+        occurredAt = Instant.parse("2026-12-03T09:30:00Z"),
+        localDate = LocalDate(2026, 12, 3),
+        mood = null,
+        text = "Walked the dog by the river",
+        trackers = emptyList(),
+        withPeople = emptyList(),
+        mentioned = emptyList(),
     )
 
     @Test fun showsTheDateWhenAsked() = runComposeUiTest {
@@ -167,10 +172,8 @@ class EntryRowTest {
 
     private val noor = mapOf("noor" to "Noor Haddad")
 
-    /** The chips tell a check-in apart: no "Check-in" word (#129). */
-    @Test fun aCheckInShowsChipsAndNoKindWord() = runComposeUiTest {
+    @Test fun trackersAndPeopleShowAsChips() = runComposeUiTest {
         val checkIn = item.copy(
-            kind = EntryKind.CHECKIN,
             text = "",
             trackers = listOf(TrackerUse(1, "coffee", "\u2615", 2.0, EventSource.TAP)),
             withPeople = listOf(PersonRef(7, "Jo")),
@@ -178,11 +181,10 @@ class EntryRowTest {
         setContent { LatticeTheme { EntryRow(checkIn, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = noor) } }
         onNodeWithText("\u2615 coffee 2").assertExists()
         onNodeWithText("Jo").assertExists()
-        onNodeWithText("Check-in").assertDoesNotExist()
     }
 
     @Test fun aTrackerChipShowsUnderscoresAsSpaces() = runComposeUiTest {
-        val checkIn = item.copy(kind = EntryKind.CHECKIN, text = "", trackers = listOf(TrackerUse(1, "long_walk", "\uD83D\uDEB6", null, EventSource.TAP)))
+        val checkIn = item.copy(text = "", trackers = listOf(TrackerUse(1, "long_walk", "\uD83D\uDEB6", null, EventSource.TAP)))
         setContent { LatticeTheme { EntryRow(checkIn, TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = noor) } }
         onNodeWithText("\uD83D\uDEB6 long walk").assertExists()
     }

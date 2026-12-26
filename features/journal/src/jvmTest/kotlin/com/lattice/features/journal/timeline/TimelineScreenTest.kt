@@ -32,7 +32,6 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
-import com.lattice.core.data.db.EntryKind
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
@@ -61,7 +60,7 @@ class TimelineScreenTest {
     private fun days(count: Int): List<DaySection> = (0 until count).map { back ->
         val date = today.minus(DatePeriod(days = back))
         val at: Instant = date.atStartOfDayIn(TimeZone.UTC) + 12.hours
-        DaySection(date, null, listOf(TimelineItem(back + 1L, EntryKind.ENTRY, at, date, null, "Entry for $date", emptyList(), emptyList(), emptyList())))
+        DaySection(date, null, listOf(TimelineItem(back + 1L, at, date, null, "Entry for $date", emptyList(), emptyList(), emptyList())))
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(days: List<DaySection>, onFace: (Face) -> Unit = {}) {
@@ -102,7 +101,7 @@ class TimelineScreenTest {
             DaySection(
                 d,
                 null,
-                listOf(TimelineItem(i + 1L, EntryKind.ENTRY, d.atStartOfDayIn(TimeZone.UTC), d, null, "x$i", emptyList(), emptyList(), emptyList())),
+                listOf(TimelineItem(i + 1L, d.atStartOfDayIn(TimeZone.UTC), d, null, "x$i", emptyList(), emptyList(), emptyList())),
             )
         }
         show(list)
@@ -184,11 +183,16 @@ class TimelineScreenTest {
         // The saved entry arrives.
         val fresh =
             TimelineItem(
-                999, EntryKind.ENTRY,
+                999,
                 today.atStartOfDayIn(
                     TimeZone.UTC,
                 ) + 20.hours,
-                today, null, "Just written", emptyList(), emptyList(), emptyList(),
+                today,
+                null,
+                "Just written",
+                emptyList(),
+                emptyList(),
+                emptyList(),
             )
         runOnIdle {
             val days = state.value.days
@@ -270,7 +274,7 @@ class TimelineScreenTest {
     }
 
     private fun fresh(mood: Mood? = null) =
-        TimelineItem(999, EntryKind.ENTRY, today.atStartOfDayIn(TimeZone.UTC) + 20.hours, today, mood, "Just written", emptyList(), emptyList(), emptyList())
+        TimelineItem(999, today.atStartOfDayIn(TimeZone.UTC) + 20.hours, today, mood, "Just written", emptyList(), emptyList(), emptyList())
 
     private fun TimelineUiState.withFresh(item: TimelineItem) =
         copy(days = listOf(days[0].copy(items = listOf(item) + days[0].items)) + days.drop(1))

@@ -83,7 +83,7 @@ class DaylioImporterTest {
         val rows = dao.entries().sortedBy { it.occurredAt }
         assertEquals(listOf("2022-03-13", "2022-03-14"), rows.map { it.localDate })
         assertEquals(listOf(1_647_156_600_000L, 1_647_315_000_000L), rows.map { it.occurredAt })
-        assertTrue(rows.all { it.kind == EntryKind.CHECKIN && it.energy == null && it.valence == Face.GREAT.valence })
+        assertTrue(rows.all { it.kind == EntryKind.ENTRY && it.energy == null && it.valence == Face.GREAT.valence })
         assertEquals(TimeZone.UTC, f.clock.timeZone())
     }
 

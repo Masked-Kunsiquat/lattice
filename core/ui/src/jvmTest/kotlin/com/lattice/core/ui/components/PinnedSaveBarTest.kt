@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The error line over a pinned Save that the check-in and the editor share (#165). */
+/** The error line over a pinned Save of a form (#165). */
 @OptIn(ExperimentalTestApi::class)
 class PinnedSaveBarTest {
     @Test fun errorShowsAboveSaveAndDisabledSaveDoesNothing() = runComposeUiTest {
