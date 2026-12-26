@@ -30,6 +30,6 @@ fun personLine(data: InsightsData, personId: Long): PersonLine {
         .partition { it.date in withDays }
     val have = minOf(with.size, without.size)
     if (have < MIN_DAYS) return PersonLine.Thin(have)
-    val w = welch(with.map { it.mood!! / unit }, without.map { it.mood!! / unit })
+    val w = compareDays(with.map { DayValue(it.date, it.mood!! / unit) }, without.map { DayValue(it.date, it.mood!! / unit) })
     return if (w == null || w.p >= 0.05) PersonLine.Unclear(with.size) else PersonLine.Holds(with.size, w.estimate, w.low, w.high)
 }

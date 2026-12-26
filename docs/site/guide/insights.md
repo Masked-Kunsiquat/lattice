@@ -23,6 +23,7 @@ Lattice is careful about what it shows:
 
 - A row needs at least 14 days with something and 14 days without it.
 - It has to hold up in a statistical test that allows for how many things were compared at once. Compare enough things, and some will look connected by luck.
+- Days in a row count for less than days far apart. One bad week says about as much as one or two separate bad days, whatever else happened that week.
 - Everything else is listed under **No clear difference** or **Not enough days yet**.
 
 So a short list, or an empty one, is normal.
@@ -35,4 +36,4 @@ So a short list, or an empty one, is normal.
 
 ## Days with someone
 
-A person's page shows **Mood those days**: how your mood on days you were with them compares with other days. It needs the same 14 days on each side, and only "with" counts, never a mention. Tap it for the full sentence.
+A person's page shows **Mood those days**: how your mood on days you were with them compares with other days. It needs the same 14 days on each side, days in a row count for less there too, and only "with" counts, never a mention. Tap it for the full sentence.

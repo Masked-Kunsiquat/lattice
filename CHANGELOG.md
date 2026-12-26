@@ -24,6 +24,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 - **A person's page** shows names in its entries, like the timeline, instead of `@handles`. Words keep the same colors while you type as after you save.
 
 ### Fixed
+- **Insights claims less by luck.** A mood often lasts for days, and so does a sick week or a visit, but every day counted as separate evidence. Days in a row now count for less, so some rows may move to "No clear difference". The same goes for the mood line on a person's page.
 - **Choosing a new backup folder** while a backup to the old one is still failing no longer switches automatic backup off.
 
 ---

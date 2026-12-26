@@ -2,6 +2,8 @@ package com.lattice.core.data.insights
 
 import com.lattice.core.data.db.TrackerKind
 import com.lattice.core.data.db.entities.TrackerEntity
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -109,6 +111,19 @@ class InsightRowsTest {
         val rows = buildRows(data(days, (1L..10L).map { tracker(it) }), Metric.MOOD, Span.D90)
         assertTrue(rows.better.isEmpty() && rows.worse.isEmpty())
         assertEquals(10, rows.unclear.size)
+    }
+
+    /** One low month, and a tracker that happened to run through it: that is about one piece of evidence, not thirty (#235). */
+    @Test fun oneLowStretchIsNotAClaim() {
+        val days = (0 until 200).map { i ->
+            val wave = sin(2 * PI * i / 66) * 0.5 + if (i % 2 == 0) 0.1 else -0.1
+            DayFacts(day(i), wave, null, if (i in 100..129) mapOf(1L to TrackerDayFact(1.0, null)) else emptyMap())
+        }
+        val (with, without) = days.partition { 1L in it.trackers }
+        assertTrue(welch(with.map { it.mood!! }, without.map { it.mood!! })!!.p < 0.001)
+        val rows = buildRows(data(days, listOf(tracker(1))), Metric.MOOD, Span.D90)
+        assertTrue(rows.better.isEmpty() && rows.worse.isEmpty())
+        assertEquals(1, rows.unclear.size)
     }
 
     @Test fun energyUsesEnergyDaysAndSteps() {
