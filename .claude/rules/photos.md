@@ -34,7 +34,7 @@ paths:
 - A failed load is retried 3 times (1, 2, 4 s apart) before "This photo can't be opened". With a `fallback` (a person's initials) it draws that instead of the words, and under the photo until it has loaded; entry photos pass none.
 
 ## Picking them
-- `PhotoPickerIo` has two launchers, for `pick()` and `pickOne()`. Both deliver to the process-wide `PickedPhotoInbox` (a Koin single in `appModule`), which holds a result that arrives while the activity is recreated until a screen registers again (`ReceivePickedPhotos`).
+- `PhotoPickerIo` has two launchers, for `pick()` and `pickOne()`. Both deliver to the process-wide `PickedPhotoInbox` (a Koin single in `appModule`), which holds a result that arrives while the activity is recreated until the screen that asked is back (`rememberPhotoPicks`), and never hands it to another. Which screen asked is in the activity's saved state too, for a process killed behind the picker.
 - One `PhotoStaging` (`photos/`) per form queues picks until the draft is complete (loaded, its staged photos restored, no interrupted save still being checked) and stores them in order; the form only holds the result (`PhotoForm`). Save waits for both, and no photo is added or removed during a save.
 
 ## Unsaved writing survives a background kill

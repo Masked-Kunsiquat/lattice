@@ -17,8 +17,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.lattice.core.data.model.PhotoRef
-import com.lattice.core.ui.photos.PhotoPicker
-import com.lattice.core.ui.photos.PickedPhotoInbox
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -29,8 +27,6 @@ class PersonPhotoActionsTest {
 
     private class Picks {
         var one = 0
-        var many = 0
-        val picker = PhotoPicker(launch = { many++ }, launchOne = { one++ }, results = PickedPhotoInbox())
     }
 
     private fun ComposeUiTest.show(
@@ -40,7 +36,7 @@ class PersonPhotoActionsTest {
     ) = showPerson(
         state(),
         photo = mutableStateOf(if (withPhoto) photo else null),
-        picker = picks?.picker,
+        onPick = picks?.let { { it.one++ } },
         photoEvents = events,
     )
 
@@ -55,7 +51,6 @@ class PersonPhotoActionsTest {
         show(withPhoto = false, picks)
         face().performClick()
         assertEquals(1, picks.one)
-        assertEquals(0, picks.many)
     }
 
     @Test fun aTapWithAPhotoOpensIt() = runComposeUiTest {

@@ -41,7 +41,7 @@ The rules for using these (sub-pages, confirmations, colors, icons, text) are in
 - `SaveMoment` and `MomentOfferCard`: the short confirmation after a new entry.
 
 ## Photos (`photos/`)
-- `PhotoPicker`: `pick()` many, `pickOne()` one, both into the process-wide `PickedPhotoInbox`; `ReceivePickedPhotos` takes them.
+- A screen asks for photos with `rememberPhotoPicks(onPicked)`: `pick` many, `pickOne` one, null without a picker. It gets only what it asked for itself: each screen has an owner key, saved with it, and the process-wide `PickedPhotoInbox` keeps results by that key (#194: a check-in opened over the picker used to get a person's photo).
 - `ZoomablePhoto`: pinch to `MAX_ZOOM` 5, pan held by `panLimit`.
 - The crop: `CropState` keeps zoom and position as fractions of the photo, so a rotation keeps the crop. `crop` is the `SquareCrop` the round window shows, `placement` is how it is drawn. `CropPhoto` has zoom and move as TalkBack actions.
 - `PhotoImage`: Coil with a decrypting fetcher and a memory cache only (`photos.md`).
