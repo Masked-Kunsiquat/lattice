@@ -44,6 +44,15 @@ fun filesToDelete(names: List<String>, keep: Int = 7, protect: String? = null): 
         .map { it.second }
 }
 
+/**
+ * Which of [names] are Lattice's own backups that anyone can read (#195): none until an encrypted one
+ * is there too, so the only backup is never offered for deletion. Anything else is never returned.
+ */
+fun readableBackups(names: List<String>): List<String> {
+    val (encrypted, readable) = names.filter(BACKUP_NAME::matches).partition { it.endsWith(ENCRYPTED_SUFFIX) }
+    return if (encrypted.isEmpty()) emptyList() else readable
+}
+
 enum class FailureOutcome { RETRY, LOST }
 
 /**

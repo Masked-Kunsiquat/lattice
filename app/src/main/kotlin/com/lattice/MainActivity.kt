@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        documentIo = DocumentIo(this, get())
+        documentIo = DocumentIo(this, get(), get())
         // The inbox is a process-wide single: it keeps a result that arrives while the activity is recreated.
         photoPickerIo = PhotoPickerIo(this, get())
         notificationAccess = AndroidNotificationAccess(this)

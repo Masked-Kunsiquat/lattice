@@ -6,6 +6,7 @@ import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import com.lattice.backup.BackupSharing
 import com.lattice.core.data.backup.BackupSink
 import com.lattice.core.data.backup.BackupSource
 import com.lattice.features.settings.DocumentActions
@@ -29,7 +30,7 @@ private const val ZIP_MIME = "application/zip"
  * process death while a picker was open it is dropped: the owner picks again. Nothing is written
  * or read without a fresh pick.
  */
-class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCallbacks) {
+class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCallbacks, sharing: BackupSharing) {
     // The application's resolver: the write/read lambdas can outlive the activity (the ViewModel
     // runs them), and must not keep it alive.
     private val resolver = activity.applicationContext.contentResolver
@@ -69,6 +70,7 @@ class DocumentIo(activity: ComponentActivity, private val callbacks: DocumentCal
             callbacks.folder.expect { tree -> onPicked(tree.toString()) { name, mime, block -> createIn(tree, name, mime, block) } }
             folderLauncher.launch(null)
         },
+        share = sharing::share,
     )
 
     /** Creates [name] in the picked folder [tree] (the provider may adjust the name on a clash) and writes it. */

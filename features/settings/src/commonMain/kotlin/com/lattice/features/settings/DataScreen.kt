@@ -81,6 +81,11 @@ import com.lattice.features.settings.resources.data_import_button
 import com.lattice.features.settings.resources.data_import_complete
 import com.lattice.features.settings.resources.data_import_explainer
 import com.lattice.features.settings.resources.data_import_photos_pending
+import com.lattice.features.settings.resources.data_readable
+import com.lattice.features.settings.resources.data_readable_confirm
+import com.lattice.features.settings.resources.data_readable_delete
+import com.lattice.features.settings.resources.data_readable_text
+import com.lattice.features.settings.resources.data_readable_title
 import com.lattice.features.settings.resources.data_replace_confirm
 import com.lattice.features.settings.resources.data_replace_title
 import com.lattice.features.settings.resources.data_replace_warning
@@ -88,6 +93,7 @@ import com.lattice.features.settings.resources.data_restart
 import com.lattice.features.settings.resources.data_restart_encryption_on
 import com.lattice.features.settings.resources.data_restart_explainer
 import com.lattice.features.settings.resources.data_restore
+import com.lattice.features.settings.resources.data_share
 import com.lattice.features.settings.resources.data_unavailable
 import com.lattice.features.settings.resources.data_unlock_button
 import com.lattice.features.settings.resources.data_unlock_explainer
@@ -119,6 +125,7 @@ import com.lattice.features.settings.resources.encryption_unreadable_explainer
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_backup_restore
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -135,6 +142,9 @@ class DataActions(
     val onImportCompleted: () -> Unit,
     val onEncryption: (EncryptionPurpose) -> Unit,
     val onTurnOffEncryption: () -> Unit,
+    /** Null where files can't be shared. */
+    val onShare: (() -> Unit)?,
+    val onDeleteReadable: (folder: String) -> Unit,
     val onTurnedOnSeen: () -> Unit,
     val onUnlockSecret: (String) -> Unit,
     val onUnlock: () -> Unit,
@@ -198,6 +208,8 @@ fun DataScreen(
             onImportCompleted = onImportCompleted,
             onEncryption = onEncryption,
             onTurnOffEncryption = viewModel::turnOffEncryption,
+            onShare = documents?.share?.let { share -> { viewModel.shareBackup(share) } },
+            onDeleteReadable = autoBackup::deleteReadable,
             onTurnedOnSeen = viewModel::clearTurnedOn,
             onUnlockSecret = viewModel::onUnlockSecret,
             onUnlock = viewModel::unlock,
@@ -352,6 +364,7 @@ private fun AutoBackupCard(auto: AutoBackupUiState, available: Boolean, actions:
         }
         auto.folderUri?.let { Muted(stringResource(Res.string.data_folder, folderLabel(it))) }
         Muted(stringResource(Res.string.data_auto_backup_explainer))
+        ReadableBackups(auto, actions)
         auto.error?.let { StatusLine(StatusKind.Problem, it.text()) }
         if (auto.loadError) {
             StatusLine(StatusKind.Problem, stringResource(Res.string.data_auto_backup_load_error), Modifier.testTag("auto-backup-load-error"))
@@ -368,6 +381,31 @@ private fun AutoBackupCard(auto: AutoBackupUiState, available: Boolean, actions:
                 }
             }
         }
+    }
+}
+
+/** The older backups in the folder that anyone can read, and deleting them (#195). */
+@Composable
+private fun ReadableBackups(auto: AutoBackupUiState, actions: DataActions) {
+    val folder = auto.folderUri ?: return
+    // The question names the folder: another one needs asking again.
+    var asking by remember(folder) { mutableStateOf(false) }
+    if (auto.readable > 0) {
+        StatusLine(StatusKind.Attention, pluralStringResource(Res.plurals.data_readable, auto.readable, auto.readable))
+        OutlinedButton(onClick = { asking = true }, enabled = !auto.deleting) { Text(stringResource(Res.string.data_readable_delete)) }
+    }
+    auto.deleted?.let { StatusLine(it.kind ?: StatusKind.Good, it.text.text(), Modifier.testTag("readable-deleted").announced()) }
+    if (asking && auto.readable > 0) {
+        ConfirmDialog(
+            title = pluralStringResource(Res.plurals.data_readable_title, auto.readable, auto.readable),
+            text = stringResource(Res.string.data_readable_text, folderLabel(folder)),
+            confirmText = pluralStringResource(Res.plurals.data_readable_confirm, auto.readable, auto.readable),
+            onConfirm = {
+                asking = false
+                actions.onDeleteReadable(folder)
+            },
+            onDismiss = { asking = false },
+        )
     }
 }
 
@@ -396,7 +434,11 @@ private fun EncryptionCard(card: EncryptionCard, state: DataUiState, actions: Da
                 StatusLine(StatusKind.Good, stringResource(Res.string.encryption_on_since, card.since))
                 Muted(stringResource(Res.string.encryption_on_explainer, card.checked))
                 if (card.overdue) StatusLine(StatusKind.Attention, stringResource(Res.string.encryption_check_overdue))
+                if (state.working == DataCard.Encryption) WorkingBar("data-working-encryption")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                    actions.onShare?.let { share ->
+                        OutlinedButton(onClick = share, enabled = enabled) { Text(stringResource(Res.string.data_share)) }
+                    }
                     OutlinedButton(onClick = { actions.onEncryption(EncryptionPurpose.CHECK) }, enabled = enabled) {
                         Text(stringResource(Res.string.encryption_check))
                     }

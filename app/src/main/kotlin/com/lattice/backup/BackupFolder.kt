@@ -2,16 +2,22 @@ package com.lattice.backup
 
 import android.util.Log
 import com.lattice.core.data.backup.BackupSink
+import com.lattice.features.settings.ReadableDeleted
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
 
 private const val TAG = "BackupFolder"
+
+/** Held by whatever changes the backup folder: two at once would delete each other's half-written files. */
+internal val oneAtATime = Mutex()
 
 /** A folder backups are written to: [SafFolder] on a phone, in memory in tests. [F] identifies a file. */
 internal interface BackupFolder<F> {
     class Item<F>(val file: F, val name: String)
 
+    /** Its files; never a folder in it. */
     fun list(): List<Item<F>>
     fun create(name: String, mime: String): F
     fun read(file: F): InputStream
@@ -81,6 +87,20 @@ internal suspend fun <F> BackupFolder<F>.writeBackup(
         Log.w(TAG, "retention failed; the backup was written", e)
     }
     return leftOut
+}
+
+/** How many backups in the folder anyone can read, once there is an encrypted one ([readableBackups]). */
+internal fun <F> BackupFolder<F>.countReadable(): Int = readableBackups(list().map { it.name }).size
+
+/** Deletes those. The folder is asked again after: what counts is what is still there. */
+internal fun <F> BackupFolder<F>.deleteReadable(): ReadableDeleted {
+    val items = list()
+    val names = readableBackups(items.map { it.name }).toSet()
+    // By file, not by name: Drive, for one, allows two files with the same name.
+    val doomed = items.filter { it.name in names }.map { it.file }.toSet()
+    doomed.forEach { deleteQuietly(it) }
+    val left = list().count { it.file in doomed }
+    return ReadableDeleted(deleted = doomed.size - left, left = left)
 }
 
 /** Deletes [file], ignoring any failure but cancellation (the callers say why that is safe). */

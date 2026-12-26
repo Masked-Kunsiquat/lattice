@@ -24,14 +24,11 @@ import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val TAG = "BackupWorker"
 private const val MAX_ATTEMPTS = 3
-
-private val oneAtATime = Mutex()
 
 /**
  * The daily backup. Writes `lattice-backup-<yyyy-MM-dd>.zip`, or `…-encrypted.zip` when backups are
@@ -177,7 +174,11 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         val cursor = try {
             resolver.query(
                 children,
-                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                ),
                 null,
                 null,
                 null,
@@ -188,6 +189,8 @@ internal class SafFolder(private val resolver: ContentResolver, private val tree
         return cursor.use {
             buildList {
                 while (it.moveToNext()) {
+                    // A folder is never a backup, whatever its name: deleting one takes all that is in it.
+                    if (it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) continue
                     add(BackupFolder.Item(DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)), it.getString(1) ?: ""))
                 }
             }

@@ -67,6 +67,8 @@ class DataContentTest {
         onImportCompleted = { calls += "restart" },
         onEncryption = { calls += it.name },
         onTurnOffEncryption = { calls += "encryption off" },
+        onShare = { calls += "share" },
+        onDeleteReadable = { calls += "delete readable in $it" },
         onTurnedOnSeen = { calls += "seen" },
         onUnlockSecret = { calls += "typed $it" },
         onUnlock = { calls += "unlock" },
@@ -308,13 +310,27 @@ class DataContentTest {
         onNodeWithText("Only your password or your recovery code opens these backups. Last checked: Dec 26.").assertExists()
         onNodeWithText("It's been a while: check that you still know your password.").assertDoesNotExist()
         onNodeWithText("Anyone who gets a backup file can read your journal.").assertDoesNotExist()
-        onNodeWithText("Check my password").performScrollTo().performClick()
+        onNodeWithText("Share a backup\u2026").performScrollTo().performClick()
+        onNodeWithText("Check my password").performClick()
         onNodeWithText("Change password").performClick()
         onNodeWithContentDescription("More encryption options").performClick()
         onNodeWithText("New recovery code").performClick()
-        assertEquals(listOf("CHECK", "CHANGE_PASSWORD", "NEW_CODE"), calls)
+        assertEquals(listOf("share", "CHECK", "CHANGE_PASSWORD", "NEW_CODE"), calls)
         set(DataUiState(encryption = on.copy(overdue = true)))
         onNodeWithText("It's been a while: check that you still know your password.").assertExists()
+    }
+
+    @Test fun oldReadableBackupsAreDeletedOnlyAfterAsking() = runComposeUiTest {
+        show(auto = AutoBackupUiState(folder, BackupSummary.Ok(last), encrypted = true, readable = 7))
+        onNodeWithText("7 older backups here are not encrypted.").assertExists()
+        for (button in listOf("confirm-cancel", "confirm-delete")) {
+            onNodeWithText("Delete them\u2026").performClick()
+            onNodeWithText("Delete 7 unencrypted backups?").assertExists()
+            onNodeWithText("Only files named lattice-backup in Download/Lattice.", substring = true).assertExists()
+            assertEquals(emptyList(), calls)
+            onNodeWithTag(button).performClick()
+        }
+        assertEquals(listOf("delete readable in $folder"), calls)
     }
 
     @Test fun turningEncryptionOffAsksFirst() = runComposeUiTest {

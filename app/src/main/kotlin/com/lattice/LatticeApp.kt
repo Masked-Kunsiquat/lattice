@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.ExistingWorkPolicy
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
+import com.lattice.backup.BackupSharing
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.debug.debugModules
 import com.lattice.di.allModules
@@ -49,6 +50,16 @@ class LatticeApp : Application() {
                 throw e
             } catch (e: Exception) {
                 Log.w("LatticeApp", "backup schedule failed", e)
+            }
+        }
+        // A shared backup stays a day for the app it was sent to; it takes as much room as the journal.
+        scope.launch {
+            try {
+                get<BackupSharing>().sweep()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("LatticeApp", "shared backup sweep failed: ${e::class.java.simpleName}")
             }
         }
         // Finish or undo an interrupted import, then sweep photo files no row names. Imports wait

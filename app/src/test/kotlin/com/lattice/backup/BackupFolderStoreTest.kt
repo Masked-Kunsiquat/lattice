@@ -2,17 +2,21 @@ package com.lattice.backup
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.lattice.core.data.time.FixedAppClock
+import com.lattice.features.settings.ReadableDeleted
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import org.junit.After
@@ -52,6 +56,13 @@ class BackupFolderStoreTest {
         }
 
         var runs = 0
+        val opened = mutableListOf<String>()
+        var folder: BackupFolder<*>? = null
+
+        override fun open(uri: String): BackupFolder<*> {
+            opened += uri
+            return folder!!
+        }
 
         override fun runNow() {
             runs++
@@ -78,6 +89,30 @@ class BackupFolderStoreTest {
         assertNull(store.folderUri.first())
         assertEquals(emptySet<String>(), system.held)
         assertFalse(system.jobQueued)
+    }
+
+    /** Until a backup has come out encrypted, the readable ones are the backups. */
+    @Test fun readableBackupsCountOnlyOnceTheLastOneIsEncrypted() = runBlocking {
+        store.setFolder("a")
+        store.recordSuccess("a", now, photosLeftOut = 0, encrypted = false)
+        assertEquals(0, store.readableBackups("a"))
+        assertEquals(0, store.deleteReadableBackups("a").deleted)
+        assertEquals(emptyList<String>(), system.opened)
+        store.setFolder(null)
+        assertEquals(0, store.readableBackups("a"))
+    }
+
+    /** CodeRabbit on #219: the deletion waits for a backup, and another folder is chosen meanwhile. */
+    @Test fun aDeletionNeverReachesAnotherFolder() = runBlocking {
+        store.setFolder("a")
+        store.recordSuccess("a", now, photosLeftOut = 0, encrypted = true)
+        val deletion = oneAtATime.withLock {
+            val waiting = async(Dispatchers.IO, CoroutineStart.UNDISPATCHED) { store.deleteReadableBackups("a") }
+            store.setFolder("b")
+            waiting
+        }
+        assertEquals(ReadableDeleted(0, 0), deletion.await())
+        assertEquals(emptyList<String>(), system.opened)
     }
 
     @Test fun aBackupNowNeedsAFolder() = runBlocking {

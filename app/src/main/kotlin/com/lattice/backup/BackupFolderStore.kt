@@ -15,7 +15,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lattice.core.data.time.AppClock
 import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.features.settings.ReadableDeleted
 import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -58,6 +60,9 @@ internal interface BackupFolderSystem {
 
     /** Runs the backup once, now. */
     fun runNow()
+
+    /** The files in [uri]. */
+    fun open(uri: String): BackupFolder<*>
 }
 
 /**
@@ -112,6 +117,22 @@ class BackupFolderStore internal constructor(
             }
             previous?.takeIf { it != uri }?.let(system::releaseAccess)
             system.setDailyJob(uri != null)
+        }
+    }
+
+    override suspend fun readableBackups(folder: String): Int = inFolderOfEncrypted(folder) { it.countReadable() } ?: 0
+
+    override suspend fun deleteReadableBackups(folder: String): ReadableDeleted =
+        inFolderOfEncrypted(folder) { it.deleteReadable() } ?: ReadableDeleted(0, 0)
+
+    /**
+     * Runs [work] on [folder] between two backups; null when another folder was chosen meanwhile (the
+     * wait can be long), or the last backup wasn't encrypted.
+     */
+    private suspend fun <T> inFolderOfEncrypted(folder: String, work: (BackupFolder<*>) -> T): T? = withContext(Dispatchers.IO) {
+        oneAtATime.withLock {
+            val now = data.first()
+            if (now[FOLDER] == folder && now[ENCRYPTED] == true) work(system.open(folder)) else null
         }
     }
 
@@ -183,6 +204,8 @@ internal class AndroidBackupFolderSystem(private val context: Context, private v
     override fun setDailyJob(on: Boolean) = if (on) scheduler.schedule() else scheduler.cancel()
 
     override fun runNow() = scheduler.runOnceNow()
+
+    override fun open(uri: String): BackupFolder<*> = SafFolder(context.contentResolver, Uri.parse(uri))
 
     private companion object {
         const val READ_AND_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

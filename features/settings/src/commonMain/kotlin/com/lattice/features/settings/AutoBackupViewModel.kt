@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.components.StatusKind
 import com.lattice.core.ui.text.UiText
+import com.lattice.core.ui.text.uiPlural
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.data_backup_failed_since
@@ -16,6 +17,9 @@ import com.lattice.features.settings.resources.data_folder_failed
 import com.lattice.features.settings.resources.data_folder_lost
 import com.lattice.features.settings.resources.data_last_backup
 import com.lattice.features.settings.resources.data_last_backup_none
+import com.lattice.features.settings.resources.data_readable_deleted
+import com.lattice.features.settings.resources.data_readable_failed
+import com.lattice.features.settings.resources.data_readable_left
 import com.lattice.features.settings.resources.data_unknown_error
 import com.lattice.features.settings.resources.settings_two_parts
 import kotlinx.coroutines.CancellationException
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -43,6 +48,12 @@ data class AutoBackupUiState(
     val loadError: Boolean = false,
     /** The last backup is encrypted. */
     val encrypted: Boolean = false,
+    /** How many older backups in the folder anyone can read, once the last one is encrypted. */
+    val readable: Int = 0,
+    /** Those are being deleted. */
+    val deleting: Boolean = false,
+    /** What came of that. */
+    val deleted: AutoBackupStatus? = null,
 ) {
     /** The card's state line (#171); null when backups are off or the settings aren't read. */
     val status: AutoBackupStatus?
@@ -112,18 +123,75 @@ class AutoBackupViewModel(
     /** Bumped on resume: whether backups have stopped depends on the time, which passes without a settings change. */
     private val healthCheck = MutableStateFlow(0)
 
-    val state: StateFlow<AutoBackupUiState> = combine(stored, error, healthCheck) { stored, error, _ ->
+    /** The older, readable backups in [folder]: how many, and what came of deleting them. */
+    private data class Readable(
+        val folder: String? = null,
+        val count: Int = 0,
+        val deleting: Boolean = false,
+        val deleted: AutoBackupStatus? = null,
+    )
+
+    private val readable = MutableStateFlow(Readable())
+
+    val state: StateFlow<AutoBackupUiState> = combine(stored, error, readable, healthCheck) { stored, error, readable, _ ->
         if (stored == null) {
             AutoBackupUiState(error = error, loadError = true)
         } else {
+            // What was found in another folder says nothing about this one.
+            val here = readable.takeIf { it.folder == stored.folderUri }
             AutoBackupUiState(
                 stored.folderUri,
                 backupSummary(stored, clock.now(), clock.timeZone()),
                 error,
                 encrypted = stored.encrypted,
+                readable = here?.count ?: 0,
+                deleting = readable.deleting,
+                deleted = here?.deleted,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AutoBackupUiState())
+
+    init {
+        // Again after each backup, and each time the page comes back: files come and go in other apps too.
+        viewModelScope.launch { combine(stored, healthCheck) { stored, _ -> stored?.folderUri }.collectLatest(::countReadable) }
+    }
+
+    private suspend fun countReadable(folder: String?) {
+        readable.update { if (it.folder == folder) it else Readable(folder, deleting = it.deleting) }
+        val count = try {
+            folder?.let { settings.readableBackups(it) } ?: 0
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0 // the folder can't be read: the card's status says so
+        }
+        readable.update { if (it.folder == folder) it.copy(count = count) else it }
+    }
+
+    /** Deletes the older backups in [folder] that anyone can read; asked about first, naming that folder. */
+    fun deleteReadable(folder: String) {
+        if (readable.value.deleting) return
+        readable.update { it.copy(deleting = true, deleted = null) }
+        viewModelScope.launch {
+            val status = try {
+                val done = settings.deleteReadableBackups(folder)
+                if (done.left == 0) {
+                    AutoBackupStatus(StatusKind.Good, uiPlural(Res.plurals.data_readable_deleted, done.deleted, done.deleted))
+                } else {
+                    AutoBackupStatus(StatusKind.Problem, uiPlural(Res.plurals.data_readable_left, done.left, done.left))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AutoBackupStatus(
+                    StatusKind.Problem,
+                    uiText(Res.string.data_readable_failed, e.message?.let(UiText::Raw) ?: uiText(Res.string.data_unknown_error)),
+                )
+            }
+            if (readable.value.folder == folder) countReadable(folder)
+            readable.update { it.copy(deleting = false, deleted = if (it.folder == folder) status else it.deleted) }
+        }
+    }
 
     /** Works out again whether automatic backup has stopped, for the time now. */
     fun recheckHealth() {

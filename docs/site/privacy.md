@@ -6,7 +6,7 @@
 - **No account, no ads, no analytics, no crash reports.**
 - **Suggestions run on the phone.** They use Gemini Nano through an Android system service, and are off until you [turn them on](guide/suggestions.md).
 
-Your journal leaves the app only when you export it, choose a backup folder, or save files from a Daylio import. What happens to those files is up to you and the app that stores them.
+Your journal leaves the app only when you export it, share an encrypted backup, choose a backup folder, or save files from a Daylio import. What happens to those files is up to you and the app that stores them.
 
 ## How it's protected
 

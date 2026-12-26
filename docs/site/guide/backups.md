@@ -12,7 +12,7 @@ Everything here is in **Settings → Backup & restore**.
 1. Tap **Choose backup folder** and pick one.
 2. That's all. About once a day, Lattice saves `lattice-backup-<date>.zip` there (`lattice-backup-<date>-encrypted.zip` if you encrypt them) and keeps the newest seven. It never touches your other files.
 
-A folder on the phone doesn't help if the phone is lost, so copy the files somewhere else now and then.
+A folder on the phone doesn't help if the phone is lost, so copy the files somewhere else now and then. If you [encrypt your backups](#encrypt-your-backups), **Share a backup…** does that in two taps.
 
 The page shows when the last backup worked. If none has worked for three days, it says so there and in Settings.
 
@@ -24,7 +24,7 @@ An encrypted backup opens only with your password or your recovery code, so it's
 2. Save the **recovery code**. It opens your backups if you forget the password, and Lattice shows it only once.
 3. Type the code's last four characters to show you have it, then tap **Turn on encryption**.
 
-From then on the daily backup is encrypted and never asks for the password. An export asks each time whether to encrypt it. Backups you made before stay as they are: delete the ones you don't want anyone to read.
+From then on the daily backup is encrypted and never asks for the password. An export asks each time whether to encrypt it. Backups you made before stay as they are. Once an encrypted one is in your backup folder, the page offers to delete the older ones there: tap **Delete them…**. Copies you put somewhere else are yours to delete.
 
 !!! danger "Nobody can reset these for you"
     If you lose both the password and the recovery code, your encrypted backups can't be opened, not even by Lattice. Your journal on the phone isn't affected: turn encryption off and set it up again.
@@ -33,6 +33,7 @@ Later, on the same page:
 
 | To | Tap | What happens |
 |---|---|---|
+| Get a copy off the phone | **Share a backup…** | Lattice makes a new encrypted backup and asks which app to send it to: Google Drive, for example |
 | See that you still know it | **Check my password** | Nothing changes |
 | Change the password | **Change password** | New backups use the new one. Older files keep the password they were made with. Your recovery code stays the same |
 | Replace the recovery code | **⋮ → New recovery code** | New backups use the new code. Older files keep the old one |

@@ -43,6 +43,7 @@ import com.lattice.features.settings.resources.data_read_failed
 import com.lattice.features.settings.resources.data_read_failed_reason
 import com.lattice.features.settings.resources.data_refused
 import com.lattice.features.settings.resources.data_replace_question
+import com.lattice.features.settings.resources.data_share_failed
 import com.lattice.features.settings.resources.data_trackers_count
 import com.lattice.features.settings.resources.data_unknown_error
 import com.lattice.features.settings.resources.encryption_off_failed
@@ -323,17 +324,7 @@ class DataViewModel(
             val message = try {
                 var leftOut = 0
                 write { sink ->
-                    when (val result = transfer.export(export.form, sink)) {
-                        is DataResult.Success -> {
-                            // Turned on or off while the place was being picked: a file whose name is wrong is not kept.
-                            if (result.data.encrypted != export.encrypted) throw EncryptionChangedException()
-                            leftOut = result.data.photosLeftOut
-                        }
-
-                        is DataResult.Error -> throw result.throwable
-
-                        DataResult.Loading -> Unit
-                    }
+                    leftOut = write(export, sink)
                 }
                 if (leftOut > 0) {
                     exported(uiText(Res.string.data_export_saved_left_out, photosLeftOutText(leftOut)), StatusKind.Attention)
@@ -344,6 +335,43 @@ class DataViewModel(
                 throw e
             } catch (e: Exception) {
                 exported(uiText(Res.string.data_export_failed, e.reasonText(uiText(Res.string.data_unknown_error))), StatusKind.Problem)
+            }
+            _state.update { it.copy(working = null, message = message) }
+        }
+    }
+
+    /** Writes [export] and returns how many photos it left out. Throws if it is not what its name says. */
+    private suspend fun write(export: NewExport, sink: BackupSink): Int = when (val result = transfer.export(export.form, sink)) {
+        is DataResult.Success -> {
+            // Turned on or off while the place was being picked: a file whose name is wrong is not kept.
+            if (result.data.encrypted != export.encrypted) throw EncryptionChangedException()
+            result.data.photosLeftOut
+        }
+
+        is DataResult.Error -> throw result.throwable
+
+        DataResult.Loading -> error("An export never ends as Loading")
+    }
+
+    /** Makes an encrypted backup and hands it to [share]. Never a readable one: the file passes through other apps. */
+    fun shareBackup(share: ShareFile) {
+        val export = newExport(ExportForm.AS_SET)
+        if (_state.value.busy || !export.encrypted) return
+        _state.update { it.copy(working = DataCard.Encryption, message = null) }
+        viewModelScope.launch {
+            val message = try {
+                var leftOut = 0
+                share(export.fileName) { sink -> leftOut = write(export, sink) }
+                // Where it goes is up to the owner and the other app: only what is missing is said here.
+                if (leftOut > 0) DataMessage(photosLeftOutText(leftOut), DataCard.Encryption, StatusKind.Attention) else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DataMessage(
+                    uiText(Res.string.data_share_failed, e.reasonText(uiText(Res.string.data_unknown_error))),
+                    DataCard.Encryption,
+                    StatusKind.Problem,
+                )
             }
             _state.update { it.copy(working = null, message = message) }
         }
