@@ -27,8 +27,6 @@ import com.lattice.core.ui.components.MomentUi
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.journal.entry.DRAFT_TEXT_CAP
-import com.lattice.features.journal.entry.SETTLE_ERROR
-import com.lattice.features.journal.entry.SaveMarker
 import com.lattice.features.journal.moment.SaveMoments
 import com.lattice.features.journal.photos.PHOTO_ADD_ERROR
 import com.lattice.features.journal.photos.PHOTO_SAVING_ERROR
@@ -40,6 +38,9 @@ import com.lattice.features.journal.photos.toSaved
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.saving.SETTLE_ERROR
+import com.lattice.features.journal.saving.SaveSettler
+import com.lattice.features.journal.saving.Settling
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -139,7 +140,7 @@ private fun formTaps(uses: List<TrackerUse>, kinds: Map<Long, TrackerKind>): Map
 
 private const val RECENT_PEOPLE = 3
 
-/** The check-in's [SaveMarker], from a save's start until the form closes or the save fails. */
+/** The check-in's save marker (`saving/SaveMarker`), from a save's start until the form closes or the save fails. */
 private const val CHECKIN_SAVING_KEY = "checkin_saving"
 
 /**
@@ -219,16 +220,19 @@ class CheckInViewModel(
     /** The check-in this form edits (#162), from the route; null for a new check-in. */
     private val entryId: Long? = savedState.get<Any?>(CHECKIN_ENTRY_ARG) as? Long
 
+    /** A new check-in restored in the middle of a save closes as saved if that save landed; the form is locked while this is checked. */
+    private val settler = SaveSettler(journal, savedState, clock, CHECKIN_SAVING_KEY, EntryKind.CHECKIN, viewModelScope, ::onSettling)
+
     init {
         // A form kept from before a background kill comes back first, then is mirrored on every change.
         val kept = readSavedForm(savedState[CHECKIN_DRAFT_KEY])
         if (kept != null) form.value = kept
         if (entryId == null) {
             savedState.get<Long>(CHECKIN_SEEDED_WITH_KEY)?.takeIf { it != SEED_NOT_APPLIED }?.let { seeded -> form.update { it.copy(seededWith = seeded) } }
-            settleInterruptedSave()
+            settler.restore()
         } else {
             // Repeating an update writes the same values: a restored edit needs no lookup and just unlocks.
-            savedState.remove<String>(CHECKIN_SAVING_KEY)
+            settler.forget()
         }
         viewModelScope.launch {
             // Only the saved fields: photo, error and saving flags don't re-encode the draft. An edit keeps
@@ -332,9 +336,6 @@ class CheckInViewModel(
 
     /** Bumped when the screen resumes, so the day is read again (and the midnight wait restarts). */
     private val dayCheck = MutableStateFlow(0)
-
-    /** A restored marker whose lookup failed: Save looks again instead of saving. */
-    private var unsettled: SaveMarker? = null
 
     /**
      * Today's date: read again on resume ([refreshDay]) and, while the state is collected (the
@@ -441,35 +442,12 @@ class CheckInViewModel(
     /** The display-only time shown in the check-in header, in the app's current time zone. */
     fun localNow(): LocalDateTime = clock.now().toLocalDateTime(clock.timeZone())
 
-    /**
-     * A check-in restored with a save marker was saved, or was being saved, when Android kept the
-     * state: if that check-in is in the database, the save went through and the form is done (a
-     * second save would add a duplicate). The form is locked while this is checked; a failed
-     * check keeps it locked and Save checks again.
-     */
-    private fun settleInterruptedSave() {
-        // The marker alone identifies the save: the form may be gone (cleared by the save) or older.
-        val marker = SaveMarker.decode(savedState[CHECKIN_SAVING_KEY])
-        if (marker == null) {
-            savedState.remove<String>(CHECKIN_SAVING_KEY)
-            return
-        }
-        lookUpSave(marker)
-    }
-
-    private fun lookUpSave(marker: SaveMarker) {
-        unsettled = null
-        form.update { it.copy(saving = true, settling = true, error = null) }
-        viewModelScope.launch {
-            val found = journal.findSaved(marker.since, EntryKind.CHECKIN, marker.textHash, marker.valence, marker.occurredAt)
-            if (found !is DataResult.Success) {
-                unsettled = marker
-                form.update { it.copy(saving = false, error = SETTLE_ERROR) }
-                return@launch
-            }
-            // Found: the marker stays until the screen closes. Not found: the save never landed.
-            if (found.data == null) savedState.remove<String>(CHECKIN_SAVING_KEY)
-            form.update { it.copy(saving = false, settling = false, saved = found.data != null) }
+    private fun onSettling(step: Settling) = form.update {
+        when (step) {
+            Settling.Checking -> it.copy(saving = true, settling = true, error = null)
+            Settling.Failed -> it.copy(saving = false, error = SETTLE_ERROR)
+            Settling.NotSaved -> it.copy(saving = false, settling = false)
+            is Settling.Saved -> it.copy(saving = false, settling = false, saved = true)
         }
     }
 
@@ -603,7 +581,7 @@ class CheckInViewModel(
         val f = form.value
         if (!f.canSave) return
         if (f.settling) {
-            unsettled?.let(::lookUpSave)
+            settler.checkAgain()
             return
         }
         val face = f.face ?: return
@@ -615,11 +593,10 @@ class CheckInViewModel(
         form.update { it.copy(saving = true, error = null) }
         val note = f.note.trim()
         // Kept until the form closes: if Android keeps the saved state meanwhile and the process
-        // dies, the restored form can find what this save wrote (see settleInterruptedSave). Its time
+        // dies, the restored form can find what this save wrote. Its time
         // is null while the chips follow the clock: the check-in is then saved at save time.
         val startedAt = clock.now()
-        savedState[CHECKIN_SAVING_KEY] =
-            SaveMarker(startedAt.toEpochMilliseconds(), note.hashCode(), face.valence, f.occurredAt?.toEpochMilliseconds()).encode()
+        settler.started(note, face.valence, f.occurredAt)
         viewModelScope.launch {
             // Someone deleted or archived since they were marked (People opens above the check-in) has no
             // chip left to unmark: they're left out, or the contact row would break its foreign key. The
@@ -634,7 +611,7 @@ class CheckInViewModel(
                 occurredAt = f.occurredAt,
             )
             val result = journal.saveCheckIn(draft)
-            if (result !is DataResult.Success) savedState.remove<String>(CHECKIN_SAVING_KEY)
+            if (result !is DataResult.Success) settler.failed()
             // The moment is read after the save is confirmed; its read never blocks the close.
             val moment = (result as? DataResult.Success)?.let { moments.build(it.data, face, f.photos.firstOrNull(), f.occurredAt ?: startedAt) }
             form.update {

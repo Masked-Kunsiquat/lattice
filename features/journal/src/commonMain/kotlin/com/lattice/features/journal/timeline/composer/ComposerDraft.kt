@@ -7,7 +7,7 @@ import kotlinx.serialization.json.Json
 /** The `SavedStateHandle` key of the composer's unsent text and face. */
 const val COMPOSER_DRAFT_KEY = "composer_draft"
 
-/** The composer's save marker (an `entry/SaveMarker`), from a send's start until the box clears or the save fails. */
+/** The composer's save marker (a `saving/SaveMarker`), from a send's start until the box clears or the save fails. */
 const val COMPOSER_SAVING_KEY = "composer_saving"
 
 /** The composer's box as kept in the saved state across a background kill. The face is its enum name. */
