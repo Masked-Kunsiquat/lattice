@@ -55,6 +55,9 @@ data class EntryFormDestination(
     /** A new entry begun from a face, the shortcut or a person: everything shows. */
     val isCheckIn: Boolean get() = id == null && !writing
 
+    /** This way in as it ended up: "Write instead" turns a check-in into writing. An edit stays one. */
+    fun savedAs(writing: Boolean): EntryFormDestination = if (id == null) copy(writing = writing) else this
+
     companion object {
         /** With no [face], the form asks for one first; [withPerson] opens it with that person marked "with" (from Today). */
         fun checkIn(face: Face? = null, withPerson: Long? = null) = EntryFormDestination(faceName = face?.name, withPerson = withPerson)
@@ -230,7 +233,7 @@ fun NavGraphBuilder.entryFormScreen(
         val picked by entry.savedStateHandle.getStateFlow<LongArray?>(PICKED_PEOPLE, null).collectAsStateWithLifecycle()
         EntryFormScreen(
             start = route.start,
-            onSaved = { id -> onSaved(route, id) },
+            onSaved = { id, writing -> onSaved(route.savedAs(writing), id) },
             onDone = onDone,
             onDeleted = onDeleted,
             onPickPeople = onPickPeople,

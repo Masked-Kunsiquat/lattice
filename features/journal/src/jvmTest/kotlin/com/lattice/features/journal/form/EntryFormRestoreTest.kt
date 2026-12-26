@@ -90,6 +90,23 @@ class EntryFormRestoreTest : EntryFormTest() {
         }
     }
 
+    /** The longest text the field takes, then everything else on top: the draft still fits (CodeRabbit on #225). */
+    @Test fun whatIsAddedToALongTextIsKeptToo() {
+        val handle = SavedStateHandle()
+        val sam = person("Sam")
+        val first = writing(handle)
+        first.setText("a".repeat(first.ready().textBudget))
+        first.selectFace(Face.AWFUL)
+        first.selectEnergy(EnergyStep.HIGH)
+        first.state.value.board.forEach { first.setTrackerValue(it.id, 1234.5) }
+        first.toggleWith(sam)
+        first.setMode(sam, ContactMode.IN_PERSON)
+        first.setOccurredAt(clock.now())
+        handle.awaitDraft { it?.contains("occurredAtMs") == true }
+        val s = writing(handle).until { it.people.isNotEmpty() && it.board.isNotEmpty() }
+        assertTrue(s.people.single().selected && s.board.all { it.tapped })
+    }
+
     // --- What the form was opened with is taken once ---
 
     /** The longest text the composer keeps, handed over: its draft is kept, so a kill in the form loses nothing. */

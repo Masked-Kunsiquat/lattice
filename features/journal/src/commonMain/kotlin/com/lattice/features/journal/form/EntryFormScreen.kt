@@ -80,15 +80,15 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * The form for an entry, new or saved before, opened as [start] says. [onSaved] runs after a save with the
- * entry's id (a new one after its save moment, #125, whose reminder offer asks for
- * [notifications] access); [onDeleted] after a delete; [onDone] when the form closes without either, or the
+ * entry's id and whether its text came first (a new one after its save moment, #125, whose reminder offer asks
+ * for [notifications] access); [onDeleted] after a delete; [onDone] when the form closes without either, or the
  * edited entry is gone. [onPickPeople] opens the people picker with those marked so far; its choice comes
  * back as [picked], taken once ([onPickedHandled]).
  */
 @Composable
 fun EntryFormScreen(
     start: FormStart,
-    onSaved: (id: Long) -> Unit,
+    onSaved: (id: Long, writing: Boolean) -> Unit,
     onDone: () -> Unit,
     onDeleted: (id: Long) -> Unit,
     onPickPeople: (marked: List<Long>) -> Unit,
@@ -119,7 +119,7 @@ fun EntryFormScreen(
             state.notFound -> onDone()
 
             // A new entry plays its save moment first, which then closes the form.
-            state.saved && savedId != null && state.moment == null -> onSaved(savedId)
+            state.saved && savedId != null && state.moment == null -> onSaved(savedId, state.writing)
         }
     }
 
@@ -141,7 +141,7 @@ fun EntryFormScreen(
             moment,
             viewModel.today(),
             notifications,
-            onClose = { onSaved(savedId) },
+            onClose = { onSaved(savedId, state.writing) },
             onRemindMe = viewModel::remindMe,
             onNotNow = viewModel::notNow,
         )

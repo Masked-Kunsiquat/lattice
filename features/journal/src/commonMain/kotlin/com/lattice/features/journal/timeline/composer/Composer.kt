@@ -33,12 +33,13 @@ import com.lattice.core.ui.components.peopleMatching
 import com.lattice.core.ui.icons.LatticeIcons
 import com.lattice.core.ui.text.text
 import com.lattice.core.ui.theme.Spacing
-import com.lattice.features.journal.form.FormDraft
+import com.lattice.features.journal.form.DRAFT_RESERVE
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.composer_open
 import com.lattice.features.journal.resources.composer_placeholder
 import com.lattice.features.journal.resources.composer_send
 import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
+import com.lattice.features.journal.saving.escapedLength
 import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 
@@ -131,15 +132,10 @@ private const val MAX_SUGGESTIONS = 3
 private val LONGEST_FACE: Face = Face.entries.maxBy { ComposerDraft.of("", it).encode().length }
 
 /**
- * How much longer the form's saved draft is than the composer's for the same text (escaped the same in both).
- * ↗ hands the text to the form, which keeps its draft the same way, so what the composer keeps must fit there
- * too, or a kill in the form loses it.
+ * What [text] takes of the budget: with it, the composer's own saved draft fits, and so does the form's after
+ * ↗ hands it over (which keeps [DRAFT_RESERVE] free), or a kill in the form would lose it.
  */
-private val HANDOFF_EXTRA: Int =
-    maxOf(0, Face.entries.maxOf { FormDraft(face = it.name).overhead } - ComposerDraft.of("", LONGEST_FACE).encode().length)
-
-/** The longer of the composer's saved draft and the form's after a hand-off, for [text]. */
-private fun encodedLength(text: CharSequence): Int = ComposerDraft.of(text.toString(), LONGEST_FACE).encode().length + HANDOFF_EXTRA
+private fun encodedLength(text: CharSequence): Int = escapedLength(text) + maxOf(DRAFT_RESERVE, ComposerDraft.of("", LONGEST_FACE).encode().length)
 
 /** The worst JSON escape for one character (`\uXXXX`). */
 private const val WORST_ESCAPE = 6

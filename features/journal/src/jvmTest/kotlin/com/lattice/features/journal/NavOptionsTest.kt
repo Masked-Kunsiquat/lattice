@@ -234,6 +234,14 @@ class NavOptionsTest {
         assertEquals(FormStart(entryId = 5), nav.currentBackStackEntry!!.toRoute<EntryFormDestination>().start)
     }
 
+    /** "Write instead" leads to the read view and its suggestions, like any other writing (CodeRabbit on #225). */
+    @Test fun aCheckInTurnedIntoWritingOpensItsReadView() = withNav { nav ->
+        nav.navigateToCheckIn()
+        nav.onFormSaved(EntryFormDestination.checkIn().savedAs(writing = true), id = 5)
+        assertEquals(EntryDestination(5, suggest = true), nav.currentBackStackEntry!!.toRoute<EntryDestination>())
+        assertEquals(EntryFormDestination.edit(5), EntryFormDestination.edit(5).savedAs(writing = true))
+    }
+
     @Test fun aSavedCheckInJustCloses() = withNav { nav ->
         nav.navigateToCheckIn()
         nav.onFormSaved(EntryFormDestination.checkIn(), id = 5)

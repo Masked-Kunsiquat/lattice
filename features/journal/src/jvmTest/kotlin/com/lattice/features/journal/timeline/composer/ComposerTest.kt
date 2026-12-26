@@ -25,8 +25,11 @@ import androidx.compose.ui.text.TextRange
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.mood.Face
 import com.lattice.core.ui.theme.LatticeTheme
+import com.lattice.features.journal.form.DRAFT_RESERVE
 import com.lattice.features.journal.form.FormDraft
+import com.lattice.features.journal.form.textBudget
 import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
+import com.lattice.features.journal.saving.escapedLength
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -149,11 +152,8 @@ class ComposerTest {
         onNode(field).assertIsFocused()
     }
 
-    /** What the composer measures: its own draft or the form's after a hand-off, whichever is longer. */
-    private fun encodedLength(text: String) = maxOf(
-        Face.entries.maxOf { ComposerDraft.of(text, it).encode().length },
-        Face.entries.maxOf { FormDraft(face = it.name, text = text).encode().length },
-    )
+    /** What the composer measures: the text beside the room the form keeps for everything else. */
+    private fun encodedLength(text: String) = escapedLength(text) + DRAFT_RESERVE
 
     /** A huge paste is cut so the ENCODED draft still fits the cap (the view model stops saving past it). */
     @Test fun aPasteIsCutSoTheEncodedDraftFits() = runComposeUiTest {
@@ -186,8 +186,9 @@ class ComposerTest {
         for (face in Face.entries) {
             for (text in listOf("a".repeat(DRAFT_TEXT_CAP), "a\n\"".repeat(DRAFT_TEXT_CAP / 2))) {
                 val kept = text.take(composerTextCut(text))
-                val form = FormDraft(face = face.name, text = kept).encode().length
-                assertTrue(form <= DRAFT_TEXT_CAP, "$face: the form's draft is $form")
+                val budget = FormDraft(face = face.name).textBudget(DRAFT_TEXT_CAP)
+                assertTrue(escapedLength(kept) <= budget, "$face: the form has room for $budget")
+                assertTrue(ComposerDraft.of(kept, face).encode().length <= DRAFT_TEXT_CAP)
             }
         }
     }

@@ -37,6 +37,7 @@ import com.lattice.features.journal.photos.PhotoStaging
 import com.lattice.features.journal.resources.Res
 import com.lattice.features.journal.resources.message_could_not_delete
 import com.lattice.features.journal.resources.message_could_not_save
+import com.lattice.features.journal.resources.message_nothing_left
 import com.lattice.features.journal.saving.DRAFT_TEXT_CAP
 import com.lattice.features.journal.saving.SETTLE_ERROR
 import com.lattice.features.journal.saving.SaveSettler
@@ -171,6 +172,9 @@ private fun formTaps(uses: List<TrackerUse>, kinds: Map<Long, TrackerKind>): Map
             TrackerKind.VALUE, null -> events.lastOrNull { it.value != null }?.value
         }
     }
+
+private fun EntryDraft.isEmpty(): Boolean =
+    mood == null && text.isEmpty() && photos.isNullOrEmpty() && taps.isNullOrEmpty() && with.isNullOrEmpty()
 
 /** What the screen joins the form with. */
 private class Around(
@@ -542,9 +546,6 @@ class EntryFormViewModel(
         // Null while a new entry follows the clock: it is then saved at save time.
         val at = f.occurredAt ?: openedAt
         val startedAt = clock.now()
-        // Kept until the form closes, through the new-people prompt: if Android keeps the saved state meanwhile and
-        // the process dies, the restored form can find what this save wrote. An edit needs none.
-        if (entryId == null) settler.started(text, mood?.valence, at)
         viewModelScope.launch {
             val live = livePeopleIds(keepArchived = f.loaded?.with?.keys.orEmpty())
             val draft = EntryDraft(
@@ -555,6 +556,14 @@ class EntryFormViewModel(
                 taps = f.taps.map { (id, v) -> TrackerTap(id, v) },
                 with = f.with.filterKeys { live?.contains(it) ?: true }.map { (id, mode) -> WithPerson(id, mode) },
             )
+            if (draft.isEmpty()) {
+                // Its only content was someone deleted or archived since: they have no chip to show it any more.
+                form.update { it.copy(saving = false, with = emptyMap(), error = uiText(Res.string.message_nothing_left)) }
+                return@launch
+            }
+            // Kept until the form closes, through the new-people prompt: if Android keeps the saved state meanwhile and
+            // the process dies, the restored form can find what this save wrote. An edit needs none.
+            if (entryId == null) settler.started(text, mood?.valence, at)
             val result = journal.saveEntry(entryId, draft)
             if (result !is DataResult.Success) {
                 if (entryId == null) settler.failed()

@@ -1,6 +1,6 @@
 # Writing and checking in
 
-Everything in your timeline is an **entry**. It can hold a mood, your energy, trackers, who you were with, text and photos. All of it is optional, and any one of them is enough to save.
+Everything in your timeline is an **entry**. It can hold a mood, your energy, trackers, who you were with, text and photos. All of it is optional, and any one of them is enough to save. (Energy goes with a mood.)
 
 There are two ways to start one, and both lead to the same page.
 

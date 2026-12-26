@@ -45,5 +45,12 @@ internal data class FormDraft(
 
 @Serializable internal data class DraftPerson(val personId: Long, val mode: String?)
 
-/** What this text may take, escaped, for the draft around it to fit in [cap]. */
-internal fun FormDraft.textBudget(cap: Int): Int = cap - overhead
+/**
+ * What a draft keeps free for everything but its text. The text is capped while it is typed, and trackers,
+ * people or a time may be added after: without this, they would push a long text's draft over the cap, and
+ * it would no longer be kept. Room for well over a hundred of them.
+ */
+internal const val DRAFT_RESERVE = 5_000
+
+/** What the text may take, escaped, for the draft to fit in [cap] whatever is added to it. */
+internal fun FormDraft.textBudget(cap: Int): Int = cap - maxOf(overhead, DRAFT_RESERVE)

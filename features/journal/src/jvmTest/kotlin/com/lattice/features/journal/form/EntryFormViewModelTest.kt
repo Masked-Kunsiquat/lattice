@@ -11,6 +11,7 @@ import com.lattice.core.data.mood.Face
 import com.lattice.core.data.mood.Mood
 import com.lattice.core.data.repository.MomentLine
 import com.lattice.core.data.time.AppClock
+import com.lattice.features.journal.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -249,6 +250,22 @@ class EntryFormViewModelTest : EntryFormTest() {
         vm.until { it.people.size == 1 }
         assertTrue(vm.saveAndWait().saved)
         assertEquals(listOf(ada), entries().single().withPeople.map { it.id })
+    }
+
+    /** Someone was the whole entry, and is deleted before the save: nothing empty is written (CodeRabbit on #225). */
+    @Test fun anEntryWhoseOnlyPersonIsGoneIsNotSaved() {
+        val sam = person("Sam")
+        val handle = SavedStateHandle()
+        val vm = form(handle = handle)
+        vm.toggleWith(sam)
+        vm.until { it.canSave && it.people.size == 1 }
+        await { ok(people.delete(sam)) }
+        val s = vm.saveAndWait()
+        assertEquals("That person isn't in your people any more, so there's nothing to save.", s.error.english())
+        assertFalse(s.saved || s.canSave)
+        assertTrue(s.editable)
+        assertTrue(entries().isEmpty())
+        assertNull(handle.get<String>(FORM_SAVING_KEY))
     }
 
     /** The picker hands back everyone ticked (#199): the rest are unmarked, and those kept keep their mode. */
