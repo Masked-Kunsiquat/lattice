@@ -94,13 +94,13 @@ class ZipBackupTransfer(
     /** One commit at a time: each moves `photos/`. */
     private val commitLock = Mutex()
 
-    override suspend fun export(form: ExportForm, sink: BackupSink): DataResult<ExportReport> = withContext(Dispatchers.IO) {
+    override suspend fun export(form: ExportForm, photos: Boolean, sink: BackupSink): DataResult<ExportReport> = withContext(Dispatchers.IO) {
         awaitReady()
         // Under the commit lock: a commit must not swap photos/ between the snapshot and the reads.
-        commitLock.withLock { exportLocked(sink, form) }
+        commitLock.withLock { exportLocked(sink, form, photos) }
     }
 
-    private suspend fun exportLocked(sink: BackupSink, form: ExportForm): DataResult<ExportReport> {
+    private suspend fun exportLocked(sink: BackupSink, form: ExportForm, photos: Boolean): DataResult<ExportReport> {
         // A committed import whose swap is still pending has rows naming photos not yet in
         // photos/: finish it first, or the backup would leave those photos out.
         if (swap.hasMarker()) {
@@ -130,7 +130,7 @@ class ZipBackupTransfer(
         return try {
             // The cap is on the ordinary backup, encrypted or not: that is what an import holds to it.
             val capped = CappedOutputStream(if (encryptWith == null) file else LockedBackup.write(file, encryptWith), zipCap).also { out = it }
-            val doc = rows.snapshot()
+            val doc = rows.snapshot().let { if (photos) it else it.copy(photos = emptyList(), personPhotos = emptyList()) }
             var leftOut = 0
             val kept = HashSet<String>()
             ZipOutputStream(BufferedOutputStream(capped, BUFFER_SIZE)).use { zip ->

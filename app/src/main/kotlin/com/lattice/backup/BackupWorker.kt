@@ -79,7 +79,9 @@ class BackupWorker(
             val encrypted = encryption.state.first().encrypts()
             val leftOut = withContext(Dispatchers.IO) {
                 SafFolder(applicationContext.contentResolver, folder)
-                    .writeBackup(backupFileName(clock.today(), encrypted), store.finishedTmp(), store::recordFinishedTmp) { transfer.exportAs(encrypted, it) }
+                    .writeBackup(backupFileName(clock.today(), encrypted), store.finishedTmp(), store::recordFinishedTmp) {
+                        transfer.exportAs(encrypted, sink = it)
+                    }
             }
             store.recordSuccess(folder.toString(), clock.now(), leftOut, encrypted)
             Result.success()
@@ -209,13 +211,14 @@ internal fun EncryptionState.encrypts(): Boolean = when (this) {
  * Streams the export into [sink] and returns how many photos it left out. Throws if it did not come
  * out as the file's name says ([encrypted]): the setting changed meanwhile, and the next try sees it.
  */
-internal suspend fun BackupTransfer.exportAs(encrypted: Boolean, sink: BackupSink): Int = when (val result = export(sink = sink)) {
-    is DataResult.Success -> {
-        check(result.data.encrypted == encrypted) { "The encryption setting changed during the backup" }
-        result.data.photosLeftOut
+internal suspend fun BackupTransfer.exportAs(encrypted: Boolean, photos: Boolean = true, sink: BackupSink): Int =
+    when (val result = export(photos = photos, sink = sink)) {
+        is DataResult.Success -> {
+            check(result.data.encrypted == encrypted) { "The encryption setting changed during the backup" }
+            result.data.photosLeftOut
+        }
+
+        is DataResult.Error -> throw result.throwable
+
+        DataResult.Loading -> error("An export never ends as Loading")
     }
-
-    is DataResult.Error -> throw result.throwable
-
-    DataResult.Loading -> error("An export never ends as Loading")
-}

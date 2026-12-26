@@ -20,10 +20,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 
 class StoredBackupEncryptionTest {
     private val folder = Files.createTempDirectory("encryption-test").toFile()
@@ -209,14 +210,16 @@ class StoredBackupEncryptionTest {
     @Test fun aBreakFoundByAnExportShowsOnThePage() = runBlocking<Unit> {
         setUp()
         val encryption = stored()
-        val seen = mutableListOf<EncryptionState>()
-        val watching = launch(Dispatchers.Unconfined) { encryption.state.collect { seen += it } }
-        assertNotNull(encryption.current())
-        file.writeText("hello")
-        assertFailsWith<EncryptionUnreadableException> { encryption.current() }
-        yield()
+        val seen = Channel<EncryptionState>(Channel.UNLIMITED)
+        val watching = launch(Dispatchers.IO) { encryption.state.collect { seen.send(it) } }
+        withTimeout(10_000) {
+            // The page is up before anything breaks: it must be told, not find out by asking again.
+            assertIs<EncryptionState.On>(seen.receive())
+            file.writeText("hello")
+            assertFailsWith<EncryptionUnreadableException> { encryption.current() }
+            assertEquals(EncryptionState.Unreadable, seen.receive())
+        }
         watching.cancel()
-        assertEquals(EncryptionState.Unreadable, seen.last())
     }
 
     @Test fun aCodeChosenAsThePasswordIsAPassword() = runBlocking<Unit> {

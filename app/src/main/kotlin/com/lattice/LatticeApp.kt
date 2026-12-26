@@ -3,6 +3,7 @@ package com.lattice
 import android.app.Application
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
+import com.lattice.backup.AndroidPhoneBackup
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupSharing
@@ -60,6 +61,16 @@ class LatticeApp : Application() {
                 throw e
             } catch (e: Exception) {
                 Log.w("LatticeApp", "shared backup sweep failed: ${e::class.java.simpleName}")
+            }
+        }
+        // What Android carries to a new phone or the cloud: made daily, and only while backups are encrypted.
+        scope.launch {
+            try {
+                get<AndroidPhoneBackup>().follow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("LatticeApp", "phone backup schedule failed", e)
             }
         }
         // Finish or undo an interrupted import, then sweep photo files no row names. Imports wait

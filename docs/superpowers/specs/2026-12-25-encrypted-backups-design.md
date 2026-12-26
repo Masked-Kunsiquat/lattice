@@ -181,3 +181,10 @@ The owner would keep backups in Google Drive, and wants Android's own backup and
 **Google Drive.** The share sheet and the save dialog already reach it. To find out: whether Drive lets an app keep updating one file it was given, which would make a daily copy there possible. A folder in Drive can't be chosen, as far as we know.
 
 **To check before promising anything:** the real cloud limit; that Samsung's Smart Switch carries the folder; a transfer with Android's test commands on the S10; and the whole move with an invented journal.
+
+**Checked on the S10, 2026-12-25,** with invented data:
+
+- The rules hold: a transfer took only the whole backup, the cloud test only the one made for the cloud.
+- The whole move works with Android's offline test transport: back up, uninstall, install, and Lattice opens with the page above and restores everything, encryption included.
+- A file over the limit is refused, **and the earlier good copy no longer restores** (test transport). So Lattice holds itself to 24 MB, or less if Android reports a lower limit, and never offers more.
+- **Still open:** Google's real limit (the S10 has no Google account), a transfer between two real phones (Google's test mode only does the sending half), and Smart Switch.

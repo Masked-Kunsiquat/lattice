@@ -102,6 +102,26 @@ class BackupFolderStoreTest {
         assertEquals(0, store.readableBackups("a"))
     }
 
+    /** The older ones may be the only ones that have those photos. */
+    @Test fun nothingIsOfferedForDeletionWhileThePhotosAreNotAllThere() = runBlocking {
+        store.setFolder("a")
+        store.recordSuccess("a", now, photosLeftOut = 2, encrypted = true)
+        assertEquals(0, store.readableBackups("a"))
+        assertEquals(ReadableDeleted(0, 0), store.deleteReadableBackups("a"))
+        assertEquals(emptyList<String>(), system.opened)
+    }
+
+    /** An empty journal's daily backups would push the lost one's out of the folder. */
+    @Test fun afterTheJournalIsLostTheFolderIsLeftAlone() = runBlocking {
+        store.stopAfterJournalLost()
+        assertFalse(store.folderLost.first())
+        store.setFolder("a")
+        store.stopAfterJournalLost()
+        assertNull(store.folderUri.first())
+        assertTrue(store.folderLost.first())
+        assertFalse(system.jobQueued)
+    }
+
     /** CodeRabbit on #219: the deletion waits for a backup, and another folder is chosen meanwhile. */
     @Test fun aDeletionNeverReachesAnotherFolder() = runBlocking {
         store.setFolder("a")

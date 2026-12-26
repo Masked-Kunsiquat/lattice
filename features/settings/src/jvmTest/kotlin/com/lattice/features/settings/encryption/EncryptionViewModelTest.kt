@@ -4,6 +4,7 @@ import com.lattice.core.data.backup.BackupFormatException
 import com.lattice.core.data.backup.BackupProblem
 import com.lattice.core.data.backup.EncryptionState
 import com.lattice.features.settings.FakeAutoBackupSettings
+import com.lattice.features.settings.FakePhoneBackup
 import com.lattice.features.settings.english
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -22,13 +23,14 @@ import kotlinx.coroutines.test.setMain
 class EncryptionViewModelTest {
     private val password = "correct horse battery"
     private val backups = FakeAutoBackupSettings()
+    private val phone = FakePhoneBackup()
     private var photosFreed = 0
 
     @BeforeTest fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
 
     @AfterTest fun tearDown() = Dispatchers.resetMain()
 
-    private fun page(purpose: EncryptionPurpose, encryption: FakeBackupEncryption) = EncryptionViewModel(purpose, encryption, backups) { photosFreed++ }
+    private fun page(purpose: EncryptionPurpose, encryption: FakeBackupEncryption) = EncryptionViewModel(purpose, encryption, backups, phone) { photosFreed++ }
 
     private fun folder() = runBlocking { backups.setFolder("content://tree/backups") }
 
@@ -54,6 +56,7 @@ class EncryptionViewModelTest {
         assertEquals(password to shown, encryption.password to encryption.code)
         assertEquals(EncryptionResult.TURNED_ON, vm.state.value.result)
         assertEquals(1, backups.backUpNowCalls)
+        assertEquals(listOf("make"), phone.calls) // what Android carries must open with these too
         assertEquals(1, photosFreed)
     }
 

@@ -35,7 +35,7 @@ class FakeBackupTransfer : BackupTransfer {
     val committed = mutableListOf<PreparedImport>()
     val discarded = mutableListOf<PreparedImport>()
 
-    override suspend fun export(form: ExportForm, sink: BackupSink): DataResult<ExportReport> {
+    override suspend fun export(form: ExportForm, photos: Boolean, sink: BackupSink): DataResult<ExportReport> {
         exports++
         exportedForms += form
         if (exportResult is DataResult.Success) sink.write(exportBytes, 0, exportBytes.size)

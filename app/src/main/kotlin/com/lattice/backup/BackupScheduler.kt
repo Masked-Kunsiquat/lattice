@@ -27,6 +27,27 @@ class BackupScheduler(context: Context) {
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<BackupWorker>().build())
     }
 
+    /** The same for the files Android carries ([PhoneBackupWorker]): they take as much room as the journal. */
+    fun schedulePhoneBackup() {
+        val request = PeriodicWorkRequestBuilder<PhoneBackupWorker>(24, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
+            // Setting up encryption asks for the first ones itself ([runPhoneBackupNow]).
+            .setInitialDelay(1, TimeUnit.HOURS)
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniquePeriodicWork(PHONE_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    fun runPhoneBackupNow() {
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(PHONE_NOW, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<PhoneBackupWorker>().build())
+    }
+
+    fun cancelPhoneBackup() {
+        WorkManager.getInstance(context).cancelUniqueWork(PHONE_WORK)
+        WorkManager.getInstance(context).cancelUniqueWork(PHONE_NOW)
+    }
+
     fun cancel() {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
     }
@@ -34,5 +55,7 @@ class BackupScheduler(context: Context) {
     companion object {
         const val WORK_NAME = "lattice-auto-backup"
         private const val NOW = "lattice-backup-now"
+        private const val PHONE_WORK = "lattice-phone-backup"
+        private const val PHONE_NOW = "lattice-phone-backup-now"
     }
 }

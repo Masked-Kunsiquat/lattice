@@ -12,6 +12,7 @@ import com.lattice.core.ui.photos.PhotoMemory
 import com.lattice.core.ui.text.UiText
 import com.lattice.core.ui.text.uiText
 import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.resources.Res
 import com.lattice.features.settings.resources.backup_not_enough_memory
 import com.lattice.features.settings.resources.data_unknown_error
@@ -105,6 +106,7 @@ class EncryptionViewModel(
     private val purpose: EncryptionPurpose,
     private val encryption: BackupEncryption,
     private val backups: AutoBackupSettings,
+    private val phoneBackup: PhoneBackup? = null,
     private val photos: PhotoMemory,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
@@ -206,6 +208,7 @@ class EncryptionViewModel(
 
     /** Has a backup made with what was just set, and says what became of that. */
     private suspend fun backUpNow(): EncryptionResult = try {
+        phoneBackup?.makeNow()
         if (backups.folderUri.first() == null) {
             EncryptionResult.TURNED_ON_NO_FOLDER
         } else {

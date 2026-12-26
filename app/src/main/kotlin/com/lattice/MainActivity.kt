@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
+import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
+import com.lattice.backup.phoneBackupNote
 import com.lattice.core.data.db.DatabaseKeyStore
 import com.lattice.core.data.db.LATTICE_DATABASE_NAME
 import com.lattice.core.data.db.LatticeDatabase
@@ -24,6 +26,7 @@ import com.lattice.core.ui.theme.LatticeTheme
 import com.lattice.data.DocumentIo
 import com.lattice.data.PhotoPickerIo
 import com.lattice.debug.SampleDataHook
+import com.lattice.features.settings.PhoneBackup
 import com.lattice.recovery.KeyLostScreen
 import com.lattice.recovery.LostDatabaseRecovery
 import com.lattice.recovery.isUnopenableDatabase
@@ -34,12 +37,14 @@ import com.lattice.shared.App
 import com.lattice.shared.AppShortcut
 import com.lattice.shared.ShortcutRequest
 import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.getKoin
@@ -94,6 +99,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             // The mood face style is read in the same wait, so the first draw already has it.
             val (unopenable, moodFaces) = withContext(Dispatchers.IO) { databaseUnopenable() to storedMoodFaces() }
+            // And whether a backup came along from another phone: it is the first thing to ask about. App
+            // remembers that it asked, so an activity recreated during this wait still does.
+            val backupArrived = !unopenable && backupArrived()
             if (unopenable) {
                 keyLost = true
                 setContent { KeyLostScreen(onTryAgain = ::restartProcess, onStartFresh = ::startFresh) }
@@ -111,6 +119,7 @@ class MainActivity : ComponentActivity() {
                     onImportCompleted = ::restartAfterImport,
                     notifications = notificationAccess,
                     initialMoodFaces = moodFaces,
+                    backupArrived = backupArrived,
                 )
             }
             ready = true
@@ -143,6 +152,20 @@ class MainActivity : ComponentActivity() {
             MoodFaceStyle.DEFAULT
         }
 
+    /** Whether a backup Android brought along still waits for an answer; no if that can't be read. */
+    private suspend fun backupArrived(): Boolean =
+        try {
+            get<PhoneBackup>().run {
+                refresh()
+                state.value?.asks == true
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "could not look for a backup from another phone", e)
+            false
+        }
+
     private var keyLost = false
 
     /** True once the database is open and [App] is shown. */
@@ -170,6 +193,11 @@ class MainActivity : ComponentActivity() {
     /** "Start fresh": moves the old database and key files aside (never deletes them), restarts. */
     private fun startFresh(): Boolean {
         return try {
+            // The encrypted backup kept for Android may be the way back: ask about it, and keep it until then.
+            // First, and only on if it worked: the journal that comes next is empty, and would take its place.
+            Files.deleteIfExists(phoneBackupNote(noBackupFilesDir).toPath())
+            // The same for the backups in the folder: the daily one keeps only seven.
+            runBlocking { get<BackupFolderStore>().stopAfterJournalLost() }
             LatticeDatabase.closeAndReset()
             LostDatabaseRecovery(
                 dropUnusableWrappingKey = {
@@ -196,7 +224,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Debug builds only:
-     * - `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once.
+     * - `adb shell am start -n com.lattice.debug/com.lattice.MainActivity --ez backup_now true` runs the backup once,
+     *   and makes the files Android carries.
      * - `... --ez digest_now true` forgets today's digest and runs the digest worker now (it still
      *   needs the digest on, notifications allowed and something to say).
      * - `... --ez sample_data true` fills an empty journal with 8 weeks of invented history, then
@@ -207,6 +236,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) return
         if (intent.getBooleanExtra("backup_now", false)) {
             get<BackupScheduler>().runOnceNow()
+            get<BackupScheduler>().runPhoneBackupNow()
         }
         if (intent.getBooleanExtra("digest_now", false)) {
             val store = get<ReminderStore>()

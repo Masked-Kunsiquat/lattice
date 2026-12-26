@@ -14,12 +14,15 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +45,7 @@ import com.lattice.features.settings.encryption.EncryptionResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
 /** Backup and restore (#171): cards, results in place, the status line, and the held Back. */
@@ -58,6 +62,7 @@ class DataContentTest {
     private val actions = DataActions(
         onExport = { calls += if (it == ExportForm.PLAIN) "export plain" else "export" },
         onImport = { calls += "import" },
+        onOpenArrived = { calls += "open arrived" },
         onChooseFolder = { calls += "folder" },
         onTurnOff = { calls += "off" },
         onRetryLoad = { calls += "retry" },
@@ -318,6 +323,65 @@ class DataContentTest {
         assertEquals(listOf("share", "CHECK", "CHANGE_PASSWORD", "NEW_CODE"), calls)
         set(DataUiState(encryption = on.copy(overdue = true)))
         onNodeWithText("It's been a while: check that you still know your password.").assertExists()
+    }
+
+    /** #195: what Android carries, and what its copy for Google lacks. */
+    @Test fun theCardSaysWhatAndroidCarries() = runComposeUiTest {
+        val on = EncryptionCard.On("Dec 25", "Dec 25", overdue = false)
+        val made = PhoneCopy(LocalDate(2026, 12, 25), photos = true)
+        val set = show(DataUiState(encryption = on, phone = PhoneBackupState()))
+        onNodeWithTag("phone-backup").assertTextContains("No copy for a new phone yet.", substring = true)
+        val lacks = mapOf(
+            GoogleCopy.WHOLE to null,
+            GoogleCopy.NO_PHOTOS to "has no photos",
+            GoogleCopy.OLDER to "is an older one",
+            GoogleCopy.NONE to "there is no copy there",
+        )
+        for ((google, says) in lacks) {
+            set(DataUiState(encryption = on, phone = PhoneBackupState(made = made, google = google), phoneDay = "Dec 25"))
+            onNodeWithTag("phone-backup").assertTextContains("as of Dec 25", substring = true)
+            for (words in lacks.values.filterNotNull()) {
+                onAllNodesWithText(words, substring = true).assertCountEquals(if (words == says) 1 else 0)
+            }
+        }
+        set(DataUiState(encryption = EncryptionCard.Off, phone = PhoneBackupState()))
+        onNodeWithTag("phone-backup").assertDoesNotExist()
+    }
+
+    @Test fun theCardSaysWhenAndroidsCopyIsNotAsItShouldBe() = runComposeUiTest {
+        val on = EncryptionCard.On("Dec 1", "Dec 1", overdue = false)
+        val made = PhoneCopy(LocalDate(2026, 12, 20), photos = true)
+        val stopped = "Lattice hasn't made a new copy for Android in over 3 days."
+        val set = show(DataUiState(encryption = on, phone = PhoneBackupState(), phoneStopped = true))
+        onNodeWithText(stopped, substring = true).assertExists()
+        onNodeWithTag("phone-backup").assertDoesNotExist() // "within a day" would no longer be true
+        set(
+            DataUiState(
+                encryption = on,
+                phone = PhoneBackupState(made = made, google = GoogleCopy.WHOLE, photosLeftOut = 2),
+                phoneDay = "Dec 20",
+                phoneStopped = true,
+            ),
+        )
+        onNodeWithTag("phone-backup").assertTextContains("as of Dec 20", substring = true)
+        onNodeWithText(stopped, substring = true).assertExists()
+        onNodeWithText("2 photos can't be read.", substring = true).assertExists()
+        set(DataUiState(encryption = on, phone = PhoneBackupState(made = made.copy(photos = false), google = GoogleCopy.NO_PHOTOS), phoneDay = "Dec 20"))
+        onNodeWithTag("phone-backup").assertTextContains("over 2 GB", substring = true)
+        onNodeWithText(stopped, substring = true).assertDoesNotExist()
+    }
+
+    @Test fun aBackupThatArrivedCanStillBeRestored() = runComposeUiTest {
+        show(
+            DataUiState(
+                encryption = EncryptionCard.Off,
+                phone = PhoneBackupState(arrived = PhoneCopy(LocalDate(2026, 12, 25), photos = false)),
+                phoneDay = "Dec 25",
+            ),
+        )
+        onNodeWithText("There's an encrypted backup from Dec 25 on this phone. It has no photos", substring = true).assertExists()
+        onNodeWithText("Restore that backup").performScrollTo().performClick()
+        assertEquals(listOf("open arrived"), calls)
     }
 
     @Test fun oldReadableBackupsAreDeletedOnlyAfterAsking() = runComposeUiTest {

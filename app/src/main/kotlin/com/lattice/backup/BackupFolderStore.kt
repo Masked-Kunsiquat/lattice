@@ -127,12 +127,12 @@ class BackupFolderStore internal constructor(
 
     /**
      * Runs [work] on [folder] between two backups; null when another folder was chosen meanwhile (the
-     * wait can be long), or the last backup wasn't encrypted.
+     * wait can be long), or the last backup wasn't encrypted, or lacks photos: the older ones may have them.
      */
     private suspend fun <T> inFolderOfEncrypted(folder: String, work: (BackupFolder<*>) -> T): T? = withContext(Dispatchers.IO) {
         oneAtATime.withLock {
             val now = data.first()
-            if (now[FOLDER] == folder && now[ENCRYPTED] == true) work(system.open(folder)) else null
+            if (now[FOLDER] == folder && now[ENCRYPTED] == true && (now[LEFT_OUT] ?: 0) == 0) work(system.open(folder)) else null
         }
     }
 
@@ -168,6 +168,14 @@ class BackupFolderStore internal constructor(
     /** Called by the worker when a run to [folder] gives up after its retries (or can never succeed); shown on the Data screen. */
     suspend fun recordFailure(folder: String, at: Instant) {
         store.edit { if (it[FOLDER] == folder) it[LAST_FAILURE] = at.toEpochMilliseconds() }
+    }
+
+    /**
+     * The journal was lost and an empty one takes its place: daily backups of that would push the good ones
+     * out of the folder. So it has to be chosen again, as when it is lost.
+     */
+    suspend fun stopAfterJournalLost() {
+        data.first()[FOLDER]?.let { markLost(it) }
     }
 
     /** Called by the worker when [folder] is unusable: clears it, cancels the job and flags it for the Data screen. */

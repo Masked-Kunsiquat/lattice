@@ -45,8 +45,8 @@ reviews:
         removed 2.json and 3.json. From then on, 1.json is never edited.
     - path: "app/src/main/AndroidManifest.xml"
       instructions: |
-        There must be no INTERNET permission, and android:allowBackup must stay "false". Backup and
-        device-transfer rules exclude every domain.
+        There must be no INTERNET permission. Android's backup and device-transfer rules include only
+        the encrypted backups in files/phone-backup, and nothing else: no database, photos, settings or keys.
     - path: "app/src/{main,debug}/res/xml/shortcuts.xml"
       instructions: |
         targetPackage must equal the build's application id: com.lattice in main, com.lattice.debug in

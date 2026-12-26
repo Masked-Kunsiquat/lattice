@@ -1,5 +1,6 @@
 package com.lattice.features.settings
 
+import androidx.compose.animation.EnterTransition
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -10,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.lattice.core.data.daylio.ZipWalker
 import com.lattice.core.data.settings.AppearanceSettings
+import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.platform.NotificationAccess
 import com.lattice.features.settings.daylio.DaylioImportDestination
 import com.lattice.features.settings.daylio.DaylioImportScreen
@@ -23,6 +25,7 @@ import com.lattice.features.settings.licences.LicenceSource
 import com.lattice.features.settings.licences.LicencesScreen
 import kotlinx.serialization.Serializable
 import org.koin.compose.getKoin
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -46,9 +49,13 @@ object MoodFacesDestination
 @Serializable
 object SuggestionsDestination
 
-/** Export and import. */
+/** Export and import. [openArrived]: start with restoring the backup that came from another phone. */
 @Serializable
-object DataDestination
+data class DataDestination(val openArrived: Boolean = false)
+
+/** A backup came along from another phone: open it, or start without (#195). */
+@Serializable
+object ArrivedBackupDestination
 
 /** The encryption pages (#195), opened for an [EncryptionPurpose] by its name. */
 @Serializable
@@ -93,7 +100,7 @@ fun NavGraphBuilder.settingsGraph(
             onMoodFaces = if (faces) ({ navController.navigate(MoodFacesDestination) }) else null,
             onReminders = { navController.navigate(RemindersDestination) },
             onSuggestions = { navController.navigate(SuggestionsDestination) },
-            onData = { navController.navigate(DataDestination) },
+            onData = { navController.navigate(DataDestination()) },
             onLicences = if (licences) ({ navController.navigate(LicencesDestination) }) else null,
         )
     }
@@ -121,6 +128,17 @@ fun NavGraphBuilder.settingsGraph(
             onEncryption = { navController.navigate(EncryptionDestination(it.name)) { launchSingleTop = true } },
             encryptionResult = result?.let(EncryptionResult::valueOf),
             onEncryptionResultShown = { entry.savedStateHandle[ENCRYPTION_RESULT] = null },
+            openArrived = entry.toRoute<DataDestination>().openArrived,
+        )
+    }
+    // Part of starting up: it is there at once, not slid in over an empty journal.
+    composable<ArrivedBackupDestination>(enterTransition = { EnterTransition.None }) {
+        val phoneBackup = getKoin().getOrNull<PhoneBackup>()
+        ArrivedBackupScreen(
+            phoneBackup = phoneBackup,
+            today = koinInject<AppClock>().today(),
+            onOpen = { navController.navigate(DataDestination(openArrived = true)) { launchSingleTop = true } },
+            onDone = { navController.popBackStack(ArrivedBackupDestination, inclusive = true) },
         )
     }
     composable<EncryptionDestination> { entry ->

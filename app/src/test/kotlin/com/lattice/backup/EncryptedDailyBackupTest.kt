@@ -21,7 +21,7 @@ class EncryptedDailyBackupTest {
         var result: DataResult<ExportReport> = DataResult.Loading
         val forms = mutableListOf<ExportForm>()
 
-        override suspend fun export(form: ExportForm, sink: BackupSink): DataResult<ExportReport> {
+        override suspend fun export(form: ExportForm, photos: Boolean, sink: BackupSink): DataResult<ExportReport> {
             forms += form
             return result
         }

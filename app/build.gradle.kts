@@ -145,6 +145,13 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // PhoneBackupRulesTest reads what Android may copy off the phone, so a change to it runs the tests again.
+    inputs.files(fileTree("src") { include("**/AndroidManifest.xml", "**/res/xml*/*.xml") })
+        .withPropertyName("backupRules")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     constraints {
         implementation(libs.guava) {
