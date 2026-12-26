@@ -51,6 +51,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -637,6 +638,48 @@ class DataViewModelTest {
         vm.cancelUnlock()
         assertEquals(listOf(p), transfer.discarded)
         with(vm.state.value) { assertTrue(!busy && unlock == null && pendingImport == null && message == null) }
+    }
+
+    private fun withPhone(phone: FakePhoneBackup) {
+        vm = DataViewModel(transfer, journal, personPhotos, clock, PhotoRecoveryStatus { false }, encryption, { photosFreed++ }, phone)
+    }
+
+    /** The one that came from another phone waits until a journal is in: its own, or another file's. */
+    @Test fun aFailedRestoreAnswersNothing() {
+        val phone = FakePhoneBackup(PhoneBackupState(arrived = PhoneCopy(null, photos = true), asks = true))
+        withPhone(phone)
+        transfer.prepareResult = locked
+        vm.openArrived()
+        await { vm.state.first { it.unlock != null } }
+        tryWith("right", DataResult.Success(prepared()))
+        assertEquals(listOf("read", "read"), phone.calls)
+        transfer.commitResult = DataResult.Error(IllegalStateException("database error"))
+        vm.confirmImport()
+        await { vm.state.first { !it.busy } }
+        assertEquals(listOf("read", "read"), phone.calls)
+
+        // Another file, picked by hand: not that one.
+        transfer.commitResult = DataResult.Success(Unit)
+        transfer.prepareResult = DataResult.Success(prepared())
+        pick()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        await { vm.state.first { it.imported } }
+        assertEquals(listOf("read", "read", "decline"), phone.calls)
+    }
+
+    @Test fun restoringWhatArrivedSaysSo() {
+        val phone = FakePhoneBackup(PhoneBackupState(arrived = PhoneCopy(null, photos = true), asks = true))
+        withPhone(phone)
+        assertNull(vm.state.value.phoneDay)
+        phone.state.value = PhoneBackupState(arrived = PhoneCopy(LocalDate(2026, 12, 1), photos = true), asks = true)
+        assertEquals("Dec 1", vm.state.value.phoneDay)
+        transfer.prepareResult = DataResult.Success(prepared())
+        vm.openArrived()
+        await { vm.state.first { it.pendingImport != null } }
+        vm.confirmImport()
+        await { vm.state.first { it.imported } }
+        assertEquals(listOf("read", "restored"), phone.calls)
     }
 
     @Test fun aRestoreSaysWhenItTurnedEncryptionOn() {

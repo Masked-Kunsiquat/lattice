@@ -34,7 +34,7 @@ Each topic has its own file in `.claude/rules/`. Claude Code loads one when a fi
 |---|---|
 | `database.md` | Room, migrations, the SQLCipher key, the lost-key screen |
 | `backup-format.md` | Export and import, the zip's rules and limits, the photo swap |
-| `automatic-backup.md` | The daily backup: folder, retention, failures |
+| `automatic-backup.md` | The daily backup: folder, retention, failures; what Android itself carries to a new phone |
 | `photos.md` | Photo files and their key, picking photos, restored drafts and save markers |
 | `daylio.md` | The Daylio import |
 | `search.md` | The search index, filters, highlighting, the search screens |
@@ -104,7 +104,7 @@ When a second screen needs the same piece (a row, a chip, a picker), move it int
 - **Clock:** read now and today through `AppClock` (`com.lattice.core.data.time`; `SystemAppClock` in production, `FixedAppClock` in tests), never `Clock.System`, `currentSystemDefault()`, `System.currentTimeMillis()`, `Instant.now()`, `LocalDate(Time).now()`, `java.util.Date(`, `Calendar.getInstance` or `SystemClock.`. The only exception is `AppClock.kt`.
 - **A mention is never contact.** `@person` in any text writes only `entry_mentions`. Only an explicit "with" tap in a check-in writes `entry_contacts`.
 - **Text is the source of truth.** Mentions, contexts and places are derived from entry text and rebuilt on save.
-- **Local only:** no INTERNET permission, no network library, no analytics; `android:allowBackup="false"`. ML Kit GenAI (Gemini Nano in `app/.../ai`) brings INTERNET and ACCESS_NETWORK_STATE in through its transport library; the app manifest removes both with `tools:node="remove"` and CI checks the debug APK.
+- **Local only:** no INTERNET permission, no network library, no analytics. Android's own backup and phone-to-phone transfer may take only the encrypted backups in `files/phone-backup` (`PhoneBackupRulesTest`, `automatic-backup.md`). ML Kit GenAI (Gemini Nano in `app/.../ai`) brings INTERNET and ACCESS_NETWORK_STATE in through its transport library; the app manifest removes both with `tools:node="remove"` and CI checks the debug APK.
 - **Never log** a key, journal or search text, a photo's bytes or its file name. Tests and logs hold invented data only.
 - **A schema change** needs a real migration with a test and a new committed schema JSON (`database.md`), and its backup row changes with it (`backup-format.md`). A released schema JSON is never edited.
 - **Repositories** return `DataResult<T>` from one-shot reads and writes and rethrow `CancellationException`; live, observed reads (for example `timeline()`, `item(id)`, `trackerDay(date)`, `handleNames()`) return a plain `Flow`.

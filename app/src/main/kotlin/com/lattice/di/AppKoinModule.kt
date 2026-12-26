@@ -4,10 +4,12 @@ import com.lattice.BuildConfig
 import com.lattice.ai.MlKitDetailSuggester
 import com.lattice.ai.MlKitNanoInitializer
 import com.lattice.appearance.AppearanceStore
+import com.lattice.backup.AndroidPhoneBackup
 import com.lattice.backup.BackupFolderStore
 import com.lattice.backup.BackupScheduler
 import com.lattice.backup.BackupSharing
 import com.lattice.backup.BackupWorker
+import com.lattice.backup.PhoneBackupWorker
 import com.lattice.core.ai.DetailSuggester
 import com.lattice.core.ai.NanoInitializer
 import com.lattice.core.data.di.dataModule
@@ -25,6 +27,7 @@ import com.lattice.features.journal.di.journalModule
 import com.lattice.features.people.di.peopleModule
 import com.lattice.features.settings.AppInfo
 import com.lattice.features.settings.AutoBackupSettings
+import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.features.settings.di.settingsModule
 import com.lattice.features.settings.licences.LicenceSource
@@ -48,6 +51,8 @@ val appModule = module {
     singleOf(::BackupScheduler)
     single { BackupFolderStore(androidContext(), get<BackupScheduler>(), get<AppClock>()) } withOptions { bind<AutoBackupSettings>() }
     workerOf(::BackupWorker)
+    single { AndroidPhoneBackup(androidContext(), get(), get(), get(), get()) } withOptions { bind<PhoneBackup>() }
+    workerOf(::PhoneBackupWorker)
     single { BackupSharing(androidContext(), get<AppClock>()) }
     // The Data screen's "photos are still being restored" note: asked after start-up recovery ran.
     single<PhotoRecoveryStatus> {

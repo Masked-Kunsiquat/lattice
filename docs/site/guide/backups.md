@@ -1,6 +1,6 @@
 # Backups and moving phones
 
-Your journal exists in one place: your phone. If the phone is lost or breaks, or you uninstall Lattice, a backup is the only way back. Android's own backup leaves Lattice out [on purpose](../privacy.md#why-androids-backup-leaves-it-out).
+Your journal exists in one place: your phone. If the phone is lost or breaks, or you uninstall Lattice, a backup is the only way back. Android's own backup helps only once you [encrypt your backups](#encrypt-your-backups).
 
 Everything here is in **Settings → Backup & restore**.
 
@@ -29,7 +29,18 @@ From then on the daily backup is encrypted and never asks for the password. An e
 !!! danger "Nobody can reset these for you"
     If you lose both the password and the recovery code, your encrypted backups can't be opened, not even by Lattice. Your journal on the phone isn't affected: turn encryption off and set it up again.
 
-Later, on the same page:
+### Android keeps a copy too
+
+Once encryption is on, Lattice also makes an encrypted backup every day for Android itself to carry. You don't need a backup folder for it.
+
+- **When you move to a new phone,** it can come along with your apps, photos included.
+- **If your phone backs up to Google,** a copy goes to your Google account. Google takes only about 25 MB for each app, so if your journal is larger, that copy has no photos. The page tells you.
+
+You can only have one of each, always the newest, and Android decides when it goes. So keep your own backups as well.
+
+### Later
+
+On the same page:
 
 | To | Tap | What happens |
 |---|---|---|
@@ -81,10 +92,23 @@ It asks for the password. To use the recovery code, put `key-recovery-code.age` 
 
 ## Move to a new phone
 
+### If your backups are encrypted
+
+1. On the old phone, open **Settings → Backup & restore** and check that the **Encryption** card says Android can bring your journal along.
+2. Set up the new phone, and choose to copy your apps and data from the old one.
+3. [Install Lattice](install.md) if it isn't there yet, and open it. It says **Your journal is here**.
+4. Tap **Open my journal** and type your password or recovery code.
+5. Set your reminders and backup folder again.
+6. Look through your journal on the new phone before you erase the old one.
+
+If Lattice opens with an empty journal instead, nothing was brought along. Use the steps below.
+
+### With a file
+
 1. On the old phone, **export** a backup.
 2. Copy the file to the new phone.
 3. [Install Lattice](install.md) there, and **import** the file. If it's encrypted, have its password or recovery code at hand.
 4. Set your reminders and backup folder again.
 5. Look through your journal on the new phone before you erase the old one.
 
-Copying apps from phone to phone does not bring your journal along.
+Copying apps from phone to phone brings your journal along only if your backups are encrypted.

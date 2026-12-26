@@ -7,6 +7,7 @@ import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.AutoBackupViewModel
 import com.lattice.features.settings.DataViewModel
 import com.lattice.features.settings.NoPhotoRecoveryPending
+import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.PhotoRecoveryNotice
 import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.features.settings.RemindersViewModel
@@ -24,9 +25,10 @@ import org.koin.dsl.module
 
 val settingsModule = module {
     viewModelOf(::TrackerBoardViewModel)
-    viewModelOf(::DataViewModel)
+    // PhoneBackup is bound on Android only.
+    viewModel { DataViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<PhoneBackup>()) }
     viewModelOf(::AutoBackupViewModel)
-    viewModel { (purpose: EncryptionPurpose) -> EncryptionViewModel(purpose, get(), get(), get()) }
+    viewModel { (purpose: EncryptionPurpose) -> EncryptionViewModel(purpose, get(), get(), getOrNull<PhoneBackup>(), get()) }
     viewModelOf(::SuggestionsViewModel)
     viewModelOf(::RemindersViewModel)
     // AppearanceSettings is bound by the Android app; the page is reachable only where it is.

@@ -941,6 +941,21 @@ class ZipBackupTransferTest {
         assertEquals(setOf("backup.json"), zipEntries(out.toByteArray()).keys)
     }
 
+    /** For Google's backup, which takes little (#195): everything else is there, and it restores. */
+    @Test
+    fun anExportWithoutPhotosIsWholeButForThem() = runTest {
+        store(A)
+        val original = document(listOf(row(1, A)))
+        rows.doc = original
+        exportLocks.set = lock.make(password, code)
+        val out = ByteArrayOutputStream()
+        val report = assertIs<DataResult.Success<ExportReport>>(transfer().export(photos = false) { b, o, l -> out.write(b, o, l) }).data
+        assertEquals(ExportReport(photosLeftOut = 0, encrypted = true), report)
+        val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(out.toByteArray()), password)).data
+        assertEquals(0, prepared.photoCount)
+        assertEquals(original.copy(photos = emptyList()), prepared.document.copy(exportedAt = original.exportedAt))
+    }
+
     /** Encrypted or not, an export an import would refuse as too big must fail (the cap is on what is inside). */
     @Test
     fun theCapHoldsForWhatIsInside() = runTest {

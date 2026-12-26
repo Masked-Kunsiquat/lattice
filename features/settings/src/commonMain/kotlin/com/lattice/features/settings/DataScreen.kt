@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,11 @@ import com.lattice.features.settings.encryption.EncryptionPurpose
 import com.lattice.features.settings.encryption.EncryptionResult
 import com.lattice.features.settings.encryption.SecretPage
 import com.lattice.features.settings.resources.Res
+import com.lattice.features.settings.resources.arrived_no_photos
 import com.lattice.features.settings.resources.cancel
+import com.lattice.features.settings.resources.data_arrived
+import com.lattice.features.settings.resources.data_arrived_day
+import com.lattice.features.settings.resources.data_arrived_open
 import com.lattice.features.settings.resources.data_auto_backup
 import com.lattice.features.settings.resources.data_auto_backup_explainer
 import com.lattice.features.settings.resources.data_auto_backup_load_error
@@ -122,6 +127,11 @@ import com.lattice.features.settings.resources.encryption_set_up_again
 import com.lattice.features.settings.resources.encryption_title
 import com.lattice.features.settings.resources.encryption_unreadable
 import com.lattice.features.settings.resources.encryption_unreadable_explainer
+import com.lattice.features.settings.resources.phone_backup
+import com.lattice.features.settings.resources.phone_backup_day
+import com.lattice.features.settings.resources.phone_backup_no_google
+import com.lattice.features.settings.resources.phone_backup_no_photos
+import com.lattice.features.settings.resources.phone_backup_soon
 import com.lattice.features.settings.resources.retry
 import com.lattice.features.settings.resources.settings_backup_restore
 import org.jetbrains.compose.resources.StringResource
@@ -133,6 +143,7 @@ import org.koin.compose.viewmodel.koinViewModel
 class DataActions(
     val onExport: (ExportForm) -> Unit,
     val onImport: () -> Unit,
+    val onOpenArrived: () -> Unit,
     val onChooseFolder: () -> Unit,
     val onTurnOff: () -> Unit,
     val onRetryLoad: () -> Unit,
@@ -170,6 +181,8 @@ fun DataScreen(
     onEncryptionResultShown: () -> Unit = {},
     /** Opens the Daylio import; null hides its card (no zip reader on this platform). */
     onDaylioImport: (() -> Unit)? = null,
+    /** Starts with restoring the backup that came from another phone. */
+    openArrived: Boolean = false,
     viewModel: DataViewModel = koinViewModel(),
     autoBackup: AutoBackupViewModel = koinViewModel(),
 ) {
@@ -188,6 +201,11 @@ fun DataScreen(
             onEncryptionResultShown()
         }
     }
+    var toOpen by rememberSaveable { mutableStateOf(openArrived) }
+    LaunchedEffect(Unit) {
+        if (toOpen) viewModel.openArrived()
+        toOpen = false
+    }
     if (state.unlock != null) PrivateScreen()
     DataContent(
         state = state,
@@ -199,6 +217,7 @@ fun DataScreen(
                 documents?.createDocument(export.fileName) { write -> viewModel.export(export, write) }
             },
             onImport = { documents?.openDocument { read -> viewModel.importFrom(read) } },
+            onOpenArrived = viewModel::openArrived,
             onChooseFolder = { documents?.pickFolder { uri -> autoBackup.chooseFolder(uri) } },
             onTurnOff = autoBackup::turnOff,
             onRetryLoad = autoBackup::retryLoad,
@@ -279,6 +298,12 @@ internal fun DataContent(
             SectionCard(title = stringResource(Res.string.data_restore)) {
                 Muted(stringResource(Res.string.data_import_explainer))
                 if (state.working == DataCard.Import) WorkingBar("data-working-import")
+                state.phone?.arrived?.let { copy ->
+                    Muted(arrivedText(copy, state.phoneDay))
+                    OutlinedButton(onClick = actions.onOpenArrived, enabled = !state.busy && !state.imported) {
+                        Text(stringResource(Res.string.data_arrived_open))
+                    }
+                }
                 OutlinedButton(onClick = actions.onImport, enabled = enabled) { Text(stringResource(Res.string.data_import_button)) }
                 ResultLine(state.message, DataCard.Import, actions.onDismissMessage)
             }
@@ -433,6 +458,7 @@ private fun EncryptionCard(card: EncryptionCard, state: DataUiState, actions: Da
             is EncryptionCard.On -> {
                 StatusLine(StatusKind.Good, stringResource(Res.string.encryption_on_since, card.since))
                 Muted(stringResource(Res.string.encryption_on_explainer, card.checked))
+                state.phone?.takeUnless { it.asks }?.let { Muted(phoneCopyText(it, state.phoneDay), Modifier.testTag("phone-backup")) }
                 if (card.overdue) StatusLine(StatusKind.Attention, stringResource(Res.string.encryption_check_overdue))
                 if (state.working == DataCard.Encryption) WorkingBar("data-working-encryption")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
@@ -469,6 +495,25 @@ private fun EncryptionCard(card: EncryptionCard, state: DataUiState, actions: Da
             },
             onDismiss = { turningOff = false },
         )
+    }
+}
+
+/** The backup that came from another phone, for the restore card. */
+@Composable
+private fun arrivedText(copy: PhoneCopy, day: String?): String {
+    val text = day?.let { stringResource(Res.string.data_arrived_day, it) } ?: stringResource(Res.string.data_arrived)
+    return if (copy.photos) text else text + " " + stringResource(Res.string.arrived_no_photos)
+}
+
+/** What Android carries by itself, and what Google's copy lacks. */
+@Composable
+private fun phoneCopyText(phone: PhoneBackupState, day: String?): String {
+    if (phone.made == null) return stringResource(Res.string.phone_backup_soon)
+    val text = day?.let { stringResource(Res.string.phone_backup_day, it) } ?: stringResource(Res.string.phone_backup)
+    return when (phone.google) {
+        GoogleCopy.WHOLE -> text
+        GoogleCopy.NO_PHOTOS -> text + " " + stringResource(Res.string.phone_backup_no_photos)
+        GoogleCopy.NONE -> text + " " + stringResource(Res.string.phone_backup_no_google)
     }
 }
 

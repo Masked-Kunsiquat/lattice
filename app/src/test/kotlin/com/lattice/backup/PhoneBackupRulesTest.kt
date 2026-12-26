@@ -1,0 +1,54 @@
+package com.lattice.backup
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.w3c.dom.Element
+
+/**
+ * What Android may copy off the phone (#195): the encrypted backups made for it, nothing else. An
+ * include leaves out everything it doesn't name, but a section that is missing or empty takes everything.
+ */
+class PhoneBackupRulesTest {
+    private fun xml(path: String): Element =
+        DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(File("src/main/$path")).documentElement
+
+    private fun Element.children() = (0 until childNodes.length).map(childNodes::item).filterIsInstance<Element>()
+
+    private fun Element.rules() = children().map { rule ->
+        rule.tagName to
+            (0 until rule.attributes.length).associate { rule.attributes.item(it).run { nodeName to nodeValue } }
+    }
+
+    private fun only(part: String) = listOf("include" to mapOf("domain" to "file", "path" to "$PHONE_BACKUP/$part/"))
+
+    @Test fun onAndroid12AndLater() {
+        val rules = xml("res/xml/data_extraction_rules.xml")
+        assertEquals("data-extraction-rules", rules.tagName)
+        assertEquals(
+            mapOf("cloud-backup" to only(FOR_CLOUD), "device-transfer" to only(FOR_TRANSFER)),
+            rules.children().associate { it.tagName to it.rules() },
+        )
+    }
+
+    @Test fun before() {
+        val rules = xml("res/xml/backup_rules.xml")
+        assertEquals("full-backup-content", rules.tagName)
+        assertEquals(only(FOR_CLOUD), rules.rules())
+    }
+
+    /** No build type or Android version may bring rules of its own, and the manifest must name these. */
+    @Test fun theyAreTheOnesInUse() {
+        val android = "http://schemas.android.com/apk/res/android"
+        val app = xml("AndroidManifest.xml").children().single { it.tagName == "application" }
+        val used = listOf("dataExtractionRules", "fullBackupContent", "fullBackupOnly", "backupAgent").map { app.getAttributeNS(android, it) }
+        assertEquals(listOf("@xml/data_extraction_rules", "@xml/backup_rules", "true", ".backup.PhoneBackupAgent"), used)
+        val files = File("src").walk().filter {
+            it.name in setOf("data_extraction_rules.xml", "backup_rules.xml")
+        }.map { it.parentFile.invariantSeparatorsPath }
+        assertEquals(listOf("src/main/res/xml", "src/main/res/xml"), files.toList())
+        val others = File("src").walk().filter { it.name == "AndroidManifest.xml" && "main" !in it.invariantSeparatorsPath }
+        assertEquals(emptyList<File>(), others.filter { file -> listOf("backup", "extraction").any { it in file.readText().lowercase() } }.toList())
+    }
+}

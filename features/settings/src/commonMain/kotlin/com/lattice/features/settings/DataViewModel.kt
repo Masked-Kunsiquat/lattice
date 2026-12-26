@@ -189,6 +189,10 @@ data class DataUiState(
     val turnedOn: EncryptionResult? = null,
     /** Once [imported] is set: this phone took over the backup's password and code. */
     val importTurnedEncryptionOn: Boolean = false,
+    /** What Android carries: a backup that came from another phone, and those made here (#195). */
+    val phone: PhoneBackupState? = null,
+    /** The day of the one that arrived, or else of the last one made here, worded. */
+    val phoneDay: String? = null,
 ) {
     /**
      * Back stays on the screen while an import is written and after it: leaving would cancel the
@@ -218,6 +222,8 @@ class DataViewModel(
     private val photoRecovery: PhotoRecoveryStatus,
     private val encryption: BackupEncryption,
     private val photos: PhotoMemory,
+    /** Null where the platform carries no backups by itself. */
+    private val phoneBackup: PhoneBackup? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DataUiState())
     val state: StateFlow<DataUiState> = _state.asStateFlow()
@@ -229,6 +235,14 @@ class DataViewModel(
         refreshPhotoRecovery()
         viewModelScope.launch {
             combine(encryption.state, again) { state, _ -> state.card() }.collect { card -> _state.update { it.copy(encryption = card) } }
+        }
+        if (phoneBackup != null) {
+            viewModelScope.launch {
+                phoneBackup.state.collect { phone ->
+                    val day = (phone?.arrived ?: phone?.made)?.day?.let { formatShortDate(it, clock.today()) }
+                    _state.update { it.copy(phone = phone, phoneDay = day) }
+                }
+            }
         }
     }
 
@@ -242,6 +256,18 @@ class DataViewModel(
 
     fun refreshEncryption() {
         again.update { it + 1 }
+        viewModelScope.launch { quietly { phoneBackup?.refresh() } }
+    }
+
+    /** For what only informs, or is tried again by itself: a failure is not worth a message. */
+    private suspend fun quietly(work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Ignored on purpose.
+        }
     }
 
     /** What the encryption pages came to. */
@@ -341,7 +367,7 @@ class DataViewModel(
     }
 
     /** Writes [export] and returns how many photos it left out. Throws if it is not what its name says. */
-    private suspend fun write(export: NewExport, sink: BackupSink): Int = when (val result = transfer.export(export.form, sink)) {
+    private suspend fun write(export: NewExport, sink: BackupSink): Int = when (val result = transfer.export(export.form, sink = sink)) {
         is DataResult.Success -> {
             // Turned on or off while the place was being picked: a file whose name is wrong is not kept.
             if (result.data.encrypted != export.encrypted) throw EncryptionChangedException()
@@ -389,7 +415,22 @@ class DataViewModel(
      * nothing; a good one sets [DataUiState.pendingImport] and waits for [confirmImport]. An
      * encrypted one sets [DataUiState.unlock] and waits for [unlock].
      */
-    fun importFrom(read: ReadFile) = importFrom(read, secret = null)
+    fun importFrom(read: ReadFile) {
+        if (_state.value.busy) return
+        restoresArrived = false
+        importFrom(read, secret = null)
+    }
+
+    /** The same with the backup that came from another phone. */
+    fun openArrived() {
+        val phone = phoneBackup ?: return
+        if (_state.value.busy) return
+        restoresArrived = true
+        importFrom(phone::read, secret = null)
+    }
+
+    /** The import under way is of the backup that arrived: once it is in, nothing waits any more. */
+    private var restoresArrived = false
 
     fun onUnlockSecret(text: String) {
         _state.update { if (it.busy || it.unlock == null) it else it.copy(unlock = UnlockUiState(text)) }
@@ -532,6 +573,8 @@ class DataViewModel(
             // From here the transfer owns the staging: a failed commit cleans up after itself.
             when (val result = transfer.commitImport(prepared)) {
                 is DataResult.Success -> {
+                    // Another file was restored instead: what arrived is no longer worth asking about at each start.
+                    quietly { if (restoresArrived) phoneBackup?.restored() else phoneBackup?.decline() }
                     // The rows are replaced; the photos may still wait for start-up recovery.
                     val photosPending = try {
                         photoRecovery.pending()

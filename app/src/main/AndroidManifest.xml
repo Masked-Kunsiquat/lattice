@@ -17,19 +17,29 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
-      allowBackup is off: the database key is bound to the Keystore, so a restored database could not
-      be opened. Device-to-device transfer (Android 12+) ignores allowBackup, so the extraction rules
-      (and fullBackupContent for API 30 and lower) also exclude every domain. If a database still
-      arrives without its key, MainActivity shows the key-lost recovery screen.
+      Android's own backup and phone-to-phone transfer take one folder: the encrypted backups made for
+      them (PhoneBackupFiles, #195). The two rule files include it and nothing else, which leaves all
+      the rest out: the database, the photos and the settings, whose keys can't leave this phone
+      (PhoneBackupRulesTest). If a database still arrives without its key, MainActivity shows the
+      key-lost recovery screen. The files are only checked and read once their owner says so, so one
+      from a newer version may arrive (restoreAnyVersion).
     -->
     <application
         android:name=".LatticeApp"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:backupAgent=".backup.PhoneBackupAgent"
+        android:fullBackupOnly="true"
+        android:restoreAnyVersion="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lattice">
+
+        <!-- While Android copies or restores the files, Lattice itself does not run. -->
+        <property
+            android:name="android.app.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"

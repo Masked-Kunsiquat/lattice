@@ -12,6 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -58,6 +61,7 @@ import com.lattice.features.people.PersonDestination
 import com.lattice.features.people.TodayDestination
 import com.lattice.features.people.openPeoplePicker
 import com.lattice.features.people.peopleGraph
+import com.lattice.features.settings.ArrivedBackupDestination
 import com.lattice.features.settings.DocumentActions
 import com.lattice.features.settings.PhotoRecoveryNoticeDialog
 import com.lattice.features.settings.SettingsDestination
@@ -80,6 +84,7 @@ import org.jetbrains.compose.resources.stringResource
  * import (null disables them), and [onImportCompleted] runs after an import replaced the
  * database; the platform must restart the app there so no stale database handle survives.
  * [photoPicker] is the platform photo picker for the editor and check-in (null hides "Add photos").
+ * [backupArrived] opens the page about a backup that came along from another phone (#195), above the timeline.
  * [initialMoodFaces] is the stored mood face style, read before the first draw so the app never flicks from one style to another.
  */
 @Composable
@@ -93,8 +98,15 @@ fun App(
     notifications: NotificationAccess? = null,
     photoPicker: PhotoPicker? = null,
     initialMoodFaces: MoodFaceStyle = MoodFaceStyle.DEFAULT,
+    backupArrived: Boolean = false,
 ) {
     LatticeTheme(moodFaces = rememberMoodFaceStyle(initialMoodFaces)) {
+        var askAboutBackup by rememberSaveable { mutableStateOf(backupArrived) }
+        LaunchedEffect(Unit) {
+            if (askAboutBackup) navController.navigate(ArrivedBackupDestination) { launchSingleTop = true }
+            askAboutBackup = false
+        }
+
         val request by pendingShortcut.collectAsStateWithLifecycle()
         LaunchedEffect(request) {
             val r = request ?: return@LaunchedEffect

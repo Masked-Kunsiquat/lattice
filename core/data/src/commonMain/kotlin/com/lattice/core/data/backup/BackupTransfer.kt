@@ -54,9 +54,10 @@ interface BackupTransfer {
     /**
      * Streams the export to [sink]. Photos that cannot be read are left out and counted. An export
      * an import would refuse as too large fails with [BackupTooLargeException], one that should be
-     * encrypted and can't be with [EncryptionUnreadableException].
+     * encrypted and can't be with [EncryptionUnreadableException]. Without [photos] it holds everything
+     * else, and none count as left out.
      */
-    suspend fun export(form: ExportForm = ExportForm.AS_SET, sink: BackupSink): DataResult<ExportReport>
+    suspend fun export(form: ExportForm = ExportForm.AS_SET, photos: Boolean = true, sink: BackupSink): DataResult<ExportReport>
 
     /**
      * Accepts only a zip (`PK`), checks the document and stages its photos; changes nothing
