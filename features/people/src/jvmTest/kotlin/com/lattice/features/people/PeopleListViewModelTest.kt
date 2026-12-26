@@ -197,7 +197,7 @@ class PeopleListViewModelTest {
         list.setSort(PeopleSort.NAME_AZ)
         val s = await { list.state.first { it.sort == PeopleSort.NAME_AZ && it.active.size == 3 } }
         assertEquals(listOf("Alex Park", "Lee Ann", "Sam Lee"), s.active.map { it.displayName })
-        // A choice stored since, by the check-in's picker say, wins over it (CodeRabbit, #200).
+        // A choice stored since, by the check-in's picker say, wins over it.
         settings.failSaves = false
         await { settings.setPeopleSort(PeopleSort.NAME_ZA) }
         await { list.state.first { it.sort == PeopleSort.NAME_ZA } }

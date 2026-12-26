@@ -199,8 +199,6 @@ class ComposerViewModel(
                 log.e { "unknown-handle lookup failed after save: ${found.throwable::class.simpleName}" }
                 emptySet()
             }
-
-            DataResult.Loading -> emptySet()
         }
         if (unknown.isEmpty()) {
             finish()

@@ -69,7 +69,7 @@ class AppearanceStoreTest {
         assertEquals(MoodFaceStyle.SHAPES, AppearanceStore(data).moodFaces.first())
     }
 
-    /** CodeRabbit on #188: a collector already running must see a choice saved after the file can be read again. */
+    /** A collector already running must see a choice saved after the file can be read again. */
     @Test fun aCollectorRecoversFromAFailedRead() = runBlocking {
         val good = dataStore()
         var failures = 2

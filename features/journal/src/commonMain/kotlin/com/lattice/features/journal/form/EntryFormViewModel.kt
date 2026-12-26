@@ -587,8 +587,6 @@ class EntryFormViewModel(
             log.e { "unknown-handle lookup failed after save: ${found.throwable::class.simpleName}" }
             emptySet()
         }
-
-        DataResult.Loading -> emptySet()
     }
 
     /** Test seam: how a person is created (display name, handle). Defaults to the repository. */

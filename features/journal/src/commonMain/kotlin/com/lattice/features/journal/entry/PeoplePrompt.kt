@@ -67,7 +67,6 @@ internal class PeoplePromptActions(
                 when (val result = createPerson(displayName, handle)) {
                     is DataResult.Success -> null
                     is DataResult.Error -> personAddError(result.throwable)
-                    DataResult.Loading -> GENERIC_ADD_ERROR
                 }
             } catch (e: CancellationException) {
                 val _ = change { it.createCancelled(handle) }

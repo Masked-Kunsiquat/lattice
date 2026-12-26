@@ -182,7 +182,7 @@ class CategoriesContentTest {
         assertTrue(top("category-4") > top("category-2"), "the unsaved order stayed")
     }
 
-    /** CodeRabbit on #182: a second failure, whatever its message, restores the stored order too. */
+    /** A second failure, whatever its message, restores the stored order too. */
     @Test fun aSecondFailedMoveShowsTheStoredOrderAgain() = runComposeUiTest {
         val actions = RecordingCategories()
         var message by mutableStateOf<UiText?>(null)
@@ -198,7 +198,7 @@ class CategoriesContentTest {
         assertEquals(2, actions.calls.count { it.startsWith("move") })
     }
 
-    /** CodeRabbit on #182: until a move settles, another is not sent (it would be checked against the old order). */
+    /** Until a move settles, another is not sent (it would be checked against the old order). */
     @Test fun aMoveWhileTheLastIsSavingIsNotSent() = runComposeUiTest {
         val actions = RecordingCategories()
         show(actions)
@@ -211,7 +211,7 @@ class CategoriesContentTest {
         assertEquals(1, actions.calls.count { it.startsWith("move") }, actions.calls.toString())
     }
 
-    /** CodeRabbit on #182: when the list changes mid-drag, the drag is dropped instead of saved against the new list. */
+    /** When the list changes mid-drag, the drag is dropped instead of saved against the new list. */
     @Test fun aListChangeDuringADragDropsTheDrag() = runComposeUiTest {
         val actions = RecordingCategories()
         var categories by mutableStateOf(ALL)

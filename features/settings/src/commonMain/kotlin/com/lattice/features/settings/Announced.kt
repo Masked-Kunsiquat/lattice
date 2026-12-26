@@ -7,6 +7,6 @@ import androidx.compose.ui.semantics.semantics
 
 /**
  * A result that appears in place, read out by TalkBack when it appears or changes (a polite live
- * region over its merged text; a button inside stays its own stop). Feature review on #184.
+ * region over its merged text; a button inside stays its own stop).
  */
 internal fun Modifier.announced(): Modifier = semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }

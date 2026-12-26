@@ -157,7 +157,7 @@ class BackupCodecTest {
             assertTrue(newEntry > bumped.entries.maxOf { it.id }, "new entry id $newEntry collides with imported ids")
             val newPerson = ok(fresh.people.create("Jo", "jo"))
             assertTrue(newPerson > bumped.people.maxOf { it.id })
-            val newTracker = fresh.trackers.ensureTags(listOf("brandnew")).getValue("brandnew")
+            val newTracker = fresh.ensureTags("brandnew").getValue("brandnew")
             assertTrue(newTracker > bumped.trackers.maxOf { it.id })
             val after = BackupRepository(fresh.db, clock).snapshot()
             assertTrue(after.trackerEvents.maxOf { it.id } > bumped.trackerEvents.maxOf { it.id })

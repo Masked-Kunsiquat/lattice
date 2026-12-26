@@ -229,14 +229,6 @@ class PersonMemoryRepository(
         }
     }
 
-    suspend fun editGift(id: Long, text: String, occasion: String?): DataResult<Unit> = dataCall {
-        val t = required(text, InputProblem.GIFT_BLANK)
-        db.writeTransaction {
-            val gift = dao.getGift(id) ?: throw AppError.DatabaseError.NotFound()
-            dao.updateGift(gift.copy(text = t, occasion = occasion.cleaned(), updatedAt = clock.now().toEpochMilliseconds()))
-        }
-    }
-
     /**
      * Idea clears both dates. Bought sets `boughtOn` (kept if already set, else today) and clears
      * `givenOn`. Given sets `givenOn` (kept if already set, else today) and keeps `boughtOn`.
@@ -251,18 +243,6 @@ class PersonMemoryRepository(
                 GiftStatus.GIVEN -> gift.copy(givenOn = gift.givenOn ?: today)
             }
             dao.updateGift(updated.copy(status = status, updatedAt = clock.now().toEpochMilliseconds()))
-        }
-    }
-
-    /**
-     * Sets both dates as given; null clears one ("unknown"). The status is unchanged, and the dates
-     * must fit it (see [giftDateProblem]).
-     */
-    suspend fun setGiftDate(id: Long, boughtOn: LocalDate?, givenOn: LocalDate?): DataResult<Unit> = dataCall {
-        db.writeTransaction {
-            val gift = dao.getGift(id) ?: throw AppError.DatabaseError.NotFound()
-            giftDateProblem(gift.status, boughtOn, givenOn)?.let { throw invalid(it) }
-            dao.updateGift(gift.copy(boughtOn = boughtOn?.toString(), givenOn = givenOn?.toString(), updatedAt = clock.now().toEpochMilliseconds()))
         }
     }
 

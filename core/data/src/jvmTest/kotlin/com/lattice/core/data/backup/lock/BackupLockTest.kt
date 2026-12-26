@@ -118,7 +118,7 @@ class BackupLockTest {
         }
     }
 
-    /** A damaged lock must not be called a wrong password: people would doubt one that is right (CodeRabbit on #217). */
+    /** A damaged lock must not be called a wrong password: people would doubt one that is right. */
     @Test fun aMisshapenLockIsDamagedNotWrong() {
         val text = locks.password.toString(Charsets.ISO_8859_1)
         val salt = saltOf(locks.password)

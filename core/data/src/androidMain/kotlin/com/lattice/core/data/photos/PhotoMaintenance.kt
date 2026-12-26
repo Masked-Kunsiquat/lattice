@@ -62,8 +62,8 @@ class PhotoMaintenance(
     }
 
     /**
-     * True while an import's swap is unresolved (its marker exists): recovery failed or an import
-     * is committing. Work that reads or writes `photos/` (a backup, adding a photo) waits.
+     * True while an import's swap is unresolved ([PhotoSwap.hasPendingSwap]): recovery failed or an
+     * import is committing. Adding a photo is refused then, and a daily backup tries again later.
      */
     fun hasPendingSwap(): Boolean = swap.hasPendingSwap()
 

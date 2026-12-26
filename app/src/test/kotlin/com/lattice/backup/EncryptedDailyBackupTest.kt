@@ -18,7 +18,7 @@ import org.junit.Test
 /** The daily backup must never write a readable file for someone who asked for encrypted ones (#195). */
 class EncryptedDailyBackupTest {
     private val transfer = object : BackupTransfer {
-        var result: DataResult<ExportReport> = DataResult.Loading
+        lateinit var result: DataResult<ExportReport>
         val forms = mutableListOf<ExportForm>()
 
         override suspend fun export(form: ExportForm, photos: Boolean, sink: BackupSink): DataResult<ExportReport> {

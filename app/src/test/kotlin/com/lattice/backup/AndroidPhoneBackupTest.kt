@@ -96,7 +96,7 @@ class AndroidPhoneBackupTest {
         assertFalse(root.exists())
     }
 
-    /** CodeRabbit on #220: a failed clean-up is tried again while encryption stays off, and does not end the watch. */
+    /** A failed clean-up is tried again while encryption stays off, and does not end the watch. */
     @Test fun aFailedCleanUpIsTriedAgain() = runBlocking {
         backup.make()
         val note = phone.root.resolve("private/phone-backup.note")

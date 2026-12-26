@@ -312,8 +312,6 @@ class DataViewModel(
                     DataCard.Encryption,
                     StatusKind.Problem,
                 )
-
-                DataResult.Loading -> return@launch
             }
             _state.update { it.copy(message = message) }
         }
@@ -386,8 +384,6 @@ class DataViewModel(
         }
 
         is DataResult.Error -> throw result.throwable
-
-        DataResult.Loading -> error("An export never ends as Loading")
     }
 
     /** Makes an encrypted backup and hands it to [share]. Never a readable one: the file passes through other apps. */
@@ -613,8 +609,6 @@ class DataViewModel(
                         message = importProblem(uiText(Res.string.data_import_failed, result.throwable.reasonText(uiText(Res.string.data_database_error)))),
                     )
                 }
-
-                DataResult.Loading -> Unit
             }
         }
     }

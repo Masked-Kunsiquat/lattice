@@ -97,7 +97,7 @@ fun LabelsAndCategoriesContent(
                 }
             }
             // Both tabs stay composed (there are only two), so a message from the tab not on screen
-            // still reaches the snackbar, and switching tabs never cuts one off (CodeRabbit, #182).
+            // still reaches the snackbar, and switching tabs never cuts one off.
             HorizontalPager(pager, Modifier.weight(1f).testTag("organize-pager"), beyondViewportPageCount = 1, key = { it }) { page ->
                 when (PeopleOrganizeTab.entries[page]) {
                     PeopleOrganizeTab.LABELS -> labels(snackbar)

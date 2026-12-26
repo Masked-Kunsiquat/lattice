@@ -126,14 +126,16 @@ class HighlightTest {
         assertEquals(listOf("\uD840\uDC00"), highlight("x \uD840\uDC00 y", "\uD840\uDC00").marked())
     }
 
+    private fun fold(c: Char) = foldCodePoint(c.code).toChar()
+
     @Test fun foldsLatinAccents() {
         val from = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿĀāĂăĄąĆćĈĉĊċČčĎďĒēĔĕĖėĘęĚěĜ" +
             "ĝĞğĠġĢģĤĥĨĩĪīĬĭĮįĴĵĶķĹĺĻļĽľŃńŅņŇňŌōŎŏŐőŔŕŖŗŘřŚśŜŝŞşŠšŢţŤťŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽž"
         val to = "aaaaaaceeeeiiiinooooouuuuyaaaaaaceeeeiiiinooooouuuuyyaaaaaaccccccccddeeeeeeeeeeg" +
             "ggggggghhiiiiiiiijjkkllllllnnnnnnoooooorrrrrrssssssssttttuuuuuuuuuuuuwwyyyzzzzzz"
-        assertEquals(to, from.map(::foldForSearch).joinToString(""))
-        assertEquals('a', foldForSearch('A'))
-        assertEquals('7', foldForSearch('7'))
+        assertEquals(to, from.map(::fold).joinToString(""))
+        assertEquals('a', fold('A'))
+        assertEquals('7', fold('7'))
     }
 
     // Excerpts on rendered tokens (#129): search rows look like timeline rows.

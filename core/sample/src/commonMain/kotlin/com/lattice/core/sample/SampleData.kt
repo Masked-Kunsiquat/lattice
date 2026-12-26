@@ -24,6 +24,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -44,6 +46,9 @@ sealed interface SampleDataResult {
 /** Photos go only on entries in the last this many days, whatever the journal's length. */
 const val PHOTO_DAYS = 56
 
+/** One run at a time: a second one started meanwhile would find the journal still empty and fill it twice. */
+private val oneRun = Mutex()
+
 /**
  * Debug only: fills an empty journal with [days] days of made-up history ending at [now] (photos only in
  * the last [PHOTO_DAYS] days, so a long journal for Insights' speed stays quick to write), through
@@ -62,12 +67,12 @@ suspend fun seedSampleData(
     image: (index: Int) -> ByteArray,
     seed: Long = 20261211L,
     days: Int = 56,
-): SampleDataResult {
+): SampleDataResult = oneRun.withLock {
     val clock = SeedClock(now, zone)
     val journal = JournalRepository(db, clock, photoStore)
     val people = PeopleRepository(db, journal, clock)
-    if (journal.timeline().first().isNotEmpty() || people.people().first().isNotEmpty()) return SampleDataResult.Refused
-    return withContext(NonCancellable) {
+    if (journal.timeline().first().isNotEmpty() || people.people().first().isNotEmpty()) return@withLock SampleDataResult.Refused
+    withContext(NonCancellable) {
         Seeder(db, photoStore, clock, journal, people, now, zone, image, Random(seed), days).run()
     }
 }
@@ -176,6 +181,7 @@ private class Seeder(
         val coffee = random.nextInt(0, 4)
         val alcohol = if (day.dayOfWeek.ordinal >= 4 && random.nextDouble() < 0.4) random.nextInt(1, 3) else 0
         val weekday = day.dayOfWeek.ordinal < 5
+        // Never Gus, the last: one person nobody has met has a page with no days on it and a reminder that is always due.
         val company = if (random.nextDouble() < 0.35) cast[random.nextInt(cast.size - 1)] else null
 
         val baseValence = 0.18 * (sleep - 7.0) + (if (outside) 0.1 else 0.0) + (company?.lift ?: 0.0)

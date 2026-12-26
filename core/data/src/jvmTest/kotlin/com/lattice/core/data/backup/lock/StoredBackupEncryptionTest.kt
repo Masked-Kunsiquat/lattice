@@ -191,7 +191,7 @@ class StoredBackupEncryptionTest {
         assertEquals(own, file.readText())
     }
 
-    /** One passing failure must not stop every backup until the app is restarted (CodeRabbit on #218). */
+    /** One passing failure must not stop every backup until the app is restarted. */
     @Test fun whatCouldNotBeReadIsTriedAgain() = runBlocking<Unit> {
         setUp()
         val whole = file.readText()

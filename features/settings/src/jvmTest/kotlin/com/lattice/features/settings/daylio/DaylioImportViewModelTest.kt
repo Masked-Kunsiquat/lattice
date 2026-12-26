@@ -111,11 +111,6 @@ class DaylioImportViewModelTest {
 
     private fun mapping(): DaylioImportState.Mapping = await { vm.state.first { it is DaylioImportState.Mapping } } as DaylioImportState.Mapping
 
-    @Test fun availableOnlyWithAZipWalker() {
-        assertTrue(vm.available)
-        assertFalse(DaylioImportViewModel(importer, trackers, null).available)
-    }
-
     @Test fun pickReadsThenMaps() {
         vm.onFilePicked(opener(backupZip()))
         val m = mapping()
@@ -164,7 +159,7 @@ class DaylioImportViewModelTest {
         await { vm.state.first { it is DaylioImportState.Done } }
     }
 
-    @Test fun aFileErrorAtImportGoesBackToTheStartAndResets() {
+    @Test fun aFileErrorAtImportSaysSo() {
         vm.onFilePicked(opener(backupZip()))
         mapping()
         // Another screen imports the same backup meanwhile: this one is refused as a duplicate.
@@ -176,8 +171,6 @@ class DaylioImportViewModelTest {
         vm.startImport()
         val failed = await { vm.state.first { it is DaylioImportState.Failed } } as DaylioImportState.Failed
         assertEquals("This Daylio backup is already in your journal.", failed.message.english())
-        vm.reset()
-        assertEquals(DaylioImportState.Idle, vm.state.value)
     }
 
     @Test fun aFileThatCantBeReadSaysSo() {
@@ -333,7 +326,7 @@ class DaylioImportViewModelTest {
         assertTrue(thread.contains("DefaultDispatcher"), "read on $thread")
     }
 
-    /** Feature review on #184: a duplicate caught only at import still offers the other attachments. */
+    /** A duplicate caught only at import still offers the other attachments. */
     @Test fun aDuplicateCaughtAtImportOffersTheOtherAttachments() {
         vm.onFilePicked(opener(backupZip(withOther = true)))
         val m = mapping()
@@ -342,7 +335,7 @@ class DaylioImportViewModelTest {
         assertEquals(0, (importFailed(m, AppError.ValidationError.DaylioRefused(DaylioProblem.DAMAGED)) as DaylioImportState.Failed).others)
     }
 
-    /** Feature review on #184: with no reset before the picker, a refused file is replaced by the next one picked. */
+    /** With no reset before the picker, a refused file is replaced by the next one picked. */
     @Test fun aFilePickedAfterARefusalIsRead() {
         val again = pickedAgain(backupZip(withOther = true))
         assertEquals(1, failed(again).others)
@@ -416,7 +409,6 @@ class DaylioImportViewModelTest {
         assertTrue(saving.savingOthers)
         assertTrue(saving.holdsBack)
         // Nothing else may start meanwhile.
-        again.reset()
         again.onFilePicked(opener(backupZip()))
         assertTrue((again.state.value as DaylioImportState.Failed).savingOthers)
 
@@ -468,9 +460,6 @@ class DaylioImportViewModelTest {
     @Test fun otherRefusalsOfferNothing() {
         vm.onFilePicked(opener("not a zip".encodeToByteArray()))
         assertEquals(0, failed().others)
-        // A refusal resets to the start, where nothing is held.
-        vm.reset()
-        assertEquals(DaylioImportState.Idle, vm.state.value)
     }
 
     @Test fun backIsHeldFromTheImportUntilTheRestart() {

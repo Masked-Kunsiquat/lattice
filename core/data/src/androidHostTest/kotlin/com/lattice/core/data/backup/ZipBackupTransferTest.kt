@@ -135,7 +135,7 @@ class ZipBackupTransferTest {
         var restoreBuiltIns = false
         override suspend fun snapshot() = doc
         override suspend fun replaceAll(doc: BackupDocument): DataResult<Unit> {
-            if (failReplace) return DataResult.Error(AppError.DatabaseError.ConstraintViolation("no"))
+            if (failReplace) return DataResult.Error(AppError.DatabaseError.QueryError(null))
             this.doc = if (restoreBuiltIns && doc.detailCategories.none { it.builtinKey == "notes" }) {
                 doc.copy(
                     detailCategories = doc.detailCategories + DetailCategoryRow(900, "Notes", "notes", 0, false),
@@ -302,7 +302,7 @@ class ZipBackupTransferTest {
         assertTrue(person.fileName !in setOf(A, B) && person.fileName != entryPhoto.fileName)
         assertContentEquals(image(B), readStored(person.fileName))
         assertContentEquals(image(A), readStored(entryPhoto.fileName))
-        // Only a square is kept of a person's photo: the middle of one that isn't (CodeRabbit, #191).
+        // Only a square is kept of a person's photo: the middle of one that isn't.
         assertEquals(480 to 480, person.width to person.height)
         assertEquals(listOf(SquareCrop(0.125f, 0f, 1f)), crops)
         assertEquals(640 to 480, entryPhoto.width to entryPhoto.height)
@@ -978,7 +978,7 @@ class ZipBackupTransferTest {
 
     @Test
     fun aRestoreWhoseLocksCantBeKeptChangesNothing() = runTest {
-        // Else the next daily backup of the restored journal would be readable (CodeRabbit on #218).
+        // Else the next daily backup of the restored journal would be readable.
         val bytes = encryptedExport()
         exportLocks.refuses = true
         val prepared = assertIs<DataResult.Success<PreparedImport>>(transfer().prepareImport(source(bytes), password)).data
@@ -1019,7 +1019,7 @@ class ZipBackupTransferTest {
 
     @Test
     fun anExportThatWouldUnpackPastTheCapFails() = runTest {
-        // CodeRabbit on #81: import holds photos plus the raw backup.json to the zip cap, so an
+        // Import holds photos plus the raw backup.json to the zip cap, so an
         // export whose zip fits only because backup.json compresses could never be restored.
         store(A)
         val doc = document(listOf(row(1, A)))

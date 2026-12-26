@@ -139,7 +139,7 @@ internal fun importFailed(mapping: DaylioImportState.Mapping, error: Throwable):
     val problem = error.daylioProblem()
     val message = error.userMessage(uiText(Res.string.daylio_import_failed))
     // A duplicate the importer only caught now (the journal changed since the check) still offers
-    // the backup's other attachments, as one refused at pick time does (feature review on #184).
+    // the backup's other attachments, as one refused at pick time does.
     val others = if (problem == DaylioProblem.ALREADY_IMPORTED) mapping.summary.others else 0
     return if (problem?.aboutTheFile == true) DaylioImportState.Failed(message, others) else mapping.copy(error = message)
 }
@@ -154,8 +154,6 @@ class DaylioImportViewModel(
     private val trackers: TrackerRepository,
     private val zip: ZipWalker?,
 ) : ViewModel() {
-    val available: Boolean = zip != null
-
     private val _state = MutableStateFlow<DaylioImportState>(DaylioImportState.Idle)
     val state: StateFlow<DaylioImportState> = _state.asStateFlow()
 
@@ -194,8 +192,6 @@ class DaylioImportViewModel(
                     }
 
                     is DataResult.Error -> refused(read, open, summary.throwable)
-
-                    DataResult.Loading -> error("summarize returned Loading")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -268,8 +264,6 @@ class DaylioImportViewModel(
                     }
 
                 is DataResult.Error -> importFailed(mapping, result.throwable)
-
-                DataResult.Loading -> error("import returned Loading")
             }
         }
     }
@@ -287,8 +281,6 @@ class DaylioImportViewModel(
 
                 // The import is already written: never reuse the import's "nothing was added" text here.
                 is DataResult.Error -> saved.throwable.attachmentsFailed()
-
-                DataResult.Loading -> null
             }
             _state.value = DaylioImportState.Done(current.report, message)
         }
@@ -314,8 +306,6 @@ class DaylioImportViewModel(
                 )
 
                 is DataResult.Error -> OthersResult(saved.throwable.attachmentsFailed(), saved = false)
-
-                DataResult.Loading -> null
             }
             _state.value = current.copy(savingOthers = false, othersResult = result)
         }
@@ -324,15 +314,6 @@ class DaylioImportViewModel(
     fun skipAttachments() {
         val current = _state.value as? DaylioImportState.Attachments ?: return
         _state.value = DaylioImportState.Done(current.report)
-    }
-
-    /** Back to the start after a failure (not while a refused backup's attachments are being saved). */
-    fun reset() {
-        val failed = _state.value as? DaylioImportState.Failed ?: return
-        if (failed.savingOthers) return
-        backup = null
-        open = null
-        _state.value = DaylioImportState.Idle
     }
 }
 

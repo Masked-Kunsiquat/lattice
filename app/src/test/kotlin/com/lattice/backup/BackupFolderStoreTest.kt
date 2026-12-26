@@ -122,7 +122,7 @@ class BackupFolderStoreTest {
         assertFalse(system.jobQueued)
     }
 
-    /** CodeRabbit on #219: the deletion waits for a backup, and another folder is chosen meanwhile. */
+    /** The deletion waits for a backup, and another folder is chosen meanwhile. */
     @Test fun aDeletionNeverReachesAnotherFolder() = runBlocking {
         store.setFolder("a")
         store.recordSuccess("a", now, photosLeftOut = 0, encrypted = true)
@@ -195,7 +195,7 @@ class BackupFolderStoreTest {
         assertNull(store.finishedTmp())
     }
 
-    /** CodeRabbit on #204: a folder chosen while another change is half done still gets its daily job. */
+    /** A folder chosen while another change is half done still gets its daily job. */
     @Test fun aChoiceDuringTurningOffWins() = runBlocking {
         store.setFolder("a")
         val turningOff = CompletableDeferred<Unit>()

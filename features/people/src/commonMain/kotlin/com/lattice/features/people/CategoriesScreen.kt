@@ -227,7 +227,7 @@ fun CategoriesContent(
     val storedShown = categories.filter { !it.hidden }.map { it.id }
     val hidden = categories.filter { it.hidden }
     // A dropped order shows until the list changes (the move saved) or the move reports it failed;
-    // every failure clears it, even one whose message repeats the last (CodeRabbit, #182).
+    // every failure clears it, even one whose message repeats the last.
     var pendingOrder by remember { mutableStateOf<List<Long>?>(null) }
     LaunchedEffect(categories) { pendingOrder = null }
     val baseline = pendingOrder?.takeIf { it.toSet() == storedShown.toSet() } ?: storedShown

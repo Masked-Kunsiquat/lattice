@@ -15,13 +15,13 @@ class InitialsTest {
         assertEquals("?", initialsOf(""))
     }
 
-    /** A non-breaking space separates words like any other space (#138 review). */
+    /** A non-breaking space separates words like any other space. */
     @Test fun anyWhitespaceSeparatesWords() {
         assertEquals("AM", initialsOf("Ana\u00A0María"))
         assertEquals("AM", initialsOf("Ana\u3000María"))
     }
 
-    /** A CJK ideograph beyond U+FFFF is a whole letter, never half of one; an emoji is skipped (#138 review). */
+    /** A CJK ideograph beyond U+FFFF is a whole letter, never half of one; an emoji is skipped. */
     @Test fun aSupplementaryIdeographIsALetter() {
         assertEquals("\uD842\uDFB7", initialsOf("\uD842\uDFB7\u7530"))
         assertEquals("S", initialsOf("\uD83C\uDF38 Sam"))

@@ -108,7 +108,7 @@ class TodayContentTest {
     }
 
     @Test fun emptyShowsNothingToday() = runComposeUiTest {
-        show(TodayPlan.EMPTY)
+        show(TodayPlan(emptyList(), emptyList(), emptyList()))
         onNodeWithText("Nothing today.").assertExists()
     }
 

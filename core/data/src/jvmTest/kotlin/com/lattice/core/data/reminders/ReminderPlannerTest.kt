@@ -125,7 +125,7 @@ class ReminderPlannerTest {
     }
 
     @Test fun emptyDayHasEmptyNotify() {
-        assertEquals(TodayPlan.EMPTY, plan(LocalDate(2027, 3, 14)))
+        assertEquals(TodayPlan(emptyList(), emptyList(), emptyList()), plan(LocalDate(2027, 3, 14)))
     }
 
     @Test fun datesComeBeforeTouchesSortedByDays() {

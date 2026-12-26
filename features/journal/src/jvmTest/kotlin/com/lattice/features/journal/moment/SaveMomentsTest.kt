@@ -87,14 +87,14 @@ class SaveMomentsTest {
         assertEquals(23 * 60 + 55, roundedMinute(LocalDateTime(2026, 12, 16, 23, 58)))
     }
 
-    /** "Around this time tomorrow" means the time of the save, even for a backdated entry (#138 review). */
+    /** "Around this time tomorrow" means the time of the save, even for a backdated entry. */
     @Test fun remindMeUsesTheSaveTimeNotTheEntrys() = runBlocking {
         moments.remindMe(moments.build(checkIn(), Face.GOOD, null, clock.now()))
         assertEquals(21 * 60 + 45, reminders.checkInMinute.first())
         db.close()
     }
 
-    /** A reschedule failure after the minute is kept must not skip turning the reminder on (#138 review). */
+    /** A reschedule failure after the minute is kept must not skip turning the reminder on. */
     @Test fun aSchedulingFailureStillTurnsItOn() = runBlocking {
         val flaky = object : ReminderSettings by reminders {
             override suspend fun setCheckInMinute(minute: Int) {
@@ -108,7 +108,7 @@ class SaveMomentsTest {
         db.close()
     }
 
-    /** The offer waits for an answer: the reminder is set from the save, not from the tap (#140 review). */
+    /** The offer waits for an answer: the reminder is set from the save, not from the tap. */
     @Test fun remindMeUsesTheSaveTimeNotTheAnswerTime() = runBlocking {
         val moment = moments.build(checkIn(), Face.GOOD, null, clock.now())
         val later = FixedAppClock(Instant.parse("2026-12-16T22:31:00Z"))
@@ -117,7 +117,7 @@ class SaveMomentsTest {
         db.close()
     }
 
-    /** The moment names the time the entry was stored with, not the time its save began (#140 review). */
+    /** The moment names the time the entry was stored with, not the time its save began. */
     @Test fun theMomentUsesTheStoredTime() = runBlocking {
         val id = checkIn()
         val m = moments.build(id, Face.GOOD, null, Instant.parse("2026-12-16T21:40:00Z"))
@@ -125,7 +125,7 @@ class SaveMomentsTest {
         db.close()
     }
 
-    /** A minute that could not be stored leaves the reminder off, and the offer comes back (#140 review). */
+    /** A minute that could not be stored leaves the reminder off, and the offer comes back. */
     @Test fun aFailedMinuteWriteLeavesItOffAndAsksAgain() = runBlocking {
         val broken = object : ReminderSettings by reminders {
             override suspend fun setCheckInMinute(minute: Int) = throw IllegalStateException("disk full")
@@ -136,7 +136,7 @@ class SaveMomentsTest {
         db.close()
     }
 
-    /** Cancellation from inside a settings write is never logged away as a settings failure (#140 review). */
+    /** Cancellation from inside a settings write is never logged away as a settings failure. */
     @Test fun cancellationFromASettingsWriteIsRethrown() = runBlocking {
         val cancelled = object : ReminderSettings by reminders {
             override suspend fun setCheckInMinute(minute: Int) = throw CancellationException("gone")

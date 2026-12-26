@@ -97,7 +97,7 @@ class BackupWorker(
             recordFailure(folder)
             Result.success()
         } catch (e: BackupTooLargeException) {
-            // An import would refuse this backup; retrying cannot shrink it. Nothing is recorded.
+            // An import would refuse this backup; retrying cannot shrink it.
             Log.w(TAG, "backup is too large to restore; not written")
             recordFailure(folder)
             Result.failure()
@@ -117,10 +117,8 @@ class BackupWorker(
     /** A permission or missing-folder error: retried (default exponential backoff); lost only on the last attempt. */
     private suspend fun failed(folder: Uri, e: Exception): Result {
         Log.w(TAG, "backup folder error (attempt ${runAttemptCount + 1})", e)
-        return when (failureOutcome(permissionPresent = true, attempt = runAttemptCount, maxAttempts = MAX_ATTEMPTS)) {
-            FailureOutcome.RETRY -> Result.retry()
-            FailureOutcome.LOST -> lost(folder)
-        }
+        // One passing provider error must not clear the chosen folder.
+        return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else lost(folder)
     }
 
     /**
@@ -219,6 +217,4 @@ internal suspend fun BackupTransfer.exportAs(encrypted: Boolean, photos: Boolean
         }
 
         is DataResult.Error -> throw result.throwable
-
-        DataResult.Loading -> error("An export never ends as Loading")
     }

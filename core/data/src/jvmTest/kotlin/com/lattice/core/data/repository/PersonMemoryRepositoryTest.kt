@@ -187,10 +187,10 @@ class PersonMemoryRepositoryTest {
         assertNull(g.givenOn)
     }
 
-    @Test fun setGiftDateCanClearToUnknown() = runTest {
+    @Test fun aGivenDateCanBeClearedToUnknown() = runTest {
         val id = ok(repo.addGift(sam, "Book", null))
         ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
-        ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), null))
+        ok(repo.updateGift(id, "Book", null, GiftStatus.GIVEN, LocalDate(2026, 11, 1), null))
         val g = mem().giftHistory.single()
         assertEquals(LocalDate(2026, 11, 1), g.boughtOn)
         assertNull(g.givenOn)
@@ -199,8 +199,7 @@ class PersonMemoryRepositoryTest {
     @Test fun historyOrderedNewestGivenFirstNullsLast() = runTest {
         suspend fun given(text: String, on: LocalDate?): Long {
             val id = ok(repo.addGift(sam, text, null))
-            ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
-            ok(repo.setGiftDate(id, null, on))
+            ok(repo.updateGift(id, text, null, GiftStatus.GIVEN, null, on))
             return id
         }
         given("unknown", null)
@@ -225,12 +224,11 @@ class PersonMemoryRepositoryTest {
 
     @Test fun giftDatesMustFitTheStatus() = runTest {
         val id = ok(repo.addGift(sam, "Book", null))
-        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), null), InputProblem.GIFT_IDEA_HAS_DATES) // an idea has no dates
-        ok(repo.setGiftStatus(id, GiftStatus.BOUGHT))
-        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)), InputProblem.GIFT_BOUGHT_HAS_GIVEN)
-        ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
-        assertInvalid(repo.setGiftDate(id, LocalDate(2026, 11, 5), LocalDate(2026, 11, 1)), InputProblem.GIFT_GIVEN_BEFORE_BOUGHT) // given before bought
-        ok(repo.setGiftDate(id, LocalDate(2026, 11, 1), LocalDate(2026, 11, 5)))
+        suspend fun edit(status: GiftStatus, boughtOn: LocalDate?, givenOn: LocalDate?) = repo.updateGift(id, "Book", null, status, boughtOn, givenOn)
+        assertInvalid(edit(GiftStatus.IDEA, LocalDate(2026, 11, 1), null), InputProblem.GIFT_IDEA_HAS_DATES)
+        assertInvalid(edit(GiftStatus.BOUGHT, LocalDate(2026, 11, 1), LocalDate(2026, 11, 2)), InputProblem.GIFT_BOUGHT_HAS_GIVEN)
+        assertInvalid(edit(GiftStatus.GIVEN, LocalDate(2026, 11, 5), LocalDate(2026, 11, 1)), InputProblem.GIFT_GIVEN_BEFORE_BOUGHT)
+        ok(edit(GiftStatus.GIVEN, LocalDate(2026, 11, 1), LocalDate(2026, 11, 5)))
     }
 
     @Test fun addingForAMissingPersonIsNotFound() = runTest {
@@ -254,8 +252,7 @@ class PersonMemoryRepositoryTest {
     @Test fun givenBeforeReturnsUpToThree() = runTest {
         for ((i, t) in listOf("a", "b", "c", "d").withIndex()) {
             val id = ok(repo.addGift(sam, t, null))
-            ok(repo.setGiftStatus(id, GiftStatus.GIVEN))
-            ok(repo.setGiftDate(id, null, LocalDate(2025, 1, 1 + i)))
+            ok(repo.updateGift(id, t, null, GiftStatus.GIVEN, null, LocalDate(2025, 1, 1 + i)))
         }
         ok(repo.addGift(sam, "idea", null))
         assertEquals(listOf("d", "c", "b"), ok(repo.givenBefore(sam)))

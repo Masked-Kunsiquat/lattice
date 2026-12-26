@@ -154,8 +154,6 @@ class DaylioImporter internal constructor(
             val e = result.throwable
             if (e is AppError.ValidationError.Refused && e.problem == InputProblem.PHOTO_CANT_ADD) null else throw e
         }
-
-        DataResult.Loading -> error("PhotoStore.add returned Loading")
     }
 
     private suspend fun writeAll(backup: DaylioBackup, rows: List<ActivityRow>, stored: Map<Long, ArrayDeque<PhotoRef>>): Int {

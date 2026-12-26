@@ -388,7 +388,7 @@ class EntryFormContentTest {
         onNodeWithTag("shows-as").assertDoesNotExist()
     }
 
-    /** What is changed while a save runs would be dropped: the text and the chips wait, and an open picker closes (#140 review). */
+    /** What is changed while a save runs would be dropped: the text and the chips wait, and an open picker closes. */
     @Test fun aSaveLocksTheTextAndTheTime() = runComposeUiTest {
         show(written)
         onNodeWithTag("entry-date").performClick()

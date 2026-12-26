@@ -13,13 +13,10 @@ sealed class AppError : Exception() {
 
     sealed class DatabaseError : AppError() {
         class NotFound : DatabaseError()
-        data class ConstraintViolation(override val message: String) : DatabaseError()
         data class QueryError(override val cause: Throwable?) : DatabaseError()
     }
 
     sealed class ValidationError : AppError() {
-        data class MissingField(val fieldName: String) : ValidationError()
-
         /** [handle] (lowercase, no `@`) already belongs to a person. */
         data class HandleTaken(val handle: String) : ValidationError()
 

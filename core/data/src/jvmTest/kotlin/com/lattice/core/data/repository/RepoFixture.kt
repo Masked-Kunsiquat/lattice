@@ -30,5 +30,9 @@ class RepoFixture(val clock: FixedAppClock = FixedAppClock(NOON)) {
 
     suspend fun trackerId(tag: String): Long = trackers.all().first().single { it.tag == tag }.id
 
+    /** The ids of [tags], creating the missing ones as saving a text that holds them does. */
+    suspend fun ensureTags(vararg tags: String, valued: Set<String> = emptySet()): Map<String, Long> =
+        db.writeTransaction { ensureTrackerTags(db.trackerDao(), tags.toList(), valued) }
+
     fun close() = db.close()
 }
