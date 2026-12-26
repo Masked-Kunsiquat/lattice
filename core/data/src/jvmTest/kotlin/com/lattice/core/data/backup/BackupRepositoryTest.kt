@@ -46,7 +46,7 @@ class BackupRepositoryTest {
             details = listOf(PersonDetailRow(1, 1, 50, "tea", 1, 11, 12)),
             dates = listOf(PersonDateRow(1, 1, "Birthday", 3, 9, 1990, true, 7, 13)),
             gifts = listOf(GiftRow(1, 1, "scarf", "birthday", GiftStatus.GIVEN, "2026-11-01", "2026-12-01", 14, 15)),
-            relationshipLabels = base.relationshipLabels + RelationshipLabelRow(60, "Neighbour", null, 9),
+            relationshipLabels = base.relationshipLabels + RelationshipLabelRow(60, "Neighbor", null, 9),
             personLabels = listOf(PersonLabelRow(1, 60)),
             personLinks = listOf(PersonLinkRow(1, 1, 2, "sister", "brother")),
             stayInTouch = listOf(StayInTouchRow(1, 2, 16)),

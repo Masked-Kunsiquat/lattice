@@ -82,7 +82,7 @@
                 android:resource="@xml/shared_files" />
         </provider>
 
-        <!-- WorkManager is initialised by LatticeApp (workManagerFactory()), so Koin can build workers. -->
+        <!-- WorkManager is initialized by LatticeApp (workManagerFactory()), so Koin can build workers. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"

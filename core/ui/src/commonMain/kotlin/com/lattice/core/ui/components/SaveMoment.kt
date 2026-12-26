@@ -111,7 +111,7 @@ fun momentLineText(line: MomentLine): String = when (line) {
 
 /**
  * A short, warm confirmation over the form after a new entry is saved (#125). The face grows in
- * with a ring filling in its mood colour; it ends after [MOMENT_MS] or on a tap, calling
+ * with a ring filling in its mood color; it ends after [MOMENT_MS] or on a tap, calling
  * [onFinished] exactly once. While [MomentUi.offer] is up it waits for [onRemindMe] or [onNotNow]
  * (each then finishes it), and a tap elsewhere does nothing. With reduced motion it shows still.
  * TalkBack reads the card as one announcement. Back is the screen's to handle.

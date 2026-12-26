@@ -44,7 +44,7 @@ class RelationshipRepositoryTest {
     }
 
     @Test
-    fun linkNormalisesOrder() = runTest {
+    fun linkNormalizesOrder() = runTest {
         val id = ok(repo.link(jo, sam, otherIs = "child", personIsToOther = "mom"))
         val row = f.db.relationshipDao().getLink(id)!!
         assertEquals(minOf(sam, jo), row.personA)
@@ -76,7 +76,7 @@ class RelationshipRepositoryTest {
     @Test
     fun blankLabelNameRejected() = runTest {
         assertInvalid(repo.addLabel("  "), InputProblem.LABEL_NAME_BLANK)
-        val id = ok(repo.addLabel("neighbour"))
+        val id = ok(repo.addLabel("neighbor"))
         assertInvalid(repo.renameLabel(id, ""), InputProblem.LABEL_NAME_BLANK)
     }
 
@@ -113,8 +113,8 @@ class RelationshipRepositoryTest {
 
     @Test
     fun deletingCustomLabelUnassigns() = runTest {
-        val id = ok(repo.addLabel("Neighbour"))
-        assertInvalid(repo.addLabel("neighbour"), InputProblem.LABEL_TAKEN)
+        val id = ok(repo.addLabel("Neighbor"))
+        assertInvalid(repo.addLabel("neighbor"), InputProblem.LABEL_TAKEN)
         ok(repo.setPersonLabels(sam, setOf(id)))
         assertEquals(listOf(sam), f.people.people(id).first().map { it.id })
         ok(repo.deleteLabel(id))
@@ -125,9 +125,9 @@ class RelationshipRepositoryTest {
 
     @Test
     fun renamingALabelToACaseVariantOfItselfIsAllowed() = runTest {
-        val id = ok(repo.addLabel("Neighbour"))
-        ok(repo.renameLabel(id, "NEIGHBOUR"))
-        assertEquals("NEIGHBOUR", repo.labels().first().single { it.id == id }.name)
+        val id = ok(repo.addLabel("Neighbor"))
+        ok(repo.renameLabel(id, "NEIGHBOR"))
+        assertEquals("NEIGHBOR", repo.labels().first().single { it.id == id }.name)
     }
 
     @Test
@@ -156,10 +156,10 @@ class RelationshipRepositoryTest {
         assertEquals(3, all.size)
         val family = all.first { it.builtinKey == "family" }
         val work = all.first { it.builtinKey == "work" }
-        val neighbour = ok(repo.addLabel("Neighbour"))
+        val neighbor = ok(repo.addLabel("Neighbor"))
         // Assigned out of order: the person's labels still come back in sort order.
-        ok(repo.setPersonLabels(sam, setOf(neighbour, work.id, family.id)))
-        assertEquals(listOf("Family", "Work", "Neighbour"), repo.relationships(sam).first().labels.map { it.name })
+        ok(repo.setPersonLabels(sam, setOf(neighbor, work.id, family.id)))
+        assertEquals(listOf("Family", "Work", "Neighbor"), repo.relationships(sam).first().labels.map { it.name })
         assertTrue(repo.relationships(jo).first().labels.isEmpty())
         // labels() is still every label, for pickers.
         assertEquals(4, repo.labels().first().size)

@@ -49,14 +49,14 @@ class CropState(val photoWidth: Int, val photoHeight: Int, zoom: Float = 1f, lef
     fun transform(zoomBy: Float, panBy: Offset, windowPx: Float) {
         if (windowPx <= 0f) return
         val oldSide = shorter / zoom
-        val centreX = leftFraction * width + oldSide / 2f
-        val centreY = topFraction * height + oldSide / 2f
+        val centerX = leftFraction * width + oldSide / 2f
+        val centerY = topFraction * height + oldSide / 2f
         zoom = (zoom * zoomBy).coerceIn(1f, MAX_ZOOM)
         val side = shorter / zoom
         // The window shows `side` photo px across `windowPx` screen px; a finger moving right pulls the photo right.
         val perScreenPx = side / windowPx
-        leftFraction = (centreX - side / 2f - panBy.x * perScreenPx) / width
-        topFraction = (centreY - side / 2f - panBy.y * perScreenPx) / height
+        leftFraction = (centerX - side / 2f - panBy.x * perScreenPx) / width
+        topFraction = (centerY - side / 2f - panBy.y * perScreenPx) / height
         keepCovering()
     }
 

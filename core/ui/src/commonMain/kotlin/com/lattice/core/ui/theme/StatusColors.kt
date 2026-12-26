@@ -6,9 +6,9 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * The tones of a status line (#168): good (a green), working (a blue) and attention (an amber);
- * a problem uses the colour scheme's `error`. They are fixed, never taken from the colour scheme:
+ * a problem uses the color scheme's `error`. They are fixed, never taken from the color scheme:
  * Lattice's primary is itself amber, so "working = primary" would look like attention, and with
- * dynamic colour primary can land on green, near good. Each is readable as text on `surface` and
+ * dynamic color primary can land on green, near good. Each is readable as text on `surface` and
  * `surfaceContainerLow` (at least 4.5:1) and all four stay apart (`StatusColorsTest`); dynamic
  * surfaces stay near neutral, so the fixed tones hold there too.
  */

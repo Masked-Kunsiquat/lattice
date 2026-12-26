@@ -23,12 +23,12 @@ import com.lattice.core.ui.platform.reducedMotion
 import com.lattice.core.ui.theme.LocalStatusColors
 import com.lattice.core.ui.theme.Spacing
 
-/** The state a [StatusLine] reports: each has its own colour and icon. */
+/** The state a [StatusLine] reports: each has its own color and icon. */
 enum class StatusKind { Good, Working, Attention, Problem }
 
 /**
  * The state of something (a setup, a backup, a permission; #168) as an icon and [text], both in
- * the [kind]'s colour (`StatusColors`, `error` for a problem). Colour is never the only signal:
+ * the [kind]'s color (`StatusColors`, `error` for a problem). Color is never the only signal:
  * the icon and the words carry the state too. The icon is decorative (no description, the
  * spinner's progress cleared), so TalkBack reads only [text]. The row does not merge its own
  * semantics: inside a clickable row (the Settings home's) a merging child would be a second
@@ -36,7 +36,7 @@ enum class StatusKind { Good, Working, Attention, Problem }
  */
 @Composable
 fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
-    val colour = kind.colour()
+    val color = kind.color()
     Row(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
@@ -44,7 +44,7 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
     ) {
         val style = MaterialTheme.typography.bodyMedium
         val tag = Modifier.testTag("status-icon-${kind.name.lowercase()}")
-        // The icon sits on the first line, centred in a box one line tall, so a wrapped line keeps it
+        // The icon sits on the first line, centered in a box one line tall, so a wrapped line keeps it
         // beside its first words instead of halfway down the text (at any font scale).
         // Through px: TextUnit.toDp() is restricted to Compose's own library (lint RestrictedApi).
         Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toPx().toDp() }), contentAlignment = Alignment.Center) {
@@ -53,9 +53,9 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
                     // Its progress semantics would be read beside the words; the words already say it's working.
                     val spinner = Modifier.size(16.dp).clearAndSetSemantics {}
                     if (reducedMotion()) {
-                        CircularProgressIndicator(progress = { 0.75f }, modifier = spinner, color = colour, strokeWidth = 2.dp)
+                        CircularProgressIndicator(progress = { 0.75f }, modifier = spinner, color = color, strokeWidth = 2.dp)
                     } else {
-                        CircularProgressIndicator(modifier = spinner, color = colour, strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = spinner, color = color, strokeWidth = 2.dp)
                     }
                 }
 
@@ -66,18 +66,18 @@ fun StatusLine(kind: StatusKind, text: String, modifier: Modifier = Modifier) {
                         else -> LatticeIcons.Error
                     },
                     contentDescription = null,
-                    tint = colour,
+                    tint = color,
                     modifier = tag.size(IconSize),
                 )
             }
         }
-        Text(text, color = colour, style = style, fontWeight = FontWeight.Medium)
+        Text(text, color = color, style = style, fontWeight = FontWeight.Medium)
     }
 }
 
-/** This kind's colour: the fixed `StatusColors` tone, or the scheme's `error` for a problem. */
+/** This kind's color: the fixed `StatusColors` tone, or the scheme's `error` for a problem. */
 @Composable
-fun StatusKind.colour(): Color {
+fun StatusKind.color(): Color {
     val tones = LocalStatusColors.current
     return when (this) {
         StatusKind.Good -> tones.good

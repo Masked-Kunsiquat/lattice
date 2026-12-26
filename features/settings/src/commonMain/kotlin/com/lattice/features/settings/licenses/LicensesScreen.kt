@@ -1,4 +1,4 @@
-package com.lattice.features.settings.licences
+package com.lattice.features.settings.licenses
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,47 +28,47 @@ import com.lattice.core.ui.components.EmptyState
 import com.lattice.core.ui.components.SubPageScaffold
 import com.lattice.core.ui.theme.Spacing
 import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.licences_failed
-import com.lattice.features.settings.resources.licences_full_terms
-import com.lattice.features.settings.resources.licences_title
+import com.lattice.features.settings.resources.licenses_failed
+import com.lattice.features.settings.resources.licenses_full_terms
+import com.lattice.features.settings.resources.licenses_title
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Settings → Open-source licences (#134): every library the app is built with, newest build's list. */
+/** Settings → Open-source licenses (#134): every library the app is built with, newest build's list. */
 @Composable
-fun LicencesScreen(onOpen: (String) -> Unit, onBack: () -> Unit, viewModel: LicencesViewModel = koinViewModel()) {
+fun LicensesScreen(onOpen: (String) -> Unit, onBack: () -> Unit, viewModel: LicensesViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsState()
-    LicencesContent(state, onOpen, onBack)
+    LicensesContent(state, onOpen, onBack)
 }
 
-/** One library's licence texts. */
+/** One library's license texts. */
 @Composable
-fun LicenceScreen(id: String, onBack: () -> Unit, viewModel: LicencesViewModel = koinViewModel()) {
+fun LicenseScreen(id: String, onBack: () -> Unit, viewModel: LicensesViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsState()
     when (val s = state) {
-        is LicencesUiState.Loaded -> LicenceContent(s.libraries.firstOrNull { it.id == id }, onBack)
+        is LicensesUiState.Loaded -> LicenseContent(s.libraries.firstOrNull { it.id == id }, onBack)
 
         // The list screen already read it, so this is brief; a failure shows the list screen's message.
-        else -> LicencesContent(s, onOpen = {}, onBack = onBack)
+        else -> LicensesContent(s, onOpen = {}, onBack = onBack)
     }
 }
 
 @Composable
-internal fun LicencesContent(state: LicencesUiState, onOpen: (String) -> Unit, onBack: () -> Unit) {
-    SubPageScaffold(title = stringResource(Res.string.licences_title), onBack = onBack) { padding ->
+internal fun LicensesContent(state: LicensesUiState, onOpen: (String) -> Unit, onBack: () -> Unit) {
+    SubPageScaffold(title = stringResource(Res.string.licenses_title), onBack = onBack) { padding ->
         val inner = Modifier.fillMaxSize().padding(padding)
         when (state) {
-            LicencesUiState.Loading -> Column(inner.padding(Spacing.screen)) { CircularProgressIndicator() }
+            LicensesUiState.Loading -> Column(inner.padding(Spacing.screen)) { CircularProgressIndicator() }
 
-            LicencesUiState.Failed -> Column(inner.padding(Spacing.screen)) { EmptyState(stringResource(Res.string.licences_failed)) }
+            LicensesUiState.Failed -> Column(inner.padding(Spacing.screen)) { EmptyState(stringResource(Res.string.licenses_failed)) }
 
             // Spaced rows, no dividers (#168), as the rest of Settings.
-            is LicencesUiState.Loaded -> LazyColumn(inner, verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
+            is LicensesUiState.Loaded -> LazyColumn(inner, verticalArrangement = Arrangement.spacedBy(Spacing.item)) {
                 items(state.libraries, key = { it.id }) { lib ->
                     Column(Modifier.fillMaxWidth().clickable { onOpen(lib.id) }.padding(horizontal = Spacing.screen, vertical = Spacing.item)) {
                         Text(listOfNotNull(lib.name, lib.version).joinToString(" "), style = MaterialTheme.typography.titleMedium)
                         Text(
-                            lib.licences.joinToString(", ") { it.name },
+                            lib.licenses.joinToString(", ") { it.name },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -82,18 +82,18 @@ internal fun LicencesContent(state: LicencesUiState, onOpen: (String) -> Unit, o
 }
 
 @Composable
-internal fun LicenceContent(library: OpenSourceLibrary?, onBack: () -> Unit) {
+internal fun LicenseContent(library: OpenSourceLibrary?, onBack: () -> Unit) {
     SubPageScaffold(title = library?.name.orEmpty(), onBack = onBack) { padding ->
         if (library == null) return@SubPageScaffold
         SelectionContainer(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.screen)) {
                 library.version?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 library.website?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                library.licences.forEach { licence ->
-                    Text(licence.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Spacing.screen, bottom = Spacing.tight))
+                library.licenses.forEach { license ->
+                    Text(license.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Spacing.screen, bottom = Spacing.tight))
                     when {
-                        licence.text != null -> Text(licence.text, style = MaterialTheme.typography.bodySmall)
-                        licence.url != null -> TermsLink(stringResource(Res.string.licences_full_terms, licence.url), licence.url)
+                        license.text != null -> Text(license.text, style = MaterialTheme.typography.bodySmall)
+                        license.url != null -> TermsLink(stringResource(Res.string.licenses_full_terms, license.url), license.url)
                     }
                 }
             }

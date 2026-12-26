@@ -82,7 +82,7 @@ class EntryRowTest {
     }
 
     /**
-     * A match is drawn in the colour made for text on its background, over a token's own colour too: in the dark
+     * A match is drawn in the color made for text on its background, over a token's own color too: in the dark
      * scheme a token's amber on the amber highlight was 1.3:1.
      */
     @Test fun aMatchIsReadableOnItsHighlight() = runComposeUiTest {
@@ -96,9 +96,9 @@ class EntryRowTest {
         }
         val shown = onNodeWithText("Noor by the river", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
         for (at in listOf(0, 3, 12, 16)) {
-            // Later spans win where they overlap: the colour shown is the last one set at that offset.
-            val colour = shown.spanStyles.filter { at in it.start until it.end && it.item.color != Color.Unspecified }.last().item.color
-            assertEquals(onMark, colour, "offset $at")
+            // Later spans win where they overlap: the color shown is the last one set at that offset.
+            val color = shown.spanStyles.filter { at in it.start until it.end && it.item.color != Color.Unspecified }.last().item.color
+            assertEquals(onMark, color, "offset $at")
         }
     }
 
@@ -130,7 +130,7 @@ class EntryRowTest {
         assertTrue(right > 20, "bar pixels on the right: $right")
     }
 
-    /** The pixels of the mood bar's colour in its node: how much of the bar is drawn. */
+    /** The pixels of the mood bar's color in its node: how much of the bar is drawn. */
     private fun androidx.compose.ui.test.ComposeUiTest.barPixels(bar: Color): Int {
         val m = onNodeWithTag("mood-bar", useUnmergedTree = true).captureToImage().toPixelMap()
         var n = 0
@@ -221,7 +221,7 @@ class EntryRowTest {
         onNodeWithText("\u2615 coffee 2").assertExists()
     }
 
-    /** The bar is colour only: TalkBack reads the row's mood by its face's name. */
+    /** The bar is color only: TalkBack reads the row's mood by its face's name. */
     @Test fun theMoodIsReadAloud() = runComposeUiTest {
         setContent { LatticeTheme { EntryRow(item.copy(mood = Mood(1.0, null)), TimeZone.UTC, photo = { _, _, _ -> }, onClick = {}, names = noor) } }
         onNodeWithContentDescription("Great", useUnmergedTree = true).assertExists()

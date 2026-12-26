@@ -41,7 +41,7 @@ class LabelsContentTest {
         RelationshipLabel(1, "Family", "family", 0),
         RelationshipLabel(2, "Friend", "friend", 1),
         RelationshipLabel(3, "Work", "work", 2),
-        RelationshipLabel(4, "Neighbour", null, 3),
+        RelationshipLabel(4, "Neighbor", null, 3),
     )
 
     private fun ComposeUiTest.show(actions: LabelsActions) {
@@ -71,7 +71,7 @@ class LabelsContentTest {
         waitForIdle()
         // The edit dialog closed first; the confirmation stands alone.
         onNodeWithTag("name-field").assertDoesNotExist()
-        onNodeWithText("Delete \"Neighbour\"?").assertExists()
+        onNodeWithText("Delete \"Neighbor\"?").assertExists()
         onNodeWithText("It is removed from everyone who has it. Their pages and entries stay.").assertExists()
         onNodeWithTag("confirm-cancel").performClick()
         waitForIdle()

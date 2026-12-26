@@ -82,7 +82,7 @@ import org.jetbrains.compose.resources.stringResource
  * The shared root: theme, a [Scaffold] with the bottom bar (shown on top-level tabs only) and the
  * [NavHost]. [pendingShortcut] is routed once and then [onShortcutConsumed] clears it.
  *
- * Platform-only behaviour comes in as parameters: [documents] are the file pickers for export and
+ * Platform-only behavior comes in as parameters: [documents] are the file pickers for export and
  * import (null disables them), and [onImportCompleted] runs after an import replaced the
  * database; the platform must restart the app there so no stale database handle survives.
  * [photoPicker] is the platform photo picker for the entry form (null hides "Add photos").

@@ -158,7 +158,7 @@ class BitmapPhotoProcessorTest {
         else -> "other"
     }
 
-    /** Colours at the centres of the output's four quadrants: top-left, top-right, bottom-left, bottom-right. */
+    /** Colors at the centers of the output's four quadrants: top-left, top-right, bottom-left, bottom-right. */
     private fun corners(bytes: ByteArray): List<String> {
         val bitmap = assertNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
         val w = bitmap.width
@@ -221,7 +221,7 @@ class BitmapPhotoProcessorTest {
         (if (y < height / 2) 0 else 2) + (if (x < width / 2) 0 else 1)
 
     /**
-     * A JPEG whose upright view is [uprightWidth] x [uprightHeight] with four coloured quadrants,
+     * A JPEG whose upright view is [uprightWidth] x [uprightHeight] with four colored quadrants,
      * stored the way a camera would for EXIF [orientation] (1 to 8): raw pixels are placed by the
      * EXIF specification's table, not by the app's own matrices.
      */

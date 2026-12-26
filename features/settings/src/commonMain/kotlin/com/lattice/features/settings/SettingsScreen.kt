@@ -32,7 +32,7 @@ import com.lattice.features.settings.home.RemindersSummary
 import com.lattice.features.settings.home.SettingsHomeUiState
 import com.lattice.features.settings.home.SettingsHomeViewModel
 import com.lattice.features.settings.resources.Res
-import com.lattice.features.settings.resources.licences_title
+import com.lattice.features.settings.resources.licenses_title
 import com.lattice.features.settings.resources.settings_backup_first_soon
 import com.lattice.features.settings.resources.settings_backup_folder_lost
 import com.lattice.features.settings.resources.settings_backup_left_out
@@ -56,7 +56,7 @@ import com.lattice.features.settings.resources.settings_digest_paused
 import com.lattice.features.settings.resources.settings_labels_categories
 import com.lattice.features.settings.resources.settings_labels_categories_summary
 import com.lattice.features.settings.resources.settings_labels_more
-import com.lattice.features.settings.resources.settings_licences_summary
+import com.lattice.features.settings.resources.settings_licenses_summary
 import com.lattice.features.settings.resources.settings_mood_faces
 import com.lattice.features.settings.resources.settings_mood_faces_summary
 import com.lattice.features.settings.resources.settings_off
@@ -84,14 +84,14 @@ fun SettingsScreen(
     onReminders: () -> Unit,
     onSuggestions: () -> Unit,
     onData: () -> Unit,
-    /** Opens the open-source licences (#134); null where the build carries no list, which hides the row. */
-    onLicences: (() -> Unit)?,
+    /** Opens the open-source licenses (#134); null where the build carries no list, which hides the row. */
+    onLicenses: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** Opens the mood faces page (#132); null where the choice is not stored, which hides the row. */
     onMoodFaces: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsState()
-    SettingsContent(state, onTrackerBoard, onLabelsAndCategories, onReminders, onSuggestions, onData, onLicences, modifier, onMoodFaces)
+    SettingsContent(state, onTrackerBoard, onLabelsAndCategories, onReminders, onSuggestions, onData, onLicenses, modifier, onMoodFaces)
 }
 
 /**
@@ -106,7 +106,7 @@ internal fun SettingsContent(
     onReminders: () -> Unit,
     onSuggestions: () -> Unit,
     onData: () -> Unit,
-    onLicences: (() -> Unit)?,
+    onLicenses: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onMoodFaces: (() -> Unit)? = null,
 ) {
@@ -147,8 +147,8 @@ internal fun SettingsContent(
         }
         SectionCard(stringResource(Res.string.settings_card_data)) {
             SettingsRow(stringResource(Res.string.settings_backup_restore), "data", onData) { BackupSubtitle(state.backup, state.today) }
-            onLicences?.let {
-                SettingsRow(stringResource(Res.string.licences_title), "licences", it) { Muted(stringResource(Res.string.settings_licences_summary)) }
+            onLicenses?.let {
+                SettingsRow(stringResource(Res.string.licenses_title), "licenses", it) { Muted(stringResource(Res.string.settings_licenses_summary)) }
             }
         }
         Footer(state.version)
@@ -182,7 +182,7 @@ private fun remindersText(r: RemindersSummary, today: LocalDate): String {
     return stringResource(Res.string.settings_two_parts, digest, checkIn)
 }
 
-/** The backup row's state: a [StatusLine] while something is worth a colour, else muted words. */
+/** The backup row's state: a [StatusLine] while something is worth a color, else muted words. */
 @Composable
 private fun BackupSubtitle(backup: BackupSummary?, today: LocalDate) {
     when (backup) {
@@ -244,16 +244,16 @@ private fun SettingsRow(title: String, tag: String, onClick: () -> Unit, subtitl
 private fun Footer(version: String?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val style = MaterialTheme.typography.bodySmall
-        val colour = MaterialTheme.colorScheme.onSurfaceVariant
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
         version?.let {
             Text(
                 stringResource(Res.string.settings_version, it),
                 style = style,
-                color = colour,
+                color = color,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.testTag("settings-version"),
             )
         }
-        Text(stringResource(Res.string.settings_stays_local), style = style, color = colour, textAlign = TextAlign.Center)
+        Text(stringResource(Res.string.settings_stays_local), style = style, color = color, textAlign = TextAlign.Center)
     }
 }

@@ -7,8 +7,8 @@ import com.lattice.core.data.mood.MoodFaceStyle
 
 /** One style: adding one is a new implementation, its [MoodFaceStyle] entry and its name in settings. */
 internal interface MoodFaceArt {
-    /** Whether the face shows its mood's colour itself; if not, callers may ring it. */
-    val carriesColour: Boolean
+    /** Whether the face shows its mood's color itself; if not, callers may ring it. */
+    val carriesColor: Boolean
 
     @Composable
     fun Draw(face: Face, size: Dp, progress: Float)
@@ -22,5 +22,5 @@ internal val MoodFaceStyle.art: MoodFaceArt
         MoodFaceStyle.EMOJI -> EmojiFace
     }
 
-/** Whether a face of this style shows its mood's colour itself (Emoji does not). */
-val MoodFaceStyle.carriesColour: Boolean get() = art.carriesColour
+/** Whether a face of this style shows its mood's color itself (Emoji does not). */
+val MoodFaceStyle.carriesColor: Boolean get() = art.carriesColor

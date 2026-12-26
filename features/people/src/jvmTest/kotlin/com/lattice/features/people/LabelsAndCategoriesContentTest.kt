@@ -18,7 +18,7 @@ import com.lattice.core.ui.text.UiText
 import com.lattice.features.people.page.Recreation
 import kotlin.test.Test
 
-private val LABELS = listOf(RelationshipLabel(1, "Family", "family", 0), RelationshipLabel(4, "Neighbour", null, 3))
+private val LABELS = listOf(RelationshipLabel(1, "Family", "family", 0), RelationshipLabel(4, "Neighbor", null, 3))
 private val CATEGORIES = listOf(DetailCategory(1, "Notes", "notes", 0, false), DetailCategory(4, "Hobbies", null, 1, false))
 
 /** One screen, two tabs (#170): it opens on the route's tab, switches by tap or swipe, and keeps the open tab. */
@@ -81,7 +81,7 @@ class LabelsAndCategoriesContentTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Could not save.")).fetchSemanticsNodes().size == 1 }
     }
 
-    /** CodeRabbit on #182: a message from the tab not on screen still shows at once. */
+    /** A message from the tab not on screen still shows at once. */
     @Test fun theOtherTabsMessageShowsWithoutSwitching() = runComposeUiTest {
         setContent { OrganizeHost(PeopleOrganizeTab.CATEGORIES, LABELS, labelMessage = UiText.Raw("Could not delete."), categories = CATEGORIES) }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Could not delete.")).fetchSemanticsNodes().size == 1 }

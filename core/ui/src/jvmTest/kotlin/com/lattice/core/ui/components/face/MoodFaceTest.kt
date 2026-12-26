@@ -91,7 +91,7 @@ class MoodFaceTest {
         for (size in listOf(18, 40, 64)) {
             for (dark in listOf(true, false)) {
                 val images = render(size, dark).single()
-                val colours = if (dark) darkMoodFaceColors else lightMoodFaceColors
+                val colors = if (dark) darkMoodFaceColors else lightMoodFaceColors
                 for (style in drawn) {
                     for (face in Face.entries) {
                         val img = images.getValue(tag(style, face))
@@ -100,8 +100,8 @@ class MoodFaceTest {
                         val differing = img.count(0 until size, 0 until size, 0f) { !near(it, background, 0.02f) }
                         assertTrue(differing >= 20, "$style $face at $size dp (dark=$dark) has only $differing pixels")
                         if (size == 18) {
-                            val feature = if (style == MoodFaceStyle.LINE) colours.line(face) else colours.ink(face)
-                            // Below the 24 dp mark, eyes and a mouth still show: some feature colour above the middle and below.
+                            val feature = if (style == MoodFaceStyle.LINE) colors.line(face) else colors.ink(face)
+                            // Below the 24 dp mark, eyes and a mouth still show: some feature color above the middle and below.
                             val columns = (size * 22 / 100) until (size * 78 / 100)
                             val above = img.count(columns, (size * 25 / 100) until (size * 50 / 100), 0f) { near(it, feature, 0.2f) }
                             val below = img.count(columns, (size * 55 / 100) until (size * 88 / 100), 0f) { near(it, feature, 0.2f) }
@@ -114,7 +114,7 @@ class MoodFaceTest {
         }
     }
 
-    /** CodeRabbit on #188: a see-through inside lost its contrast on the selected face's highlight. */
+    /** A see-through inside lost its contrast on the selected face's highlight. */
     @Test fun theInsideOfAFaceIgnoresWhatIsBehindIt() = runComposeUiTest {
         val hosts = listOf(Color.Black, Color.White, Color(0xFFF59E0B))
         setContent {

@@ -41,7 +41,7 @@ fun ZoomablePhoto(
     var offset by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val transform = rememberTransformableState { _, zoomChange, panChange, _ ->
-        // Zooms about the page centre (the centroid is not used).
+        // Zooms about the page center (the centroid is not used).
         scale = (scale * zoomChange).coerceIn(1f, MAX_ZOOM)
         // Pan no further than the zoomed photo overflows the page on each side.
         val max = panLimit(size, photo.width, photo.height, scale)
@@ -76,7 +76,7 @@ fun ZoomablePhoto(
 /**
  * How far a photo shown with `ContentScale.Fit` on a [page] can pan each way at [scale]: half of
  * what the zoomed, fitted photo overflows the page by, and 0 on an axis it does not overflow (it
- * stays centred). An unknown photo size counts as filling the page.
+ * stays centered). An unknown photo size counts as filling the page.
  */
 internal fun panLimit(page: IntSize, photoWidth: Int, photoHeight: Int, scale: Float): Offset {
     if (page.width <= 0 || page.height <= 0) return Offset.Zero

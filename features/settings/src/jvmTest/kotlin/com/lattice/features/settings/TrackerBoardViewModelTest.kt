@@ -144,7 +144,7 @@ class TrackerBoardViewModelTest {
         assertFalse(await { trackers.board().first() }.any { it.id == sleep })
     }
 
-    @Test fun moveUpAndDownSwapNeighbours() {
+    @Test fun moveUpAndDownSwapNeighbors() {
         val before = await { vm.state.first { it.loaded }.board.map { it.id } }
         vm.moveUp(before[1])
         val swapped = listOf(before[1], before[0]) + before.drop(2)

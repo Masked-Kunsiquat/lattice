@@ -82,8 +82,8 @@ class ReorderState<K : Any>(val listState: LazyListState) {
     }
 
     /**
-     * Moves the dragged row by [dy] and swaps it past each section neighbour whose middle it has
-     * crossed. Comparing with neighbours' middles keeps a swap stable before the list lays out
+     * Moves the dragged row by [dy] and swaps it past each section neighbor whose middle it has
+     * crossed. Comparing with neighbors' middles keeps a swap stable before the list lays out
      * again: the row just passed is still on the passed side.
      */
     fun dragBy(dy: Float) {

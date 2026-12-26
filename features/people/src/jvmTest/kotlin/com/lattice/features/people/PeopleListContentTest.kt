@@ -67,7 +67,7 @@ class PeopleListContentTest {
     private val birthday = DateItem(1, 7, "Sam", "Birthday", LocalDate(2026, 12, 7), 3, null, emptyList())
     private val touch = TouchItem(8, "Alex", 2, null, LocalDate(2026, 12, 4), null)
 
-    @Test fun theTodayCardSummarisesDueItems() = runComposeUiTest {
+    @Test fun theTodayCardSummarizesDueItems() = runComposeUiTest {
         var opened = 0
         show(state(active = listOf(person(1, "Sam", "sam"))), todayView = view(birthday, touch), onOpenToday = { opened++ })
         onNodeWithText("Today · 2 reminders", useUnmergedTree = true).assertIsDisplayed()

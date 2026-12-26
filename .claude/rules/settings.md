@@ -8,7 +8,7 @@ paths:
 ## Settings home (#168)
 - Rows with live subtitles from `home/SettingsHomeViewModel`. Each part is its own flow and falls back to the static subtitle when it is unread or unreadable. All are read again on resume, so a backup going stale or a pause ending shows without a settings change.
 - It never asks Nano for its status (that can start a model download).
-- Rows for things only the Android app binds (`AppearanceSettings`, `LicenceSource`, `AppInfo`'s version footer) are hidden where unbound.
+- Rows for things only the Android app binds (`AppearanceSettings`, `LicenseSource`, `AppInfo`'s version footer) are hidden where unbound.
 
 ## Mood faces (#132)
 A radio row per `MoodFaceStyle`, with its five faces drawn in that style. A tap saves at once; a failed save keeps the old style and says so. `rememberMoodFaceStyle` feeds `App`'s theme.
@@ -27,4 +27,4 @@ A radio row per `MoodFaceStyle`, with its five faces drawn in that style. A tap 
 - A box for a secret is `SecretField`, and is never disabled while a secret is checked: it would lose its focus.
 
 ## The rest
-Reminders and Suggestions (`reminders.md`, `suggestions.md`), the Daylio import (`daylio.md`) and the licences (`licences.md`).
+Reminders and Suggestions (`reminders.md`, `suggestions.md`), the Daylio import (`daylio.md`) and the licenses (`licenses.md`).

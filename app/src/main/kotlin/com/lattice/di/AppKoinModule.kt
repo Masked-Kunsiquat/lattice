@@ -21,7 +21,7 @@ import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.di.uiModule
 import com.lattice.core.ui.photos.PickedPhotoInbox
 import com.lattice.data.DocumentCallbacks
-import com.lattice.data.RawLicenceSource
+import com.lattice.data.RawLicenseSource
 import com.lattice.features.insights.di.insightsModule
 import com.lattice.features.journal.di.journalModule
 import com.lattice.features.people.di.peopleModule
@@ -30,7 +30,7 @@ import com.lattice.features.settings.AutoBackupSettings
 import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.features.settings.di.settingsModule
-import com.lattice.features.settings.licences.LicenceSource
+import com.lattice.features.settings.licenses.LicenseSource
 import com.lattice.reminders.CheckInReminderWorker
 import com.lattice.reminders.DigestWorker
 import com.lattice.reminders.ReminderScheduler
@@ -76,8 +76,8 @@ val appModule = module {
     single { PickedPhotoInbox() }
     // Process-wide, like the photo inbox: a SAF result that reaches a recreated activity still finds its callback.
     single { DocumentCallbacks() }
-    // The open-source licences page (#134) reads the list the build generated.
-    single<LicenceSource> { RawLicenceSource(androidContext()) }
+    // The open-source licenses page (#134) reads the list the build generated.
+    single<LicenseSource> { RawLicenseSource(androidContext()) }
     // The Settings home's footer (#168) shows the package's version.
     single<AppInfo> {
         object : AppInfo {

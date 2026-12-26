@@ -17,7 +17,7 @@ import com.lattice.core.data.mood.Face
 
 /** As before: the phone's own emoji, which each phone's font draws its own way. */
 internal object EmojiFace : MoodFaceArt {
-    override val carriesColour = false
+    override val carriesColor = false
 
     @Composable
     override fun Draw(face: Face, size: Dp, progress: Float) {

@@ -27,7 +27,7 @@ class TrendChartTest {
         TrendPoint(LocalDate(2026, 3, 1), null, null, null),
     )
 
-    /** A period with empty neighbours still shows its middle-half band, not only its mean (#122). */
+    /** A period with empty neighbors still shows its middle-half band, not only its mean (#122). */
     @Test fun aLonePeriodShowsItsSpread() = runComposeUiTest {
         var points by mutableStateOf(around(0.0, 0.0))
         setContent { LatticeTheme { Box(Modifier.size(360.dp, 260.dp)) { TrendChart(Span.YEAR, points) } } }

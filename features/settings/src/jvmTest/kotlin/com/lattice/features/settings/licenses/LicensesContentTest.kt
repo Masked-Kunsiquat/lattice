@@ -1,4 +1,4 @@
-package com.lattice.features.settings.licences
+package com.lattice.features.settings.licenses
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -18,12 +18,12 @@ import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
-class LicencesContentTest {
-    private val libraries = parseLicences(LICENCES_JSON)
+class LicensesContentTest {
+    private val libraries = parseLicenses(LICENSES_JSON)
 
-    @Test fun theListShowsEachLibraryWithItsLicences() = runComposeUiTest {
+    @Test fun theListShowsEachLibraryWithItsLicenses() = runComposeUiTest {
         val opened = mutableListOf<String>()
-        setContent { LatticeTheme { LicencesContent(LicencesUiState.Loaded(libraries), onOpen = { opened += it }, onBack = {}) } }
+        setContent { LatticeTheme { LicensesContent(LicensesUiState.Loaded(libraries), onOpen = { opened += it }, onBack = {}) } }
         onNodeWithText("Alpha 1.0").assertExists()
         onNodeWithText("Some Terms, Apache 2.0").assertExists()
         // The artifact tells apart libraries with one name (a JetBrains Compose artifact and Google's original).
@@ -33,12 +33,12 @@ class LicencesContentTest {
     }
 
     @Test fun anUnreadableListSaysSo() = runComposeUiTest {
-        setContent { LatticeTheme { LicencesContent(LicencesUiState.Failed, onOpen = {}, onBack = {}) } }
+        setContent { LatticeTheme { LicensesContent(LicensesUiState.Failed, onOpen = {}, onBack = {}) } }
         onNodeWithText("The licenses couldn't be read.").assertExists()
     }
 
-    @Test fun aLibraryShowsItsLicenceText() = runComposeUiTest {
-        setContent { LatticeTheme { LicenceContent(libraries.single { it.id == "b:zeta" }, onBack = {}) } }
+    @Test fun aLibraryShowsItsLicenseText() = runComposeUiTest {
+        setContent { LatticeTheme { LicenseContent(libraries.single { it.id == "b:zeta" }, onBack = {}) } }
         onNodeWithText("zeta").assertExists()
         onNodeWithText("Apache 2.0").assertExists()
         onNodeWithText("APACHE TEXT").assertExists()
@@ -46,7 +46,7 @@ class LicencesContentTest {
     }
 
     @Test fun termsWithoutTextShowTheirLink() = runComposeUiTest {
-        setContent { LatticeTheme { LicenceContent(libraries.single { it.id == "a:alpha" }, onBack = {}) } }
+        setContent { LatticeTheme { LicenseContent(libraries.single { it.id == "a:alpha" }, onBack = {}) } }
         onNodeWithText("Full terms: https://terms.example").assertExists()
     }
 
@@ -59,19 +59,19 @@ class LicencesContentTest {
         }
         setContent {
             CompositionLocalProvider(LocalUriHandler provides uris) {
-                LatticeTheme { LicenceContent(libraries.single { it.id == "a:alpha" }, onBack = {}) }
+                LatticeTheme { LicenseContent(libraries.single { it.id == "a:alpha" }, onBack = {}) }
             }
         }
         onNodeWithText("Full terms: https://terms.example").performClick()
         assertEquals(listOf("https://terms.example"), opened)
     }
 
-    @Test fun settingsOffersTheLicencesOnlyWhereThereAreSome() = runComposeUiTest {
+    @Test fun settingsOffersTheLicensesOnlyWhereThereAreSome() = runComposeUiTest {
         var withList by mutableStateOf(true)
         var opened = 0
         setContent {
             LatticeTheme {
-                SettingsContent(SettingsHomeUiState(LocalDate(2026, 12, 24)), {}, {}, {}, {}, {}, onLicences = if (withList) ({ opened++ }) else null)
+                SettingsContent(SettingsHomeUiState(LocalDate(2026, 12, 24)), {}, {}, {}, {}, {}, onLicenses = if (withList) ({ opened++ }) else null)
             }
         }
         onNodeWithText("Open-source licenses").performClick()

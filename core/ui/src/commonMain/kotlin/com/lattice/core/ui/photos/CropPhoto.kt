@@ -52,7 +52,7 @@ private const val MOVE_STEP = 0.1f
 
 /**
  * [preview] under a round window, the rest dimmed. Drag to move, pinch to zoom; [state] holds the
- * result. Black behind, as the photo viewer: the photo is the only colour. TalkBack gets the same
+ * result. Black behind, as the photo viewer: the photo is the only color. TalkBack gets the same
  * as actions (zoom in and out, move four ways). The photo is decoded from [PhotoPreview.bytes]
  * here and kept nowhere else. With [enabled] false (while it is saved) the crop holds still.
  */

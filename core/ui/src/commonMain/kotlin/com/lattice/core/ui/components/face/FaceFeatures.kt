@@ -21,7 +21,7 @@ import kotlin.math.round
 import kotlin.math.sin
 
 // Every face is drawn in a 100 x 100 square and scaled to its size. Shapes and Round share the
-// eyes, mouths and blush below; Line draws the same features in its own colour.
+// eyes, mouths and blush below; Line draws the same features in its own color.
 
 /** A feature never draws thinner than this, so an 18 dp face still shows its eyes and mouth. */
 private const val MIN_FEATURE_DP = 1.8f
@@ -108,9 +108,9 @@ internal fun DrawScope.drawMouth(face: Face, ink: Color, tongue: Color, w: Float
     }
 }
 
-internal fun DrawScope.drawBlush(face: Face, colour: Color, alpha: Float) {
+internal fun DrawScope.drawBlush(face: Face, color: Color, alpha: Float) {
     if (face.ordinal < Face.GOOD.ordinal || size.minDimension < BLUSH_MIN_DP.dp.toPx()) return
-    val c = colour.copy(alpha = alpha)
+    val c = color.copy(alpha = alpha)
     drawOval(c, Offset(14f, 57f - 4.6f), Size(14f, 9.2f))
     drawOval(c, Offset(72f, 57f - 4.6f), Size(14f, 9.2f))
 }

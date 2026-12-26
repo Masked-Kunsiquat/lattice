@@ -44,7 +44,7 @@ class PhotoRowTest {
         assertEquals(listOf("b"), removed)
     }
 
-    @Test fun addButtonIsLabelledAndHiddenWithoutAPicker() = runComposeUiTest {
+    @Test fun addButtonIsLabeledAndHiddenWithoutAPicker() = runComposeUiTest {
         var adds = 0
         var onAdd by mutableStateOf<(() -> Unit)?>({ adds++ })
         setContent {

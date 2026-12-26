@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.Color
 import com.lattice.core.data.tokens.TokenKind
 
 /**
- * The colour of a rendered token in an entry's text (#129): people, places and contexts each their
- * own theme colour, trackers muted. Text colour only, so a search highlight still shows on top.
+ * The color of a rendered token in an entry's text (#129): people, places and contexts each their
+ * own theme color, trackers muted. Text color only, so a search highlight still shows on top.
  */
 @Composable
 fun tokenColor(kind: TokenKind): Color = when (kind) {

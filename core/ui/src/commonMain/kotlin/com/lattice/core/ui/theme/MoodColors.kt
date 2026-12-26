@@ -6,9 +6,9 @@ import androidx.compose.ui.graphics.Color
 import com.lattice.core.data.mood.Face
 
 /**
- * The five mood faces and "No check-in" as colours (Insights' calendar, #58): blue for good,
+ * The five mood faces and "No check-in" as colors (Insights' calendar, #58): blue for good,
  * orange for bad. Every pair differs in lightness as well as hue (`MoodColorsTest`), so the
- * calendar still reads without colour vision.
+ * calendar still reads without color vision.
  */
 @Immutable
 data class MoodColors(
@@ -18,7 +18,7 @@ data class MoodColors(
     val good: Color,
     val great: Color,
     val none: Color,
-    /** "Good" for lines and bars on the screen's background (at least 3:1); [good] stays the cell colour. */
+    /** "Good" for lines and bars on the screen's background (at least 3:1); [good] stays the cell color. */
     val goodInk: Color,
 ) {
     fun of(face: Face): Color = when (face) {
@@ -43,5 +43,5 @@ val darkMoodColors = MoodColors(
 /** The faces are the same as in the dark theme; "No check-in" and the ink change with the background. */
 val lightMoodColors = darkMoodColors.copy(none = Color(0xFFD3C4B7), goodInk = Color(0xFF1F6E9C))
 
-/** The mood colours of the current [LatticeTheme]. */
+/** The mood colors of the current [LatticeTheme]. */
 val LocalMoodColors = staticCompositionLocalOf { darkMoodColors }

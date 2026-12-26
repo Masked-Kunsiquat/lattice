@@ -5,17 +5,17 @@ paths:
 
 # core/ui: the shared components
 
-The rules for using these (sub-pages, confirmations, colours, icons, text) are in the root `CLAUDE.md`, under UI.
+The rules for using these (sub-pages, confirmations, colors, icons, text) are in the root `CLAUDE.md`, under UI.
 
 ## Theme
-- `LatticeTheme`: one accent, dark-first, dynamic colour on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`, also what the entry form colors words with as they are typed).
-- `theme/StatusColors` (#168): fixed good, working and attention tones as `LocalStatusColors`, never from the colour scheme; problem is `colorScheme.error`. `StatusColorsTest` holds 4.5:1 on `surface` and `surfaceContainerLow`, and ΔE ≥ 20 between the four.
+- `LatticeTheme`: one accent, dark-first, dynamic color on Android 12+. `theme/Spacing`; `theme/TokenColors` (`tokenColor(kind)`, also what the entry form colors words with as they are typed).
+- `theme/StatusColors` (#168): fixed good, working and attention tones as `LocalStatusColors`, never from the color scheme; problem is `colorScheme.error`. `StatusColorsTest` holds 4.5:1 on `surface` and `surfaceContainerLow`, and ΔE ≥ 20 between the four.
 - `theme/MoodColors` (`LocalMoodColors`): every pair at least 8 L* apart (`MoodColorsTest`).
 
 ## Mood faces (#132)
 - `MoodFace(face, size, progress)` is the only way to show a mood face. It draws in the current `MoodFaceStyle`, which `LatticeTheme(moodFaces)` provides as `LocalMoodFaceStyle`.
-- A style is one `MoodFaceArt` (`Draw`, `carriesColour`), one `MoodFaceStyle` entry and one name in settings. No screen changes.
-- Drawn in a 100-unit square on a `Canvas`, with colours from `theme/MoodFaceColors` (`MoodFaceColorsTest` holds 3:1); the body is always `LocalMoodColors.of(face)`.
+- A style is one `MoodFaceArt` (`Draw`, `carriesColor`), one `MoodFaceStyle` entry and one name in settings. No screen changes.
+- Drawn in a 100-unit square on a `Canvas`, with colors from `theme/MoodFaceColors` (`MoodFaceColorsTest` holds 3:1); the body is always `LocalMoodColors.of(face)`.
 - Emoji is the only style, and the only place, where a mood emoji may appear (`NoLooseMoodEmojiTest`); it is sized in dp.
 - The face is decorative: the caller names the mood.
 
@@ -35,7 +35,7 @@ The rules for using these (sub-pages, confirmations, colours, icons, text) are i
 - `TrackerTileText` (#169), shared by the check-in and the board: `TRACKERS_SHOWN` (7, the tiles before "N more"), `trackerTileLabel` (a value tile shows "7.5 h") and `trackerTileDetail` ("Added today", "2 today", "Today").
 
 ## Status and saving
-- `StatusLine`: the state of something (a setup, a backup, a permission), as an icon per `StatusKind` (Good, Working, Attention, Problem) and words in its colour. The icon is decorative and the line does not merge itself, so inside a clickable row it reads as part of the row. Form errors stay plain `error` text.
+- `StatusLine`: the state of something (a setup, a backup, a permission), as an icon per `StatusKind` (Good, Working, Attention, Problem) and words in its color. The icon is decorative and the line does not merge itself, so inside a clickable row it reads as part of the row. Form errors stay plain `error` text.
 - `StatusCard`: a status line on its own card, with an optional action, for a state above a page's cards.
 - `FormHeader`: a Close text button and a trailing slot. `PinnedSaveBar`: an optional error line over a full-width Save.
 - `SaveMoment` and `MomentOfferCard`: the short confirmation after a new entry.
@@ -49,5 +49,5 @@ The rules for using these (sub-pages, confirmations, colours, icons, text) are i
 ## Text and platform
 - `text/Dates.kt` (#208) is the one way to show a date or a time: `formatShortDate` ("Dec 4"), `formatWeekdayDate` ("Fri, Dec 4", an entry's day), `formatMonthDay` (a yearly day), `dayLabel`, `monthTitle`; a year shows only outside today's. `timeText` follows the phone's 12 or 24-hour clock (`LocalUses24HourClock`, provided by `App` from `systemUses24HourClock()` and read again on resume), and so do the time pickers (`rememberClockTimePickerState`, never `rememberTimePickerState`). A view model's message with a time uses `UiText.DateTime`.
 - `loggedWhen` (`text/DayPart`): "Saturday evening"; 00–05 is that day's early morning, never its night.
-- `tokenText`: the token colours and search marks of a rendered text, for the timeline row and the read view.
+- `tokenText`: the token colors and search marks of a rendered text, for the timeline row and the read view.
 - `platform/`: `NotificationAccess`, `reducedMotion`, `PrivateScreen` (no screenshots while it is composed), `rememberSecretCopy` (a copy Android's preview hides).

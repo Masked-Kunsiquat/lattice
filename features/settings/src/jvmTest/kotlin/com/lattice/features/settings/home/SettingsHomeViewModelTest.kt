@@ -116,7 +116,7 @@ class SettingsHomeViewModelTest {
     @Test fun theFirstThreeLabelsAndMore() {
         val vm = vm()
         vm.awaitState { it.labels == LabelsSummary(listOf("Family", "Friend", "Work"), more = false) }
-        await { relationships.addLabel("Neighbour") }
+        await { relationships.addLabel("Neighbor") }
         vm.awaitState { it.labels == LabelsSummary(listOf("Family", "Friend", "Work"), more = true) }
     }
 
@@ -231,7 +231,7 @@ class SettingsHomeViewModelTest {
         assertNull(vm(appInfo = null).state.value.version)
     }
 
-    /** CodeRabbit on #179: a part whose first read never comes doesn't hold back the other rows. */
+    /** A part whose first read never comes doesn't hold back the other rows. */
     @Test fun aSlowFirstReadHoldsBackOnlyItsOwnRow() {
         val v = vm(backupSettings = NeverReadBackups(backups))
         val seeded = await { trackers.board().first() }.size

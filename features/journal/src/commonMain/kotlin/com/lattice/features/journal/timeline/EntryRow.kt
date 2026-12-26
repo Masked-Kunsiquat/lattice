@@ -47,8 +47,8 @@ import kotlinx.datetime.toLocalDateTime
 
 /**
  * One entry or check-in in a list: the timeline's row, shared with search (#129). A bar in its
- * mood's colour on the leading edge (none without a mood), the time, the text with its tokens
- * shown as names in their own colours ([names]: handle to name), the photos, then chips for a
+ * mood's color on the leading edge (none without a mood), the time, the text with its tokens
+ * shown as names in their own colors ([names]: handle to name), the photos, then chips for a
  * check-in's tapped trackers and "with" people. [datedFrom] adds the date before the time, named against that day (search has no
  * day headers); [text] replaces the entry's text with an already rendered excerpt whose
  * [Highlighted.ranges] are marked. [barGrows] draws the bar growing in once.
@@ -78,7 +78,7 @@ internal fun EntryRow(
             val bar = LocalMoodColors.current.of(face)
             val spoken = face.label()
             Box(
-                // Colour alone shows nothing to TalkBack: the bar reads as its face's name.
+                // Color alone shows nothing to TalkBack: the bar reads as its face's name.
                 Modifier.matchParentSize().padding(vertical = Spacing.item).testTag("mood-bar").semantics { contentDescription = spoken }.drawBehind {
                     val w = BAR_WIDTH.toPx()
                     // On the start edge, where the text leaves room: the right in a right-to-left layout.
@@ -127,7 +127,7 @@ internal fun EntryRow(
     }
 }
 
-/** The bar's width: thin, so it reads as colour, not as a control. */
+/** The bar's width: thin, so it reads as color, not as a control. */
 private val BAR_WIDTH = 4.dp
 
 private const val BAR_GROW_MS = 350

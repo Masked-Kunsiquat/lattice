@@ -68,7 +68,7 @@ class EncryptionViewModelTest {
         assertEquals(0, backups.backUpNowCalls)
     }
 
-    /** The folder is there: "choose a folder" would be wrong (CodeRabbit on #218). */
+    /** The folder is there: "choose a folder" would be wrong. */
     @Test fun aBackupThatCantBeAskedForIsNotAMissingFolder() {
         folder()
         backups.failBackUpNow = IllegalStateException("no")

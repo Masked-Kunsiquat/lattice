@@ -64,7 +64,7 @@ class BackupFormatException(
 /**
  * The largest id a backup may hold (2^53). Lattice's own ids are nowhere near it; an id near
  * Long.MAX_VALUE would push SQLite's AUTOINCREMENT counter to its end, and every later insert into
- * that table would fail (code scanning alert #2).
+ * that table would fail (code scanning alert 2).
  */
 const val MAX_BACKUP_ID: Long = 1L shl 53
 
@@ -123,9 +123,9 @@ object BackupCodec {
         } catch (e: IllegalArgumentException) {
             throw BackupFormatException(BackupProblem.DAMAGED, e.message?.lineSequence()?.first(), cause = e)
         }
-        val normalised = doc.withTokenNamesNormalised()
-        validate(normalised)
-        return normalised
+        val normalized = doc.withTokenNamesNormalized()
+        validate(normalized)
+        return normalized
     }
 
     /**
@@ -141,7 +141,7 @@ object BackupCodec {
      * Tracker tags and handles trimmed and lowercased, as the repositories store them: the token
      * parser lowercases what it reads, so a hand-edited `Walk` would otherwise match no text.
      */
-    private fun BackupDocument.withTokenNamesNormalised(): BackupDocument = copy(
+    private fun BackupDocument.withTokenNamesNormalized(): BackupDocument = copy(
         trackers = trackers.map { it.copy(tag = it.tag.trim().lowercase()) },
         personHandles = personHandles.map { it.copy(handle = it.handle.trim().lowercase()) },
     )

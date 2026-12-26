@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
     private val pendingShortcut = _pendingShortcut.asStateFlow()
 
     // Built in onCreate: SAF launchers must be registered before the activity starts, and the
-    // application context does not exist yet while fields initialise.
+    // application context does not exist yet while fields initialize.
     private lateinit var documentIo: DocumentIo
     private lateinit var photoPickerIo: PhotoPickerIo
     private lateinit var notificationAccess: AndroidNotificationAccess

@@ -106,7 +106,7 @@ class KitTest {
         assertEquals(1, clicks)
     }
 
-    @Test fun aSectionCardsAddIsALabelledIcon() = runComposeUiTest {
+    @Test fun aSectionCardsAddIsALabeledIcon() = runComposeUiTest {
         var adds = 0
         setContent { SectionCard("About", onAdd = { adds++ }, addDescription = "Add to About") { Text("body") } }
         onNode(hasText("About") and isHeading()).assertExists()
@@ -123,7 +123,7 @@ class KitTest {
         onNodeWithText("Given · 2").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded"))
     }
 
-    /** A long value ("12 months ago") wraps in a narrow tile instead of being cut off (#129 review). */
+    /** A long value ("12 months ago") wraps in a narrow tile instead of being cut off. */
     @Test fun aLongTileValueWrapsInsteadOfClipping() = runComposeUiTest {
         setContent {
             Row {

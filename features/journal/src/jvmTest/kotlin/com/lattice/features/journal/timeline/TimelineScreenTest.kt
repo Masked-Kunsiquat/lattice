@@ -154,7 +154,7 @@ class TimelineScreenTest {
     }
 
     /**
-     * A new entry saved while away shows on return (the review's case): the timeline comes back with
+     * A new entry saved while away shows on return: the timeline comes back with
      * its saved scroll and the old list, then the new row arrives. It must show, not sit below the
      * screen because the list kept the old newest row in place.
      */
@@ -283,7 +283,7 @@ class TimelineScreenTest {
     private fun TimelineUiState.withFresh(item: TimelineItem) =
         copy(days = listOf(days[0].copy(items = listOf(item) + days[0].items)) + days.drop(1))
 
-    /** The pixels of [bar]'s colour in the mood bar of the row that says [text]. */
+    /** The pixels of [bar]'s color in the mood bar of the row that says [text]. */
     private fun androidx.compose.ui.test.ComposeUiTest.barPixelsOf(text: String, bar: Color): Int {
         val bars = onAllNodes(hasTestTag("mood-bar"), useUnmergedTree = true).fetchSemanticsNodes().size
         if (bars == 0) return 0

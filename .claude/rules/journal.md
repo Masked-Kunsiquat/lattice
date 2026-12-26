@@ -11,7 +11,7 @@ Photos, restored drafts and save markers are in `photos.md`; the search screens 
 - Today is at the bottom: a `LazyColumn(reverseLayout = true)` over newest-first data, each day emitted as its rows and then its heading. `TimelineViewModel.today` is read again on resume and at each midnight.
 - **Scrolling:** a composer save always brings its own new row into view, even scrolled back (`newestSaved`, kept by the composer's view model until the row's entrance has played once). Any other new newest row is scrolled to only when the list still showed the old one (`followsNewest`), so a return with nothing new keeps its place.
 - **`WeekStrip`:** a reversed `HorizontalPager` of 7 days ending today, back to the first entry's week. Each day shows its face, ringed with one arc per mood in logged order, a tie going to the day's last mood (`DayMark`), or a dot. A tap scrolls to that day or the nearest earlier one.
-- **`EntryRow`** is shared with search: a mood-colour bar, tokens rendered by core/data's `renderTokens` with handles as names (`JournalRepository.handleNames`), tapped trackers and "with" people as `TagChip`s. Search rows use `highlightRendered`.
+- **`EntryRow`** is shared with search: a mood-color bar, tokens rendered by core/data's `renderTokens` with handles as names (`JournalRepository.handleNames`), tapped trackers and "with" people as `TagChip`s. Search rows use `highlightRendered`.
 
 ## Composer (`timeline/composer/`)
 - Five faces ringed in their mood colors (so the rows' bar colors can be learned), a text box, ↗ to the entry form and ➤ to save.

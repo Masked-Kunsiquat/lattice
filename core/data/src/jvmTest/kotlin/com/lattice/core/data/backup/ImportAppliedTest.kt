@@ -32,7 +32,7 @@ class ImportAppliedTest {
         return base.copy(
             entries = listOf(entry),
             detailCategories = listOf(DetailCategoryRow(50, "Gifts they like", null, 7, false)),
-            relationshipLabels = listOf(RelationshipLabelRow(60, "Neighbour", null, 9)),
+            relationshipLabels = listOf(RelationshipLabelRow(60, "Neighbor", null, 9)),
         )
     }
 

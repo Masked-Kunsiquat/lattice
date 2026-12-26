@@ -34,13 +34,13 @@ import kotlinx.datetime.LocalDateTime
 @OptIn(ExperimentalTestApi::class)
 class SettingsContentTest {
     private val today = LocalDate(2026, 12, 24)
-    private val rowTags = listOf("board", "labels", "reminders", "suggestions", "data", "licences").map { "settings-row-$it" }
+    private val rowTags = listOf("board", "labels", "reminders", "suggestions", "data", "licenses").map { "settings-row-$it" }
     private val kinds = listOf("good", "working", "attention", "problem")
 
     private fun ComposeUiTest.show(
         state: () -> SettingsHomeUiState,
         opened: MutableList<String> = mutableListOf(),
-        licences: Boolean = true,
+        licenses: Boolean = true,
         fontScale: Float? = null,
     ) {
         setContent {
@@ -55,7 +55,7 @@ class SettingsContentTest {
                             onReminders = { opened += "reminders" },
                             onSuggestions = { opened += "suggestions" },
                             onData = { opened += "data" },
-                            onLicences = if (licences) ({ opened += "licences" }) else null,
+                            onLicenses = if (licenses) ({ opened += "licenses" }) else null,
                         )
                     }
                 }
@@ -173,7 +173,7 @@ class SettingsContentTest {
     @Test fun theFacesRowNamesTheStyle() = runComposeUiTest {
         var style by mutableStateOf<MoodFaceStyle?>(MoodFaceStyle.LINE)
         setContent {
-            LatticeTheme { SettingsContent(SettingsHomeUiState(today, moodFaces = style), {}, {}, {}, {}, {}, onLicences = null, onMoodFaces = {}) }
+            LatticeTheme { SettingsContent(SettingsHomeUiState(today, moodFaces = style), {}, {}, {}, {}, {}, onLicenses = null, onMoodFaces = {}) }
         }
         onNodeWithTag("settings-row-faces").assert(hasText("Mood faces")).assert(hasText("Line"))
         style = null
@@ -185,7 +185,7 @@ class SettingsContentTest {
         var opened = 0
         setContent {
             LatticeTheme {
-                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicences = null, onMoodFaces = if (bound) ({ opened++ }) else null)
+                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicenses = null, onMoodFaces = if (bound) ({ opened++ }) else null)
             }
         }
         onNodeWithTag("settings-row-faces").performClick()
@@ -194,23 +194,23 @@ class SettingsContentTest {
         onNodeWithTag("settings-row-faces").assertDoesNotExist()
     }
 
-    @Test fun licencesRowOnlyWhenBound() = runComposeUiTest {
+    @Test fun licensesRowOnlyWhenBound() = runComposeUiTest {
         var bound by mutableStateOf(true)
         setContent {
             LatticeTheme {
-                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicences = if (bound) ({}) else null)
+                SettingsContent(SettingsHomeUiState(today), {}, {}, {}, {}, {}, onLicenses = if (bound) ({}) else null)
             }
         }
-        onNodeWithTag("settings-row-licences").assert(hasText("Open-source licenses"))
+        onNodeWithTag("settings-row-licenses").assert(hasText("Open-source licenses"))
         bound = false
-        onNodeWithTag("settings-row-licences").assertDoesNotExist()
+        onNodeWithTag("settings-row-licenses").assertDoesNotExist()
     }
 
     @Test fun eachRowOpensItsPage() = runComposeUiTest {
         val opened = mutableListOf<String>()
         show({ SettingsHomeUiState(today) }, opened)
         for (tag in rowTags) onNodeWithTag(tag).performScrollTo().performClick()
-        assertEquals(listOf("board", "labels", "reminders", "suggestions", "data", "licences"), opened)
+        assertEquals(listOf("board", "labels", "reminders", "suggestions", "data", "licenses"), opened)
     }
 
     /** Large text on a narrow phone: a long subtitle wraps; the › keeps its place inside the row. */
@@ -220,7 +220,7 @@ class SettingsContentTest {
                 SettingsHomeUiState(
                     today,
                     boardCount = 12,
-                    labels = LabelsSummary(listOf("Grandparents", "Climbing partners", "Neighbours"), more = true),
+                    labels = LabelsSummary(listOf("Grandparents", "Climbing partners", "Neighbors"), more = true),
                     categoryCount = 4,
                     reminders = RemindersSummary(1140, LocalDate(2026, 12, 29), 1260),
                     suggestionsOn = true,

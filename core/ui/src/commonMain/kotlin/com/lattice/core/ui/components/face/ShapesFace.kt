@@ -16,17 +16,17 @@ import com.lattice.core.ui.theme.LocalMoodFaceColors
 
 /** The body changes with the mood: awful a frazzled burst, bad drooping, meh a rounded square, good a circle, great a scallop. */
 internal object ShapesFace : MoodFaceArt {
-    override val carriesColour = true
+    override val carriesColor = true
 
     /** Bad's body droops, so its features sit lower. */
     private fun featureDrop(face: Face) = if (face == Face.BAD) 5f else 0f
 
     @Composable
     override fun Draw(face: Face, size: Dp, progress: Float) {
-        val colours = LocalMoodFaceColors.current
+        val colors = LocalMoodFaceColors.current
         val body = LocalMoodColors.current.of(face)
         Canvas(Modifier.size(size)) {
-            drawSolidFace(face, shapeBodies[face.ordinal], body, colours.edge(face), colours.ink(face), colours.blush, featureDrop(face), progress)
+            drawSolidFace(face, shapeBodies[face.ordinal], body, colors.edge(face), colors.ink(face), colors.blush, featureDrop(face), progress)
         }
     }
 }

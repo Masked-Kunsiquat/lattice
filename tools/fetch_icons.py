@@ -5,9 +5,9 @@ Usage: python -I tools/fetch_icons.py <out_dir> <name>[:fill] ...
 Each icon comes from Google's material-design-icons repository (Apache License 2.0):
 symbols/android/<name>/materialsymbolsrounded/<name>_24px.xml (or <name>_fill1_24px.xml with
 ":fill"), saved as <name>.xml (or <name>_filled.xml). Compose Multiplatform needs two changes:
-every android:fillColor becomes "#000000" (a colour reference such as @android:color/white crashes
+every android:fillColor becomes "#000000" (a color reference such as @android:color/white crashes
 with "Invalid color value"), and the android:tint attribute is removed (Compose ignores it; the
-colour comes from Icon's tint). Everything else, android:autoMirrored included, is kept.
+color comes from Icon's tint). Everything else, android:autoMirrored included, is kept.
 """
 
 import re
@@ -18,7 +18,7 @@ import urllib.request
 BASE = "https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android"
 
 
-def normalise(xml: str) -> str:
+def normalize(xml: str) -> str:
     xml = re.sub(r'android:fillColor="[^"]*"', 'android:fillColor="#000000"', xml)
     xml = re.sub(r'\s*android:tint="[^"]*"', "", xml)
     return xml
@@ -46,12 +46,12 @@ def main(argv: list[str]) -> int:
         spec = name + (":" + flag if flag else "")
         filled = flag == "fill"
         try:
-            xml = normalise(fetch(name, filled))
+            xml = normalize(fetch(name, filled))
         except (urllib.error.URLError, TimeoutError) as e:
             print(f"{spec}: could not fetch ({e}); icons before it were written")
             return 1
         if re.search(r'="[@?]', xml):
-            print(f"{spec}: still holds a reference after normalising")
+            print(f"{spec}: still holds a reference after normalizing")
             return 1
         target = f"{out_dir}/{name}{'_filled' if filled else ''}.xml"
         with open(target, "w", encoding="utf-8", newline="\n") as f:

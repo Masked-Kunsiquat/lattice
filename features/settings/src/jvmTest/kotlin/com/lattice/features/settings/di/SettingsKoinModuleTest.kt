@@ -40,7 +40,7 @@ class SettingsKoinModuleTest {
                 NanoInitializer::class,
                 com.lattice.core.data.daylio.DaylioImporter::class,
                 com.lattice.core.data.daylio.ZipWalker::class,
-                com.lattice.features.settings.licences.LicenceSource::class,
+                com.lattice.features.settings.licenses.LicenseSource::class,
                 com.lattice.features.settings.AppInfo::class,
                 com.lattice.core.data.repository.RelationshipRepository::class,
                 com.lattice.core.data.repository.PersonMemoryRepository::class,

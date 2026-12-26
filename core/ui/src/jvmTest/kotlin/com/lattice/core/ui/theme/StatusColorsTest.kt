@@ -17,7 +17,7 @@ class StatusColorsTest {
         return (hi + 0.05) / (lo + 0.05)
     }
 
-    /** CIELAB (D65) of an sRGB colour. */
+    /** CIELAB (D65) of an sRGB color. */
     private fun lab(c: Color): Triple<Double, Double, Double> {
         val r = linear(c.red)
         val g = linear(c.green)
@@ -29,7 +29,7 @@ class StatusColorsTest {
         return Triple(116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z)))
     }
 
-    /** CIE76 colour difference. */
+    /** CIE76 color difference. */
     private fun deltaE(a: Color, b: Color): Double {
         val (l1, a1, b1) = lab(a)
         val (l2, a2, b2) = lab(b)
@@ -45,9 +45,9 @@ class StatusColorsTest {
 
     @Test fun statusTextIsReadableOnItsSurfaces() {
         for ((name, palette, rest) in palettes) {
-            for ((tone, colour) in palette.tones()) {
+            for ((tone, color) in palette.tones()) {
                 for (surface in rest.first) {
-                    val ratio = contrast(colour, surface)
+                    val ratio = contrast(color, surface)
                     assertTrue(ratio >= 4.5, "$name $tone is only $ratio:1 on $surface")
                 }
             }
