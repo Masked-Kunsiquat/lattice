@@ -148,8 +148,16 @@ class MeaningRepository(
         }
     }
 
-    /** Keeps the model open until this is cancelled, so each question is answered sooner. Only returns when it can't be opened. */
-    suspend fun keepOpen(): DataResult<Unit> = dataCall { model.use { awaitCancellation() } }
+    /**
+     * Keeps the model open until this is cancelled, so each question is answered sooner. [onOpen] runs once it is open; this only
+     * returns when it can't be opened.
+     */
+    suspend fun keepOpen(onOpen: () -> Unit): DataResult<Unit> = dataCall {
+        model.use {
+            onOpen()
+            awaitCancellation()
+        }
+    }
 
     /** Each entry that may be found, with its place among them, the newest first. */
     private suspend fun candidates(filter: SearchFilter): Map<Long, Int> = db.readTransaction {

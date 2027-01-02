@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -69,7 +70,11 @@ class SearchViewModelTest {
         var broken = false
         val open = MutableStateFlow(0)
 
+        /** How often somebody wanted it open. */
+        val asked = MutableStateFlow(0)
+
         override suspend fun open(): TextModel {
+            asked.value++
             if (broken) error("This phone can't open it")
             open.value++
             return object : TextModel {
@@ -143,6 +148,7 @@ class SearchViewModelTest {
         val storm = entry("The storm soaked us", 5)
         await { ok(meaning.readNew()) }
         val v = vm()
+        v.onScreenResumed()
         v.onText("rain")
         val s = v.settled { it.related.isNotEmpty() }
         assertEquals(listOf(rain), s.results.map { it.item.id })
@@ -152,9 +158,29 @@ class SearchViewModelTest {
         assertTrue(v.settled { it.phase == SearchUiState.Phase.IDLE }.related.isEmpty())
     }
 
+    /** An entry edited to have the words moves up: it is never in both lists. */
+    @Test fun anEntryIsInOneListOnly() {
+        val rain = entry("Rainy afternoon")
+        val storm = entry("The storm soaked us", 5)
+        await { ok(meaning.readNew()) }
+        val v = vm()
+        val both = mutableListOf<Long>()
+        v.state.onEach { s -> both += s.results.map { it.item.id }.intersect(s.related.map { it.item.id }.toSet()) }.launchIn(scope)
+        v.onScreenResumed()
+        v.onText("rain")
+        val before = v.settled { it.related.isNotEmpty() }
+        assertEquals(listOf(storm), before.related.map { it.item.id })
+        v.onScreenPaused()
+        await { ok(journal.saveEntry(storm, EntryDraft("Rain and storm", null, now - 5.minutes))) }
+        v.onScreenResumed()
+        assertEquals(listOf(rain, storm), v.settled { it.results.size == 2 }.results.map { it.item.id })
+        assertEquals(emptyList(), both)
+    }
+
     @Test fun aLongBacklogIsCounted() {
         repeat(25) { entry("Day $it", it) }
         val v = vm()
+        v.onScreenResumed()
         v.onText("rain")
         assertEquals(MeaningProgress(0, 25), v.settled { it.gettingReady != null }.gettingReady)
     }
@@ -168,19 +194,36 @@ class SearchViewModelTest {
         await { model.open.first { it == 1 } }
         v.onScreenPaused()
         await { model.open.first { it == 0 } }
+        // What changes meanwhile doesn't open it either.
+        entry("Another storm", 1)
+        assertEquals(1, model.asked.value)
+        v.onScreenResumed()
+        await { model.open.first { it == 1 } }
+        v.onText("...")
+        await { model.open.first { it == 0 } }
     }
 
     /** Words still find their entries on a phone that can't open the model, and nothing waits for it. */
     @Test fun withoutTheModelSearchWorksAsBefore() {
+        val rain = entry("Rainy afternoon")
+        val storm = entry("The storm soaked us", 5)
+        await { ok(meaning.readNew()) }
+        repeat(25) { entry("Day $it", it + 10) }
         model.broken = true
-        repeat(25) { entry("Rainy day $it", it) }
-        val walk = entry("Long walk", 30)
+        val before = model.asked.value
         val v = vm()
         v.onScreenResumed()
-        v.onText("walk")
-        val s = v.settled { it.results.isNotEmpty() && it.gettingReady == null }
-        assertEquals(listOf(walk), s.results.map { it.item.id })
-        assertTrue(s.related.isEmpty())
+        v.onText("rain")
+        await { model.asked.first { it > before } }
+        assertEquals(listOf(rain), v.settled { it.results.isNotEmpty() }.results.map { it.item.id })
+        val told = await { withTimeoutOrNull(500) { v.state.first { it.related.isNotEmpty() || it.gettingReady != null } } }
+        assertEquals(null, told)
+
+        // It is tried again when search comes back to the front, so a phone that was only short of memory gets them after all.
+        model.broken = false
+        v.onScreenPaused()
+        v.onScreenResumed()
+        assertTrue(storm in v.settled { it.related.isNotEmpty() }.related.map { it.item.id })
     }
 
     @Test fun emptyFilterIsIdle() {

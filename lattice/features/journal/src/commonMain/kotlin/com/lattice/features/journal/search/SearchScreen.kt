@@ -43,6 +43,7 @@ import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.search.MeaningProgress
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
+import com.lattice.core.data.search.searchedWords
 import com.lattice.core.ui.components.PersonSuggestionRows
 import com.lattice.core.ui.components.atWord
 import com.lattice.features.journal.photos.PhotoSlot
@@ -220,7 +221,7 @@ internal fun SearchContent(
 /** Nothing found: with only words to go by, it says so, because related entries may follow (#73). */
 @Composable
 private fun noneText(filter: SearchFilter): String {
-    val words = filter.text.split(' ').count { it.isNotBlank() }
+    val words = searchedWords(filter.text)
     return if (words > 0 && filter.copy(text = "").isEmpty) {
         pluralStringResource(Res.plurals.search_none_with_words, words)
     } else {

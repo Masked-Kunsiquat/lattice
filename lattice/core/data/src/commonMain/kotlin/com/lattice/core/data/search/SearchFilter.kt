@@ -132,6 +132,9 @@ internal data class SearchTerm(val text: String, val prefix: Boolean)
 /** At most this many words and phrases count: FTS4 refuses a deep MATCH tree, and a pasted note is not a search. */
 internal const val MAX_SEARCH_TERMS = 32
 
+/** How many words search looks for in [text], those in a phrase included: none for "..." or "?". */
+fun searchedWords(text: String): Int = searchTerms(text).sumOf { term -> term.text.split(Regex("\\s+")).count { it.isNotEmpty() } }
+
 /** The first [MAX_SEARCH_TERMS] words and phrases of typed [text], in order, as [matchExpression] reads them. */
 internal fun searchTerms(text: String): List<SearchTerm> {
     val terms = mutableListOf<SearchTerm>()
