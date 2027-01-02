@@ -163,6 +163,22 @@ class HighlightTest {
         assertEquals(listOf("then"), h.marked())
     }
 
+    /** A related entry (#73) starts at its closest part, marks nothing, and never starts inside a name. */
+    @Test fun aRelatedEntryStartsAtItsClosestPart() {
+        val names = mapOf("mira" to "Mira Calder")
+        val raw = "Lunch was fine. ".repeat(20) + "@mira drove me home in the storm."
+        val shown = raw.replace("@mira", "Mira Calder")
+        val at = shown.indexOf("Mira")
+        for (from in listOf(at, at + 5)) {
+            val cut = partRendered(raw, from..shown.lastIndex, names)
+            assertEquals("…Mira Calder drove me home in the storm.", cut.text)
+            assertEquals(emptyList(), cut.ranges)
+            assertEquals(1..11, cut.tokens.single().range)
+        }
+        assertEquals("Mira Calder waved", partRendered("@mira waved", 12..16, names).text)
+        assertTrue(partRendered(raw, 9_000..9_100, names).text.startsWith("Lunch"))
+    }
+
     @Test fun anExcerptNeverStartsInsideAToken() {
         // The first match lies far in, so the window starts a third of a window before it: here,
         // inside "@noor"'s rendered name, which moves back to the token's start.

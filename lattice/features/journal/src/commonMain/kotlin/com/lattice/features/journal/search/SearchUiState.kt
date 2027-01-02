@@ -4,6 +4,7 @@ import com.lattice.core.data.db.entities.TrackerEntity
 import com.lattice.core.data.model.PersonSummary
 import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.search.Highlighted
+import com.lattice.core.data.search.MeaningProgress
 import com.lattice.core.data.search.SearchFilter
 import kotlinx.datetime.TimeZone
 
@@ -23,6 +24,10 @@ data class SearchUiState(
     val failed: Boolean = false,
     /** The next page could not load; the rows shown stay, and the list offers to try again. */
     val moreFailed: Boolean = false,
+    /** Entries close in meaning to the text, the closest first (#73): a second list, never mixed with [results]. */
+    val related: List<SearchResult> = emptyList(),
+    /** While older entries are still being read for [related]: how far that is. */
+    val gettingReady: MeaningProgress? = null,
     val people: List<PersonSummary> = emptyList(),
     val places: List<String> = emptyList(),
     /** Every tracker, archived included, to name tracker chips. */

@@ -72,6 +72,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         jvmTest.dependencies {
+            // A stand-in for the model behind related entries (#73).
+            implementation(project(":shared:meaning"))
             implementation(libs.room.runtime)
             implementation(project.dependencies.platform(libs.koin.bom))
             implementation(libs.koin.test)

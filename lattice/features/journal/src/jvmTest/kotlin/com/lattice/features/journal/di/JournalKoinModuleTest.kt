@@ -7,6 +7,7 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.PersonMemoryRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.MeaningRepository
 import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.settings.ReminderSettings
 import com.lattice.core.data.settings.SuggestionSettings
@@ -35,6 +36,7 @@ class JournalKoinModuleTest {
                 SavedStateHandle::class,
                 PhotoStore::class,
                 SearchRepository::class,
+                MeaningRepository::class,
                 // Handed over by the screen, not by Koin.
                 FormStart::class,
             ),
