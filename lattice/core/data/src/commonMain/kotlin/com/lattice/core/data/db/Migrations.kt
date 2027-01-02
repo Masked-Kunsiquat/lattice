@@ -17,6 +17,17 @@ internal val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** Version 5 to 6: the table `entry_meanings` (#73), empty; the app fills it. Its SQL is copied from `schemas/.../6.json`. */
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `entry_meanings` (`entry_id` INTEGER NOT NULL, `model` TEXT NOT NULL, `text_hash` INTEGER NOT NULL, " +
+                "`numbers` BLOB NOT NULL, PRIMARY KEY(`entry_id`), " +
+                "FOREIGN KEY(`entry_id`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+    }
+}
+
 /** Version 4 to 5: the table `ignored_names` (#419), nothing else. Its SQL is copied from `schemas/.../5.json`. */
 internal val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(connection: SQLiteConnection) {

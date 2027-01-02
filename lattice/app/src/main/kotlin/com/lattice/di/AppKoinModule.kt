@@ -33,6 +33,8 @@ import com.lattice.features.settings.PhoneBackup
 import com.lattice.features.settings.PhotoRecoveryStatus
 import com.lattice.features.settings.di.settingsModule
 import com.lattice.features.settings.licenses.LicenseSource
+import com.lattice.meaning.MeaningReading
+import com.lattice.meaning.MeaningWorker
 import com.lattice.names.OldNamesStore
 import com.lattice.reminders.CheckInReminderWorker
 import com.lattice.reminders.DigestWorker
@@ -75,6 +77,8 @@ val appModule = module {
     // How the app looks (mood faces), read before the first draw: its own DataStore.
     single { AppearanceStore(androidContext()) } withOptions { bind<AppearanceSettings>() }
     single { OldNamesStore(androidContext()) } withOptions { bind<OldNamesSettings>() }
+    singleOf(::MeaningReading)
+    workerOf(::MeaningWorker)
     singleOf(::ReminderScheduler)
     workerOf(::DigestWorker)
     workerOf(::CheckInReminderWorker)

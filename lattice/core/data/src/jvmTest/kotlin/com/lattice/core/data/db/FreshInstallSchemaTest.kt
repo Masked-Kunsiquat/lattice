@@ -179,7 +179,7 @@ class FreshInstallSchemaTest {
                 it.getLong(0)
             }
         }
-        assertEquals(5L, version)
+        assertEquals(6L, version)
     }
 
     @Test

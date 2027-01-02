@@ -111,6 +111,10 @@ interface BackupDao {
     @Query("DELETE FROM person_photos")
     suspend fun deletePersonPhotos()
 
+    /** Made from the entries again, so not in a backup. */
+    @Query("DELETE FROM entry_meanings")
+    suspend fun deleteMeanings()
+
     @Query("DELETE FROM ignored_names")
     suspend fun deleteIgnoredNames()
 

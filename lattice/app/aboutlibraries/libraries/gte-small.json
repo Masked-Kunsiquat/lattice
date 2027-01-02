@@ -1,0 +1,14 @@
+{
+  "uniqueId": "com.huggingface.thenlper.gte-small",
+  "name": "GTE small",
+  "description": "The language model that finds entries by what they mean, on the phone.",
+  "website": "https://huggingface.co/thenlper/gte-small",
+  "developers": [
+    {
+      "name": "thenlper"
+    }
+  ],
+  "licenses": [
+    "MIT"
+  ]
+}

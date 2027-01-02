@@ -26,6 +26,8 @@ import org.koin.dsl.module
 import shared.backup.BackupEncryption
 import shared.backup.ExportLocks
 import shared.backup.StoredBackupEncryption
+import shared.meaning.GteSmall
+import shared.meaning.TextModelSource
 
 /** Android-only data-layer definitions: the SQLCipher-encrypted database and its DAOs, the encrypted photo files and the zip export/import. */
 val androidDataModule = module {
@@ -46,6 +48,7 @@ val androidDataModule = module {
     single { PhotoSwap(androidContext().filesDir, get<AppClock>()) { get<BackupRows>().photoFileNames() } }
     // Lazy rows: building this must not open the database (a lost key would throw here).
     single { PhotoMaintenance(get(), get(), photoFileNames = { get<BackupRows>().photoFileNames() }) }
+    single<TextModelSource> { GteSmall(androidContext()) }
     single<ZipWalker> { JavaZipWalker() }
     single<DaylioPhotosReady> {
         val maintenance = get<PhotoMaintenance>()

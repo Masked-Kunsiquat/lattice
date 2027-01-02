@@ -10,6 +10,7 @@ import androidx.sqlite.execSQL
 import com.lattice.core.data.db.dao.BackupDao
 import com.lattice.core.data.db.dao.InsightsDao
 import com.lattice.core.data.db.dao.JournalDao
+import com.lattice.core.data.db.dao.MeaningDao
 import com.lattice.core.data.db.dao.MemoryDao
 import com.lattice.core.data.db.dao.PeopleDao
 import com.lattice.core.data.db.dao.PhotoDao
@@ -22,6 +23,7 @@ import com.lattice.core.data.db.entities.EntryContactEntity
 import com.lattice.core.data.db.entities.EntryContextEntity
 import com.lattice.core.data.db.entities.EntryEntity
 import com.lattice.core.data.db.entities.EntryFtsEntity
+import com.lattice.core.data.db.entities.EntryMeaningEntity
 import com.lattice.core.data.db.entities.EntryMentionEntity
 import com.lattice.core.data.db.entities.EntryPhotoEntity
 import com.lattice.core.data.db.entities.GiftEntity
@@ -48,7 +50,7 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
  * Version 1 is the baseline (flattened before release); every later schema change needs a real
  * migration and a new committed schema file. 2 adds the search index ([MIGRATION_1_2]); 3 adds
  * `person_photos` ([MIGRATION_2_3]); 4 adds `person_handles.nickname` ([MIGRATION_3_4]);
- * 5 adds `ignored_names` ([MIGRATION_4_5]).
+ * 5 adds `ignored_names` ([MIGRATION_4_5]); 6 adds `entry_meanings` ([MIGRATION_5_6]).
  */
 @Database(
     entities = [
@@ -72,9 +74,10 @@ const val LATTICE_DATABASE_NAME = "lattice.db"
         EntryPhotoEntity::class,
         PersonPhotoEntity::class,
         IgnoredNameEntity::class,
+        EntryMeaningEntity::class,
         EntryFtsEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -90,6 +93,7 @@ abstract class LatticeDatabase : RoomDatabase() {
     abstract fun photoDao(): PhotoDao
     abstract fun searchDao(): SearchDao
     abstract fun insightsDao(): InsightsDao
+    abstract fun meaningDao(): MeaningDao
 
     /** Anchor for platform extensions such as Android's `getDatabase(context)`. */
     companion object
@@ -108,7 +112,7 @@ expect object LatticeDatabaseConstructor : RoomDatabaseConstructor<LatticeDataba
  */
 fun RoomDatabase.Builder<LatticeDatabase>.configureLatticeDatabase(): RoomDatabase.Builder<LatticeDatabase> =
     setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
         .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(connection: SQLiteConnection) {
                 seedTrackers(connection)

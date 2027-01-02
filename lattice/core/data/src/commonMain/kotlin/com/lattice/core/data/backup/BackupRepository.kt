@@ -62,6 +62,7 @@ class BackupRepository(private val db: LatticeDatabase, private val clock: AppCl
             dao.deletePhotos()
             dao.deletePersonPhotos()
             dao.deleteIgnoredNames()
+            dao.deleteMeanings()
             dao.deleteSnoozes() // keyed by ids that are about to be replaced; not exported
             dao.deleteStayInTouch()
             dao.deletePersonLinks()

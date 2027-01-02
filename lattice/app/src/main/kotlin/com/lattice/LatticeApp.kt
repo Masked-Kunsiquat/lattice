@@ -10,6 +10,7 @@ import com.lattice.backup.BackupSharing
 import com.lattice.core.data.photos.PhotoMaintenance
 import com.lattice.debug.debugModules
 import com.lattice.di.allModules
+import com.lattice.meaning.MeaningReading
 import com.lattice.reminders.ReminderNotifications
 import com.lattice.reminders.ReminderScheduler
 import kotlinx.coroutines.CancellationException
@@ -84,6 +85,17 @@ class LatticeApp : Application() {
                 throw e
             } catch (e: Throwable) {
                 Log.w("LatticeApp", "photo maintenance failed: ${e::class.java.simpleName}")
+            }
+        }
+        // Entries become findable by meaning in the background. Like above, the database opens inside the guard.
+        scope.launch {
+            try {
+                get<PhotoMaintenance>().awaitReady()
+                get<MeaningReading>().follow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.w("LatticeApp", "reading meanings failed: ${e::class.java.simpleName}")
             }
         }
         // Make sure each enabled reminder is queued. KEEP: this process may have started just to

@@ -69,6 +69,8 @@ kotlin {
             api(project(":shared:base"))
             // api: the screens turn encryption on and off through its BackupEncryption (#195).
             api(project(":shared:backup"))
+            // Finds entries by what they mean (#73).
+            implementation(project(":shared:meaning"))
             // Flow and CancellationException
             implementation(libs.kotlinx.coroutines.core)
             // Instant, TimeZone and LocalDate; AppClock's signatures expose its types.

@@ -17,14 +17,15 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
+import shared.meaning.TextModelSource
 
 class DataKoinModuleTest {
 
     @OptIn(KoinExperimentalAPI::class)
     @Test
     fun commonDataModuleVerifies() {
-        // LatticeDatabase and PhotoStore are bound per platform (androidDataModule on Android).
-        commonDataModule.verify(extraTypes = listOf(LatticeDatabase::class, PhotoStore::class))
+        // LatticeDatabase, PhotoStore and TextModelSource are bound per platform (androidDataModule on Android).
+        commonDataModule.verify(extraTypes = listOf(LatticeDatabase::class, PhotoStore::class, TextModelSource::class))
     }
 
     @Test fun repositoriesResolveWithADatabase() {

@@ -79,6 +79,8 @@ android {
         }
         release {
             isMinifyEnabled = false
+            // Phones only: for the emulators' processors, ONNX Runtime alone would add 45 MB. Debug builds have them.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
             )

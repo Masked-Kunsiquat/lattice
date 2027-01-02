@@ -13,16 +13,18 @@ import com.lattice.core.data.repository.PersonPhotoRepository
 import com.lattice.core.data.repository.RelationshipRepository
 import com.lattice.core.data.repository.ReminderRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.MeaningRepository
 import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.data.time.SystemAppClock
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
+import shared.meaning.SharedTextModel
 
 /**
  * Platform-neutral data-layer definitions. A platform module is loaded alongside it and binds
- * `LatticeDatabase` and `PhotoStore` (Android: `androidDataModule`).
+ * `LatticeDatabase`, `PhotoStore` and the `TextModelSource` (Android: `androidDataModule`).
  */
 val commonDataModule = module {
     single<AppClock> { SystemAppClock }
@@ -36,6 +38,8 @@ val commonDataModule = module {
     singleOf(::RelationshipRepository)
     singleOf(::ReminderRepository)
     singleOf(::SearchRepository)
+    single { SharedTextModel(get()) }
+    single { MeaningRepository(get(), get(), get()) }
     singleOf(::InsightsRepository)
     singleOf(::BackupRepository) { bind<BackupRows>() }
     single { DaylioImporter(get(), get(), get(), get(), photosReady = getOrNull<DaylioPhotosReady>() ?: { true }) }

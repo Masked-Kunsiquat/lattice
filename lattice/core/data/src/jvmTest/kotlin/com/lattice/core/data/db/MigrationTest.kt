@@ -122,7 +122,7 @@ class MigrationTest {
     }
 
     @Test
-    fun aVersionOneJournalReachesFive() = runBlocking {
+    fun aVersionOneJournalReachesSix() = runBlocking {
         helper.createDatabase(1).use { c ->
             c.insertEntry("Long walk by the river", 1)
             c.execSQL("INSERT INTO people (id, display_name, created_at, archived) VALUES (1, 'Sam', 0, 0)")
@@ -135,7 +135,7 @@ class MigrationTest {
                     it.getLong(0)
                 }
             }
-            assertEquals(5L, version)
+            assertEquals(6L, version)
             db.useWriterConnection { t ->
                 t.execSQL("INSERT INTO person_photos (person_id, file_name, width, height) VALUES (1, 'a-photo', 1024, 1024)")
             }
@@ -180,6 +180,19 @@ class MigrationTest {
         helper.runMigrationsAndValidate(5, listOf(MIGRATION_4_5)).use { c ->
             assertEquals(1L, c.count("person_handles WHERE nickname = 'Mom'"))
             assertEquals(0L, c.count("ignored_names"))
+        }
+    }
+
+    @Test
+    fun versionFiveBecomesSix() {
+        helper.createDatabase(5).use { c ->
+            c.insertEntry("Lunch with @sam", 1)
+            c.execSQL("INSERT INTO ignored_names (`key`, name, ignored_at) VALUES ('zoom', 'Zoom', 0)")
+        }
+        helper.runMigrationsAndValidate(6, listOf(MIGRATION_5_6)).use { c ->
+            assertEquals(1L, c.count("entries"))
+            assertEquals(1L, c.count("ignored_names"))
+            assertEquals(0L, c.count("entry_meanings"))
         }
     }
 }

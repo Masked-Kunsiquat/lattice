@@ -63,6 +63,7 @@ class JournalRepository(
     private val peopleDao = db.peopleDao()
     private val trackerDao = db.trackerDao()
     private val photoDao = db.photoDao()
+    private val meaningDao = db.meaningDao()
 
     /**
      * Creates an entry (`id == null`) or rewrites an existing one from [draft], in one
@@ -105,6 +106,7 @@ class JournalRepository(
     private suspend fun rewrite(id: Long, draft: EntryDraft, nowMs: Long) {
         val existing = dao.getEntry(id) ?: throw AppError.DatabaseError.NotFound()
         val occurredMs = draft.occurredAt?.toEpochMilliseconds() ?: existing.occurredAt
+        if (draft.text != existing.text) meaningDao.forget(id)
         dao.updateEntry(
             existing.copy(
                 // A backup holding a "checkin" with no mood is refused, and an edit may clear the mood.

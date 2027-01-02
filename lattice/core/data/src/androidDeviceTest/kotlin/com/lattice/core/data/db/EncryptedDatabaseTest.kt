@@ -176,7 +176,7 @@ class EncryptedDatabaseTest {
                 it.getLong(0)
             }
         }
-        assertEquals(5L, version)
+        assertEquals(6L, version)
         assertEquals(0, db.photoDao().personPhotoCount())
         val photoIndexes = db.useReaderConnection { c ->
             c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'person_photos'") { s ->

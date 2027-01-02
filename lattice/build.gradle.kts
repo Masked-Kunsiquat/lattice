@@ -4,6 +4,10 @@ listOf("test", "lint", "iosCompileCheck").forEach { check ->
     tasks.register(check) {
         group = "verification"
         description = "Runs $check in the shared modules Lattice uses."
-        dependsOn(listOf(":shared:base", ":shared:backup", ":shared:ui", ":shared:nano:core", ":shared:nano:mlkit", ":shared:nano:lab").map { "$it:$check" })
+        dependsOn(
+            listOf(":shared:base", ":shared:backup", ":shared:ui", ":shared:meaning", ":shared:nano:core", ":shared:nano:mlkit", ":shared:nano:lab").map {
+                "$it:$check"
+            },
+        )
     }
 }
