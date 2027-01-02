@@ -9,6 +9,7 @@ Versions correspond to `versionName` in `app/build.gradle.kts`.
 ## [Unreleased]
 
 ### Added
+- **Search by meaning** (#73). Search for "burned out at work", and entries that say it in other words come up as related entries, under the ones with your words. It works on every phone and never leaves it. Your older entries are read once in the background after the update. The app grows by about 55 MB for it.
 - **HDR photos glow** (#370): opened full screen, on Android 14 or newer and a screen that can show it. Photos you already added on such a phone usually have it too.
 - **People you link in the text are one tap away from "with"** (#421). They have their own rows under "Who were you with?": tap in person, call or messages, and both are said at once. On a saved entry, the same buttons are beside anyone who is only mentioned. Nobody is marked until you tap.
 - **Nicknames** (#418). Add "Mom" on someone's page, and Lattice offers to link it as it does their name, in new entries and older ones, with or without the capital. Your entries keep the word you wrote. Backups made with this version can't be read by older ones.

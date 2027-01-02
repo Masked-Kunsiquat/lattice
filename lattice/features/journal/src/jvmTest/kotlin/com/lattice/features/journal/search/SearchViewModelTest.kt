@@ -11,6 +11,8 @@ import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
 import com.lattice.core.data.search.DateRange
+import com.lattice.core.data.search.MeaningProgress
+import com.lattice.core.data.search.MeaningRepository
 import com.lattice.core.data.search.MoodRange
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
@@ -32,6 +34,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -41,6 +44,10 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import shared.base.result.DataResult
+import shared.meaning.MEANING_SIZE
+import shared.meaning.SharedTextModel
+import shared.meaning.TextModel
+import shared.meaning.TextModelSource
 
 private val ANY_DAY = DateRange(LocalDate(2020, 1, 1), LocalDate(2030, 12, 31))
 private val MOODY = MoodRange(Face.AWFUL, Face.GREAT)
@@ -53,6 +60,28 @@ class SearchViewModelTest {
     private lateinit var journal: JournalRepository
     private lateinit var people: PeopleRepository
     private lateinit var search: SearchRepository
+    private lateinit var meaning: MeaningRepository
+    private val model = Weather()
+
+    /** A model that knows one subject, the weather, by its words. */
+    private class Weather : TextModelSource {
+        override val id = "weather"
+        var broken = false
+        val open = MutableStateFlow(0)
+
+        override suspend fun open(): TextModel {
+            if (broken) error("This phone can't open it")
+            open.value++
+            return object : TextModel {
+                override suspend fun read(text: String) =
+                    FloatArray(MEANING_SIZE).also { n -> n[if (listOf("rain", "storm", "soaked").any { it in text.lowercase() }) 0 else 1] = 1f }
+
+                override fun close() {
+                    open.value--
+                }
+            }
+        }
+    }
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val vms = TestViewModels()
 
@@ -62,6 +91,7 @@ class SearchViewModelTest {
         journal = JournalRepository(db, clock, InMemoryPhotoStore())
         people = PeopleRepository(db, journal, clock)
         search = SearchRepository(db, journal)
+        meaning = MeaningRepository(db, journal, SharedTextModel(model))
     }
 
     @AfterTest fun tearDown() {
@@ -71,7 +101,7 @@ class SearchViewModelTest {
     }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()): SearchViewModel =
-        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock, journal)).also { it.state.onEach { }.launchIn(scope) }
+        vms.track(SearchViewModel(handle, search, people, TrackerRepository(db), clock, journal, meaning)).also { it.state.onEach { }.launchIn(scope) }
 
     private fun <T> ok(r: DataResult<T>): T = (r as DataResult.Success).data
 
@@ -105,6 +135,52 @@ class SearchViewModelTest {
         val saved = SearchFilter(text = "rain")
         val handle = SavedStateHandle(mapOf("filter" to Json.encodeToString(SearchFilter(text = "walk")), SEARCH_FILTER_KEY to Json.encodeToString(saved)))
         assertEquals(saved, vm(handle).state.value.filter)
+    }
+
+    /** Related entries (#73) never hold one with the words, and change with the text. */
+    @Test fun entriesCloseInMeaningAreASecondList() {
+        val rain = entry("Rainy afternoon")
+        val storm = entry("The storm soaked us", 5)
+        await { ok(meaning.readNew()) }
+        val v = vm()
+        v.onText("rain")
+        val s = v.settled { it.related.isNotEmpty() }
+        assertEquals(listOf(rain), s.results.map { it.item.id })
+        assertEquals(listOf(storm), s.related.map { it.item.id })
+        assertEquals("The storm soaked us", s.related.single().text.text)
+        v.onText("")
+        assertTrue(v.settled { it.phase == SearchUiState.Phase.IDLE }.related.isEmpty())
+    }
+
+    @Test fun aLongBacklogIsCounted() {
+        repeat(25) { entry("Day $it", it) }
+        val v = vm()
+        v.onText("rain")
+        assertEquals(MeaningProgress(0, 25), v.settled { it.gettingReady != null }.gettingReady)
+    }
+
+    @Test fun theModelIsOpenOnlyWhileThereIsTextAndTheScreenIsInFront() {
+        entry("Rainy afternoon")
+        val v = vm()
+        v.onScreenResumed()
+        assertEquals(0, model.open.value)
+        v.onText("rain")
+        await { model.open.first { it == 1 } }
+        v.onScreenPaused()
+        await { model.open.first { it == 0 } }
+    }
+
+    /** Words still find their entries on a phone that can't open the model, and nothing waits for it. */
+    @Test fun withoutTheModelSearchWorksAsBefore() {
+        model.broken = true
+        repeat(25) { entry("Rainy day $it", it) }
+        val walk = entry("Long walk", 30)
+        val v = vm()
+        v.onScreenResumed()
+        v.onText("walk")
+        val s = v.settled { it.results.isNotEmpty() && it.gettingReady == null }
+        assertEquals(listOf(walk), s.results.map { it.item.id })
+        assertTrue(s.related.isEmpty())
     }
 
     @Test fun emptyFilterIsIdle() {

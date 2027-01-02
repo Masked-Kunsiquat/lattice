@@ -11,6 +11,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -146,6 +147,9 @@ class MeaningRepository(
             found
         }
     }
+
+    /** Keeps the model open until this is cancelled, so each question is answered sooner. Only returns when it can't be opened. */
+    suspend fun keepOpen(): DataResult<Unit> = dataCall { model.use { awaitCancellation() } }
 
     /** Each entry that may be found, with its place among them, the newest first. */
     private suspend fun candidates(filter: SearchFilter): Map<Long, Int> = db.readTransaction {

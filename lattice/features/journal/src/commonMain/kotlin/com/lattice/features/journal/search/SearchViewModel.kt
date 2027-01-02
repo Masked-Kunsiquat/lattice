@@ -9,20 +9,30 @@ import com.lattice.core.data.model.TimelineItem
 import com.lattice.core.data.repository.JournalRepository
 import com.lattice.core.data.repository.PeopleRepository
 import com.lattice.core.data.repository.TrackerRepository
+import com.lattice.core.data.search.ENOUGH_WITH_WORDS
 import com.lattice.core.data.search.Highlighted
 import com.lattice.core.data.search.MAX_SEARCH_PAGE
+import com.lattice.core.data.search.MeaningProgress
+import com.lattice.core.data.search.MeaningRepository
+import com.lattice.core.data.search.RelatedEntry
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.data.search.SearchRepository
 import com.lattice.core.data.search.highlightRendered
+import com.lattice.core.data.search.partRendered
 import com.lattice.core.data.time.AppClock
 import com.lattice.core.ui.components.peopleMatching
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,6 +65,12 @@ internal fun searchTextCut(s: CharSequence): Int = when {
 /** How long typing must pause before the text is searched. */
 internal const val TYPING_DEBOUNCE_MS = 200L
 
+/** While older entries are being read, how long to wait before looking for related ones among them again. */
+private const val LOOK_AGAIN_MS = 2_000L
+
+/** A few new or changed entries are ready in a moment: not worth telling. */
+private const val FEW_ENTRIES = 20
+
 /**
  * The journal search (#39, screen A). Holds one [SearchFilter]: typed text applies after
  * [TYPING_DEBOUNCE_MS], everything else ([setFilter]) at once. Results load [SEARCH_PAGE] at a
@@ -68,8 +84,9 @@ class SearchViewModel(
     trackers: TrackerRepository,
     private val clock: AppClock,
     journal: JournalRepository,
+    private val meaning: MeaningRepository,
 ) : ViewModel() {
-    /** A page of results; [filter] is the one it was searched for (null: none yet). */
+    /** A page of results; [filter] is the one it was searched for (null: none yet), [run] its [generation]. */
     private data class Page(
         val phase: SearchUiState.Phase,
         val filter: SearchFilter? = null,
@@ -77,7 +94,19 @@ class SearchViewModel(
         val endReached: Boolean = false,
         val failed: Boolean = false,
         val moreFailed: Boolean = false,
+        val run: Int = 0,
     )
+
+    /** What is close in meaning to [filter]'s text. */
+    private class Related(val filter: SearchFilter, val entries: List<RelatedEntry>, val progress: MeaningProgress)
+
+    private val related = MutableStateFlow<Related?>(null)
+
+    /** The model can't be opened on this phone: search then works as if there were no related entries. */
+    private val noModel = MutableStateFlow(false)
+
+    /** The screen is on top. */
+    private val inFront = MutableStateFlow(false)
 
     private val filter = MutableStateFlow(restore())
     private val text = MutableStateFlow(filter.value.text)
@@ -106,13 +135,13 @@ class SearchViewModel(
 
     val state: StateFlow<SearchUiState> = combine(
         filter,
-        page,
+        combine(page, related, noModel) { loaded, found, none -> loaded to found.takeUnless { none } },
         combine(people.people(), journal.handleNames(), journal.searchNames(), ::Triple),
         places,
         trackers.all(),
     ) {
             f,
-            loaded,
+            (loaded, close),
             (everyone, names, alsoNamed),
             placeList,
             trackerList,
@@ -123,6 +152,7 @@ class SearchViewModel(
             f.isEmpty -> Page(SearchUiState.Phase.IDLE)
             else -> Page(SearchUiState.Phase.LOADING)
         }
+        val near = close?.takeIf { it.filter == f }
         SearchUiState(
             filter = f,
             phase = p.phase,
@@ -131,6 +161,8 @@ class SearchViewModel(
             endReached = p.endReached,
             failed = p.failed,
             moreFailed = p.moreFailed,
+            related = near?.entries.orEmpty().map { SearchResult(it.item, partRendered(it.item.text, it.part, names)) },
+            gettingReady = near?.progress?.takeIf { it.total - it.ready > FEW_ENTRIES },
             people = everyone,
             places = placeList,
             trackers = trackerList,
@@ -149,7 +181,30 @@ class SearchViewModel(
                 firstPage(f, SEARCH_PAGE)
             }
         }
+        viewModelScope.launch {
+            page.filter { it.phase == SearchUiState.Phase.DONE }.distinctUntilChanged { a, b -> a.run == b.run }.collectLatest(::findRelated)
+        }
+        viewModelScope.launch {
+            // Opening the model takes longer than a question, so it stays open while there is text to search for.
+            combine(inFront, text) { front, t -> front && t.isNotBlank() }.distinctUntilChanged().collectLatest { needed ->
+                if (needed) noModel.value = meaning.keepOpen() is DataResult.Error
+            }
+        }
         loadPlaces()
+    }
+
+    /** Related entries for a finished search, and again every [LOOK_AGAIN_MS] while older ones are still being read. */
+    private suspend fun findRelated(done: Page) {
+        val f = done.filter
+        if (f == null || f.text.isBlank() || done.failed || done.items.size >= ENOUGH_WITH_WORDS) {
+            related.value = null
+            return
+        }
+        meaning.progress().conflate().collect { progress ->
+            // Without related entries the search itself still stands, so a failure only leaves them out.
+            related.value = (meaning.related(f) as? DataResult.Success)?.let { Related(f, it.data, progress) }
+            if (!progress.isDone) delay(LOOK_AGAIN_MS)
+        }
     }
 
     fun today(): LocalDate = clock.today()
@@ -214,12 +269,14 @@ class SearchViewModel(
         val skip = filtersHandedBack || skipNextRefresh
         skipNextRefresh = false
         away = false
+        inFront.value = true
         if (resumedOnce && !skip) refresh()
         resumedOnce = true
     }
 
     fun onScreenPaused() {
         away = true
+        inFront.value = false
     }
 
     /**
@@ -257,8 +314,8 @@ class SearchViewModel(
         val r = search.search(f, asked, 0)
         if (gen != generation) return
         page.value = when (r) {
-            is DataResult.Success -> Page(SearchUiState.Phase.DONE, f, r.data, endReached = r.data.size < asked)
-            else -> Page(SearchUiState.Phase.DONE, f, endReached = true, failed = true)
+            is DataResult.Success -> Page(SearchUiState.Phase.DONE, f, r.data, endReached = r.data.size < asked, run = gen)
+            else -> Page(SearchUiState.Phase.DONE, f, endReached = true, failed = true, run = gen)
         }
     }
 

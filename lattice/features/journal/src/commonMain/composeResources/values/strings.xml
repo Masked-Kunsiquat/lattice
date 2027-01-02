@@ -28,6 +28,13 @@
     <string name="search_idle">Search your journal</string>
     <string name="search_failed">Search didn't work. Try again</string>
     <string name="search_none">No entries match</string>
+    <plurals name="search_none_with_words">
+        <item quantity="one">No entries have this word</item>
+        <item quantity="other">No entries have all these words</item>
+    </plurals>
+    <string name="search_related">Related entries</string>
+    <string name="search_related_note">Close in meaning, so some may not fit.</string>
+    <string name="search_related_getting_ready">Getting your older entries ready: %1$d of %2$d. You can keep using Lattice.</string>
     <string name="search_more_failed">Couldn't load more. Try again</string>
     <!-- More filters -->
     <string name="tracker_condition_title">Add tracker</string>

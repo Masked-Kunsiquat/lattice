@@ -86,6 +86,19 @@ private fun matchRanges(text: String, query: String): List<IntRange> {
 private fun foldedTerms(query: String): List<Pair<List<String>, Boolean>> =
     searchTerms(query).map { t -> words(t.text).map { it.folded } to t.prefix }.filter { it.first.isNotEmpty() }
 
+/**
+ * An entry close in meaning (#73), as the timeline shows it: a text longer than [window] starts at [part], its closest part
+ * (offsets into the rendered text). Nothing is marked, because it doesn't have the typed words.
+ */
+fun partRendered(raw: String, part: IntRange, names: Map<String, String>, window: Int = 160): Highlighted {
+    val r = renderTokens(raw, names)
+    if (r.text.length <= window) return Highlighted(r.text, emptyList(), r.tokens)
+    // A name that changed meanwhile can leave the text shorter than the part was.
+    val from = part.first.takeIf { it in r.text.indices } ?: 0
+    val start = r.tokens.firstOrNull { from in it.range }?.range?.first ?: from
+    return cut(r.text, emptyList(), r.tokens, start, window)
+}
+
 /** [text] cut to [window] around the first of [ranges], with [ranges] and [tokens] moved to fit. */
 private fun excerpt(text: String, ranges: List<IntRange>, tokens: List<RenderedToken>, window: Int): Highlighted {
     if (text.length <= window) return Highlighted(text, ranges, tokens)
@@ -96,6 +109,12 @@ private fun excerpt(text: String, ranges: List<IntRange>, tokens: List<RenderedT
     tokens.firstOrNull { start in (it.range.first + 1)..it.range.last }?.let { t ->
         start = if (first == null || first.first < t.range.first + window) t.range.first else t.range.last + 1
     }
+    return cut(text, ranges, tokens, start, window)
+}
+
+/** [window] chars of [text] from [from], with `…` where it is cut, and [ranges] and [tokens] moved to fit. */
+private fun cut(text: String, ranges: List<IntRange>, tokens: List<RenderedToken>, from: Int, window: Int): Highlighted {
+    var start = from
     // Never cut a surrogate pair (an emoji) in half: the start steps past one, so the window holds.
     if (start > 0 && text[start].isLowSurrogate()) start++
     var end = minOf(text.length, start + window)

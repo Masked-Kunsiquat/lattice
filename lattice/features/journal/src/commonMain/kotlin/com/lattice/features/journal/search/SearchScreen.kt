@@ -15,6 +15,8 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,9 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lattice.core.data.model.PersonSummary
+import com.lattice.core.data.search.MeaningProgress
 import com.lattice.core.data.search.PersonFilter
 import com.lattice.core.data.search.SearchFilter
 import com.lattice.core.ui.components.PersonSuggestionRows
@@ -46,10 +52,15 @@ import com.lattice.features.journal.resources.search_failed
 import com.lattice.features.journal.resources.search_idle
 import com.lattice.features.journal.resources.search_more_failed
 import com.lattice.features.journal.resources.search_none
+import com.lattice.features.journal.resources.search_none_with_words
 import com.lattice.features.journal.resources.search_placeholder
+import com.lattice.features.journal.resources.search_related
+import com.lattice.features.journal.resources.search_related_getting_ready
+import com.lattice.features.journal.resources.search_related_note
 import com.lattice.features.journal.timeline.EntryRow
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import shared.ui.components.EmptyState
@@ -180,7 +191,7 @@ internal fun SearchContent(
                     }
 
                     state.phase == SearchUiState.Phase.DONE && state.results.isEmpty() ->
-                        item(key = "none") { EmptyState(stringResource(Res.string.search_none), Modifier.padding(top = Spacing.screen)) }
+                        item(key = "none") { EmptyState(noneText(state.filter), Modifier.padding(top = Spacing.screen)) }
 
                     else -> {
                         items(state.results, key = { it.item.id }) { r ->
@@ -194,10 +205,56 @@ internal fun SearchContent(
                         }
                     }
                 }
+                if (state.related.isNotEmpty() || state.gettingReady != null) {
+                    item(key = "related") { RelatedHeading(state.gettingReady) }
+                    items(state.related, key = { "related-${it.item.id}" }) { r ->
+                        EntryRow(r.item, state.zone, photo, onClick = { onOpen(r.item.id) }, names = emptyMap(), datedFrom = today, text = r.text)
+                    }
+                }
             }
         }
     }
     picker?.let { FilterPicker(it, state, today, onFilter, onClose = { picker = null }) }
+}
+
+/** Nothing found: with only words to go by, it says so, because related entries may follow (#73). */
+@Composable
+private fun noneText(filter: SearchFilter): String {
+    val words = filter.text.split(' ').count { it.isNotBlank() }
+    return if (words > 0 && filter.copy(text = "").isEmpty) {
+        pluralStringResource(Res.plurals.search_none_with_words, words)
+    } else {
+        stringResource(Res.string.search_none)
+    }
+}
+
+/** Opens the list of entries close in meaning (#73). [gettingReady]: older entries are still being read for it. */
+@Composable
+private fun RelatedHeading(gettingReady: MeaningProgress?) {
+    Column(Modifier.fillMaxWidth().padding(top = Spacing.item), verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+        HorizontalDivider()
+        Text(
+            stringResource(Res.string.search_related),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(top = Spacing.item).semantics { heading() },
+        )
+        Text(
+            if (gettingReady == null) {
+                stringResource(Res.string.search_related_note)
+            } else {
+                stringResource(Res.string.search_related_getting_ready, gettingReady.ready, gettingReady.total)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (gettingReady != null) {
+            // The line above says it in words.
+            LinearProgressIndicator(
+                progress = { gettingReady.ready.toFloat() / gettingReady.total },
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.tight).clearAndSetSemantics { },
+            )
+        }
+    }
 }
 
 /** Screen B's hand-back ([json]): applied if it reads as a filter, and cleared either way, so a bad one never lingers. */
